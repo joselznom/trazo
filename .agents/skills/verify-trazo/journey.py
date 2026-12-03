@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import base64
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -12,12 +11,9 @@ import traceback
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 from runs import get, load, trazo
-
-if TYPE_CHECKING:
-    from trazo.browser import Chrome
+from trazo.browser import Chrome
 
 MODIFIERS = {"alt": 1, "ctrl": 2, "meta": 4, "shift": 8}
 KEYS = {"Enter": 13, "Escape": 27, "Tab": 9, "Backspace": 8, "Delete": 46, "ArrowDown": 40, "ArrowUp": 38,
@@ -267,8 +263,6 @@ def drive(args: argparse.Namespace) -> None:
     evidence.mkdir(parents=True)
     shutil.copy2(journey, evidence / journey.name)
     run = Run(record, evidence)
-    os.environ["TRAZO_ROOT"] = record["paper"]
-    from trazo.browser import Chrome
     outcome = "PASS"
     with Chrome() as chrome, chrome.target() as session:
         page = Page(chrome, session, run, args.record)
