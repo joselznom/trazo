@@ -3,7 +3,6 @@
 
 import json
 import os
-import re
 import shlex
 import shutil
 import subprocess
@@ -239,14 +238,14 @@ class PluginTests(unittest.TestCase):
             self.assertNotIn("CLAUDE_PLUGIN_ROOT", path.read_text(encoding="utf-8"), path)
 
     def test_preview_instructions_use_one_url(self):
-        diagram_url = re.compile(r"(?:https?://[^\s`'\">)]*|(?<![A-Za-z0-9_.-]))/diagrams\b")
+        diagram_url = r"(?:https?://[^\s`'\">)]*|:\d+|(?<![A-Za-z0-9_.-]))/diagrams\b"
         skills = json.loads((PLUGIN / "plugin.json").read_text())["skills"]
         paths = [path for folder in skills for path in (REPO / folder).glob("*/SKILL.md")
                  if path.parent.name != "comments"]
         paths += [REPO / "template" / rel for rel in ("AGENTS.md", "README.md.jinja", "figures/README.md.jinja")]
         for path in paths:
             with self.subTest(path=path.relative_to(REPO)):
-                self.assertIsNone(diagram_url.search(path.read_text(encoding="utf-8")))
+                self.assertNotRegex(path.read_text(encoding="utf-8"), diagram_url)
 
     def test_hooks(self):
         # The default location, which plugin.json must not list again (it would load twice).
