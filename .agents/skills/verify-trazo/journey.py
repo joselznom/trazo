@@ -152,14 +152,21 @@ class Page:
                                                "buttons": buttons, "clickCount": count})
 
     def click(self, selector: str, text: str | None = None) -> None:
+        point = self.settled(selector, text)
+        self.run.note(f"click {selector} {text or ''}".rstrip())
+        self.press(*point)
+
+    def settled(self, selector: str, text: str | None, still_for: float = 0.3, timeout: float = 30) -> list[float]:
         point, still = self.locate(selector, text), time.monotonic()
-        while time.monotonic() - still < 0.3:
+        deadline = still + timeout
+        while time.monotonic() - still < still_for:
+            if time.monotonic() > deadline:
+                raise CheckFailed(f"{selector} {text or ''} kept moving for {timeout}s")
             time.sleep(0.05)
             moved = self.locate(selector, text)
             if moved != point:
                 point, still = moved, time.monotonic()
-        self.run.note(f"click {selector} {text or ''}".rstrip())
-        self.press(*point)
+        return point
 
     def press(self, x: float, y: float) -> None:
         self.mouse("mouseMoved", x, y, buttons=0)
