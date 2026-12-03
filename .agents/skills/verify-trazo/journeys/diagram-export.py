@@ -8,6 +8,7 @@ def export_state() -> dict:
     return get(run.port, "/__diagrams/export")
 
 
+check((run.paper / "figures" / "diagrams" / f"{NAME}.json").exists(), "needs the example article")
 before = {path: path.stat().st_mtime_ns for path in OUTPUTS}
 page.goto(f"/diagrams#{NAME}", ready=f"document.querySelector('#docname')?.textContent.includes('{NAME}')"
           " && document.querySelector('#paper svg')")

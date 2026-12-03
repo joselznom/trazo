@@ -5,6 +5,8 @@ PARAGRAPH = 'p[data-label="Introduction ¶2"]'
 ANCHOR = "still works."
 ADDED = "Verification adds this sentence."
 
+check(ANCHOR in run.read(SOURCE), "needs the example article")
+check(ADDED not in run.read(SOURCE), "the sentence is already there; launch a fresh run")
 version = run.status()["manuscript"]["version"]
 page.goto("/")
 page.wait_for(f"document.querySelector('{PARAGRAPH}')")

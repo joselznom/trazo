@@ -13,6 +13,8 @@ def highlighted(name: str) -> str:
     return f"(CSS.highlights.get('{name}')?.size || 0) + (CSS.highlights.get('{name}-sel')?.size || 0) > 0"
 
 
+check(QUOTE in run.read("manuscript/main/00_abstract.md"), "needs the example article")
+check(not (run.paper / "notes/review/comments.json").exists(), "the paper already has comments; launch a fresh run")
 page.goto("/")
 page.wait_for(f"document.querySelector('{PARAGRAPH}')")
 page.shot("before")
