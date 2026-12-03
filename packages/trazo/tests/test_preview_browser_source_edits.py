@@ -97,7 +97,7 @@ class SourceEditTests(PreviewBrowserTestCase):
 
     def test_figure_caption_controls_save_original_markdown(self):
         source = _support.ROOT / "manuscript/main/99_viewer_controls.md"
-        original = '# Introduction\n\nAnother paragraph.\n\n![Diagram caption.](figures/external/example.png){#fig:diagram width=100%}\n'
+        original = '# Introduction\n\nAnother paragraph.\n\n![Diagram caption.](figures/output/diagrams/example.png){#fig:diagram width=100%}\n'
         source.write_text(original, newline="\n")
         self.addCleanup(source.unlink, missing_ok=True)
         history = source.parent / "viewer_history.json"
@@ -136,7 +136,7 @@ class SourceEditTests(PreviewBrowserTestCase):
         self.evaluate(fill + "('Edited *title* [@ref].', 'Short **legend**.').click()")
         self.wait_for(saved)
         self.assertIsNone(self.evaluate("sessionStorage.getItem('preview-figure-caption:manuscript')"))
-        self.assertIn('![[Edited *title* [@ref].]{.caption-title} Short **legend**.](figures/external/example.png){#fig:diagram width=100%}',
+        self.assertIn('![[Edited *title* [@ref].]{.caption-title} Short **legend**.](figures/output/diagrams/example.png){#fig:diagram width=100%}',
                       source.read_text())
         self.evaluate(edit)
         self.wait_for(loaded)
@@ -144,7 +144,7 @@ class SourceEditTests(PreviewBrowserTestCase):
         # Without a title the caption is the legend alone.
         self.evaluate(fill + "('', 'Only a legend.').click()")
         self.wait_for(saved)
-        self.assertIn('![Only a legend.](figures/external/example.png)', source.read_text())
+        self.assertIn('![Only a legend.](figures/output/diagrams/example.png)', source.read_text())
         # An untitled caption opens unchanged and offers its first sentence.
         state = "document.querySelector('.pv-caption-editor .pv-tf-state').textContent"
         source.write_text(original.replace("Diagram caption.", "Study design. (A) Panels, e.g. one."), newline="\n")

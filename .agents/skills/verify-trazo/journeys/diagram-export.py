@@ -21,4 +21,4 @@ for path in OUTPUTS:
     check(path.stat().st_mtime_ns > before[path], f"{path.name} rewritten")
 page.wait_for("document.querySelector('#bar').textContent.includes('Export current')")
 page.shot("exported")
-run.keep(f"figures/external/{NAME}.png")
+run.keep(f"figures/output/diagrams/{NAME}.png")

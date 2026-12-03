@@ -6,26 +6,26 @@ description: "Draw or edit a declarative boxes-and-arrows diagram (flowchart, CO
 
 # Diagram Authoring
 
-- Edit `figures/diagrams/<name>.json`; regenerate `figures/external/` via
+- Edit `figures/diagrams/<name>.json`; regenerate `figures/output/diagrams/` via
   export (never edit exports by hand). Open the diagram editor from inside
   the live preview (**Edit diagram** on a figure, or **All diagrams** in
   **Figures & Tables**).
 - Reported numbers use `{{v:key}}` from `data/values.json`. Named formats
   (`{{v:key|format}}`) are an error in diagrams; pre-format the `text` in
-  `scripts/build_values.py`.
-- SVG embeds live in `figures/output/svg/` (`[paths] figure_embeds`).
-- Run `scripts/trazo diagram --help` for the JSON schema, `patch` ops,
+  `analysis/build_values.py`.
+- SVG embeds live in `figures/output/plots/` (`[paths] figure_embeds`).
+- Run `.trazo/trazo diagram --help` for the JSON schema, `patch` ops,
   `meta.draft` and `describe NAME` (layout in mm).
 
 ```bash
-scripts/trazo diagram new NAME
-scripts/trazo diagram check NAME
-scripts/trazo diagram export NAME
+.trazo/trazo diagram new NAME
+.trazo/trazo diagram check NAME
+.trazo/trazo diagram export NAME
 ```
 
-- Inspect `figures/external/<name>.png`. For drafts, render a preview
-  instead: `scripts/trazo diagram render NAME --png .build/diagrams/NAME.png`.
+- Inspect `figures/output/diagrams/<name>.png`. For drafts, render a preview
+  instead: `.trazo/trazo diagram render NAME --png .trazo/build/diagrams/NAME.png`.
 - In a sandboxed app (ChatGPT), `check`, `render`, `export` and `describe`
   need Chrome outside the sandbox; request approval once.
-- Answer diagram comments through `comments` (`scripts/trazo review comments`
+- Answer diagram comments through `comments` (`.trazo/trazo review comments`
   and `review resolve diagram:ID "reply"`).

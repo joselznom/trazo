@@ -12,7 +12,7 @@ packages/trazo/src/trazo/assets/template/blobs/** -text
 packages/trazo/src/trazo/assets/template/** linguist-generated
 template/.agents/skills/** linguist-generated
 template/.claude/skills/** linguist-generated
-template/figures/external/** linguist-generated
+template/figures/output/diagrams/** linguist-generated
 
 # Grows by one entry per release; its upgrade notes are read by release, not as a whole.
 CHANGELOG.md -size-limit

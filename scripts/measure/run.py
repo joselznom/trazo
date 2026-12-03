@@ -33,7 +33,7 @@ class Session:
             if self.browser:
                 self.browser.close()
             raise
-        self.source = "manuscript/main/01_introduction.md"
+        self.source = "manuscript/main/10-introduction.md"
         self.original = (root / self.source).read_text(encoding="utf-8")
         if self.browser and operation != "preview_start":
             try:

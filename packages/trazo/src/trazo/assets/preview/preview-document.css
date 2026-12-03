@@ -117,7 +117,7 @@ html.pv-edits-off .pv-edit-new::after, html.pv-edits-off .pv-edit-changed::after
 .pv-page th { font-weight: 600; }
 .pv-page tbody { border-bottom: 1.5px solid currentColor; }
 .pv-page #refs { font: 0.86em/1.5 var(--pv-sans); }
-.pv-page .csl-entry { margin: 0 0 0.5em; }
+.pv-page .csl-entry { margin: 0 0 0.5em; text-align: justify; }
 .pv-page .csl-entry:target, .pv-page .csl-entry.pv-flash { border-radius: 3px; }
 .pv-page .csl-left-margin { min-width: 2.4em; color: var(--pv-page-muted); }
 .pv-page .csl-right-inline { margin-left: 2.4em; padding-left: 0; }

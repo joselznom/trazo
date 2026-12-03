@@ -59,6 +59,7 @@ module = [
     "trazo.review_storage",
     "trazo.source_publish",
     "trazo.svg_export",
+    "trazo.update_migrate",
     "trazo.updates",
     "trazo.uv_sync",
     "trazo.word_changes",

@@ -26,7 +26,7 @@ class PageBundleTests(unittest.TestCase):
     def setUpClass(cls):
         cls.out = Path(tempfile.mkdtemp(prefix="trazo-bundle-"))
         cls.addClassCleanup(shutil.rmtree, cls.out, True)
-        image = Path(_support.ROOT) / "figures" / "external" / "tiny.png"
+        image = Path(_support.ROOT) / "figures" / "output" / "diagrams" / "tiny.png"
         image.parent.mkdir(parents=True, exist_ok=True)
         image.write_bytes(PNG)
         cls.addClassCleanup(image.unlink)
@@ -34,7 +34,7 @@ class PageBundleTests(unittest.TestCase):
         (cls.out / "manuscript.html").write_text(
             '<!doctype html><html><head><meta charset="utf-8"><title>Paper</title>'
             '<link rel="stylesheet" href="/__assets/preview/preview.css" /></head><body>'
-            '<figure><img src="figures/external/tiny.png" alt="x"></figure>'
+            '<figure><img src="figures/output/diagrams/tiny.png" alt="x"></figure>'
             '<img src="https://example.org/remote.png">'
             '<script src="/__assets/preview/preview-model.js"></script></body></html>', encoding="utf-8")
         patcher = patch.object(preview, "OUT_DIR", cls.out)
@@ -64,7 +64,7 @@ class PageBundleTests(unittest.TestCase):
         self.assertNotIn("@font-face", html)
         self.assertIn((ASSETS_DIR / "preview" / "preview-model.js").read_text(encoding="utf-8"), html)
         # The image keeps its path, which the viewer reads to find diagrams and exports.
-        self.assertIn(f'<img data-trazo-src="figures/external/tiny.png" src="data:image/png;base64,'
+        self.assertIn(f'<img data-trazo-src="figures/output/diagrams/tiny.png" src="data:image/png;base64,'
                       f'{base64.b64encode(PNG).decode()}" alt="x">', html)
         self.assertIn('src="https://example.org/remote.png"', html)  # not local: left as it was
         # The page's head, as the browser gets it, comes along.
@@ -88,7 +88,7 @@ class PageBundleTests(unittest.TestCase):
 
     def test_the_diagram_editor_gets_the_figure_fonts(self):
         # The editor declares them by URL at run time, which a view's CSP blocks.
-        tokens = json.loads((Path(_support.ROOT) / "figures" / "style" / "tokens.json").read_text())["fonts"]
+        tokens = json.loads((Path(_support.ROOT) / ".trazo" / "style" / "tokens.json").read_text())["fonts"]
         fonts = [f for f in self.get("/diagrams")["fonts"] if f["family"] == tokens["family"]]
         self.assertEqual(sorted(f["descriptors"]["weight"] for f in fonts),
                          sorted(str(f["weight"]) for f in tokens["files"] if f["family"] == tokens["family"]))
@@ -96,7 +96,7 @@ class PageBundleTests(unittest.TestCase):
         self.assertFalse(any(f["family"] == tokens["family"] for f in self.get("/")["fonts"]))
 
     def test_figure_fonts_come_only_from_the_fonts_folder(self):
-        tokens_path = Path(_support.ROOT) / "figures" / "style" / "tokens.json"
+        tokens_path = Path(_support.ROOT) / ".trazo" / "style" / "tokens.json"
         original = tokens_path.read_text()
         self.addCleanup(tokens_path.write_text, original)
         tokens = json.loads(original)

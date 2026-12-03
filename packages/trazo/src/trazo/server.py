@@ -51,6 +51,8 @@ def static_file(url: str) -> Path | None:
             return local_file(ASSETS_DIR, "table/" + parts[2].replace("table-editor.", "editor.", 1))
         else:
             return local_file(ASSETS_DIR, parts[1] + "/" + parts[2])
+    elif len(parts) == 2 and parts[0] == "__fonts":
+        return local_file(PROJECT.path("figure_fonts"), parts[1])
     elif any(path.startswith(PROJECT.relative(key).strip("/") + "/") for key in (
             "figures", "diagrams", "diagram_output", "figure_fonts", "figure_embeds")):
         return local_file(PROJECT.root, path)

@@ -6,7 +6,7 @@ description: "Draft point-by-point replies to journal peer-reviewer or editor co
 
 # Reviewer Response
 
-Save the draft in `notes/reviewer_responses/` (such as `round1.md`) using
+Save the draft in `notes/reviews/` (such as `round1.md`) using
 the supplied comments or file. For each comment, include:
 
 1. Verbatim reviewer comment

@@ -3,7 +3,7 @@
     trazo update [--json] [FOLDER]
 
 The template comes with trazo, so this updates to the release of the
-trazo that runs it: the plugin's, which `scripts/trazo` runs too. A
+trazo that runs it: the plugin's, which `.trazo/trazo` runs too. A
 trazo at the project's own template reports "already at"; updating the
 plugin (then its setup) brings a newer one. An older trazo is refused.
 
@@ -46,7 +46,7 @@ import tomllib
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import agents, manifest, variants
+from . import agents, manifest, update_migrate, variants
 from .new import make_executable
 from .project import CONFIG_NAME, DEFAULTS, ConfigError, Project, merge
 from .review_storage import write_atomic
@@ -125,7 +125,7 @@ def _skill_copies(project: Project | None, folder: Path, report: UpdateReport) -
         skills = agents.canonical_skills(project)
     except agents.SkillError as exc:
         report.notes.append(f"the skill copies were left as they are ({exc}): fix it, then run "
-                            "`scripts/trazo agents`")
+                            "`.trazo/trazo agents`")
         return
     if agents.check(skills, project):
         report.removed += [Path(os.path.relpath(copy, folder)).as_posix() for copy in agents.sync(skills, project)]
@@ -169,8 +169,10 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
     skip = store.index["skip_if_exists"]
     built = manifest.build(store.template, saved, files, skip)
     known = set(old["files"]) | set(old["project"])
+    legacy = update_migrate.is_legacy_layout(old, files)
     for path in variant["dirs"]:
-        (folder / path).mkdir(parents=True, exist_ok=True)
+        if not update_migrate.skip_legacy_dir(path, legacy):
+            (folder / path).mkdir(parents=True, exist_ok=True)
     for path, data in files.items():
         if path.startswith(manifest.SKILL_COPIES):
             continue  # _skill_copies
@@ -179,6 +181,8 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
         new_hash = built["files"].get(path)
         old_hash = old["files"].get(path)
         if not target.exists():
+            if legacy and new_hash is None and update_migrate.skip_legacy_starter(path, known):
+                continue
             if path not in known:
                 _write(target, data, executable)
                 report.added.append(path)
@@ -187,6 +191,10 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
             continue
         if new_hash is None:
             continue  # project-owned: the author's
+        if legacy and path == "trazo.toml":
+            if _set_version(target, data):
+                report.replaced.append(path)
+            continue
         current = manifest.file_hash(path, target.read_bytes())
         if current == new_hash:
             if path == "trazo.toml" and _set_version(target, data):
@@ -213,6 +221,7 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
         else:
             report.skipped.append({"path": path, "reason": "removed from the template; changed in the project, kept"})
 
+    update_migrate.migrate_legacy_project(folder, old, files, report.notes, report.removed)
     project = _paper(folder)
     _skill_copies(project, folder, report)
     manifest.write(folder, built)

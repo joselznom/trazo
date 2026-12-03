@@ -10,7 +10,7 @@ is not a diagram path); `shutdown` stops the export and the shared Chrome.
 
 GET  /diagrams                      the editor (trazo's assets/diagram/editor.html;
                                     the diagram name is the URL hash, /diagrams#NAME)
-GET  /__diagrams/tokens             figures/style/tokens.json
+GET  /__diagrams/tokens             .trazo/style/tokens.json
 GET  /__diagrams/values             {values: {key: text}, error} from data/values.json
 GET  /__diagrams/list               [{name, file, sha256, mtime_ns, bytes}]
 GET  /__diagrams/file/NAME          {name, file, text, sha256, mtime_ns,
@@ -34,25 +34,25 @@ GET  /__diagrams/export             export status {state: idle|running|ok|error,
 GET  /__diagrams/status[?name=NAME] polling: {diagrams: {name: {sha256, mtime_ns}},
                                     comments, history (mtime_ns), export, and with
                                     name: assets {path: mtime_ns | null}}
-GET  /__diagrams/embeds             figures/output/svg/*.svg [{path, bytes,
+GET  /__diagrams/embeds             figures/output/plots/*.svg [{path, bytes,
                                     mtime_ns, width, height}] for the embed picker
 GET  /__diagrams/comments[?diagram=N]
                                     {comments, undo (label of the last comment
                                     change of that diagram)}
 POST /__diagrams/comments           {op: add|update|reply|purge|undo, ...}
-GET  /__assets/diagram/...          the editor's files; figures/fonts/...,
-                                    figures/output/svg/..., figures/external/... and
+GET  /__assets/diagram/...          the editor's files; /__fonts/... (.trazo/fonts),
+                                    figures/output/plots/..., figures/output/diagrams/... and
                                     image files under figures/ are read-only
                                     (the preview serves figures/; see `static_file`)
 
-Comments live in notes/review/diagram_comments.json with the preview
+Comments live in .trazo/review/diagram_comments.json with the preview
 states: open (author), review (the agent replied with `trazo diagram
 resolve`), done (only the author marks it); purge deletes comments for
 good. A comment has a target element id or a
 point [x, y] in mm (or neither, for the whole diagram).
 
 History: every save and comment change is an entry in
-notes/review/diagram_history.json, so `trazo diagram undo` reverts it (and
+.trazo/review/diagram_history.json, so `trazo diagram undo` reverts it (and
 refuses if the file or comment changed since). Autosaves are coalesced:
 an autosave from the same client to the same diagram updates the previous
 autosave entry instead of adding one, when that entry is the last in the
@@ -67,7 +67,7 @@ after DIAGRAM_CHECK_TIMEOUT seconds (default 20), so other requests never
 wait on Chrome. Export runs `trazo diagram export` in a subprocess, stopped
 after DIAGRAM_EXPORT_TIMEOUT seconds (default 300). Writes go only to
 figures/diagrams/NAME.json (NAME: lowercase letters, digits, - and _; no
-symbolic links) and, through export, to figures/external/NAME.{svg,pdf,png}.
+symbolic links) and, through export, to figures/output/diagrams/NAME.{svg,pdf,png}.
 PREVIEW_REVIEW_DIR moves the review folder, as for preview.py.
 """
 
@@ -101,7 +101,10 @@ EXPORT_TIMEOUT = float(os.environ.get("DIAGRAM_EXPORT_TIMEOUT") or 300)
 CHECK_WAIT = 30.0
 CHROME_IDLE = 300.0
 EMBED_DIR = PROJECT.path("figure_embeds")
-SERVED_PREFIXES = ("figures/fonts/", "figures/output/svg/", "figures/external/")
+SERVED_PREFIXES = tuple(
+    PROJECT.relative(key).strip("/") + "/" for key in ("figure_fonts", "figure_embeds", "diagram_output")
+)
+FONT_URL = "/__fonts/"
 PREFIX = "/__diagrams/"
 ASSET_URL = "__assets/diagram/"
 DIAGRAM_ASSETS = ASSETS_DIR / "diagram"
@@ -156,7 +159,7 @@ def get_payload(name: str) -> dict[str, Any]:
     payload, problems, stamp = dg.render_payload(diagram, source, tokens)
     return {"name": name, "sha256": dg.sha256_bytes(source), "payload": payload,
             "revision": render_revision(stamp, tokens),
-            "font_url": "/" + PROJECT.relative("figure_fonts").strip("/") + "/",
+            "font_url": FONT_URL,
             "issues": problems}
 
 
@@ -380,7 +383,7 @@ def static_file(rel_path: str) -> Path | None:
     """A served read-only file for a decoded URL path, or None."""
     from .server import static_file as resolve
     # Keep the old helper's public subset; containment is owned by the host.
-    if not (rel_path.startswith((ASSET_URL, *SERVED_PREFIXES)) or dg.IMAGE_RE.match(rel_path)):
+    if not (rel_path.startswith((ASSET_URL, FONT_URL.lstrip("/"), *SERVED_PREFIXES)) or dg.IMAGE_RE.match(rel_path)):
         return None
     return resolve("/" + rel_path)
 

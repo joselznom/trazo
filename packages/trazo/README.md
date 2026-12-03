@@ -5,28 +5,28 @@ with review comments, the declarative diagram editor, `{{v:key}}` value
 expansion, citation checks and the shared agent skills.
 
 Projects do not add trazo to their own `pyproject.toml` or `uv.lock`.
-They run it through `scripts/trazo`: the per-user install the plugin's
+They run it through `.trazo/trazo`: the per-user install the plugin's
 setup made. A project lock stays unchanged when trazo is updated.
 
 ## Commands
 
 ```bash
-scripts/trazo build --prepare=inputs      # first: values, tables, figures
-scripts/trazo preview serve --port 8765   # documents, tables and diagrams
-scripts/trazo citations                   # citation keys vs bibliography
-scripts/trazo counts [--check]            # main-text words, figures, tables, references
-scripts/trazo review comments             # open comments across the workspace
-scripts/trazo build                        # prepare diagrams and build DOCX
-scripts/trazo diagram check NAME          # lint a diagram
-scripts/trazo diagram export NAME         # write figures/external/NAME.*
-scripts/trazo table describe LABEL        # a table spec, its data and output
-scripts/trazo table render --all          # write tables/output/md/<label>.md
-scripts/trazo table comments              # open comments from the table editor
-scripts/trazo expand manuscript/main/*.md # includes and values to stdout
-scripts/trazo agents [--check]            # sync agent skills
-scripts/trazo doctor                      # uv, Python, Pandoc, Chrome: paths, versions
-scripts/trazo setup [--plan]              # download Pandoc and, with no Chrome, a headless one
-scripts/trazo version
+.trazo/trazo build --prepare=inputs      # first: values, tables, figures
+.trazo/trazo preview serve --port 8765   # documents, tables and diagrams
+.trazo/trazo citations                   # citation keys vs bibliography
+.trazo/trazo counts [--check]            # main-text words, figures, tables, references
+.trazo/trazo review comments             # open comments across the workspace
+.trazo/trazo build                        # prepare diagrams and build DOCX
+.trazo/trazo diagram check NAME          # lint a diagram
+.trazo/trazo diagram export NAME         # write figures/output/diagrams/NAME.*
+.trazo/trazo table describe LABEL        # a table spec, its data and output
+.trazo/trazo table render --all          # write tables/output/md/<label>.md
+.trazo/trazo table comments              # open comments from the table editor
+.trazo/trazo expand manuscript/main/*.md # includes and values to stdout
+.trazo/trazo agents [--check]            # sync agent skills
+.trazo/trazo doctor                      # uv, Python, Pandoc, Chrome: paths, versions
+.trazo/trazo setup [--plan]              # download Pandoc and, with no Chrome, a headless one
+.trazo/trazo version
 ```
 
 `trazo new FOLDER [--kind report] [--no-example] [--title T]` creates a
@@ -49,7 +49,7 @@ marker (¶) to open its source. Source edits since your
 last review are marked in the text: click one to accept or reject it (`a` / `r`),
 or use **Edits** above the page to step through them or take them all. Undo save
 (Source tab) reverses a rejection; your own preview saves count as reviewed
-(`notes/review/edits.json`). Keys: `[` and `]` fold the sidebars, `j` / `k`
+(`.trazo/review/edits.json`). Keys: `[` and `]` fold the sidebars, `j` / `k`
 step through open comments. Sidebars resize by dragging their inner edge;
 below 900 px they become drawers. The theme menu offers auto, light and dark
 modes and five colour palettes, shared with the table and diagram editors.
@@ -220,7 +220,7 @@ keywords = 6      # number of keywords in the metadata (trazo submission check)
 
 The preview shows each limit as a meter or a tile that says what is left or
 how far over it is. Reload the page after editing `trazo.toml`.
-`scripts/trazo counts` prints the same numbers (after `build --prepare=inputs`), and
+`.trazo/trazo counts` prints the same numbers (after `build --prepare=inputs`), and
 `--check` fails when a count is over its limit or there is no abstract to
 check.
 
@@ -307,7 +307,7 @@ uv run python -m unittest discover -s tests
 ```
 
 To try unreleased changes in a project, export `TRAZO_DEV` before its
-`scripts/trazo` commands:
+`.trazo/trazo` commands:
 
 ```bash
 export TRAZO_DEV=../trazo/packages/trazo

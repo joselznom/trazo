@@ -7,8 +7,8 @@ from __future__ import annotations
 INSTRUCTIONS = ("trazo creates, builds, checks and previews Markdown papers. Pass `project`, "
                 "the absolute path of the paper folder, to every tool (paper_create takes "
                 "`folder`, the new one). These tools run outside the app's command sandbox: use them, "
-                "not `scripts/trazo`, for what they do. In a sandbox (the ChatGPT app's), "
-                "`scripts/trazo` commands that start Chrome fail: `verify` and `diagram check`, "
+                "not `.trazo/trazo`, for what they do. In a sandbox (the ChatGPT app's), "
+                "`.trazo/trazo` commands that start Chrome fail: `verify` and `diagram check`, "
                 "`render`, `export` or `describe` when the paper has diagrams; ask the user once to "
                 "approve running them outside it. Before the first trazo work in a chat, call setup_status "
                 "with `project` and follow the trazo:update skill when its `next` is not \"ok\". "
@@ -68,7 +68,7 @@ TOOLS = [
     {"name": "preview_start",
      "description": "Regenerate changed values, tables and figures, then start the live preview or reuse "
                     "this folder's (also another chat's) once it shows them. Returns its URL (port 8765, else a "
-                    "free one), kept in .build/preview.json.",
+                    "free one), kept in .trazo/build/preview.json.",
      "inputSchema": schema()},
     {"name": "preview_stop",
      "description": "Stop the paper's preview, also one another session started (`started_here` false).",

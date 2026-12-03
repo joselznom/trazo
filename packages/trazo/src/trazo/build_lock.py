@@ -14,13 +14,13 @@ process removes it from its environment, so the commands it runs do not
 inherit it. A thread that must not wait passes `wait` instead: the preview's
 watcher does not wait at all (it retries later) and its table saves wait 20 s.
 
-The lock file is in the project's .cache/trazo/ (git-ignored by every
-paper since v0.1.0), named after the build folder: outside the build folder,
-`rm -rf .build` during a build (by a person, an agent or `verify`) cannot
+The lock file is in the project's .trazo/locks/ (git-ignored), named
+after the build folder: outside the build folder,
+`rm -rf .trazo/build` during a build (by a person, an agent or `verify`) cannot
 drop it, and every process building the paper finds the same file whatever
 its temp folder (the desktop app's MCP server and an agent's sandboxed shell
 often differ) and can write it (a sandbox may not write outside the
-project). A [paths] build that contains that folder (".cache", ".") is
+project). A [paths] build that contains that folder (".trazo", ".") is
 refused (LockError): `verify` would delete the lock it holds, and the next
 build would lock a new file while it runs. The holder writes its PID into
 the file for the nested runs below.
@@ -69,10 +69,10 @@ def lock_path(project: Project = PROJECT) -> Path:
     """The lock file of a project's build folder (resolved: the marker names it)."""
     build = project.path("build").resolve()
     key = hashlib.sha256(str(build).encode()).hexdigest()[:32]
-    path = project.root.resolve() / ".cache" / "trazo" / f"build-{key}.lock"
+    path = project.root.resolve() / ".trazo" / "locks" / f"build-{key}.lock"
     if path.is_relative_to(build):
-        raise LockError(f"[paths] build = {project.config['paths']['build']!r} contains .cache/trazo, "
-                        "where the build lock is; choose a build folder outside it (default .build)")
+        raise LockError(f"[paths] build = {project.config['paths']['build']!r} contains .trazo/locks, "
+                        "where the build lock is; choose a build folder outside it (default .trazo/build)")
     return path
 
 

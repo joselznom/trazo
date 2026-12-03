@@ -116,7 +116,7 @@ class Previews:
             if not info:
                 if exited is not None:
                     return {"stopped": False, "pid": preview_pid(exited, recorded), "reason": f"the preview had "
-                            f"already exited (code {exited.returncode}); see .build/preview.log"}
+                            f"already exited (code {exited.returncode}); see .trazo/build/preview.log"}
                 if stopped is not None:
                     return {"stopped": True, "pid": stopped, "started_here": True}
                 return {"stopped": False, "reason": "no preview is running for this project"}

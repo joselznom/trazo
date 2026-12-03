@@ -2,13 +2,13 @@
 
 The author edits a declarative diagram (`figures/diagrams/<name>.json`) on a canvas at `/diagrams`,
 with layers, an inspector, issues and comments. Edits autosave after 1.5 s, and **Export** writes the
-SVG, PDF and PNG that the manuscript uses to `figures/external/`.
+SVG, PDF and PNG that the manuscript uses to `figures/output/diagrams/`.
 
 ## Sub-features
 
 - `diagram-open` opens a diagram from the preview or from the list of all diagrams.
 - `diagram-edit` adds and moves boxes, pills, text and panels, then autosaves (Cmd+S saves now).
-- `diagram-export` writes `figures/external/<name>.svg`, `.pdf` and `.png`.
+- `diagram-export` writes `figures/output/diagrams/<name>.svg`, `.pdf` and `.png`.
 - `diagram-issues` lists lint problems in the **Issues** tab.
 - `diagram-comments` adds comments on elements with the Comment tool (C).
 - `diagram-return` goes back to the preview with **← Preview**.
@@ -29,7 +29,7 @@ Preconditions:
   The bar shows `Diagrams / fig2_workflow`, `Saved` and `Export current`. Layers lists 4 nodes and
   3 edges.
 - **Export.** Run `page.click('button[data-action="exportDiagram"]')`. `GET /__diagrams/export`
-  reaches `state: "ok"`, the toast reads `Exported SVG, PDF and PNG to figures/external`, and the
+  reaches `state: "ok"`, the toast reads `Exported SVG, PDF and PNG to figures/output/diagrams`, and the
   three files have a newer modification time. Wait for `Export current` in `#bar` before the
   final shot: the page shows `Exporting fig2_workflow…` for a moment after the files are written.
 - **From the preview.** On `/?view=figures`, the `fig2_workflow` card has an **Edit diagram** link to

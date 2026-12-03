@@ -74,14 +74,14 @@ numbersections: false
     (root / "manuscript/declarations/declarations.md").write_text("# Declarations\n\n" + "\n".join(
         f"## {title} {{#{ident}}}\n\nNot applicable for this synthetic paper (Zürich, 東京).\n"
         for title, ident in (item.split("|") for item in declarations)), encoding="utf-8")
-    (root / "manuscript/cover-letter/cover_letter.md").write_text(
+    (root / "manuscript/cover-letter/cover-letter.md").write_text(
         "Dear Editor,\n\nWe submit the manuscript \"Stress\" as an Original Article in the Journal of Stress "
         "Testing.\n\nIt is a synthetic paper that exercises every part of the build.\n\nYours sincerely,\n\n"
         "Zoë Ångström, Universität Zürich, first@example.org\n", encoding="utf-8")
 
 
 def review_comments(root: Path, rng, paragraphs: list[dict], count: int, repeated_quote: str) -> dict:
-    """notes/review/comments.json: comments on plain sentences in every state,
+    """.trazo/review/comments.json: comments on plain sentences in every state,
     a quote repeated across paragraphs, and stale ones whose quote is gone."""
     candidates = [p for p in paragraphs if p["plain"] and "repeat" not in p]
     comments, quotes = [], []
@@ -113,7 +113,7 @@ def review_comments(root: Path, rng, paragraphs: list[dict], count: int, repeate
                 "anchor": {"text": repeated_quote, "before": "", "after": "", "object": "", "sectionId": "edge-cases",
                            "prefix": "", "suffix": ""}}
     comments += [stale, repeated]
-    path = root / "notes/review/comments.json"
+    path = root / ".trazo/review/comments.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(comments, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     return {"quotes": quotes, "stale": [stale["id"]], "repeated": repeated["id"]}

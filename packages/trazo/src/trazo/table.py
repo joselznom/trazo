@@ -76,13 +76,13 @@ Patch operations (a JSON list, applied all-or-nothing, then checked):
 `patch` renders the table's Markdown after saving; `patch --shared` takes
 set ops on formats.<name> and maps.<field>.<value>, refuses when a table
 without errors would get some, and renders every table. `new`, `patch` and
-comment changes record history in notes/review/table_history.json; `undo`
+comment changes record history in .trazo/review/table_history.json; `undo`
 reverts the newest entry (with LABEL: the newest change of that spec, or a
 shared edit made from its editor) and refuses if the file or comment changed
 since. The preview's table editor (/tables, trazo.table_editor) uses the
 same functions.
 
-Comments (made in the table editor) live in notes/review/table_comments.json:
+Table editor comments live in .trazo/review/table_comments.json:
 {id, table, target?, comment, status, replies, created}, target {"column":
 leaf id} or {"column": leaf id, "row": {key: value}}, with the preview's
 states (open, review after `resolve`, done set by the author). See

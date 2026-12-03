@@ -31,7 +31,7 @@ class NewTest(unittest.TestCase):
                       (folder / "pyproject.toml").read_text(encoding="utf-8"))
         self.assertTrue((folder / "data").is_dir())
         if os.name != "nt":  # Windows has no executable bit
-            self.assertTrue(os.access(folder / "scripts/trazo", os.X_OK))
+            self.assertTrue(os.access(folder / ".trazo/trazo", os.X_OK))
             self.assertFalse(os.access(folder / "trazo.toml", os.X_OK))
         self.assertFalse((folder / ".git").exists())
         saved = manifest.read(folder)

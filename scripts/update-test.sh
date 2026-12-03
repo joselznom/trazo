@@ -1,6 +1,6 @@
 #!/bin/sh
 # `make test-update`: create a paper, update it between two template stores
-# rendered from this checkout, then run scripts/trazo verify. No historical
+# rendered from this checkout, then run .trazo/trazo verify. No historical
 # release tags are needed, so this also works in a single-commit repository.
 # Usage: scripts/update-test.sh REPO SCRATCH
 set -eu
@@ -23,7 +23,7 @@ from trazo import new, variants
 
 new.create(Path(sys.argv[1]), kind="article", example=True, title="Paper title", store=variants.Store(sys.argv[2]))
 PY
-printf '\nOur own sentence.\n' >> "$dir/manuscript/main/01_introduction.md"
+printf '\nOur own sentence.\n' >> "$dir/manuscript/main/10-introduction.md"
 
 # A later template version that changes AGENTS.md and adds a file.
 printf '\nAgent template change.\n' >> "$snapshot/template/template/AGENTS.md"
@@ -46,9 +46,9 @@ folder, store = Path(sys.argv[1]), variants.Store(sys.argv[2])
 report = update.update(folder, store)
 assert not report.up_to_date and not report.needs_merge, report
 assert manifest.read(folder)["template"] == store.template == "v99.0.3"
-assert (folder / "manuscript/main/01_introduction.md").read_text().endswith("Our own sentence.\n")
+assert (folder / "manuscript/main/10-introduction.md").read_text().endswith("Our own sentence.\n")
 PY
-(cd "$dir" && TRAZO_DEV="$repo/packages/trazo" scripts/trazo verify)
+(cd "$dir" && TRAZO_DEV="$repo/packages/trazo" .trazo/trazo verify)
 echo "test-update passed: current trazo new paper -> newer template with trazo update, then verify"
 
 py - "$snapshot" <<'PY'
@@ -82,7 +82,7 @@ assert tree(clean) == fresh, sorted(k for k in fresh.keys() | tree(clean).keys()
 
 agents = (edited / "AGENTS.md").read_bytes() + b"\nOur own rule.\n"
 (edited / "AGENTS.md").write_bytes(agents)
-own = [edited / "manuscript/main/01_introduction.md", edited / "manuscript/main/00c_abbreviations.md"]
+own = [edited / "manuscript/main/10-introduction.md", edited / "manuscript/main/05-abbreviations.md"]
 for path in own:
     path.write_bytes(path.read_bytes() + b"\nAuthor-owned content, including an unfinished definition.\n")
 before = [path.read_bytes() for path in own]

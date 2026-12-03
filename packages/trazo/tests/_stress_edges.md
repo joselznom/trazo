@@ -66,7 +66,7 @@ Term defined in an ordinary definition list
 
 ![[Figure with a space in its file name.]{.caption-title} The caption
 has brackets [log scale], *emphasis* and a reference to
-[@tbl:edge-wrapped].](<figures/output/png/edge late figure.png>){#fig:edge-late width=4in}
+[@tbl:edge-wrapped].](<figures/output/plots/edge late figure.png>){#fig:edge-late width=4in}
 
 ## Supplementary references
 

@@ -18,7 +18,7 @@ The repository root is also the plugin (`.claude-plugin/`,
 `.codex-plugin/`); [docs/plugin.md](docs/plugin.md) explains its technical
 parts and the acceptance scenarios. Projects never vendor trazo: each
 pins a release in `trazo.toml` and runs the per-user install through
-`scripts/trazo`. Contributor rules, for people and agents, are in [AGENTS.md](AGENTS.md);
+`.trazo/trazo`. Contributor rules, for people and agents, are in [AGENTS.md](AGENTS.md);
 coding standards in [CODING_STANDARDS.md](CODING_STANDARDS.md) and the
 review guide in [REVIEW.md](REVIEW.md).
 
@@ -87,7 +87,7 @@ your checkout:
 
 ```bash
 export TRAZO_DEV=../trazo/packages/trazo
-scripts/trazo doctor
+.trazo/trazo doctor
 ```
 
 To install the plugin from a local clone instead of GitHub:

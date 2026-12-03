@@ -1,7 +1,7 @@
 """Create, check, render and export declarative diagrams (figures/diagrams/*.json).
 
 The JSON source (schema_version 1, millimetres at print size, style tokens
-from figures/style/tokens.json) is rendered by trazo's assets/diagram/
+from .trazo/style/tokens.json) is rendered by trazo's assets/diagram/
 renderer.js in headless Chrome (TRAZO_CHROME or [diagrams] chrome in
 trazo.toml override where Chrome is found). One Chrome run renders, measures the text
 for lint and writes the exports; lint never estimates text widths in Python.
@@ -29,7 +29,7 @@ contents of a hidden group or panel and any edge that ends on a hidden
 element. `check` accepts both flags. Text is a string or a list of blocks
 {"style", "t" | "runs", "space_before_pt", "align"}; runs may set bold,
 italic, sub, sup and color; "\\n" breaks a line. `export` writes
-figures/external/NAME.{svg,pdf,png} (PNG at 600 dpi). Each export carries a
+figures/output/diagrams/NAME.{svg,pdf,png} (PNG at 600 dpi). Each export has a
 stamp: the sha256 of the JSON (its canonical form, so formatting alone
 does not count), tokens.json, renderer.js, the {{v:key}}
 values used (named formats, {{v:key|format}}, are an error in diagrams)
@@ -50,10 +50,10 @@ Patch operations (a JSON list, applied all-or-nothing, then validated):
         cascade also removes edges attached to ID and drops it from groups
     {"op": "move", "id": ID, "dx": 2, "dy": -1}  or  {"op": "move", "id": ID, "x": 10, "y": 4}
 
-`new`, `patch` and `resolve` record history in notes/review/
+`new`, `patch` and `resolve` record history in .trazo/review/
 diagram_history.json; `undo` reverts the last entry and refuses if the file
 or comment changed since. Comments (made in the editor) live in
-notes/review/diagram_comments.json with the preview states: open (author),
+.trazo/review/diagram_comments.json with the preview states: open (author),
 review (the agent replied), done (only the author marks it). Set
 PREVIEW_REVIEW_DIR to use another review folder.
 """
@@ -103,7 +103,8 @@ NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 ANCHOR_RE = re.compile(
     r"^([A-Za-z0-9][A-Za-z0-9_-]*)\.(left|right|top|bottom|center)(?:@([0-9]*\.?[0-9]+))?$")
-EMBED_RE = re.compile(r"^" + re.escape(PROJECT.relative("figure_embeds").rstrip("/")) + r"/[A-Za-z0-9_.-]+\.svg$")
+EMBED_DIR = PROJECT.relative("figure_embeds").rstrip("/")
+EMBED_RE = re.compile(r"^" + re.escape(EMBED_DIR) + r"/[A-Za-z0-9_.-]+\.svg$")
 IMAGE_RE = re.compile(r"^" + re.escape(PROJECT.relative("figures").rstrip("/")) + r"/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg)$")
 
 TOP_KEYS = {"schema_version", "canvas", "panels", "nodes", "edges", "raw", "meta"}
@@ -380,7 +381,7 @@ class Validator:
                     self.error(pid, f"{where}: {key!r} must be a string")
             if "embed" in panel and not (isinstance(panel["embed"], str)
                                          and EMBED_RE.match(panel["embed"])):
-                self.error(pid, f"{where}: 'embed' must be figures/output/svg/<stem>.svg")
+                self.error(pid, f"{where}: 'embed' must be {EMBED_DIR}/<stem>.svg")
             self.choice(panel, "fit", ("contain", "none"), where, pid)
         for node in d.get("nodes", []):
             if not valid(node):
@@ -1366,12 +1367,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--all", action="store_true", help="check every diagram")
     p.add_argument("--json", action="store_true", help="machine-readable output")
     p.add_argument("--exports", action="store_true",
-                   help="also fail when figures/external exports are missing or stale")
+                   help="also fail when exports are missing or stale")
     p = sub.add_parser("render", help="write a quick PNG to inspect")
     p.add_argument("name")
     p.add_argument("--png", help=f"output path (default {rel(RENDER_DIR)}/NAME.png)")
     p.add_argument("--dpi", type=float, default=RENDER_DPI, help=f"default {RENDER_DPI}")
-    p = sub.add_parser("export", help="write figures/external/NAME.{svg,pdf,png}")
+    p = sub.add_parser("export", help="write the NAME.{svg,pdf,png} exports")
     p.add_argument("names", nargs="*", metavar="NAME")
     p.add_argument("--all", action="store_true", help="export every diagram")
     p.add_argument("--force", action="store_true", help="export even when check has errors")

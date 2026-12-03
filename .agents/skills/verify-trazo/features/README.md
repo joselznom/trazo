@@ -8,7 +8,7 @@ find the features whose paths your diff touches, then follow their files. Paths 
 
 - Start from `verify launch` (the example article) and `verify doctor` ending `worth driving`.
   Launch, evidence and proof rules are in `../SKILL.md`.
-- The paper is the example article: `manuscript/main/00_abstract.md` to `05_conclusion.md`, figure
+- The paper is the example article: `manuscript/main/00-abstract.md` to `50-conclusion.md`, figure
   `fig1_trend` (a plot from data), diagram `fig2_workflow`, table spec `summary`, one reference.
 - Paragraph handles are `p[data-label="<Section> ¶N"]`, as the ¶ markers show them.
 - In your report, name every entry point in the feature file you did not drive, and why.

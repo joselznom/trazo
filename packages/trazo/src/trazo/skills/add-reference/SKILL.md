@@ -31,5 +31,5 @@ curl -sLH "Accept: application/x-bibtex" https://doi.org/<DOI>
 5. Append to `bibliography/references.bib`, then verify:
 
 ```bash
-scripts/trazo build --prepare=inputs && scripts/trazo citations
+.trazo/trazo build --prepare=inputs && .trazo/trazo citations
 ```

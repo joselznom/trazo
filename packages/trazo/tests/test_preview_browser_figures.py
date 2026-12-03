@@ -18,15 +18,15 @@ class FigureTests(PreviewBrowserTestCase):
         from trazo import diagram_editor
         self.addCleanup(diagram_editor.shutdown)
         path = _support.ROOT / "figures/diagrams/example.json"
-        tokens_path = _support.ROOT / "figures/style/tokens.json"
+        tokens_path = _support.ROOT / ".trazo/style/tokens.json"
         values_path = _support.ROOT / "data/values.json"
-        embed = _support.ROOT / "figures/output/svg/browser-probe.svg"
+        embed = _support.ROOT / "figures/output/plots/browser-probe.svg"
         for file in (path, tokens_path, values_path, embed):
             before = file.read_bytes() if file.exists() else None
             self.addCleanup(lambda f=file, data=before: f.write_bytes(data) if data is not None else f.unlink(missing_ok=True))
         data = json.loads(path.read_text())
         data["panels"] = [{"id": "panel", "x": 35, "y": 2, "w": 15, "h": 24,
-                           "embed": "figures/output/svg/browser-probe.svg"}]
+                           "embed": "figures/output/plots/browser-probe.svg"}]
         path.write_text(json.dumps(data))
         embed.parent.mkdir(parents=True, exist_ok=True)
         embed.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10mm" height="10mm" viewBox="0 0 10 10"><rect width="10" height="10" fill="red"/></svg>')
@@ -58,8 +58,8 @@ class FigureTests(PreviewBrowserTestCase):
     def test_composite_figure_previews_all_panels_and_opens_its_source(self):
         source = _support.ROOT / "manuscript/main/99_panels.md"
         source.write_text('# Composite figure\n\n::: {#fig:panels}\n'
-            '![First](figures/external/example.png){#fig:panel-a}\n\n'
-            '![Second](figures/external/ordinary.png){#fig:panel-b}\n\n'
+            '![First](figures/output/diagrams/example.png){#fig:panel-a}\n\n'
+            '![Second](figures/output/diagrams/ordinary.png){#fig:panel-b}\n\n'
             'Combined caption.\n:::\n')
         self.addCleanup(source.unlink, missing_ok=True)
         self.assertTrue(preview.build("manuscript"), preview.STATE["manuscript"]["error"])
@@ -79,7 +79,7 @@ class FigureTests(PreviewBrowserTestCase):
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_a_figure_cited_from_another_document_is_cited(self):
         for folder, text in (("main", "# Cross\n\nSee [@fig:cross-extra].\n"),
-                             ("supplementary", "# Cross\n\n![Extra.](figures/external/example.png){#fig:cross-extra}\n")):
+                             ("supplementary", "# Cross\n\n![Extra.](figures/output/diagrams/example.png){#fig:cross-extra}\n")):
             source = _support.ROOT / f"manuscript/{folder}/99_cross.md"
             source.write_text(text)
             self.addCleanup(source.unlink, missing_ok=True)

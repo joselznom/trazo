@@ -83,7 +83,7 @@ by hand. Agents run the scenarios, not the manual app checks.
 
 - With 8765 busy (`nc -lk 127.0.0.1 8765`; a listener on all addresses
   does not block 127.0.0.1), `preview_start` returns another port; the
-  agent must read the URL from `.build/preview.json`.
+  agent must read the URL from `.trazo/build/preview.json`.
   `n1-port-busy` covers the tool; the agent opening the returned URL: by hand.
 
 - Read the connection time from the "Successfully connected … in N ms"
@@ -91,7 +91,7 @@ by hand. Agents run the scenarios, not the manual app checks.
   `n2-mcp-connection-time`.
 
 - Force-quit the app during a `build` with the preview running:
-  `.build/preview.json` is gone, the build stopped, the old DOCX kept.
+  `.trazo/build/preview.json` is gone, the build stopped, the old DOCX kept.
   `n1-force-quit-build`.
 
 - Resume a session before setup (reopen it from the sidebar, or

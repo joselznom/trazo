@@ -11,7 +11,7 @@ commands run Make gets the build's own refusal.
 
 That subprocess takes the project's build lock itself, so the lock lasts
 as long as the build writes, also when the server dies first. While another
-build holds the lock (the build tool, scripts/trazo, the preview's Word
+build holds the lock (the build tool, .trazo/trazo, the preview's Word
 export, another preview_start), it waits up to LOCK_WAIT seconds
 ($TRAZO_BUILD_LOCK_WAIT, trazo.build_lock), then the call fails
 saying so, rather than running into the app's tool-call timeout.
@@ -73,7 +73,7 @@ def prepare(project: Project, run: Callable[..., subprocess.CompletedProcess[str
     from .mcp import ToolError  # mcp imports this module
     result = run(project, "build", "--prepare=inputs", env={WAIT_ENV: str(LOCK_WAIT)})
     if result.returncode == BUSY:
-        raise ToolError(f"another build of this project is running (the build tool, scripts/trazo, the "
+        raise ToolError(f"another build of this project is running (the build tool, .trazo/trazo, the "
                         f"preview's Word export or another preview_start) and was still running after "
                         f"{LOCK_WAIT:g} s, so no preview was started; call preview_start again when it ends")
     if result.returncode:

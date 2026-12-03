@@ -21,7 +21,7 @@ from faults import clone, launch
 
 NAMES = ("pandoc_missing", "pandoc_hang", "pandoc_invalid", "port_busy", "edit_during_build",
          "readonly_directory", "corrupt_history", "corrupt_table", "concurrent_writers", "concurrent_atomic_writers", "fuzz")
-SOURCE_FILE = "manuscript/main/01_introduction.md"
+SOURCE_FILE = "manuscript/main/10-introduction.md"
 
 
 def wait(check: Callable[[], bool], timeout: float = 15) -> None:
@@ -132,7 +132,7 @@ def concurrent_writers(root: Path, *, atomic: bool = False) -> dict:
             if proc.poll() is None:
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait(timeout=5)
-    retained = marker in source.read_text() or any(marker in p.read_text() for p in (root / "notes/review").glob("*history.json"))
+    retained = marker in source.read_text() or any(marker in p.read_text() for p in (root / ".trazo/review").glob("*history.json"))
     response = json.loads(output.read_text())
     violations = [] if retained else ["HTTP save acknowledged success after overwriting the independent writer; its text is absent from history"]
     if response["status"] == 409:
@@ -181,7 +181,7 @@ def browser_cases(root: Path, name: str) -> dict:
             return {"violations": [] if status >= 400 and preserved and recovered else ["read-only save contract failed"],
                     "status": status, "body": body, "preserved": preserved, "recovered": recovered}
         if name == "corrupt_history":
-            history = root / "notes/review/file_history.json"
+            history = root / ".trazo/review/file_history.json"
             history.parent.mkdir(parents=True, exist_ok=True)
             history.write_text('[{"before_text":')
             status, body = request(port, "/__source", payload)

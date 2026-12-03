@@ -20,7 +20,7 @@ from trazo.build_lock import build_lock, lock_path
 from trazo.project import DEFAULTS, Project
 
 # Writes data/values.json from data/n.txt, recording the input as the
-# template's scripts/build_values.py does.
+# template's analysis/build_values.py does.
 VALUES_SCRIPT = """\
 import hashlib, json, pathlib
 source = pathlib.Path("data/n.txt")
@@ -34,7 +34,7 @@ FIGURE_STEP = """
 [[build.steps]]
 name = "fig1"
 run = ["figures/scripts/fig1.py"]
-outputs = ["figures/output/png/fig1.png"]
+outputs = ["figures/output/plots/fig1.png"]
 before = "diagrams"
 """
 
@@ -67,8 +67,8 @@ class PreviewInputsTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="trazo-mcp-inputs-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.project = make_project(self.tmp)
-        (self.project / "scripts").mkdir()
-        (self.project / "scripts" / "build_values.py").write_text(VALUES_SCRIPT)
+        (self.project / "analysis").mkdir()
+        (self.project / "analysis" / "build_values.py").write_text(VALUES_SCRIPT)
         (self.project / "data" / "n.txt").write_text("4242\n")
 
     def session(self, env=None, setup=""):
@@ -103,7 +103,7 @@ class PreviewInputsTests(unittest.TestCase):
         return info
 
     def assert_no_preview(self, session):
-        self.assertFalse((self.project / ".build" / "preview.json").exists())
+        self.assertFalse((self.project / ".trazo" / "build" / "preview.json").exists())
         self.assertEqual(session.tool("preview_stop", project=str(self.project))["structuredContent"],
                          {"stopped": False, "reason": "no preview is running for this project"})
 
@@ -138,7 +138,7 @@ class PreviewInputsTests(unittest.TestCase):
     def test_a_reused_preview_whose_page_build_raises_says_so(self):
         session = self.session()
         info = self.started(session)
-        rendered = self.project / ".build" / "preview" / "manuscript.md"
+        rendered = self.project / ".trazo" / "build" / "preview" / "manuscript.md"
         # A folder in its place, not a read-only file: root (the Linux test container) writes those.
         rendered.unlink()
         rendered.mkdir()
@@ -175,7 +175,7 @@ class PreviewInputsTests(unittest.TestCase):
         self.assertEqual(session.rpc("ping")["result"], {})
         with self.assertRaises(queue.Empty):
             session.reply(timeout=2)
-        self.assertFalse((self.project / ".build" / "preview.json").exists())
+        self.assertFalse((self.project / ".trazo" / "build" / "preview.json").exists())
         self.assertFalse(answers(port))
 
     def test_a_preparation_outliving_a_killed_server_keeps_the_lock(self):

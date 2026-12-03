@@ -375,7 +375,7 @@
         }, h("span", { class: "te-n", text: n ? n.num : "—" }), h("span", { class: "te-lbl", text: t.label }),
         h("span", { class: "te-end" },
           t.open_comments ? h("span", { class: "te-badge", title: "Open comments", text: String(t.open_comments) }) : null,
-          h("span", { class: `te-dot ${status}`, title: t.status === "stale" ? "Stale: run scripts/trazo build --prepare=inputs" : t.status })),
+          h("span", { class: `te-dot ${status}`, title: t.status === "stale" ? "Stale: run .trazo/trazo build --prepare=inputs" : t.status })),
         h("span", { class: "te-t", text: t.title || "" }));
       })));
     }

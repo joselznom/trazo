@@ -23,12 +23,12 @@ math and images stay locked chips. `docs/preview-writing.md` describes the full 
 
 Preconditions:
 
-- A fresh example-article run. `manuscript/main/01_introduction.md` is unchanged (`run.diff()` is empty).
+- A fresh example-article run. `manuscript/main/10-introduction.md` is unchanged (`run.diff()` is empty).
 
 - **Enter the paragraph.** Run `page.click_after('p[data-label="Introduction ¶2"]', "still works.")`.
   The paragraph gets the class `pv-writing`.
 - **Type and save.** Run `page.type(" Verification adds this sentence.")` and `page.key("Enter", "meta")`.
-- **Markdown changed.** `run.diff()` shows one changed line in `01_introduction.md`: the sentence
+- **Markdown changed.** `run.diff()` shows one changed line in `10-introduction.md`: the sentence
   appended to `paper-generation path still works.`, with the line wrapping kept.
 - **Rebuilt.** `run.status()["manuscript"]["version"]` increases. After `page.goto("/")`, the paragraph
   text includes the sentence (`page.shot("after-rebuild", PARAGRAPH)`).

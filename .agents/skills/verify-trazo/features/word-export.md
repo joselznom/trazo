@@ -11,14 +11,14 @@ as one DOCX download.
 - `export-cancel` stops a running full build from the menu.
 - `export-current` downloads the section in view as a DOCX.
 - `export-choose` builds a DOCX from sections picked in a dialog (Cmd+E).
-- `export-cli` builds the same files from the terminal with `scripts/trazo build`.
+- `export-cli` builds the same files from the terminal with `.trazo/trazo build`.
 
 ## How to get to it (user POV)
 
 - The **Export** button in the top bar, then **Full manuscript** (Full supplementary on that tab).
 - Cmd+B anywhere in the preview.
 - **Choose sections…** or Cmd+E opens the section picker.
-- Terminal: `scripts/trazo build` or `scripts/trazo build --doc manuscript --toc --lof --lot`.
+- Terminal: `.trazo/trazo build` or `.trazo/trazo build --doc manuscript --toc --lof --lot`.
 
 ## Driving it with verify
 

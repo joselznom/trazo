@@ -3,8 +3,8 @@
 Tables are rendered as Markdown files and included in the manuscript.
 
 ```bash
-scripts/trazo build --prepare=inputs       # compute the data, then render every spec
-scripts/trazo table check --all --outputs  # spec errors, stale data, out-of-date tables
+.trazo/trazo build --prepare=inputs       # compute the data, then render every spec
+.trazo/trazo table check --all --outputs  # spec errors, stale data, out-of-date tables
 ```
 
 - Numbers: `tables/scripts/generate_tables.py` computes them and writes
@@ -17,18 +17,18 @@ scripts/trazo table check --all --outputs  # spec errors, stale data, out-of-dat
 - Tables typed by hand keep their cells in `tables/specs/<label>.json`
   (**+ New table** in the table editor): no data, no script, published as
   typed. Paste a range from Excel, Word or Sheets to fill one.
-- `scripts/trazo table render` writes `tables/output/md/<label>.md`. The
+- `.trazo/trazo table render` writes `tables/output/md/<label>.md`. The
   label is the cross-reference: `summary.json` renders `{#tbl:summary}`.
-- In the live preview (`scripts/trazo preview serve`, after the build
+- In the live preview (`.trazo/trazo preview serve`, after the build
   above), **Edit table** on a table opens the table editor. Double-click a
   header or a label to rename it; change decimals, row order, blocks,
   merges, bold cells and marks (a, *, †); ask the agent for new columns,
   rows or numbers with a comment; undo with ⌘Z. Numbers come from the data
   and are never typed over. **Advanced** shows the fields, formats and
   rules. It saves the spec and re-renders the table at once.
-- `scripts/trazo table describe LABEL` shows the data fields, the column
+- `.trazo/trazo table describe LABEL` shows the data fields, the column
   ids and the rendered table; `table patch LABEL OPS.json` edits a spec and
-  `table undo` reverts it. `scripts/trazo table --help` documents every
+  `table undo` reverts it. `.trazo/trazo table --help` documents every
   spec key.
 
 | Output | Spec | Data |

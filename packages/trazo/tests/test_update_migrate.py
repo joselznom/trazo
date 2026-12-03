@@ -1,0 +1,116 @@
+"""trazo update of a paper made before the `.trazo/` layout (v1.2.0 and older)."""
+
+import hashlib
+import json
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+
+from trazo import manifest, new, update, variants
+from trazo.project import Project
+
+# Where v1.2.0 kept what the current template keeps elsewhere.
+LEGACY_PATHS = {
+    ".trazo/trazo": "scripts/trazo",
+    ".trazo/trazo.cmd": "scripts/trazo.cmd",
+    ".trazo/style/tokens.json": "figures/style/tokens.json",
+    ".trazo/templates/reference_universal.docx": "templates/reference_universal.docx",
+    "analysis/build_values.py": "scripts/build_values.py",
+    "data/raw/example.csv": "data/example.csv",
+    "manuscript/main/00-abstract.md": "manuscript/main/00_abstract.md",
+    "manuscript/main/10-introduction.md": "manuscript/main/01_introduction.md",
+    "figures/output/plots/.gitkeep": "figures/output/png/.gitkeep",
+    "notes/reviews/.gitkeep": "notes/reviewer_responses/.gitkeep",
+}
+LEGACY_FOLDERS = {".trazo/fonts/": "figures/fonts/", "figures/output/diagrams/": "figures/external/"}
+NEW_ONLY = ("data/raw/.gitkeep", "data/processed/.gitkeep", "figures/images/.gitkeep", "templates/.gitkeep")
+LEGACY_ONLY = ("inputs/.gitkeep", "figures/output/pdf/.gitkeep")
+LEGACY_PROJECT_OWNED = (
+    "manuscript/", "data/", "notes/", "inputs/", "bibliography/references.bib",
+    "figures/scripts/", "figures/diagrams/", "figures/external/",
+    "tables/scripts/generate_tables.py", "tables/specs/", "scripts/build_values.py",
+)
+
+
+def legacy_path(path: str) -> str:
+    for new_folder, old_folder in LEGACY_FOLDERS.items():
+        if path.startswith(new_folder):
+            return old_folder + path.removeprefix(new_folder)
+    return LEGACY_PATHS.get(path, path)
+
+
+def legacy_store(folder: Path) -> variants.Store:
+    """The current store as v0.1.0, in the layout of v1.2.0 and older."""
+    current = variants.Store()
+    shutil.copytree(current.root, folder)
+    index = json.loads((folder / "index.json").read_text(encoding="utf-8"))
+    index["template"] = "v0.1.0"
+    empty = hashlib.sha256(b"").hexdigest()
+    (folder / "blobs" / empty).write_bytes(b"")
+    for variant in index["variants"].values():
+        files = {legacy_path(path): digest for path, digest in variant["files"].items() if path not in NEW_ONLY}
+        files.update(dict.fromkeys(LEGACY_ONLY, empty))
+        variant["files"] = files
+        variant["executable"] = [legacy_path(path) for path in variant["executable"]]
+    (folder / "index.json").write_text(json.dumps(index), encoding="utf-8")
+    return variants.Store(folder)
+
+
+class LegacyUpdateTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.paper = Path(tmp.name) / "paper"
+        with patch.object(manifest, "PROJECT_OWNED", LEGACY_PROJECT_OWNED):
+            new.create(self.paper, kind="article", example=True, title="Paper",
+                       store=legacy_store(Path(tmp.name) / "store"))
+        self.write(".build/steps.json", "{}")
+        self.write("notes/review/comments.json", "[]")
+        self.write("agent-workflows/skills/own/SKILL.md", '---\nname: own\ndescription: "Own."\n---\nOwn.\n')
+        self.write("scripts/build_values.py", self.read("scripts/build_values.py") + "# ours\n")
+
+    def write(self, path: str, text: str) -> None:
+        (self.paper / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.paper / path).write_text(text, encoding="utf-8")
+
+    def read(self, path: str) -> str:
+        return (self.paper / path).read_text(encoding="utf-8")
+
+    def test_trazo_files_move_into_dot_trazo_and_author_paths_stay(self):
+        report = update.update(self.paper)
+        self.assertEqual(report.needs_merge, [])
+        self.assertTrue(os.access(self.paper / ".trazo/trazo", os.X_OK))
+        self.assertEqual(self.read(".trazo/build/steps.json"), "{}")
+        self.assertEqual(self.read(".trazo/review/comments.json"), "[]")
+        self.assertIn(".trazo/review/", self.read(".gitignore").splitlines())
+        self.assertTrue((self.paper / ".trazo/skills/own/SKILL.md").is_file())
+        self.assertTrue((self.paper / ".claude/skills/own/SKILL.md").is_file())
+        for gone in (".build", "notes/review", "agent-workflows", "inputs", "figures/output/pdf",
+                     "scripts/trazo", "figures/style", "figures/fonts", "templates/reference_universal.docx"):
+            self.assertFalse((self.paper / gone).exists(), gone)
+        # The author's values script, diagram exports and sections keep their paths.
+        self.assertTrue(self.read("scripts/build_values.py").endswith("# ours\n"))
+        self.assertTrue((self.paper / "figures/external/fig2_workflow.png").is_file())
+        for renamed in ("analysis/build_values.py", "manuscript/main/00-abstract.md",
+                        "manuscript/main/10-introduction.md", "data/raw/example.csv"):
+            self.assertFalse((self.paper / renamed).exists(), renamed)
+        with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
+            paths = Project.load(self.paper).config["paths"]
+        self.assertEqual((paths["values_script"], paths["diagram_output"], paths["figure_embeds"]),
+                         ("scripts/build_values.py", "figures/external", "figures/output/svg"))
+        self.assertEqual(paths["review"], ".trazo/review")
+        self.assertEqual(len(report.removed), len(set(report.removed)))
+        self.assertEqual(manifest.read(self.paper)["template"], variants.Store().template)
+
+    def test_a_second_update_changes_nothing(self):
+        update.update(self.paper)
+        self.assertTrue(update.update(self.paper).up_to_date)
+
+
+if __name__ == "__main__":
+    unittest.main()

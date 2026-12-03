@@ -48,12 +48,12 @@ class McpLifetimeTests(unittest.TestCase):
             info = self.start(self.session(port), project)
             self.assertNotEqual(info["port"], port)
             self.assertEqual(info["url"], f"http://127.0.0.1:{info['port']}")
-            self.assertEqual(json.loads((project / ".build" / "preview.json").read_text())["port"], info["port"])
+            self.assertEqual(json.loads((project / ".trazo" / "build" / "preview.json").read_text())["port"], info["port"])
 
     def test_stale_or_foreign_preview_json_is_not_reused(self):
         first, second = make_project(self.tmp, "first"), make_project(self.tmp, "second")
         session = self.session()
-        record = first / ".build" / "preview.json"
+        record = first / ".trazo" / "build" / "preview.json"
         record.parent.mkdir(parents=True, exist_ok=True)
         dead_port = free_port()
         record.write_text(json.dumps({"url": f"http://127.0.0.1:{dead_port}", "port": dead_port,
@@ -79,7 +79,7 @@ class McpLifetimeTests(unittest.TestCase):
         stop = session.tool("preview_stop", project=str(project))["structuredContent"]
         self.assertEqual((stop["stopped"], stop["pid"]), (False, info["pid"]))
         self.assertIn("already exited", stop["reason"])
-        self.assertFalse((project / ".build" / "preview.json").exists())
+        self.assertFalse((project / ".trazo" / "build" / "preview.json").exists())
 
     def test_preview_stops_with_the_server(self):
         for end in ("eof", "sigterm", "sigkill"):
@@ -94,7 +94,7 @@ class McpLifetimeTests(unittest.TestCase):
                 session.process.wait(30)
                 self.assertTrue(wait_until(lambda: gone(info["pid"])), "preview still running")
                 self.assertFalse(answers(info["port"]))
-                self.assertTrue(wait_until(lambda: not (project / ".build" / "preview.json").exists()))
+                self.assertTrue(wait_until(lambda: not (project / ".trazo" / "build" / "preview.json").exists()))
 
     def test_two_sessions_share_a_preview(self):
         project = make_project(self.tmp)
@@ -108,7 +108,7 @@ class McpLifetimeTests(unittest.TestCase):
         self.assertEqual(stop, {"stopped": True, "pid": info["pid"], "started_here": False})
         # The first session reaps its child later; until then it is a zombie, not gone.
         self.assertFalse(answers(info["port"]))
-        self.assertFalse((project / ".build" / "preview.json").exists())
+        self.assertFalse((project / ".trazo" / "build" / "preview.json").exists())
         # The first chat closes the preview that replaced its own.
         fresh = self.start(other, project)
         self.assertNotEqual(fresh["pid"], info["pid"])

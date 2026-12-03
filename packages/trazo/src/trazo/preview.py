@@ -17,7 +17,7 @@ Paths and commands come from trazo.toml (see trazo.project); the
 defaults are the paper template's layout, used in the notes below.
 
 Review comments made on the page (select text, write a note) are stored in
-notes/review/comments.json (undo history in history.json; set
+.trazo/review/comments.json (undo history in history.json; set
 PREVIEW_REVIEW_DIR to use another folder). A comment is `open` (written by
 the author), `review` (Claude edited the Markdown and replied; waiting for
 the author) or `done` (the author confirmed). From `review` the author
@@ -34,7 +34,7 @@ file picker chooses another). Click a paragraph marker to open it at that
 paragraph. Saving (Cmd/Ctrl+S) writes
 only existing .md files under manuscript/main or manuscript/supplementary,
 refuses with 409 if the file changed on disk since it was loaded, and keeps
-the previous text in notes/review/file_history.json for "Undo save" (also
+the previous text in .trazo/review/file_history.json for "Undo save" (also
 refused if the file changed since). The page reloads after the rebuild, but
 never while there are unsaved edits. Edits made to the sources since the
 author last reviewed them are marked in the page (inserted, deleted, new
@@ -69,7 +69,7 @@ whose Content-Type is not application/json. Following a link from another
 site to a page is allowed (top-level navigation only); iframe loads are
 refused, and every response carries X-Frame-Options: DENY and
 Content-Security-Policy: frame-ancestors 'none'. There are no CORS headers.
-A figure whose image is figures/external/<name>.png and that has
+A figure whose image is figures/output/diagrams/<name>.png and that has
 figures/diagrams/<name>.json gets an "Edit diagram" link to the diagram
 editor, /diagrams#<name>, with a return link; the Figures & Tables view has an
 "All diagrams" link to /diagrams for drafts without an export. The links are
@@ -103,7 +103,7 @@ read that state from here when they run, and is imported back under its old
 names.
 
     trazo preview serve [--port 8765]  build, watch, and serve on 127.0.0.1
-    trazo preview build                build once into .build/preview/
+    trazo preview build                build once into .trazo/build/preview/
     trazo preview comments [--all]     print open comments (--all: every
                                           state, with threads)
     trazo preview resolve ID "reply"   add an agent reply and set it to review
@@ -392,7 +392,7 @@ def main(argv=None):
     if args.command == "build":
         results = [build(name) for name in DOCS]
         raise SystemExit(0 if all(results) else 1)
-    serve_from_terminal(args.port, "scripts/trazo preview serve")
+    serve_from_terminal(args.port, ".trazo/trazo preview serve")
 
 
 if __name__ == "__main__":

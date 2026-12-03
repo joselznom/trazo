@@ -8,12 +8,12 @@ _min_copier_version: "9.19"
 # Project-owned content after creation; updates leave it alone and string authors still work.
 _skip_if_exists:
   - manuscript/metadata.yaml
-  - manuscript/main/00c_abbreviations.md
+  - manuscript/main/05-abbreviations.md
 # Copier's default exclusions, plus the example paper's own files when the
 # project starts without it (example: false). `is defined`: `copier update`
 # applies these patterns to the old version too, which has no answer.
 _exclude:
-  - "{% if kind is defined and kind == 'report' %}manuscript/main/00c_abbreviations.md{% endif %}"
+  - "{% if kind is defined and kind == 'report' %}manuscript/main/05-abbreviations.md{% endif %}"
   - "copier.yml"
   - "~*"
   - "*.py[co]"
@@ -24,15 +24,15 @@ _exclude:
   - "{% if kind is defined and kind == 'report' %}manuscript/cover-letter/**{% endif %}"
   - "{% if kind is defined and kind == 'report' %}manuscript/declarations{% endif %}"
   - "{% if kind is defined and kind == 'report' %}manuscript/cover-letter{% endif %}"
-  - "{% if example is defined and not example %}data/example.csv{% endif %}"
+  - "{% if example is defined and not example %}data/raw/example.csv{% endif %}"
   - "{% if example is defined and not example %}figures/scripts/fig1_trend.py{% endif %}"
   - "{% if example is defined and not example %}figures/diagrams/fig2_workflow.json{% endif %}"
-  - "{% if example is defined and not example %}figures/external/fig2_workflow.*{% endif %}"
+  - "{% if example is defined and not example %}figures/output/diagrams/fig2_workflow.*{% endif %}"
   - "{% if example is defined and not example %}tables/specs/summary.json{% endif %}"
   - "{% if example is defined and not example %}data/values.json{% endif %}"
 
 # Not asked or saved: true only while `copier copy` creates the project, so
-# example content in project-owned files (00c_abbreviations.md) is not added
+# example content in project-owned files (05-abbreviations.md) is not added
 # to older projects by `copier update`. It must stay the first question: only
 # a previous answers file (or the data an update passes to its own renders)
 # answers `project_name` this early. Copier 9.19 passes `_copier_operation`

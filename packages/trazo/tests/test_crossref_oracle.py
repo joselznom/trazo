@@ -74,7 +74,7 @@ def document_xml(path):
 @unittest.skipUnless(shutil.which("pandoc") and shutil.which("pandoc-crossref"), "needs pandoc and pandoc-crossref")
 class SameAsPandocCrossref(unittest.TestCase):
     def setUp(self):
-        self.folder = _support.ROOT / ".build" / "crossref-test"
+        self.folder = _support.ROOT / ".trazo" / "build" / "crossref-test"
         self.folder.mkdir(parents=True, exist_ok=True)
         self.addCleanup(shutil.rmtree, self.folder, True)
         image = _support.ROOT / "figures" / "crossref.png"

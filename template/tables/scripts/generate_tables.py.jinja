@@ -1,8 +1,8 @@
 {% raw %}#!/usr/bin/env python3
-"""Compute the table data in tables/output/data/ (run by `scripts/trazo build`).
+"""Compute the table data in tables/output/data/ (run by `.trazo/trazo build`).
 
 Numbers are computed here and written unformatted with _data.write_data;
-`scripts/trazo table render` then formats them with
+`.trazo/trazo table render` then formats them with
 tables/specs/<label>.json into tables/output/md/<label>.md. The label is
 also the cross-reference: tables/specs/summary.json -> {#tbl:summary}.
 
@@ -21,7 +21,7 @@ from collections.abc import Callable
 from _data import write_data
 
 ROOT = Path(__file__).resolve().parents[2]
-{% endraw %}{% if example %}{% raw %}EXAMPLE = "data/example.csv"
+{% endraw %}{% if example %}{% raw %}EXAMPLE = "data/raw/example.csv"
 # Two-sided 95% Student t quantiles for 1-30 degrees of freedom; 1.96 above.
 T975 = (12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228,
         2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086,
@@ -63,10 +63,10 @@ DATA = {"summary": summary}
 #
 #     def cohort() -> None:
 #         """Patients by site (Table cohort)."""
-#         rows = read_rows("data/cohort.csv")
+#         rows = read_rows("data/raw/cohort.csv")
 #         records = [{"site": site, "patients": sum(row["site"] == site for row in rows)}
 #                    for site in sorted({row["site"] for row in rows})]
-#         write_data("cohort", records, inputs=["data/cohort.csv"])
+#         write_data("cohort", records, inputs=["data/raw/cohort.csv"])
 #
 # then DATA = {"cohort": cohort} and tables/specs/cohort.json for its
 # presentation.

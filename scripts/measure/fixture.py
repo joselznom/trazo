@@ -72,7 +72,7 @@ def create(root: Path, load: bool) -> dict:
             dump(root / f"tables/specs/bench{i:02d}.json", spec)
             text.append(f"\n!include tables/output/md/bench{i:02d}.md\n")
         for i in range(1, 11):
-            figure = f"figures/external/bench{i:02d}.png"
+            figure = f"figures/output/diagrams/bench{i:02d}.png"
             (root / figure).write_bytes(plot_png(i))
             text.append(f"\n![Synthetic sensitivity plot {i}.]({figure}){{#fig:bench{i:02d}}}\n")
         (root / "manuscript/main/06_validation.md").write_text("\n".join(text), encoding="utf-8")
@@ -86,7 +86,7 @@ def create(root: Path, load: bool) -> dict:
                 "cited_keys": len(set(re.findall(r"(?<!\w)@((?!fig:|tbl:|eq:|sec:)[\w:-]+)", markdown))),
                 "bibliography_entries": len(re.findall(r"(?m)^@", (root / "bibliography/references.bib").read_text())),
                 "inputs": {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-                           for folder in ("manuscript", "bibliography", "tables/specs", "figures/diagrams", "figures/external")
+                           for folder in ("manuscript", "bibliography", "tables/specs", "figures/diagrams", "figures/output/diagrams")
                            for p in sorted((root / folder).rglob("*")) if p.is_file()}}
     dump(root / "benchmark-fixture.json", manifest)
     return manifest

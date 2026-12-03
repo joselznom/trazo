@@ -15,7 +15,7 @@ ROOT = Path(_support.ROOT)
 
 class SaveTests(unittest.TestCase):
     def setUp(self):
-        for folder in (ROOT / "output", ROOT / ".build" / "exports"):
+        for folder in (ROOT / "output", ROOT / ".trazo" / "build" / "exports"):
             self.addCleanup(lambda f=folder: shutil.rmtree(f) if f.is_dir() and not f.is_symlink() else f.unlink(missing_ok=True))
 
     def test_beside_the_word_file_never_over_a_file(self):
@@ -41,7 +41,7 @@ class SaveTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, outside, True)
         (ROOT / "output").symlink_to(outside, target_is_directory=True)
         self.assertEqual(preview_export.save(b"new", "manuscript-intro.docx", "manuscript"),
-                         ".build/exports/manuscript-intro.docx")
+                         ".trazo/build/exports/manuscript-intro.docx")
         self.assertEqual(list(outside.iterdir()), [])
 
 

@@ -16,7 +16,7 @@ from pathlib import Path
 
 from common import SCRIPTS, dump, environment
 
-USER_FILES = {"source": "manuscript/main/01_introduction.md", "table": "tables/specs/summary.json",
+USER_FILES = {"source": "manuscript/main/10-introduction.md", "table": "tables/specs/summary.json",
               "diagram": "figures/diagrams/fig2_workflow.json"}
 
 
@@ -59,7 +59,7 @@ def files(root: Path) -> dict[str, bytes]:
 def in_history(root: Path, old: bytes) -> bool:
     """Whether some undo history of the paper holds `old` as a previous text."""
     history = []
-    for path in (root / "notes/review").glob("*history.json"):
+    for path in (root / ".trazo/review").glob("*history.json"):
         try:
             history.extend(json.loads(path.read_text()))
         except (ValueError, TypeError):

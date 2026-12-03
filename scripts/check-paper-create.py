@@ -75,7 +75,6 @@ def main() -> int:
                 os.umask(previous)
             assert manifest.read(created)["template"] == variants.Store().template
             (created / manifest.PATH).unlink()
-            (created / manifest.PATH.parent).rmdir()
             problems = compare(reference, created)
             label = f"{variants.variant_name(kind, example)}, umask {umask:03o}, title {title or DEFAULT_TITLE!r}"
             if problems:

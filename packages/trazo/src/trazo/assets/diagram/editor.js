@@ -3205,7 +3205,7 @@
     const tolerance = (S.tokens.lint && S.tokens.lint.embed_scale_tolerance) || 0.005;
     const note = (kind, icon, ...body) => embedSec.append(h("div", { class: `callout ${kind}` }, ic(icon, 15), ...body));
     if (placed && placed.missing) {
-      note("err", "error", "Missing: run scripts/trazo build --prepare=inputs.");
+      note("err", "error", "Missing: run .trazo/trazo build --prepare=inputs.");
     } else if (placed && placed.scale != null && Math.abs(placed.scale - 1) > tolerance) {
       note("warn", "warning",
         h("span", {}, `Scaled to ${(placed.scale * 100).toFixed(1)} %, so its font sizes change. Render the chart at the panel size `
@@ -3580,7 +3580,7 @@
     S.embedCatalog = embeds.ok && Array.isArray(embeds.data) ? embeds.data : [];
     const style = document.createElement("style");
     style.id = "pk-figure-fonts";
-    style.textContent = DiagramRenderer.fontFaceCss(S.tokens, "/" + window.TRAZO_CONFIG.paths.figure_fonts + "/");
+    style.textContent = DiagramRenderer.fontFaceCss(S.tokens, "/__fonts/");
     document.head.appendChild(style);
     await DiagramRenderer.fontsReady(S.tokens);
     await route().finally(() => App.watch(pollStatus));

@@ -52,7 +52,7 @@ class SubstitutionTests(unittest.TestCase):
         self.assertIn("| 1,000 |", out)
 
     def test_missing_values_file_fails_with_the_values_command(self):
-        with self.assertRaisesRegex(expand.ValuesError, "scripts/trazo build"):
+        with self.assertRaisesRegex(expand.ValuesError, ".trazo/trazo build"):
             expand.load_values(self.tmp / "absent.json")
 
     def recorded_input(self):

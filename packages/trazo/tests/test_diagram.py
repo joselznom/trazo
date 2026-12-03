@@ -21,10 +21,11 @@ class EditorPathTests(unittest.TestCase):
                              ASSETS_DIR / "diagram" / name)
 
     def test_project_files_are_served_read_only(self):
-        self.assertEqual(diagram_editor.static_file("figures/fonts/OFL.txt"),
-                         _support.ROOT / "figures/fonts/OFL.txt")
+        self.assertEqual(diagram_editor.static_file("__fonts/OFL.txt"),
+                         _support.ROOT / ".trazo/fonts/OFL.txt")
         for bad in ("__assets/diagram/../renderer.js", "__assets/other/x.js",
-                    "trazo.toml", "figures/diagrams/example.json", "figures/.hidden.png"):
+                    "trazo.toml", "figures/diagrams/example.json", "figures/.hidden.png",
+                    ".trazo/fonts/OFL.txt"):
             with self.subTest(bad=bad):
                 self.assertIsNone(diagram_editor.static_file(bad))
 
@@ -60,10 +61,10 @@ class ChromeTests(unittest.TestCase):
         self.assertEqual(diagram.main(["check", "example"]), 0)
         self.assertEqual(diagram.main(["export", "example"]), 0)
         for suffix in ("svg", "pdf", "png"):
-            self.assertTrue((_support.ROOT / f"figures/external/example.{suffix}").is_file())
+            self.assertTrue((_support.ROOT / f"figures/output/diagrams/example.{suffix}").is_file())
         self.assertEqual(diagram.main(["check", "--all", "--exports"]), 0)
         # Font bytes belong to the render revision even when JSON/tokens stay identical.
-        font = _support.ROOT / "figures/fonts/BarlowSemiCondensed-Regular.ttf"
+        font = _support.ROOT / ".trazo/fonts/BarlowSemiCondensed-Regular.ttf"
         original = font.read_bytes()
         try:
             font.write_bytes(original + b"\0")

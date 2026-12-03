@@ -30,5 +30,5 @@ for x, y in coords:
     canvas.line(x - 7, y, x + 7, y, COLORS["primary"], width=5)
     canvas.line(x, y - 7, x, y + 7, COLORS["primary"], width=5)
 
-canvas.save("figures/output/png/fig1_trend.png")
-print("Generated figures/output/png/fig1_trend.png")
+canvas.save("figures/output/plots/fig1_trend.png")
+print("Generated figures/output/plots/fig1_trend.png")

@@ -6,7 +6,7 @@ SCRATCH ?= $(CURDIR)/.build/template-test
 BLANK_SCRATCH ?= $(CURDIR)/.build/template-blank-test
 REPORT_SCRATCH ?= $(CURDIR)/.build/template-report-test
 UPDATE_SCRATCH ?= $(CURDIR)/.build/update-test
-REFERENCE_DOCX := $(CURDIR)/template/templates/reference_universal.docx
+REFERENCE_DOCX := $(CURDIR)/template/.trazo/templates/reference_universal.docx
 # Run trazo from this checkout inside the template folder.
 TEMPLATE_TRAZO := TRAZO_ROOT="$(CURDIR)/template" uv run --quiet --project "$(TRAZO_DIR)" trazo
 TRAZO_PYTHON := uv run --quiet --project "$(TRAZO_DIR)" python
@@ -46,11 +46,11 @@ test-package:
 # equals `copier copy` and that its paper builds and previews without git.
 # Then make each variant as the desktop apps do, with `trazo new` from
 # the stored variants (checked against template/ first), and build it with
-# scripts/trazo, never Make: the example article (verify, the strict
+# .trazo/trazo, never Make: the example article (verify, the strict
 # submission check and the build checks), the blank article with a title
 # that needs escaping, and the report with and without the example.
 NEW_PAPER := uv run --quiet --project "$(TRAZO_DIR)" trazo new
-SCRIPTS_TRAZO := TRAZO_DEV="$(TRAZO_DIR)" scripts/trazo
+PAPER_TRAZO := TRAZO_DEV="$(TRAZO_DIR)" .trazo/trazo
 # verify tests the Word files it finds; every test paper must have both.
 WORD_FILES = for name in manuscript supplementary; do python3 -m zipfile -t "$(1)/output/$$name.docx" >/dev/null || exit 1; done
 
@@ -63,27 +63,27 @@ test-template:
 	$(NEW_PAPER) "$(SCRATCH)"
 	python3 scripts/check-template-build.py --layout "$(SCRATCH)"
 	cd "$(SCRATCH)" && git init -q && git add -A && git commit -qm init
-	cd "$(SCRATCH)" && $(SCRIPTS_TRAZO) verify
+	cd "$(SCRATCH)" && $(PAPER_TRAZO) verify
 	$(call WORD_FILES,$(SCRATCH))
-	cd "$(SCRATCH)" && $(SCRIPTS_TRAZO) submission check --strict
-	cd "$(SCRATCH)" && $(SCRIPTS_TRAZO) version
+	cd "$(SCRATCH)" && $(PAPER_TRAZO) submission check --strict
+	cd "$(SCRATCH)" && $(PAPER_TRAZO) version
 	python3 scripts/verify-example.py "$(SCRATCH)/output/manuscript.docx"
 	TRAZO_DEV="$(TRAZO_DIR)" python3 scripts/check-template-build.py "$(SCRATCH)"
 	rm -rf "$(BLANK_SCRATCH)"
 	$(NEW_PAPER) --no-example --title 'A "quoted" title: C:\papers 😀' "$(BLANK_SCRATCH)"
 	python3 scripts/check-template-build.py --layout "$(BLANK_SCRATCH)"
 	cd "$(BLANK_SCRATCH)" && git init -q && git add -A && git commit -qm init
-	cd "$(BLANK_SCRATCH)" && $(SCRIPTS_TRAZO) verify && $(SCRIPTS_TRAZO) doctor
+	cd "$(BLANK_SCRATCH)" && $(PAPER_TRAZO) verify && $(PAPER_TRAZO) doctor
 	$(call WORD_FILES,$(BLANK_SCRATCH))
-	cd "$(BLANK_SCRATCH)" && $(SCRIPTS_TRAZO) build --submission && $(SCRIPTS_TRAZO) submission check
-	cd "$(BLANK_SCRATCH)" && ! $(SCRIPTS_TRAZO) submission check --strict > .build/check-submission.txt 2>&1
-	grep -E '^  ERROR  manuscript/cover-letter/cover_letter\.md:[0-9]+: \[PLACEHOLDER: ' "$(BLANK_SCRATCH)/.build/check-submission.txt"
+	cd "$(BLANK_SCRATCH)" && $(PAPER_TRAZO) build --submission && $(PAPER_TRAZO) submission check
+	cd "$(BLANK_SCRATCH)" && ! $(PAPER_TRAZO) submission check --strict > .trazo/build/check-submission.txt 2>&1
+	grep -E '^  ERROR  manuscript/cover-letter/cover-letter\.md:[0-9]+: \[PLACEHOLDER: ' "$(BLANK_SCRATCH)/.trazo/build/check-submission.txt"
 	python3 scripts/check-template-build.py --title "$(BLANK_SCRATCH)" 'A "quoted" title: C:\papers 😀'
 	! grep -rl "example" "$(BLANK_SCRATCH)/manuscript" "$(BLANK_SCRATCH)/data" "$(BLANK_SCRATCH)/figures/diagrams" "$(BLANK_SCRATCH)/tables/specs"
 	rm -rf "$(REPORT_SCRATCH)"
 	$(NEW_PAPER) --no-example --kind report "$(REPORT_SCRATCH)"
 	python3 scripts/check-template-build.py --layout "$(REPORT_SCRATCH)"
-	cd "$(REPORT_SCRATCH)" && $(SCRIPTS_TRAZO) verify
+	cd "$(REPORT_SCRATCH)" && $(PAPER_TRAZO) verify
 	$(call WORD_FILES,$(REPORT_SCRATCH))
 	test ! -d "$(REPORT_SCRATCH)/manuscript/declarations"
 	test ! -d "$(REPORT_SCRATCH)/manuscript/cover-letter"
@@ -91,7 +91,7 @@ test-template:
 	rm -rf "$(REPORT_SCRATCH)-example"
 	$(NEW_PAPER) --kind report "$(REPORT_SCRATCH)-example"
 	python3 scripts/check-template-build.py --layout "$(REPORT_SCRATCH)-example"
-	cd "$(REPORT_SCRATCH)-example" && $(SCRIPTS_TRAZO) verify
+	cd "$(REPORT_SCRATCH)-example" && $(PAPER_TRAZO) verify
 	$(call WORD_FILES,$(REPORT_SCRATCH)-example)
 
 # A paper made by the last release's `trazo new` updates to this checkout's
@@ -171,5 +171,5 @@ help:
 	@echo "make test-linux      the CI steps in a Debian container (needs Docker)"
 	@echo "make template-agents refresh template/.agents and template/.claude skills"
 	@echo "make template-diagrams  re-export template/figures/diagrams"
-	@echo "make template-reference rewrite template/templates/reference_universal.docx"
+	@echo "make template-reference rewrite template/.trazo/templates/reference_universal.docx"
 	@echo "make template-variants  store the rendered template variants in trazo"

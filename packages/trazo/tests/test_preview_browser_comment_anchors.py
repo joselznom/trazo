@@ -75,7 +75,7 @@ class CommentAnchorTests(PreviewBrowserTestCase):
                     # neither is a uniquely identifiable target.
                     text = text.replace("</section>",
                         '<p>A <em>word</em>, H<sub>2</sub>O.</p><p>Entirely different explanation.</p>'
-                        '<figure id="fig:duplicate"><img src="figures/external/ordinary.png">'
+                        '<figure id="fig:duplicate"><img src="figures/output/diagrams/ordinary.png">'
                         '<figcaption>Figure 1. External image.</figcaption></figure></section>')
                 page.write_text(text)
                 self.open()

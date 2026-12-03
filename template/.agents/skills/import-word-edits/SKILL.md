@@ -16,8 +16,8 @@ sources while preserving trazo's generated syntax.
 2. **Extract changes and open comment threads:**
 
 ```bash
-scripts/trazo review word FILE.docx --base BASE.docx   # always pass --base when the sent copy exists
-scripts/trazo review word FILE.docx                    # when no sent baseline exists
+.trazo/trazo review word FILE.docx --base BASE.docx   # always pass --base when the sent copy exists
+.trazo/trazo review word FILE.docx                    # when no sent baseline exists
 ```
 
    Pass `--base` whenever you have the copy sent to the coauthor, even if
@@ -43,14 +43,14 @@ scripts/trazo review word FILE.docx                    # when no sent baseline e
      `paper-table-generation` (`table patch`), computed cells in the
      generator, and hand tables via `cell` ops.
    - `metadata.yaml`, `manuscript/declarations/` (keep `decl-*` ids) and
-     `00c_abbreviations.md`: edit in their own files. Ignore Word-only
+     `05-abbreviations.md`: edit in their own files. Ignore Word-only
      artifacts (citation renumbering, grouped `[3-5]`, journal layout,
      rescaled images).
 5. **Classify open Word comments** in the reply: concrete edit (applied),
    question/discussion (needs author decision), or touches protected data
    (flagged). Note any yellow highlights (`{.mark}`).
-6. **Verify:** run `scripts/trazo build --prepare=inputs`,
-   `scripts/trazo citations` and `scripts/trazo verify`, then diff the
+6. **Verify:** run `.trazo/trazo build --prepare=inputs`,
+   `.trazo/trazo citations` and `.trazo/trazo verify`, then diff the
    rebuilt `.docx` against the reviewed file's accepted text so only flagged
    items remain. Point the author to the preview's **Edits** and **Diff**
    tabs to review the changes.

@@ -1,4 +1,4 @@
-"""Review comments on the preview pages, stored in notes/review/comments.json.
+"""Review comments on the preview pages, stored in .trazo/review/comments.json.
 
 The preview's paths and state stay in trazo.preview, and this code reads them from
 there when it runs (preview.NAME), so patching them on trazo.preview reaches it.

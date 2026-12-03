@@ -22,11 +22,11 @@ overrides the defaults below; unknown keys are errors so typos show up.
                                   # table_data, table_output, skills,
                                   # skill_targets
     declarations = "manuscript/declarations"  # journal declarations
-    title_page = "manuscript/title-page"      # optional additions to the generated title page
+    title_page = "manuscript/title-page"      # optional title-page additions
     cover_letter = "manuscript/cover-letter"  # cover letter sources
-    values_script = "scripts/build_values.py"  # built-in values stage
+    values_script = "analysis/build_values.py"  # built-in values stage
     table_generator = "tables/scripts/generate_tables.py"  # built-in tables
-                                  # stage; every *.py beside it is an input
+                                  # stage; sibling *.py are inputs
     [commands]                    # string argument lists, run from root; [] (the
                                   # default) = trazo's own build stage
     tables = []                   # table data generator, then table render --all
@@ -50,7 +50,7 @@ overrides the defaults below; unknown keys are errors so typos show up.
                                   # may be absolute or reach outside the project
                                   # (../data); a missing path is an error, a
                                   # glob without a match a warning
-    outputs = ["figures/output/png/fig1.png"]  # inside the project; must exist and be
+    outputs = ["figures/output/plots/fig1.png"]  # inside the project; must exist and be
                                   # nonempty afterwards; removed when changed by
                                   # a failed run
     before = "diagrams"           # values, tables, diagrams or expand (the default),
@@ -143,24 +143,23 @@ DEFAULTS: dict[str, Any] = {
         "cover_letter": "manuscript/cover-letter",
         "bibliography": "bibliography/references.bib",
         "csl": "bibliography/csl/ieee.csl",
-        "reference_doc": "templates/reference_universal.docx",  # optional Word styles (builds, exports)
+        "reference_doc": ".trazo/templates/reference_universal.docx",  # Word styles
         "values": "data/values.json",
-        "review": "notes/review",
-        "build": ".build",
+        "review": ".trazo/review",
+        "build": ".trazo/build",
         "figures": "figures",
         "diagrams": "figures/diagrams",
-        "diagram_output": "figures/external",
-        "figure_tokens": "figures/style/tokens.json",
-        "figure_fonts": "figures/fonts",
-        "figure_embeds": "figures/output/svg",
+        "diagram_output": "figures/output/diagrams",
+        "figure_tokens": ".trazo/style/tokens.json",
+        "figure_fonts": ".trazo/fonts",
+        "figure_embeds": "figures/output/plots",
         "table_specs": "tables/specs",
         "table_data": "tables/output/data",
         "table_output": "tables/output",
-        "skills": "agent-workflows/skills",
+        "skills": ".trazo/skills",
         "skill_targets": [".agents/skills", ".claude/skills"],
-        # Scripts of the built-in values and tables stages (trazo build);
-        # the generator's folder's *.py files are inputs of the tables stage.
-        "values_script": "scripts/build_values.py",
+        # Built-in values and tables stages (trazo build); sibling *.py are inputs.
+        "values_script": "analysis/build_values.py",
         "table_generator": "tables/scripts/generate_tables.py",
     },
     # [] = built in (trazo build_graph); a nonempty list runs as written.
@@ -185,8 +184,9 @@ DEFAULTS: dict[str, Any] = {
             "tables/specs/*.json",
             "tables/output/data/*.json",
             "data/values.json",
-            "figures/output/png/*",
-            "figures/external/*",
+            "figures/output/plots/*",
+            "figures/output/diagrams/*",
+            "figures/images/*",
         ],
     },
     "counts": {
@@ -514,8 +514,8 @@ class Project:
         if command:
             return " ".join(command)
         if name == "submission":
-            return "scripts/trazo build --submission" if self.config["kind"] == "article" else "scripts/trazo build"
-        return "scripts/trazo build --prepare=inputs"
+            return ".trazo/trazo build --submission" if self.config["kind"] == "article" else ".trazo/trazo build"
+        return ".trazo/trazo build --prepare=inputs"
 
     def document_build(self, name: str) -> list[str] | None:
         """The full build of a document: its build, else commands.docx for the

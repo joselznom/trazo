@@ -15,7 +15,7 @@ one, in every place a release bump touches (README "Release"):
   version: index.json's "template" (what paper_update and the preview's pill
   compare a paper's manifest with, so it must be 99.0.N for "update the
   paper" to have something to do) and the trazo.toml of each variant (whose
-  `version` line the paper's scripts/trazo compares with the installed
+  `version` line the paper's .trazo/trazo compares with the installed
   trazo). A Copier render would write the same bytes elsewhere, needs the
   network the first time, and takes minutes; patch_store() refuses, and
   tells you to re-render, if any other stored file carries the old version.

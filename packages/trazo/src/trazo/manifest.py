@@ -10,7 +10,7 @@ files it may replace:
      "template": "v1.0.0",
      "answers": {"example": true, "kind": "article",
                  "project_name": "my-paper", "title": "Paper title"},
-     "files": {"scripts/trazo": "<sha256>", "README.md": "<sha256>", ...},
+     "files": {".trazo/trazo": "<sha256>", "README.md": "<sha256>", ...},
      "project": ["data/example.csv", "manuscript/metadata.yaml", ...]}
 
 `project` lists the project-owned files the template created: the
@@ -41,10 +41,9 @@ FORMAT = 1
 ANSWERS = ("example", "kind", "project_name", "title")
 # Content the author writes: folders (ending in /) and files.
 PROJECT_OWNED = (
-    "manuscript/", "data/", "notes/", "inputs/", "bibliography/references.bib",
-    "figures/scripts/", "figures/diagrams/", "figures/external/",
-    "tables/scripts/generate_tables.py", "tables/specs/",
-    "scripts/build_values.py",
+    "manuscript/", "data/", "notes/", "analysis/", "bibliography/references.bib",
+    "figures/scripts/", "figures/diagrams/", "figures/images/", "figures/output/",
+    "tables/scripts/generate_tables.py", "tables/specs/", "templates/.gitkeep",
 )
 # Template-owned files inside a PROJECT_OWNED folder.
 TEMPLATE_OWNED = ("figures/scripts/_style.py",)

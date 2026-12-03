@@ -305,7 +305,8 @@ def main() -> None:
     with tempfile.TemporaryDirectory(prefix="trazo-round-trip-") as folder:
         root = Path(folder) / "paper"
         shutil.copytree(args.paper, root, symlinks=True,
-                        ignore=shutil.ignore_patterns(".git", ".build", ".venv"))
+                        ignore=lambda folder, names: [n for n in names if n in (".git", ".venv")
+                                                      or (n == "build" and Path(folder).name == ".trazo")])
         os.environ["TRAZO_ROOT"] = str(root)
         os.environ.pop("PREVIEW_REVIEW_DIR", None)
         os.chdir(root)

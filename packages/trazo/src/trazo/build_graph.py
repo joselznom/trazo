@@ -4,7 +4,7 @@
     trazo run STEP [--force] [--env K=V]
     trazo verify [--env K=V]
 
-Stages, in order: values (scripts/build_values.py) -> tables (the table data
+Stages in order: values (analysis/build_values.py) -> tables (the table data
 generator, then `table render --all`) -> diagrams (export when stale) ->
 expand (expand and numbering, per document) -> docx (Pandoc, after-docx
 steps, docx-finish, per document). An image Pandoc cannot find fails the docx

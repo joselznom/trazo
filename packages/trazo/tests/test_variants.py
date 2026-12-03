@@ -26,15 +26,15 @@ class StoreTest(unittest.TestCase):
             self.assertLessEqual(set(variant["executable"]), set(variant["files"]))
             for path, names in variant["filled"].items():
                 self.assertLessEqual(set(names), set(variants.FILLS[path]), path)
-            self.assertIn("scripts/trazo", variant["executable"])
+            self.assertIn(".trazo/trazo", variant["executable"])
         self.assertEqual(store.index["skip_if_exists"],
-                         ["manuscript/metadata.yaml", "manuscript/main/00c_abbreviations.md"])
+                         ["manuscript/metadata.yaml", "manuscript/main/05-abbreviations.md"])
 
     def test_report_variants_have_no_cover_letter(self):
         store = variants.Store()
         files = store.variant("report", True)["files"]
         self.assertFalse(any(path.startswith("manuscript/cover-letter/") for path in files))
-        self.assertIn("manuscript/cover-letter/cover_letter.md", store.variant("article", False)["files"])
+        self.assertIn("manuscript/cover-letter/cover-letter.md", store.variant("article", False)["files"])
 
     def test_fill_escapes_each_file_as_its_jinja_source(self):
         title, name = variants.PLACEHOLDERS["title"], variants.PLACEHOLDERS["project_name"]
@@ -44,7 +44,7 @@ class StoreTest(unittest.TestCase):
                                'name = "my-paper"\ndescription = "A \\"quoted\\" title: C:\\\\papers 😀"\n'),
             "manuscript/metadata.yaml": (f'title: "{title}"\n',
                                          'title: "A \\"quoted\\" title: C:\\\\\\\\papers 😀"\n'),
-            "manuscript/cover-letter/cover_letter.md": (
+            "manuscript/cover-letter/cover-letter.md": (
                 f'manuscript "{title}" for', 'manuscript "A \\"quoted\\" title: C:\\\\papers 😀" for'),
         }
         for path, (stored, expected) in cases.items():

@@ -50,12 +50,12 @@ def main() -> int:
             assert result.returncode == 0, f"{' '.join(command)}:\n{result.stdout}\n{result.stderr}"
 
         run("uv", "sync", "--quiet")
-        run("scripts/trazo", "build")
+        run(".trazo/trazo", "build")
         assert (project / "output/manuscript.docx").stat().st_size > 0
         print(f"trazo build without git: {project / 'output/manuscript.docx'}")
 
         port = free_port()
-        server = subprocess.Popen(["scripts/trazo", "preview", "serve", "--port", str(port)],
+        server = subprocess.Popen([".trazo/trazo", "preview", "serve", "--port", str(port)],
                                   cwd=project, env=env, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL)
         try:

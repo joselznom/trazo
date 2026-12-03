@@ -24,8 +24,8 @@ class CatalogTests(unittest.TestCase):
             (output / "manuscript.html").write_text('''
 <header><figure id="fig:header"><figcaption>Header image.</figcaption></figure></header>
 <figure id="fig:combined" class="subfigures">
-  <figure id="fig:panel-a"><img src="figures/output/png/plot.png"><figcaption>Panel A.</figcaption></figure>
-  <figure id="fig:panel-b"><img src="figures/external/example.svg"><figcaption>Panel B.</figcaption></figure>
+  <figure id="fig:panel-a"><img src="figures/output/plots/plot.png"><figcaption>Panel A.</figcaption></figure>
+  <figure id="fig:panel-b"><img src="figures/output/diagrams/example.svg"><figcaption>Panel B.</figcaption></figure>
   <figcaption>Figure 1. Combined <strong>results</strong>.</figcaption>
 </figure>
 <table id="tbl:results"><caption>Table 1. Results.</caption><tr><td>1</td></tr></table>
@@ -50,6 +50,8 @@ class WorkspaceTests(unittest.TestCase):
             root = Path(folder).resolve() / "project"
             shutil.copytree(_support.FIXTURE, root)
             (root / "figures").rename(root / "art")
+            for internal in ("style", "fonts"):
+                (root / ".trazo" / internal).rename(root / "art" / internal)
             with (root / "trazo.toml").open("a") as config:
                 config.write('\n[paths]\nfigures="art"\ndiagrams="art/diagrams"\n'
                              'diagram_output="art/published"\nfigure_tokens="art/style/tokens.json"\n'
@@ -70,10 +72,12 @@ with LocalServer(('127.0.0.1', 0), server.Handler) as app:
         payload = json.load(urlopen(base + '/__diagrams/payload/example'))
         catalog = json.load(urlopen(base + '/__catalog'))
         exported = urlopen(base + '/art/published/example.svg').read()
+        font = urlopen(base + payload['font_url'] + 'OFL.txt').read()
         page = urlopen(base + '/diagrams').read().decode()
         print(json.dumps({'font_url': payload['font_url'],
             'diagram': next(o['diagram'] for o in catalog['objects'] if o['id'] == 'fig:configured'),
-            'exported': b'<svg' in exported, 'configured_in_page': 'art/fonts' in page}))
+            'exported': b'<svg' in exported, 'font': b'Open Font License' in font,
+            'configured_in_page': 'art/fonts' in page}))
     finally:
         app.shutdown()
         thread.join()
@@ -83,5 +87,5 @@ with LocalServer(('127.0.0.1', 0), server.Handler) as app:
                                     capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             state = json.loads(result.stdout.splitlines()[-1])
-            self.assertEqual(state, {"font_url": "/art/fonts/", "diagram": "example",
-                                    "exported": True, "configured_in_page": True})
+            self.assertEqual(state, {"font_url": "/__fonts/", "diagram": "example", "exported": True,
+                                    "font": True, "configured_in_page": True})

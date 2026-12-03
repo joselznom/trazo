@@ -24,7 +24,7 @@ class CrashBoundaryTests(unittest.TestCase):
             clone(seed, reference)
             result = launch(reference, "source", root / "reference.json")
             self.assertEqual(result["result"]["status"], 200)
-            file = "manuscript/main/01_introduction.md"
+            file = "manuscript/main/10-introduction.md"
             old, new = (seed / file).read_bytes(), (reference / file).read_bytes()
             self.assertNotEqual(old, new)
             sites = [json.loads(line) for line in (root / "reference.sites.jsonl").read_text().splitlines()]
@@ -55,10 +55,10 @@ class AcceptedExceptionTests(unittest.TestCase):
                 file = USER_FILES.get(operation, USER_FILES["source"])
                 (root / file).parent.mkdir(parents=True)
                 (root / file).write_bytes(on_disk)
-                (root / "notes/review").mkdir(parents=True)
+                (root / ".trazo/review").mkdir(parents=True)
                 # Source history keeps "before_text"; table and diagram history keep "before".
                 entry = {"before_text" if operation == "source" else "before": recorded}
-                (root / f"notes/review/{operation}_history.json").write_text(json.dumps([entry]))
+                (root / f".trazo/review/{operation}_history.json").write_text(json.dumps([entry]))
                 found = housekeeping(root, operation, response, {file: b"old"}, {file: b"new"})
                 self.assertEqual(bool(found), accepted, found)
 

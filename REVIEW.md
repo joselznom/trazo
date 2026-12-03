@@ -38,7 +38,7 @@ Code can pass one axis and fail the other.
 
 ## Paths that don't need review
 
-- Generated files (`packages/trazo/src/trazo/assets/template/`, `template/.agents/skills/`, `template/.claude/skills/`, `template/figures/external/`, `template/templates/reference_universal.docx`): check that the make target that writes them was run; `make test-template` fails when they are stale.
+- Generated files (`packages/trazo/src/trazo/assets/template/`, `template/.agents/skills/`, `template/.claude/skills/`, `template/figures/output/diagrams/`, `template/.trazo/templates/reference_universal.docx`): check that the make target that writes them was run; `make test-template` fails when they are stale.
 
 ## Rules
 
