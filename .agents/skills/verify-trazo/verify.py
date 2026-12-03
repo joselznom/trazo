@@ -104,7 +104,7 @@ def doctor(args: argparse.Namespace) -> None:
             print(f"  {name}: version {state['version']} " + ("ok" if ready else f"NOT READY {state.get('error', '')}"))
             if not ready:
                 problems.append(f"{name} is not built")
-        print(f"  comments {status['comments']}, Word build {status['docx']['state']}, building {status['building']}")
+        print(f"  Word build {status['docx']['state']}, building {status['building']}")
     version = trazo("version", cwd=Path(run["paper"]))
     print("  " + (version.stdout or version.stderr).strip().replace("\n", "\n  "))
     for problem in problems:

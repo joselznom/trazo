@@ -26,7 +26,7 @@ reopen it, or undoes the change. Comments live in `notes/review/comments.json` a
 
 Preconditions:
 
-- A fresh example-article run, with no comments (doctor shows `comments 0`).
+- A fresh example-article run, with no `notes/review/comments.json` yet (the journey checks it).
 
 - **Select.** Run `page.select_text('p[data-label="Abstract ¶1"]', "minimal template for drafting academic papers")`.
   The toolbar `.pv-fab` (aria-label `Selected text`) appears with `Comment` and `Highlight`.
