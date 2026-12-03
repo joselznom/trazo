@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from runs import get, load, trazo
-from trazo.browser import Chrome
+from trazo.browser import BrowserError, Chrome
 
 MODIFIERS = {"alt": 1, "ctrl": 2, "meta": 4, "shift": 8}
 KEYS = {"Enter": 13, "Escape": 27, "Tab": 9, "Backspace": 8, "Delete": 46, "ArrowDown": 40, "ArrowUp": 38,
@@ -124,7 +124,9 @@ class Page:
                 if self.eval(f"Boolean({expression})"):
                     self.frame()
                     return
-            except Exception as exc:
+            except (CheckFailed, BrowserError) as exc:
+                if self.chrome.proc.poll() is not None:
+                    raise
                 last = str(exc)
             self.frame()
             time.sleep(0.2)
