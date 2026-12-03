@@ -4,9 +4,8 @@
 // .pv-blk spans at the start of a new or changed block. Here: the Edits
 // control in the view bar (count, previous and next, show marks, accept or
 // reject all), a small bar to accept or reject the selected edit (and go to
-// the reference it holds), the undo of an accept, and the edits a review
-// comment's card accepts or rejects (editsNear). The banner and the batches
-// are in preview-edit-batches.js.
+// the reference it holds), and the undo of an accept. The banner and the
+// batches are in preview-edit-batches.js.
 // The parts of the viewer are classic scripts loaded in the order of
 // trazo.preview.VIEWER_SCRIPTS; their top-level names are shared globals.
   if (!window.PreviewModel) throw new Error("preview-model.js did not load");  // see preview-page.js
@@ -96,7 +95,6 @@
       else selectEdit(at, false);
     }
     renderEditsUi();
-    if (commentsReady) renderComments();  // review cards offer Reject when edits are near
   }
 
   function seenTime(seen) {
@@ -183,10 +181,10 @@
     }
   }
   // Accept or reject `list`; resolves to the server's answer ({done,
-  // missing, missed}), or null when it refused. Missed edits changed since
+  // missing, missed}), or null when empty or refused. Missed edits changed since
   // the page was built: they keep their marks until the rebuilt page.
   async function applyEdits(op, list, message) {
-    if (!list.length) return { done: 0, missing: 0, missed: [] };
+    if (!list.length) return null;
     const { ok, payload } = await postJson("/__edits", { op, edits: list.map(({ file, id }) => ({ file, id })) });
     if (!ok) { toast(`Could not ${op} the edits: ${payload.error || "the server refused"}`); return null; }
     hideEditBar();
@@ -217,16 +215,6 @@
   async function undoAccept(acceptId) {
     const { ok, payload } = await postJson("/__edits", { op: "undo", ...(acceptId ? { expect: acceptId } : {}) });
     toast(ok ? `${plural(payload.undone, "change")} back to review` : `Not undone: ${payload.error || "the server refused"}.`);
-  }
-
-  // The edits a review comment is about: those in its paragraph and the new
-  // paragraphs right after it.
-  function editsNear(hit) {
-    if (!hit || !hit.el || !page.contains(hit.el)) return [];
-    const ids = new Set([...$$(".pv-edit-ins, .pv-edit-del", hit.el).map((el) => el.dataset.edit), ...blockIds(hit.el)]);
-    for (let next = hit.el.nextElementSibling; next && next.classList.contains("pv-edit-new"); next = next.nextElementSibling)
-      for (const id of blockIds(next)) ids.add(id);
-    return edits.filter((e) => ids.has(e.id));
   }
 
   editsToggle.addEventListener("click", () => {

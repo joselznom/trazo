@@ -198,6 +198,7 @@
     }
     return payload;
   }
+  let commentsReady = false;
   let redrawPending = false;
   panel.addEventListener("focusout", () => {
     // Run a redraw that was skipped while a textarea had focus.

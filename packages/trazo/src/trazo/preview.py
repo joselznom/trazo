@@ -38,7 +38,7 @@ the previous text in notes/review/file_history.json for "Undo save" (also
 refused if the file changed since). The page reloads after the rebuild, but
 never while there are unsaved edits. Edits made to the sources since the
 author last reviewed them are marked in the page (inserted, deleted, new
-paragraphs) and accepted or rejected there, one at a time, per comment or
+paragraphs) and accepted or rejected there, one at a time, by batch or
 all at once (GET/POST /__edits; see trazo.preview_edit_review). Substituted
 {{v:key}} values and in-text citations show tooltips (the preview build wraps
 values in spans; the Word build never does). Export > Full <document> runs that

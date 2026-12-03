@@ -37,9 +37,8 @@ Internal changes (tests, CI, refactoring) stay out.
   like tracked changes: inserted words in green, deleted ones struck
   through, new paragraphs with a bar. Click a mark to accept or reject it,
   or use **Edits** above the page to step through them or take them all at
-  once. Resolve on a comment the agent answered accepts its edits, and the
-  new Reject undoes them and reopens the comment. Your own saves from the
-  preview are accepted as you make them. Works without git (#16).
+  once. Your own saves from the preview are accepted as you make them.
+  Works without git (#16).
 - Tables typed by hand: **+ New table** in the table editor makes a table
   that is not computed from your data, empty or pasted from Excel, Word or
   Sheets, and adds it to the section you choose. Type in its cells, add rows

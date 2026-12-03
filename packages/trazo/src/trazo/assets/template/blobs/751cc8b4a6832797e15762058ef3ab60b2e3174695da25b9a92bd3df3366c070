@@ -27,10 +27,8 @@ scripts/trazo review resolve SCOPE:ID "reply"
 - The author may edit the same files on the page's text, in its Source
   tab, a caption editor or the table editor; re-read a file before editing it.
 - The author sees your edits marked in the page and accepts or rejects
-  them. Edit the paragraph a comment is about (or add paragraphs right
-  after it): the comment's Resolve and Reject take the edits there. A
-  follow-up saying the author rejected your edits means the text is back
-  as it was; answer the comment in another way.
+  them directly on the marks or from the Edits menu, separately from
+  resolving comments.
 - The shared list includes document, diagram and table comments; use the
   `document:ID`, `diagram:ID` or `table:ID` it prints. Existing `preview`,
   `diagram` and `table` comment commands remain available. Change a

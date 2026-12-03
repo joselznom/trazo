@@ -62,7 +62,6 @@
 .pv-actions button:hover { background: var(--pv-hover); color: var(--pv-ink); }
 .pv-actions button.line { border-color: var(--pv-line-strong); }
 .pv-actions button.pri { background: var(--pv-accent); color: var(--pv-on-accent); }
-.pv-actions button.no { color: var(--pv-err); }
 .pv-card button.pv-del { flex: none; display: inline-grid; place-items: center; width: 26px; height: 24px; padding: 0; color: var(--pv-muted); }
 .pv-card button.pv-del:hover { color: var(--pv-err); }
 .pv-card.done.compact {
