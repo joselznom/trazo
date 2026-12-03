@@ -34,6 +34,7 @@ LEFTOVER_DIRS = ("figures/output/pdf", "figures/style", "figures/fonts", "script
 
 _PATHS_HEADER = re.compile(r"^\[paths\][ \t]*(?:#.*)?$", re.M)
 _FIRST_TABLE = re.compile(r"^[ \t]*\[", re.M)
+LOCK_FILE = ".lock"
 PIN_KEYS = ("diagram_output", "figure_embeds", "values_script", "figure_tokens", "reference_doc")
 
 
@@ -98,11 +99,14 @@ def _move_folder(folder: Path, old: str, new: str, gitignore_entry: str, notes: 
     if _ensure_gitignore_entry(folder, gitignore_entry, f"# trazo's working state ({new}/)."):
         notes.append(f"added {gitignore_entry} to .gitignore")
     if target.exists():
-        clashes = sorted(entry.name for entry in source.iterdir() if (target / entry.name).exists())
+        clashes = sorted(entry.name for entry in source.iterdir()
+                         if entry.name != LOCK_FILE and (target / entry.name).exists())
         if clashes:
             notes.append(f"kept {old}/ where it is: {new}/ already has {', '.join(clashes)}")
-        else:
-            _move_entries(folder, old, new, notes)
+            return
+        if (target / LOCK_FILE).exists():
+            (source / LOCK_FILE).unlink(missing_ok=True)
+        _move_entries(folder, old, new, notes)
         return
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(source), str(target))

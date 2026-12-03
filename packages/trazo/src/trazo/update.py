@@ -230,7 +230,7 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
         target = folder / path
         if path in files or path.startswith(manifest.SKILL_COPIES) or not target.is_file():
             continue
-        if any(target.resolve().is_relative_to(kept) for kept in pointed_at):
+        if any(name.is_relative_to(kept) for name in (target, target.resolve()) for kept in pointed_at):
             report.skipped.append({"path": path, "reason": f"removed from the template; {CONFIG_NAME} [paths] uses it, kept"})
             continue
         if manifest.file_hash(path, target.read_bytes()) == old_hash:

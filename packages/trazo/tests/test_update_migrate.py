@@ -140,6 +140,13 @@ class LegacyUpdateTest(unittest.TestCase):
                          ("[]", "{}"))
         self.assertTrue(any(note.startswith("kept notes/review/") for note in notes), notes)
 
+    def test_review_lock_files_do_not_block_the_move(self):
+        self.write(".trazo/review/.lock", "")
+        self.write("notes/review/.lock", "")
+        update.update(self.paper)
+        self.assertEqual(self.read(".trazo/review/comments.json"), "[]")
+        self.assertFalse((self.paper / "notes/review").exists())
+
     def test_a_second_update_changes_nothing(self):
         update.update(self.paper)
         self.assertTrue(update.update(self.paper).up_to_date)
