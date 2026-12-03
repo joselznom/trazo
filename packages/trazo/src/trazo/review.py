@@ -98,7 +98,7 @@ def main(argv=None):
     undo.add_argument("name", nargs="?")
     word = sub.add_parser("word", help="extract tracked changes, highlights and open comment threads from a .docx")
     word.add_argument("docx", help="path to the reviewed Word (.docx) file")
-    word.add_argument("--base", help="baseline .docx to diff against when there are no tracked changes")
+    word.add_argument("--base", help="sent baseline .docx to diff accepted text against (catches untracked edits too)")
     word.add_argument("--all", action="store_true", help="include resolved Word comment threads")
     word.add_argument("--json", action="store_true", help="print machine-readable JSON")
     args = parser.parse_args(argv)
