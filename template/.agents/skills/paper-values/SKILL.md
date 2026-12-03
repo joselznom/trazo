@@ -1,39 +1,28 @@
 ---
 name: paper-values
 user-invocable: false
-description: Use when a number in the prose (a count, mean, percentage, p-value, interval) is added or changed, or when working with {{v:key}} placeholders, scripts/build_values.py or data/values.json.
+description: Compute or update study numbers in prose, captions or diagrams (counts, means, %, p-values, CIs, sample size) via {{v:key}}, scripts/build_values.py and data/values.json: "use sample size in text", "añade este valor".
 ---
 
 # Paper Values
 
-Numbers quoted in prose, captions and diagrams come from
-`data/values.json`, never typed by hand.
+- Compute every reported number in `compute()` in `scripts/build_values.py`
+  from data files listed in `INPUTS`. Map each key `<dataset>.<quantity>`
+  (such as `cohort.n`, `model.auc`) to `{"value", "text", "source"}`, where
+  `value` is a raw number or object (`{mean, sd}`, `{est, low, high}`) and
+  `text` is what `{{v:key}}` prints.
+- Register new data files in `INPUTS` so `scripts/trazo build` reruns on
+  changes (for custom dependencies, declare a `[[build.steps]]` entry named
+  `values` in `trazo.toml`, as shown in `paper-figure-generation`).
+- Regenerate and check:
 
-- Compute each value in `compute()` in `scripts/build_values.py`, from
-  the data files listed in `INPUTS`. Each key maps to `value` (the raw
-  number, or an object of numbers such as `{mean, sd}` or
-  `{est, low, high}`), `text` (what `{{v:key}}` shows) and `source`.
-- Name keys `<dataset>.<quantity>`, for example `cohort.n` or
-  `model.auc`.
-- A new data file goes in `INPUTS`: the script records each input's hash
-  in `data/values.json`, and `scripts/trazo build` reruns it when one
-  changes. A project whose values script needs more
-  declares it as a `[[build.steps]]` entry named `values` in
-  `trazo.toml` (keys documented in trazo's project.py).
-- Run `scripts/trazo run values`, then
-  `.venv/bin/python scripts/build_values.py --check`.
+```bash
+scripts/trazo run values && uv run python scripts/build_values.py --check
+```
 
-In Markdown:
-
-- `{{v:key}}` shows the key's `text`.
-- `{{v:key|format}}` applies a format from `tables/specs/_shared.json`
-  (for example `mean_sd`, `ci`) to the raw `value`, so prose and tables
-  share one rounding. Add a format with
-  `scripts/trazo table patch --shared ops.json` (see
-  paper-table-generation).
-- Placeholders inside code spans are left as written.
-
-An unknown key or format, a value that does not fit the format, or a
-values file older than its inputs makes the build fail. Fix the source;
-do not replace the placeholder with a typed number. If the data needed
-for a value is not in the project, ask the user for it.
+- In Markdown: `{{v:key}}` prints `text`; `{{v:key|format}}` applies a
+  format from `tables/specs/_shared.json` (edit via
+  `scripts/trazo table patch --shared`) so prose and tables share rounding.
+  Code spans keep placeholders literal.
+- Unknown keys, mismatched formats or stale `values.json` fail the build:
+  fix the script or ask the user for missing source data.

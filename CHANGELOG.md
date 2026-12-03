@@ -51,8 +51,19 @@ Internal changes (tests, CI, refactoring) stay out.
   and a click on commented text open a folded section. Comments whose text
   is gone sit under "Not found in the text", and the Figures & Tables view
   groups them by document.
+- Bring coauthor edits back from Word: `trazo review word FILE.docx`
+  extracts tracked changes, highlights and open comment threads (filtering
+  resolved comments and keeping title-block comments), and the new
+  `import-word-edits` skill applies them to Markdown without breaking
+  citations, `{{v:key}}` values or generated tables.
 
 ### Changed
+
+- Streamlined agent skills from 16 to 14 (removing redundant writing,
+  citation and critique skills, trimming the rest and rewriting trigger
+  descriptions in English and Spanish). The `open` and `close` skills now
+  also activate automatically from natural requests to open or close the
+  preview.
 
 - The preview shows what you saved sooner: leaving a paragraph brings its new
   build in about 0.7 s instead of about 2 s.

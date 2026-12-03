@@ -12,8 +12,7 @@ INSTRUCTIONS = ("trazo creates, builds, checks and previews Markdown papers. Pas
                 "`render`, `export` or `describe` when the paper has diagrams; ask the user once to "
                 "approve running them outside it. Before the first trazo work in a chat, call setup_status "
                 "with `project` and follow the trazo:update skill when its `next` is not \"ok\". "
-                "Use the comments skill for review comments; "
-                "the open and close skills require explicit user invocation.")
+                "Use the open, close and comments skills for preview and review workflows.")
 
 PROJECT_ARG = {"project": {"type": "string", "description": "absolute path of the paper folder (holds trazo.toml)"}}
 

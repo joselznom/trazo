@@ -48,8 +48,8 @@ updates when a file changes. Stop it with Ctrl+C in Terminal.
    since the last one).
 
 Do not edit the Word file: it is rebuilt from the Markdown each time. Send
-it to coauthors, and bring their changes back into the Markdown (the agent
-can do it from their comments).
+it to coauthors, and bring their edits and comments back into the Markdown
+with the agent (the `import-word-edits` skill).
 
 ## Writing in Markdown
 
@@ -154,16 +154,14 @@ Numbers in the text (sample size, means, percentages) are written as
 Open this folder in Claude Code (run `claude` in Terminal from here, or
 choose the folder in the desktop app) or in Codex. The agent reads
 `AGENTS.md` (the project rules) and the skills in `.claude/skills/` and
-`.agents/skills/`. Ask in your own words; it picks the right skill. In
-Claude Code you can also call one directly, for example `/critique`.
+`.agents/skills/`. Ask in your own words; it picks the right skill (and
+`/comments` is also available directly).
 
 | Skill | Ask for example |
 |---|---|
-| `scientific-writing-style` | "Draft the Methods from these notes" |
-| `critique` | "Review the Discussion as a peer reviewer would" |
 | `comments` | "Answer my comments in the preview" |
+| `import-word-edits` | "Apply my coauthor's edits from reviewed.docx" |
 | `add-reference` | "Add the reference for DOI 10.1000/xyz" |
-| `citation-discipline` | "Check the citations" |
 | `paper-figure-generation` | "Plot the score by visit from data/scores.csv" |
 | `diagram-authoring` | "Draw a flow diagram of patient selection" |
 | `paper-table-generation` | "Make a table of patient characteristics" |
