@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+skill=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+exec uv run --quiet --project "$skill/../../../packages/trazo" python "$skill/verify.py" "$@"
