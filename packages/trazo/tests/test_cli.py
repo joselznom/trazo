@@ -104,8 +104,8 @@ class AgentTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
         self.own = self.tmp / "skills"
-        (self.own / "critique").mkdir(parents=True)
-        (self.own / "critique" / "SKILL.md").write_text("project critique\n")
+        (self.own / "comments").mkdir(parents=True)
+        (self.own / "comments" / "SKILL.md").write_text("project comments\n")
         (self.own / "local-only").mkdir()
         (self.own / "local-only" / "SKILL.md").write_text("local\n")
         self.targets = [self.tmp / ".agents/skills", self.tmp / ".claude/skills"]
@@ -116,7 +116,7 @@ class AgentTests(unittest.TestCase):
 
     def test_project_skills_add_to_and_replace_trazo_skills(self):
         skills = agents.canonical_skills(agents.PROJECT)
-        self.assertEqual(skills["critique"], self.own / "critique")
+        self.assertEqual(skills["comments"], self.own / "comments")
         self.assertEqual(skills["local-only"], self.own / "local-only")
         self.assertEqual(skills["diagram-authoring"], SKILLS_DIR / "diagram-authoring")
 
@@ -124,8 +124,8 @@ class AgentTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(agents.main([]), 0)
             self.assertEqual(agents.main(["--check"]), 0)
-        copy = self.targets[1] / "critique" / "SKILL.md"
-        self.assertEqual(copy.read_text(), "project critique\n")
+        copy = self.targets[1] / "comments" / "SKILL.md"
+        self.assertEqual(copy.read_text(), "project comments\n")
         copy.write_text("edited by hand\n")
         with contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(agents.main(["--check"]), 1)
@@ -188,7 +188,7 @@ class AgentTests(unittest.TestCase):
                           True)
         with patch.object(agents, "PROJECT", project), contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(agents.main(["--check"]), 1)
-        self.assertIn(f"missing generated skill: ../{outside.name}/critique", err.getvalue())
+        self.assertIn(f"missing generated skill: ../{outside.name}/comments", err.getvalue())
 
     def test_refuses_a_skills_folder_its_copies_would_overwrite(self):
         (self.targets[1] / "local-only").mkdir(parents=True)

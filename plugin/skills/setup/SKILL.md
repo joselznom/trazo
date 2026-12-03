@@ -1,108 +1,59 @@
 ---
 name: setup
 user-invocable: false
-description: Use when trazo is not set up on this computer (trazo's `setup_status` tool or a hook says so, or Pandoc or uv is missing), when a diagram or a PNG/PDF export fails because Chrome is not found, or when the user asks to set up or repair trazo.
+description: "Install or repair trazo when setup_status.next is \"setup\" or \"update\", the hook says trazo is not set up, Pandoc/uv/Chrome is missing, or the user asks to set up/repair trazo. If next is \"plugin\" or \"paper\", use update."
 ---
 
 # Set Up trazo
 
-The user is a researcher, not a developer: setup is a chore you do for
-them, quietly. Their request for trazo or paper work, or to set up or
-repair trazo, is the go-ahead: start without asking. In a chat about
-something else, a hook's note alone does not start setup.
+The user is a researcher, not a developer: run setup quietly without asking
+once they ask for trazo, paper work, setup or repair (a hook note alone in
+an unrelated chat does not start setup). Keep commands, paths, versions and
+terminal output inside tool calls; reply only with plain status. Setup only
+installs tools; creating or editing a paper is a separate task.
 
-Write to the user in the language they write in, in plain words about
-what they can do afterwards (write, preview, export to Word). Commands,
-paths, versions, tool names and terminal output stay inside your tool
-calls; your messages carry only the plain status.
-
-1. Call trazo's `setup_status` (no `project` needed), unless this chat
-   already did. When no trazo tool is available at all (a minimal Linux
-   whose Perl lacks the modules of the stand-in server), go on with step
-   2 with an empty `plugin.root`. Keep its `plugin.root`. Then follow its
-   `next`:
-   - "plugin" or "paper": a newer plugin is out, or the paper is older
-     than trazo. Follow the `trazo:update` skill instead; setup would
-     install the older trazo.
-   - "restart": setup is done; tell the user to start a new chat, and stop.
-   - "ok": trazo is set up. When the user asked to repair it, or
-     `chrome.found` is false and they asked to set trazo up or their task
-     needs a diagram or a PNG or PDF export (setup downloads the Chrome
-     it lacks), go on; otherwise tell them it is ready in one line, and
+1. Call trazo's `setup_status` (no `project` needed) unless already called.
+   If no trazo tool exists at all (minimal Linux without Perl modules),
+   continue to step 2 with an empty `plugin.root`. Follow `next`:
+   - `"plugin"` or `"paper"`: run `trazo:update` instead.
+   - `"restart"`: tell the user to start a new chat and stop.
+   - `"ok"`: continue only if the user asked to repair, or `chrome.found`
+     is false and they asked to set up trazo or need diagrams/PNG/PDF
+     exports; otherwise reply in one line that trazo is ready and stop.
+   - `"setup"` or `"update"`: continue.
+2. Tell the user in one sentence that you are getting trazo ready (about a
+   minute).
+3. Run verbatim (no pipes such as `| tail`) using `plugin.root` from step 1
+   (or three levels above this skill folder if empty). When the chat's or
+   named folder holds `trazo.toml`, append `--paper "<absolute path>"`.
+   - macOS / Linux: `sh "<plugin.root>/plugin/scripts/setup.sh"`
+   - Windows (x64):
+     `powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin.root>\plugin\scripts\setup.ps1"`
+   In ChatGPT's sandbox, request approval for network and writing outside
+   the workspace.
+4. On error, retry once (it resumes missing downloads). If it fails again,
+   explain the last error line in plain words and stop.
+5. Read the output's last lines, then tell the user trazo is ready and a
+   new chat loads it, adding only relevant notes:
+   - Had no trazo tool at all (step 1): in Claude Code, `/mcp` -> trazo ->
+     Reconnect loads tools immediately without waiting ~15 minutes.
+   - Missing Chrome line: explain the download error (or ARM Linux needs
+     Chromium via the system package manager); diagrams and PNG/PDF exports
+     stay off; give the Chrome download URL from that line.
+   - `"Chrome does not start"` line: Linux lacks Chrome system libraries;
+     installing Google Chrome or Chromium via the package manager supplies
+     them.
+   - `"paper: older template"` line: the new chat will also update the
+     paper (`trazo:update`) while keeping their writing intact.
+   - `"quarantine:"` other than `none` (macOS) or missing Pandoc version:
+     the OS blocked a downloaded binary; report that instead of "ready" and
      stop.
-   - "setup" or "update": go on.
 
-   This skill never creates or changes a paper, even when the chat's
-   folder is empty.
+## If asked what setup installs
 
-2. Tell the user in one sentence that you are getting trazo ready on
-   this computer and that it takes about a minute.
-
-3. Run, with `plugin.root` from step 1 (if it is empty, the folder three
-   levels above this skill's folder), as it is: no pipe such as
-   `| tail`, which hides its exit status. On macOS and Linux:
-
-   ```bash
-   sh "<plugin.root>/plugin/scripts/setup.sh"
-   ```
-
-   On Windows (x64 only), from PowerShell, cmd or Git Bash alike:
-
-   ```
-   powershell -NoProfile -ExecutionPolicy Bypass -File "<plugin.root>\plugin\scripts\setup.ps1"
-   ```
-
-   When the chat's folder, or a folder the user named, holds
-   `trazo.toml`, add `--paper "<its absolute path>"` after `setup.sh` or
-   `setup.ps1`: setup then says whether that paper was made with an
-   older trazo.
-
-   It downloads only what is missing and also handles updates. In the
-   ChatGPT app it needs the app's approval to use the network and to
-   write outside the workspace: request that approval with the command
-   (the user only approves the app's prompt); in the sandbox its
-   downloads fail.
-
-4. If it exited with an error, run it once more: it resumes and
-   downloads only what is missing. If it fails again, explain its last
-   error line in plain words (no internet connection, a full disk, a
-   blocked download) and stop.
-
-5. Once it succeeds, read its last lines yourself, then tell the user
-   that trazo is ready and that a new chat loads it. Add only what
-   changes what they can do:
-   - This chat had no trazo tool at all (step 1): Claude Code remembers
-     a failed server for about 15 minutes, so a new chat may still lack
-     the tools. Tell the user that, in Claude Code, `/mcp`, then trazo,
-     then Reconnect loads them at once.
-   - A Chrome line (still no Chrome, Edge or Chromium found): setup
-     downloads one on a Mac, a Windows PC or an x64 Linux computer that has none, so
-     this means the download failed (its error is just above; explain it
-     as in step 4) or the computer is an ARM Linux one, where the user
-     installs Chromium with the system's package manager. Diagrams and the
-     preview's PNG and PDF exports stay off; offer to try again, or give
-     the Google Chrome download page from that line.
-   - A "Chrome does not start" line: on Linux, the computer lacks the
-     system libraries Chrome needs. Diagrams and the PNG and PDF exports
-     stay off until the user installs Google Chrome or Chromium with the
-     system's package manager, which brings them; say so in plain words.
-   - A `paper: older template` line: the paper was made with an earlier
-     version of trazo. Tell the user the new chat also brings it up to
-     date (the `trazo:update` skill does it there), with their writing
-     kept as it is.
-   - A `quarantine:` line other than `none` (macOS), or no Pandoc
-     version: the system blocked a downloaded tool. Say so in plain words
-     instead of "ready", and stop; the quarantine attribute stays as it is.
-
-## If the user asks what setup installs
-
-uv, Python 3.12 and Pandoc (only when the computer has none), downloaded
-from their official releases and checked against fixed checksums, and
-trazo itself from the plugin's files. When the computer has no Chrome,
-Edge or Chromium, also a headless Chrome from Chrome for Testing (about
-110 MB), used only for diagrams and PNG and PDF exports; an installed
-browser is never replaced. Everything goes into one folder,
-`~/Library/Application Support/trazo` on a Mac, `%LOCALAPPDATA%\trazo` on
-Windows, `~/.local/share/trazo` on Linux (about 280 MB, about 500 MB with
-Chrome); no admin password and no other change to the computer. Deleting
-that folder undoes it.
+Only what is missing: uv, Python 3.12, Pandoc (official checksummed
+releases), trazo from the plugin, and headless Chrome for Testing when no
+Chrome, Edge or Chromium is installed. Everything stays inside one user
+folder (`~/Library/Application Support/trazo` on macOS,
+`%LOCALAPPDATA%\trazo` on Windows, `~/.local/share/trazo` on Linux);
+deleting it undoes setup.

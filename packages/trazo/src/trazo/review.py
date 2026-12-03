@@ -96,8 +96,24 @@ def main(argv=None):
     undo = sub.add_parser("undo")
     undo.add_argument("scope", choices=("document", "table", "diagram"))
     undo.add_argument("name", nargs="?")
+    word = sub.add_parser("word", help="extract tracked changes, highlights and open comment threads from a .docx")
+    word.add_argument("docx", help="path to the reviewed Word (.docx) file")
+    word.add_argument("--base", help="sent baseline .docx to diff accepted text against (catches untracked edits too)")
+    word.add_argument("--all", action="store_true", help="include resolved Word comment threads")
+    word.add_argument("--json", action="store_true", help="print machine-readable JSON")
     args = parser.parse_args(argv)
     try:
+        if args.command == "word":
+            from . import word_changes
+            try:
+                report = word_changes.extract(args.docx, base_path=args.base, all_comments=args.all)
+            except word_changes.WordError as exc:
+                parser.exit(1, f"review: {exc}\n")
+            if args.json:
+                print(json.dumps(report, indent=2, ensure_ascii=False))
+            else:
+                print(word_changes.format_report(report))
+            return 0
         if args.command == "comments":
             # Highlights are the author's reading marks, not comments.
             items = [c for c in payload()["comments"] if c.get("kind") != "highlight"

@@ -61,6 +61,7 @@ module = [
     "trazo.svg_export",
     "trazo.updates",
     "trazo.uv_sync",
+    "trazo.word_changes",
 ]
 # The per-module parts of --strict (`strict` itself only works globally).
 disallow_untyped_defs = true

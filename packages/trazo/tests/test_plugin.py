@@ -296,17 +296,46 @@ class SkillInvocationTests(unittest.TestCase):
                     visible.append(skill.parent.name)
         self.assertEqual(sorted(visible), ["close", "comments", "open"])
 
-    def test_open_and_close_require_explicit_invocation_in_both_apps(self):
+    def test_visible_skills_allow_implicit_invocation_in_both_apps(self):
         for name in ("open", "close", "comments"):
             folder = (REPO / "packages/trazo/src/trazo/skills/comments" if name == "comments"
                       else REPO / "plugin/skills" / name)
             header = (folder / "SKILL.md").read_text().split("---", 2)[1]
             self.assertIn(f"name: {name}", header.splitlines())
+            self.assertNotIn("disable-model-invocation: true", header.splitlines())
             policy = (folder / "agents/openai.yaml").read_text()
             self.assertIn("interface:\n  display_name:", policy)
-            if name != "comments":
-                self.assertIn("disable-model-invocation: true", header.splitlines())
-                self.assertIn("policy:\n  allow_implicit_invocation: false", policy)
+            self.assertNotIn("allow_implicit_invocation: false", policy)
+
+    def test_skill_frontmatter_and_descriptions(self):
+        pandoc = shutil.which("pandoc")
+        folders = (REPO / "plugin/skills", REPO / "packages/trazo/src/trazo/skills")
+        for folder in folders:
+            for skill in sorted(folder.glob("*/SKILL.md")):
+                text = skill.read_text(encoding="utf-8")
+                header = text.split("---", 2)[1]
+                lines = [line.strip() for line in header.splitlines() if line.strip()]
+                if "user-invocable: false" in lines:
+                    self.assertFalse(any(line.startswith("argument-hint:") for line in lines),
+                                     f"{skill}: dead argument-hint on user-invocable: false skill")
+                desc_lines = [line for line in lines if line.startswith("description:")]
+                self.assertEqual(len(desc_lines), 1, skill)
+                raw_desc = desc_lines[0].removeprefix("description:").strip()
+                if raw_desc.startswith('"'):
+                    desc = json.loads(raw_desc)
+                else:
+                    self.assertNotIn(": ", raw_desc, f"{skill}: unquoted ': ' breaks YAML")
+                    desc = raw_desc
+                self.assertTrue(desc, skill)
+                self.assertLessEqual(len(desc), 255, f"{skill}: description too long ({len(desc)} chars)")
+                self.assertFalse(desc.lower().startswith("use when"), f"{skill}: front-load task, not 'Use when'")
+                if pandoc:
+                    parsed = subprocess.run([pandoc, "-f", "markdown", "-t", "json"], input=f"---{header}---\n",
+                                            text=True, capture_output=True)
+                    self.assertEqual(parsed.returncode, 0, f"{skill}: invalid YAML frontmatter: {parsed.stderr}")
+                    meta = json.loads(parsed.stdout)["meta"]
+                    self.assertIn("name", meta, skill)
+                    self.assertIn("description", meta, skill)
 
 
 if __name__ == "__main__":

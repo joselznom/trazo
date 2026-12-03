@@ -155,8 +155,10 @@ figures, tables and a journal's format.
   **bold** with `**`, lists with `-`) lets you make small changes
   yourself.
 - **My coauthors only use Word. Is that a problem?** No, send them the
-  Word file. trazo does not read their edits back from Word yet, so give
-  their changes to the agent and ask it to apply them.
+  Word file. When they return it with Track Changes, comments or edits,
+  give the `.docx` to the agent and ask it to apply their changes back into
+  the Markdown (it uses `trazo review word` and keeps your citations,
+  computed values and tables intact).
 - **Can I use my journal's citation style and Word template?** Yes, ask
   the agent, for example *"use the citation style and Word template of
   &lt;journal&gt;"*. 
