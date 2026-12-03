@@ -1,5 +1,3 @@
-# Export > Full manuscript builds output/manuscript.docx in the background; the menu shows
-# progress, then the file is a valid Word document. Works on any launch (blank papers too).
 import zipfile
 
 DOCX = "output/manuscript.docx"

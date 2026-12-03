@@ -1,5 +1,3 @@
-"""A run: one paper and its preview server, recorded in .build/verify/<id>/run.json."""
-
 from __future__ import annotations
 
 import json

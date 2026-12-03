@@ -1,5 +1,3 @@
-# The diagram editor opens a diagram from the paper and Export rewrites its SVG, PDF and PNG
-# in figures/external/. Needs the example article (it has fig2_workflow).
 from runs import get
 
 NAME = "fig2_workflow"

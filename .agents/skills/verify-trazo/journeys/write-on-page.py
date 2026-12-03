@@ -1,5 +1,3 @@
-# Writing on the page: click into a paragraph, type, save with Cmd+Enter; the Markdown changes
-# and the rebuilt page shows the words. Needs the example article (the default launch).
 import json
 
 SOURCE = "manuscript/main/01_introduction.md"

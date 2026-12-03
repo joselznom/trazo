@@ -1,5 +1,3 @@
-"""Run a journey file against a run's preview in headless Chrome, with evidence."""
-
 from __future__ import annotations
 
 import argparse
@@ -36,8 +34,6 @@ def check(condition: object, message: str) -> None:
 
 
 class Run:
-    """The instance under test: its paper, its server and where evidence goes."""
-
     def __init__(self, record: dict, evidence: Path) -> None:
         self.evidence = evidence
         self.paper, self.port, self.url = Path(record["paper"]), record["port"], record["url"]
@@ -68,7 +64,6 @@ class Run:
         return target
 
     def diff(self) -> str:
-        """`git diff` of the paper since it was created, also saved as evidence/paper.diff."""
         text = subprocess.run(["git", "-C", str(self.paper), "diff"], capture_output=True, text=True,
                               check=True).stdout
         (self.evidence / "paper.diff").write_text(text, encoding="utf-8")
@@ -92,8 +87,6 @@ console.error = (...a) => { window.__verifyErrors.push(a.map(String).join(' '));
 
 
 class Page:
-    """One headless Chrome tab at 1280x800 on the run's preview."""
-
     def __init__(self, chrome: Chrome, session: str, run: Run, record: bool) -> None:
         self.chrome, self.session, self.run = chrome, session, run
         self.shots = 0
@@ -123,8 +116,6 @@ class Page:
             self.frames.append((time.monotonic(), path))
 
     def goto(self, path: str = "/", ready: str = "document.querySelector('.pv-app-root .pv-scroller')") -> None:
-        """Open a path of the preview and wait until it loaded and `ready` holds (default: the preview's shell;
-        pass the editor's own condition for /diagrams or /tables)."""
         url = self.run.url.rstrip("/") + "/" + path.lstrip("/")
         self.run.note(f"goto {url}")
         self.call("Page.navigate", {"url": url})
@@ -137,7 +128,7 @@ class Page:
                 if self.eval(f"Boolean({expression})"):
                     self.frame()
                     return
-            except Exception as exc:  # a page mid-navigation answers with errors: not yet
+            except Exception as exc:
                 last = str(exc)
             self.frame()
             time.sleep(0.2)
@@ -163,8 +154,6 @@ class Page:
                                                "buttons": buttons, "clickCount": count})
 
     def click(self, selector: str, text: str | None = None) -> None:
-        """A real mouse click on the first visible match (whose text or aria-label is `text`),
-        once it has stood still for 0.3 s: the preview moves things after it loads."""
         point, still = self.locate(selector, text), time.monotonic()
         while time.monotonic() - still < 0.3:
             time.sleep(0.05)
@@ -181,7 +170,6 @@ class Page:
         self.frame()
 
     def select_text(self, selector: str, text: str) -> None:
-        """Drag the mouse across `text` inside the first element matching `selector`, as a reader selects."""
         ends = self.text_ends(selector, text)
         self.run.note(f"select {text!r} in {selector}")
         self.mouse("mouseMoved", ends[0], ends[1], buttons=0)
@@ -192,7 +180,6 @@ class Page:
         self.frame()
 
     def click_after(self, selector: str, text: str) -> None:
-        """Click on the last character of `text`, which puts the caret right after it."""
         ends = self.text_ends(selector, text)
         self.run.note(f"click after {text!r} in {selector}")
         self.press(ends[2], ends[3])
@@ -225,7 +212,6 @@ class Page:
         self.frame()
 
     def key(self, key: str, *modifiers: str) -> None:
-        """Press a key: key('Enter'), key('s', 'meta') for Cmd+S."""
         mask = sum(MODIFIERS[m] for m in modifiers)
         code = KEYS.get(key, ord(key.upper()) if len(key) == 1 else 0)
         self.run.note(f"key {'+'.join([*modifiers, key])}")
@@ -236,7 +222,6 @@ class Page:
         self.frame()
 
     def shot(self, name: str, selector: str | None = None) -> Path:
-        """A PNG of the viewport, or of one element, in evidence/NN-name.png."""
         params: dict = {"format": "png"}
         if selector:
             box = self.eval(f"(() => {{ const r = document.querySelector({json.dumps(selector)})"
@@ -282,7 +267,7 @@ def drive(args: argparse.Namespace) -> None:
     evidence.mkdir(parents=True)
     shutil.copy2(journey, evidence / journey.name)
     run = Run(record, evidence)
-    os.environ["TRAZO_ROOT"] = record["paper"]  # the paper's Chrome settings, as the preview uses
+    os.environ["TRAZO_ROOT"] = record["paper"]
     from trazo.browser import Chrome
     outcome = "PASS"
     with Chrome() as chrome, chrome.target() as session:

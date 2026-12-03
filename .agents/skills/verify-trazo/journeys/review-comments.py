@@ -1,5 +1,3 @@
-# Review comments, end to end: the author comments from the page, the agent answers through
-# the CLI, the author resolves it on the page. Needs the example article (the default launch).
 import json
 
 PARAGRAPH = 'p[data-label="Abstract ¶1"]'
