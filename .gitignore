@@ -11,7 +11,7 @@ dist/
 scripts/fuzz/node_modules/
 
 # Kanvas board and its agent skill (shared by all worktrees; see AGENTS.md).
-# Other skills under .agents/skills are tracked.
+# Of .agents/, only the verify-trazo skill is tracked.
 /kanvas.json
 /.agents/*
 !/.agents/skills/

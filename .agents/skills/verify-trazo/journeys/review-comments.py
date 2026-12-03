@@ -7,11 +7,11 @@ QUOTE = "minimal template for drafting academic papers"
 NOTE = "Name the artifact types in one sentence."
 
 
-def comments():
+def comments() -> list[dict]:
     return json.loads(run.read("notes/review/comments.json"))
 
 
-def highlighted(name):
+def highlighted(name: str) -> str:
     return f"(CSS.highlights.get('{name}')?.size || 0) + (CSS.highlights.get('{name}-sel')?.size || 0) > 0"
 
 

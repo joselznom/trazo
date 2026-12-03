@@ -11,10 +11,15 @@ import subprocess
 import sys
 import time
 import traceback
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from runs import get, load, trazo
+
+if TYPE_CHECKING:
+    from trazo.browser import Chrome
 
 MODIFIERS = {"alt": 1, "ctrl": 2, "meta": 4, "shift": 8}
 KEYS = {"Enter": 13, "Escape": 27, "Tab": 9, "Backspace": 8, "Delete": 46, "ArrowDown": 40, "ArrowUp": 38,
@@ -33,8 +38,8 @@ def check(condition: object, message: str) -> None:
 class Run:
     """The instance under test: its paper, its server and where evidence goes."""
 
-    def __init__(self, folder: Path, record: dict, evidence: Path) -> None:
-        self.record, self.evidence = record, evidence
+    def __init__(self, record: dict, evidence: Path) -> None:
+        self.evidence = evidence
         self.paper, self.port, self.url = Path(record["paper"]), record["port"], record["url"]
         self.log = (evidence / "journey.log").open("a", encoding="utf-8")
 
@@ -47,7 +52,7 @@ class Run:
     def status(self) -> dict:
         return get(self.port, "/__status")
 
-    def trazo(self, *args: str) -> subprocess.CompletedProcess:
+    def trazo(self, *args: str) -> subprocess.CompletedProcess[str]:
         done = trazo(*args, cwd=self.paper, log=self.evidence / "commands.log")
         self.note(f"trazo {' '.join(args)}: exit {done.returncode}")
         return done
@@ -70,7 +75,7 @@ class Run:
         self.note(f"paper.diff: {text.count(chr(10))} lines")
         return text
 
-    def wait(self, condition, message: str, timeout: float = 30) -> None:
+    def wait(self, condition: Callable[[], object], message: str, timeout: float = 30) -> None:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if condition():
@@ -89,7 +94,7 @@ console.error = (...a) => { window.__verifyErrors.push(a.map(String).join(' '));
 class Page:
     """One headless Chrome tab at 1280x800 on the run's preview."""
 
-    def __init__(self, chrome, session: str, run: Run, record: bool) -> None:
+    def __init__(self, chrome: Chrome, session: str, run: Run, record: bool) -> None:
         self.chrome, self.session, self.run = chrome, session, run
         self.shots = 0
         self.frames: list[tuple[float, Path]] = []
@@ -103,7 +108,7 @@ class Page:
     def call(self, method: str, params: dict | None = None) -> dict:
         return self.chrome.call(method, params or {}, self.session)
 
-    def eval(self, expression: str):
+    def eval(self, expression: str) -> object:
         reply = self.call("Runtime.evaluate", {"expression": expression, "awaitPromise": True, "returnByValue": True})
         if "exceptionDetails" in reply:
             details = reply["exceptionDetails"]
@@ -167,9 +172,12 @@ class Page:
             if moved != point:
                 point, still = moved, time.monotonic()
         self.run.note(f"click {selector} {text or ''}".rstrip())
-        self.mouse("mouseMoved", *point, buttons=0)
-        self.mouse("mousePressed", *point)
-        self.mouse("mouseReleased", *point, buttons=0)
+        self.press(*point)
+
+    def press(self, x: float, y: float) -> None:
+        self.mouse("mouseMoved", x, y, buttons=0)
+        self.mouse("mousePressed", x, y)
+        self.mouse("mouseReleased", x, y, buttons=0)
         self.frame()
 
     def select_text(self, selector: str, text: str) -> None:
@@ -187,10 +195,7 @@ class Page:
         """Click on the last character of `text`, which puts the caret right after it."""
         ends = self.text_ends(selector, text)
         self.run.note(f"click after {text!r} in {selector}")
-        self.mouse("mouseMoved", ends[2], ends[3], buttons=0)
-        self.mouse("mousePressed", ends[2], ends[3])
-        self.mouse("mouseReleased", ends[2], ends[3], buttons=0)
-        self.frame()
+        self.press(ends[2], ends[3])
 
     def text_ends(self, selector: str, text: str) -> list[float]:
         found = json.dumps([selector, text])
@@ -276,7 +281,7 @@ def drive(args: argparse.Namespace) -> None:
     evidence = folder / "evidence" / f"{journey.stem}-{stamp}"
     evidence.mkdir(parents=True)
     shutil.copy2(journey, evidence / journey.name)
-    run = Run(folder, record, evidence)
+    run = Run(record, evidence)
     os.environ["TRAZO_ROOT"] = record["paper"]  # the paper's Chrome settings, as the preview uses
     from trazo.browser import Chrome
     outcome = "PASS"

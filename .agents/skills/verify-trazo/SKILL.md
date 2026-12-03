@@ -43,9 +43,9 @@ Ready line: `ready: run <id> at http://127.0.0.1:<port>/ (documents: manuscript,
 A failed build exits non-zero with the Pandoc error; run `stop --run <id>` then.
 It takes about 2 seconds with a warm uv cache.
 
-Runs are isolated: each has its own paper folder and port, so several can run side by side. Never
-pass `--port 8765`: that is the port the desktop apps' preview uses, and the owner may have a real
-paper open there.
+Runs are isolated: each has its own paper folder and a free port, so several can run side by side.
+Drive only previews that `launch` started: the owner may have a real paper open in the desktop
+apps' preview on port 8765.
 
 ## Doctor
 

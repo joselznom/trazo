@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Launch, check, drive and stop a trazo preview built from this checkout.
 
 Run it through the wrapper next to it, from the checkout root, so it uses the checkout's trazo:
@@ -17,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import signal
 import subprocess
@@ -27,7 +25,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from journey import drive
-from runs import PAPERS, ROOT, RUNS, alive, documents, free_port, get, load, trazo, trazo_env
+from runs import PAPERS, ROOT, RUNS, alive, built, documents, free_port, get, load, trazo, trazo_env
+from trazo.portable import kill_group
+
+READY_TIMEOUT = 120
 
 
 def launch(args: argparse.Namespace) -> None:
@@ -36,15 +37,17 @@ def launch(args: argparse.Namespace) -> None:
     (folder / "evidence").mkdir(parents=True)
     log = folder / "setup.log"
     new = ["new", str(paper), "--title", "Verification paper", "--kind", args.kind]
-    for step in (new + (["--no-example"] if args.no_example else []), ["build", "--prepare=inputs"]):
-        done = trazo(*step, cwd=paper if step[0] == "build" else ROOT, log=log)
-        if done.returncode:
-            sys.exit(f"verify: `trazo {' '.join(step)}` failed; see {log}")
+    if args.no_example:
+        new.append("--no-example")
+    if trazo(*new, cwd=ROOT, log=log).returncode:
+        sys.exit(f"verify: `trazo {' '.join(new)}` failed; see {log}")
+    if trazo("build", "--prepare=inputs", cwd=paper, log=log).returncode:
+        sys.exit(f"verify: `trazo build --prepare=inputs` failed; see {log}")
     git = ["git", "-C", str(paper), "-c", "user.name=verify", "-c", "user.email=verify@localhost"]
     subprocess.run([*git, "init", "-q"], check=True)
     subprocess.run([*git, "add", "-A"], check=True)
     subprocess.run([*git, "commit", "-qm", "paper as created"], check=True)
-    port = args.port or free_port()
+    port = free_port()
     with (folder / "serve.log").open("w") as out:
         server = subprocess.Popen([sys.executable, "-m", "trazo", "preview", "serve", "--port", str(port)],
                                   cwd=paper, env=trazo_env(), stdout=out, stderr=subprocess.STDOUT,
@@ -55,7 +58,7 @@ def launch(args: argparse.Namespace) -> None:
               "paper": str(paper), "kind": args.kind, "example": not args.no_example, "checkout": str(ROOT),
               "commit": commit, "started": datetime.now(UTC).isoformat(timespec="seconds")}
     (folder / "run.json").write_text(json.dumps(record, indent=2) + "\n")
-    deadline = time.monotonic() + args.timeout
+    deadline = time.monotonic() + READY_TIMEOUT
     while time.monotonic() < deadline:
         if server.poll() is not None:
             sys.exit(f"verify: the server exited ({server.returncode}); see {folder / 'serve.log'}")
@@ -68,12 +71,12 @@ def launch(args: argparse.Namespace) -> None:
         failed = {n: s["error"] for n, s in docs.items() if s.get("error")}
         if not status["building"] and failed:
             sys.exit(f"verify: build failed {failed}; run `stop --run {run_id}`")
-        if docs and not status["building"] and all(s["version"] > 0 and s["ok"] for s in docs.values()):
+        if docs and not status["building"] and all(built(s) for s in docs.values()):
             print(f"ready: run {run_id} at {record['url']} (documents: {', '.join(docs)})\npaper: {paper}\n"
                   f"evidence: {folder / 'evidence'}")
             return
         time.sleep(0.3)
-    sys.exit(f"verify: not ready after {args.timeout}s; run `doctor --run {run_id}`")
+    sys.exit(f"verify: not ready after {READY_TIMEOUT}s; run `doctor --run {run_id}`")
 
 
 def doctor(args: argparse.Namespace) -> None:
@@ -97,9 +100,9 @@ def doctor(args: argparse.Namespace) -> None:
         if server["pid"] != run["pid"] or Path(server["project"]).resolve() != Path(run["paper"]).resolve():
             problems.append(f"port {run['port']} belongs to pid {server['pid']} serving {server['project']}, not this run")
         for name, state in documents(status).items():
-            mark = "ok" if state["ok"] and state["version"] > 0 else f"NOT READY {state.get('error', '')}"
-            print(f"  {name}: version {state['version']} {mark}")
-            if mark != "ok":
+            ready = built(state)
+            print(f"  {name}: version {state['version']} " + ("ok" if ready else f"NOT READY {state.get('error', '')}"))
+            if not ready:
                 problems.append(f"{name} is not built")
         print(f"  comments {status['comments']}, Word build {status['docx']['state']}, building {status['building']}")
     version = trazo("version", cwd=Path(run["paper"]))
@@ -114,15 +117,12 @@ def stop(args: argparse.Namespace) -> None:
     folder, run = load(args.run)
     pid = run["pid"]
     if alive(pid):
-        try:
-            os.killpg(pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
+        kill_group(pid, signal.SIGTERM)
         deadline = time.monotonic() + 10
         while alive(pid) and time.monotonic() < deadline:
             time.sleep(0.2)
         if alive(pid):
-            os.killpg(pid, signal.SIGKILL)
+            kill_group(pid)
     paper_root = Path(run["paper"]).resolve().parent
     if paper_root.is_relative_to(PAPERS) and paper_root.exists():
         shutil.rmtree(paper_root)
@@ -144,8 +144,6 @@ def main() -> None:
     start = commands.add_parser("launch")
     start.add_argument("--kind", choices=("article", "report"), default="article")
     start.add_argument("--no-example", action="store_true")
-    start.add_argument("--port", type=int, help="default: a free port (never assume 8765)")
-    start.add_argument("--timeout", type=float, default=120)
     start.set_defaults(handler=launch)
     for name, handler in (("doctor", doctor), ("stop", stop)):
         command = commands.add_parser(name)

@@ -1,15 +1,13 @@
 # The diagram editor opens a diagram from the paper and Export rewrites its SVG, PDF and PNG
 # in figures/external/. Needs the example article (it has fig2_workflow).
-import json
-import urllib.request
+from runs import get
 
 NAME = "fig2_workflow"
 OUTPUTS = [run.paper / "figures" / "external" / f"{NAME}.{ext}" for ext in ("svg", "pdf", "png")]
 
 
-def export_state():
-    with urllib.request.urlopen(f"{run.url}__diagrams/export", timeout=5) as reply:
-        return json.loads(reply.read())
+def export_state() -> dict:
+    return get(run.port, "/__diagrams/export")
 
 
 before = {path: path.stat().st_mtime_ns for path in OUTPUTS}

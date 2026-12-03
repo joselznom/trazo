@@ -4,28 +4,14 @@ The maintained source for verifying what an author does in trazo's preview. Read
 find the features whose paths your diff touches, then follow their files. Paths are relative to
 `packages/trazo/src/trazo/`.
 
-## Baseline preconditions
+## Before driving
 
-- A run from `verify launch` (the example article) and `verify doctor` ending `worth driving`.
-- The run was launched from the checkout under test (doctor checks it).
-- Never drive a preview the run did not start, and never one on port 8765.
-
-## Driving conventions
-
-- One fresh `launch` per mutating journey when a clean baseline matters. Launching takes about
-  2 seconds, so do not undo mutations by hand.
+- Start from `verify launch` (the example article) and `verify doctor` ending `worth driving`.
+  Launch, evidence and proof rules are in `../SKILL.md`.
 - The paper is the example article: `manuscript/main/00_abstract.md` to `05_conclusion.md`, figure
   `fig1_trend` (a plot from data), diagram `fig2_workflow`, table spec `summary`, one reference.
 - Paragraph handles are `p[data-label="<Section> ¶N"]`, as the ¶ markers show them.
-- The agent's side of a flow goes through the CLI (`run.trazo(...)`), as the agent runs it.
-
-## Proof and skip reporting
-
-- Shots of the action and the end state; `--record` for anything with more than two steps.
-- The disk side effect, read back: Markdown diff, `notes/review/comments.json`, `output/`,
-  `figures/external/`.
-- A second view: reload, or the CLI that lists the same state.
-- Name every entry point in the feature file you did not drive, and why.
+- In your report, name every entry point in the feature file you did not drive, and why.
 
 ## Features
 

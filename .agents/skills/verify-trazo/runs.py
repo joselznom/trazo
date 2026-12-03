@@ -24,7 +24,7 @@ def trazo_env() -> dict[str, str]:
     return env
 
 
-def trazo(*args: str, cwd: Path, log: Path | None = None) -> subprocess.CompletedProcess:
+def trazo(*args: str, cwd: Path, log: Path | None = None) -> subprocess.CompletedProcess[str]:
     done = subprocess.run([sys.executable, "-m", "trazo", *args], cwd=cwd, env=trazo_env(),
                           capture_output=True, text=True)
     if log:
@@ -48,11 +48,15 @@ def documents(status: dict) -> dict[str, dict]:
     return {name: state for name, state in status.items() if name not in STATUS_KEYS}
 
 
+def built(state: dict) -> bool:
+    return state["version"] > 0 and state["ok"]
+
+
 def run_dir(run_id: str | None) -> Path:
     if run_id:
         folder = RUNS / run_id
     else:
-        runs = sorted(p for p in RUNS.glob("*/run.json"))
+        runs = sorted(RUNS.glob("*/run.json"))
         if not runs:
             sys.exit("verify: no run yet; start one with `launch`")
         folder = runs[-1].parent
