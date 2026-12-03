@@ -1,7 +1,7 @@
 from runs import get
 
 NAME = "fig2_workflow"
-OUTPUTS = [run.paper / "figures" / "external" / f"{NAME}.{ext}" for ext in ("svg", "pdf", "png")]
+OUTPUTS = [run.paper / "figures" / "output" / "diagrams" / f"{NAME}.{ext}" for ext in ("svg", "pdf", "png")]
 
 
 def export_state() -> dict:
