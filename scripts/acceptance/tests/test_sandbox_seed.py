@@ -132,7 +132,7 @@ class BusyPortTests(unittest.TestCase):
 
     def test_a_port_another_process_already_holds_counts_as_busy_and_names_the_holder(self):
         port = free_port()
-        holder = socket.socket()  # stands in for a real server (a `kanvas serve`) that is not ours
+        holder = socket.socket()  # stands in for a real server that is not ours
         holder.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         holder.bind(("127.0.0.1", port))
         holder.listen()

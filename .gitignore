@@ -10,14 +10,6 @@ __pycache__/
 dist/
 scripts/fuzz/node_modules/
 
-# Kanvas board and its agent skill (shared by all worktrees; see AGENTS.md)
-/kanvas.json
-/.agents/*
-!/.agents/skills/
-/.agents/skills/*
-!/.agents/skills/verify-trazo/
-/.claude/skills/kanvas/
-
 # Internal notes (kept locally in the main checkout)
 /internal/
 

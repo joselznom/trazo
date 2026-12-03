@@ -125,15 +125,6 @@ that contains it: generated files stay low inside `template/`, and
   `template/templates/reference_universal.docx`).
 - Everything else is medium.
 
-## Planning
-
-- When the user asks to plan, track or update tasks on the Kanvas board,
-  follow `.agents/skills/kanvas/SKILL.md`. The board (`kanvas.json`) and
-  the skill sit in the main checkout and are git-ignored, so all worktrees
-  share one live board. From a worktree in `.claude/worktrees/`, read the
-  skill at `../../../.agents/skills/kanvas/SKILL.md` and run `kanvas`
-  (the per-user install) where it says `kanvas.py`.
-
 ## Where to look
 
 - Coding standards: `CODING_STANDARDS.md`. Read it before writing or
