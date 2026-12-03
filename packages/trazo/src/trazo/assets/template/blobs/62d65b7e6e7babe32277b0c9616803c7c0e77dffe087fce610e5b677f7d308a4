@@ -19,7 +19,7 @@ internal files.
 | `data/processed/`, `data/values.json` | Cleaned datasets and `{{v:key}}` numbers | Never edit `data/values.json` by hand. Generate derived datasets from `analysis/`; update `values.json` via `analysis/build_values.py` and `.trazo/trazo run values`. |
 | `analysis/` | Study analysis code and `build_values.py` | Put data cleaning, statistics and value scripts here. Register reproducible steps in `[[build.steps]]` of `trazo.toml`. |
 | `figures/scripts/`, `diagrams/`, `images/` | Plot scripts, diagram JSONs and static author images | Edit plot scripts (registered in `[[build.steps]]`) and diagram JSONs. Never modify author images in `figures/images/`. |
-| `figures/output/` | Generated `plots/` and `diagrams/` | Read-only (inspect PNGs after building). Never edit by hand. |
+| `figures/output/` | Generated `plots/` and `diagrams/` | Read-only (inspect PNGs after building). Never edit by hand. Not in git: `.trazo/trazo build` regenerates it; `--prepare=inputs` skips the diagram exports. |
 | `tables/scripts/`, `specs/` | `generate_tables.py`, `_data.py` and table specs | Edit numbers in `generate_tables.py` and presentation via `.trazo/trazo table patch` on `specs/`. Never edit `_data.py`. |
 | `tables/output/` | Generated `data/` and `md/` | Read-only. Never edit by hand. |
 | `bibliography/` | `references.bib` and `csl/` styles | Add entries only from a verified DOI, PMID or URL (never from memory). Verify with `.trazo/trazo citations`. |

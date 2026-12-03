@@ -94,26 +94,48 @@ class LegacyUpdateTest(unittest.TestCase):
         self.assertEqual(len(report.removed), len(set(report.removed)))
         self.assertEqual(manifest.read(self.paper)["template"], variants.Store().template)
 
+    def paths(self) -> dict:
+        with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
+            return Project.load(self.paper).config["paths"]
+
     def test_the_authors_files_keep_their_paths_pinned_in_trazo_toml(self):
+        (self.paper / "figures/output/diagrams").mkdir(parents=True)
         update.update(self.paper)
         self.assertTrue(self.read("scripts/build_values.py").endswith("# ours\n"))
         self.assertTrue((self.paper / "figures/external/fig2_workflow.png").is_file())
         for renamed in ("analysis/build_values.py", "manuscript/main/00-abstract.md",
                         "manuscript/main/10-introduction.md", "data/raw/example.csv"):
             self.assertFalse((self.paper / renamed).exists(), renamed)
-        with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
-            paths = Project.load(self.paper).config["paths"]
+        paths = self.paths()
         self.assertEqual((paths["values_script"], paths["diagram_output"], paths["figure_embeds"]),
                          ("scripts/build_values.py", "figures/external", "figures/output/svg"))
         self.assertEqual(paths["review"], ".trazo/review")
 
-    def test_paths_it_cannot_add_to_trazo_toml_are_left_to_the_author(self):
-        self.write("trazo.toml", 'paths.csl = "bibliography/csl/ieee.csl"\n' + self.read("trazo.toml"))
-        before = self.read("trazo.toml")
+    def test_files_trazo_toml_points_at_stay_where_they_are(self):
+        self.write("trazo.toml", 'paths.figure_tokens = "figures/style/tokens.json"\n' + self.read("trazo.toml"))
+        update.update(self.paper)
+        self.assertTrue((self.paper / "figures/style/tokens.json").is_file())
+        self.assertEqual((self.paths()["figure_tokens"], self.paths()["values_script"]),
+                         ("figures/style/tokens.json", "scripts/build_values.py"))
+
+    def test_a_trazo_toml_it_cannot_extend_stops_the_update_before_any_change(self):
+        original = self.read("trazo.toml")
+        for broken in ("paths = [\n", 'paths = {csl = "bibliography/csl/ieee.csl"}\n'):
+            with self.subTest(broken=broken):
+                self.write("trazo.toml", broken + original)
+                with self.assertRaises(ValueError):
+                    update.update(self.paper)
+                self.assertEqual(manifest.read(self.paper)["template"], "v0.1.0")
+                self.assertTrue((self.paper / ".build/steps.json").is_file())
+
+    def test_review_state_already_in_dot_trazo_is_merged_without_overwriting(self):
+        self.write(".trazo/review/comments.json", "[1]")
+        self.write("notes/review/replies.json", "{}")
         notes = update.update(self.paper).notes
-        self.assertEqual(self.read("trazo.toml"), before.replace('"v0.1.0"', f'"{variants.Store().template}"'))
-        self.assertTrue(any("by hand" in note and 'values_script = "scripts/build_values.py"' in note
-                            for note in notes), notes)
+        self.assertEqual(self.read(".trazo/review/comments.json"), "[1]")
+        self.assertEqual(self.read(".trazo/review/replies.json"), "{}")
+        self.assertEqual(self.read("notes/review/comments.json"), "[]")
+        self.assertTrue(any("comments.json in notes/review/" in note for note in notes), notes)
 
     def test_a_second_update_changes_nothing(self):
         update.update(self.paper)

@@ -33,6 +33,8 @@ LEFTOVER_DIRS = ("figures/output/pdf", "figures/style", "figures/fonts", "script
                  "agent-workflows/skills", "agent-workflows")
 
 _PATHS_HEADER = re.compile(r"^\[paths\][ \t]*(?:#.*)?$", re.M)
+_FIRST_TABLE = re.compile(r"^[ \t]*\[", re.M)
+PIN_KEYS = ("diagram_output", "figure_embeds", "values_script", "figure_tokens", "reference_doc")
 
 
 def is_legacy_layout(old: dict[str, Any]) -> bool:
@@ -44,30 +46,36 @@ def old_starter_exists(path: str, known: set[str]) -> bool:
     return old_name is not None and old_name in known
 
 
-def _configured_paths_or_none(folder: Path) -> dict[str, Any] | None:
+def legacy_config_paths(folder: Path) -> dict[str, Any]:
+    toml_path = folder / CONFIG_NAME
     try:
-        data = tomllib.loads((folder / CONFIG_NAME).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    paths = data.get("paths")
-    return paths if isinstance(paths, dict) else {}
+        text = toml_path.read_text(encoding="utf-8")
+        paths = tomllib.loads(text).get("paths", {})
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"{toml_path} does not parse ({exc}): fix it, then run the update again") from exc
+    unset = {key: "-" for key in PIN_KEYS if not isinstance(paths, dict) or key not in paths}
+    if not isinstance(paths, dict) or _with_pins(text, unset) is None:
+        raise ValueError(f"{toml_path}: the update cannot add keys to its paths; write them as a "
+                         "[paths] table, then run the update again")
+    return paths
 
 
-def _try_pin_paths(toml_path: Path, pins: dict[str, str]) -> bool:
-    text = toml_path.read_text(encoding="utf-8")
-    lines = "\n".join(f'{key} = "{value}"' for key, value in pins.items())
+def _with_pins(text: str, pins: dict[str, str]) -> str | None:
     match = _PATHS_HEADER.search(text)
     if match:
-        updated = f"{text[:match.end()]}\n{lines}{text[match.end():]}"
+        lines = "".join(f'\n{key} = "{value}"' for key, value in pins.items())
+        updated = f"{text[:match.end()]}{lines}{text[match.end():]}"
     else:
-        sep = "" if text.endswith("\n") else "\n"
-        updated = f"{text}{sep}\n[paths]\n{lines}\n"
+        lines = "".join(f'paths.{key} = "{value}"\n' for key, value in pins.items())
+        table = _FIRST_TABLE.search(text)
+        at = table.start() if table else len(text)
+        sep = "" if at == 0 or text[:at].endswith("\n") else "\n"
+        updated = f"{text[:at]}{sep}{lines}{text[at:]}"
     try:
         tomllib.loads(updated)
     except tomllib.TOMLDecodeError:
-        return False
-    write_atomic(toml_path, updated.encode("utf-8"), durable=True)
-    return True
+        return None
+    return updated
 
 
 def _ensure_gitignore_entry(folder: Path, entry: str, comment: str) -> bool:
@@ -84,23 +92,37 @@ def _ensure_gitignore_entry(folder: Path, entry: str, comment: str) -> bool:
 
 def _move_folder(folder: Path, old: str, new: str, gitignore_entry: str, notes: list[str]) -> None:
     source, target = folder / old, folder / new
-    if not source.is_dir() or target.exists():
+    if not source.is_dir():
         return
     if _ensure_gitignore_entry(folder, gitignore_entry, f"# trazo's working state ({new}/)."):
         notes.append(f"added {gitignore_entry} to .gitignore")
+    if target.exists():
+        _move_entries(folder, old, new, notes)
+        return
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(source), str(target))
     notes.append(f"moved {old}/ to {new}/")
 
 
-def _move_children(source: Path, target: Path, keep: Callable[[Path], bool]) -> list[str]:
-    moved = []
+def _move_entries(folder: Path, old: str, new: str, notes: list[str],
+                  keep: Callable[[Path], bool] = lambda entry: True) -> None:
+    source, target = folder / old, folder / new
+    moved, left = [], []
     for entry in sorted(source.iterdir()) if source.is_dir() else []:
-        if keep(entry) and not (target / entry.name).exists():
-            target.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(entry), str(target / entry.name))
-            moved.append(entry.name)
-    return moved
+        if not keep(entry):
+            continue
+        if (target / entry.name).exists():
+            left.append(entry.name)
+            continue
+        target.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(entry), str(target / entry.name))
+        moved.append(entry.name)
+    if moved:
+        notes.append(f"moved {', '.join(moved)} from {old}/ to {new}/")
+    if left:
+        notes.append(f"kept {', '.join(left)} in {old}/: {new}/ already has files of those names")
+    if source.is_dir() and not any(source.iterdir()):
+        source.rmdir()
 
 
 def _remove_empty_gitkeep_dir(folder: Path, rel_dir: str) -> bool:
@@ -116,8 +138,7 @@ def _remove_empty_gitkeep_dir(folder: Path, rel_dir: str) -> bool:
 
 def _legacy_pins(folder: Path, configured: dict[str, Any]) -> dict[str, str]:
     candidates = {
-        "diagram_output": ("figures/external", (folder / "figures/external").is_dir()
-                           and not (folder / "figures/output/diagrams").exists()),
+        "diagram_output": ("figures/external", (folder / "figures/external").is_dir()),
         "figure_embeds": ("figures/output/svg", True),
         "values_script": ("scripts/build_values.py", (folder / "scripts/build_values.py").is_file()
                           and not (folder / "analysis/build_values.py").exists()),
@@ -128,28 +149,20 @@ def _legacy_pins(folder: Path, configured: dict[str, Any]) -> dict[str, str]:
     return {key: path for key, (path, needed) in candidates.items() if needed and key not in configured}
 
 
-def migrate_legacy_project(folder: Path, notes: list[str], removed: list[str]) -> None:
-    configured = _configured_paths_or_none(folder)
+def migrate_legacy_project(folder: Path, configured: dict[str, Any], notes: list[str],
+                           removed: list[str]) -> None:
     if "scripts/trazo" in removed:
         notes.append("launcher moved from scripts/trazo to .trazo/trazo")
     _ensure_gitignore_entry(folder, ".trazo/locks/", "# trazo's build lock.")
-    if configured is None:
-        notes.append(f"{CONFIG_NAME} does not parse, so .build/, notes/review/ and agent-workflows/skills/ "
-                     f"were left where they are: fix it, then run the update again")
-        return
     if "build" not in configured:
         _move_folder(folder, ".build", ".trazo/build", ".trazo/build/", notes)
     if "review" not in configured:
         _move_folder(folder, "notes/review", ".trazo/review", ".trazo/review/", notes)
     if "skills" not in configured:
-        skills = _move_children(folder / "agent-workflows/skills", folder / ".trazo/skills",
-                                lambda entry: (entry / "SKILL.md").is_file())
-        if skills:
-            notes.append(f"moved project skills ({', '.join(skills)}) from agent-workflows/skills/ to .trazo/skills/")
+        _move_entries(folder, "agent-workflows/skills", ".trazo/skills", notes,
+                      lambda entry: (entry / "SKILL.md").is_file())
     if "figure_fonts" not in configured:
-        fonts = _move_children(folder / "figures/fonts", folder / ".trazo/fonts", Path.is_file)
-        if fonts:
-            notes.append(f"moved {', '.join(fonts)} from figures/fonts/ to .trazo/fonts/")
+        _move_entries(folder, "figures/fonts", ".trazo/fonts", notes, Path.is_file)
     if _remove_empty_gitkeep_dir(folder, "inputs"):
         removed.append("inputs/.gitkeep")
     for rel in LEFTOVER_DIRS:
@@ -160,8 +173,9 @@ def migrate_legacy_project(folder: Path, notes: list[str], removed: list[str]) -
     pins = _legacy_pins(folder, configured)
     if not pins:
         return
+    toml_path = folder / CONFIG_NAME
+    updated = _with_pins(toml_path.read_text(encoding="utf-8"), pins)
+    assert updated is not None, "legacy_config_paths checked that these keys fit"
+    write_atomic(toml_path, updated.encode("utf-8"), durable=True)
     pinned = ", ".join(f'{key} = "{path}"' for key, path in pins.items())
-    if _try_pin_paths(folder / CONFIG_NAME, pins):
-        notes.append(f"kept the paper's paths in {CONFIG_NAME} [paths]: {pinned}")
-    else:
-        notes.append(f"add these to {CONFIG_NAME} [paths] by hand to keep the paper's paths: {pinned}")
+    notes.append(f"kept the paper's paths in {CONFIG_NAME} [paths]: {pinned}")

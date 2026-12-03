@@ -27,7 +27,7 @@ def port_busy(ctx: Context) -> None:
         ctx.evidence.note(f"port {PREVIEW_PORT} busy: the preview of this paper answers at {record['url']}")
     assert mcp.close()[0] == 0
     assert wait_until(lambda: not answers(info["port"])), "the preview outlived its server"
-    assert not (paper / ".build" / "preview.json").exists(), "preview.json outlived the preview"
+    assert not (paper / ".trazo" / "build" / "preview.json").exists(), "preview.json outlived the preview"
 
 
 @scenario("n1-two-sessions-share-preview", needs=("darwin", "seed"))
@@ -47,8 +47,8 @@ def two_sessions(ctx: Context) -> None:
 
     # The preview belongs to the session that started it, not to the one that reused it.
     assert second.close()[0] == 0
-    assert answers(started["port"]) and (paper / ".build" / "preview.json").is_file(), \
+    assert answers(started["port"]) and (paper / ".trazo" / "build" / "preview.json").is_file(), \
         "closing the session that only reused the preview stopped it"
     assert first.close()[0] == 0
     assert wait_until(lambda: not answers(started["port"])), "the preview outlived the session that started it"
-    assert wait_until(lambda: not (paper / ".build" / "preview.json").exists()), "preview.json outlived the preview"
+    assert wait_until(lambda: not (paper / ".trazo" / "build" / "preview.json").exists()), "preview.json outlived the preview"

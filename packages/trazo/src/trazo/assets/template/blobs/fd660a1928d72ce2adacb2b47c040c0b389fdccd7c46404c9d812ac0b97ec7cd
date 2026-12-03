@@ -12,8 +12,9 @@ In Terminal, run every command from this folder (`cd` into it first).
 ## Structure
 
 Visible folders hold your paper. Every generated asset lives inside an
-`output/` folder (never edit those files by hand), and trazo's own files
-stay hidden in `.trazo/`. Folders and Markdown files use `kebab-case`;
+`output/` folder: never edit those files by hand, and after a fresh clone
+run `.trazo/trazo build` to regenerate them (git ignores them). trazo's own
+files stay hidden in `.trazo/`. Folders and Markdown files use `kebab-case`;
 Python scripts use `snake_case`.
 
 ```text
@@ -58,6 +59,11 @@ Then open the live preview:
 
 and go to <http://127.0.0.1:8765>. Leave it running while you work; it
 updates when a file changes. Stop it with Ctrl+C in Terminal.
+
+This project starts with an example paper that uses every feature: read it
+in the preview and in `manuscript/main/` to see how each one is written.
+For your real paper, create a new project and answer No to "Example paper",
+so it starts with empty sections and no example files.
 
 ## How you work
 

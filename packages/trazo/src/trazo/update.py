@@ -44,7 +44,8 @@ import os
 import sys
 import tomllib
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from typing import Any
 
 from . import agents, manifest, update_migrate, variants
 from .new import make_executable
@@ -114,6 +115,19 @@ def _paper(folder: Path) -> Project | None:
         return None
 
 
+def _configured_paths(folder: Path) -> dict[str, Any]:
+    try:
+        paths = tomllib.loads((folder / CONFIG_NAME).read_text(encoding="utf-8")).get("paths", {})
+    except (OSError, ValueError):
+        return {}
+    return paths if isinstance(paths, dict) else {}
+
+
+def _paths_pointed_at(configured: dict[str, Any]) -> set[str]:
+    values = [item for value in configured.values() for item in (value if isinstance(value, list) else [value])]
+    return {PurePosixPath(value).as_posix() for value in values if isinstance(value, str)}
+
+
 def _skill_copies(project: Project | None, folder: Path, report: UpdateReport) -> None:
     """Regenerate the skill copies as `trazo agents` does, for the
     paper's [paths] and with this trazo's skills: a hand edit to a copy
@@ -170,6 +184,8 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
     built = manifest.build(store.template, saved, files, skip)
     known = set(old["files"]) | set(old["project"])
     legacy = update_migrate.is_legacy_layout(old)
+    configured = update_migrate.legacy_config_paths(folder) if legacy else _configured_paths(folder)
+    pointed_at = _paths_pointed_at(configured)
     for path in variant["dirs"]:
         (folder / path).mkdir(parents=True, exist_ok=True)
     for path, data in files.items():
@@ -214,6 +230,9 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
         target = folder / path
         if path in files or path.startswith(manifest.SKILL_COPIES) or not target.is_file():
             continue
+        if any(path == kept or path.startswith(f"{kept}/") for kept in pointed_at):
+            report.skipped.append({"path": path, "reason": f"removed from the template; {CONFIG_NAME} [paths] uses it, kept"})
+            continue
         if manifest.file_hash(path, target.read_bytes()) == old_hash:
             target.unlink()
             report.removed.append(path)
@@ -221,7 +240,7 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
             report.skipped.append({"path": path, "reason": "removed from the template; changed in the project, kept"})
 
     if legacy:
-        update_migrate.migrate_legacy_project(folder, report.notes, report.removed)
+        update_migrate.migrate_legacy_project(folder, configured, report.notes, report.removed)
     project = _paper(folder)
     _skill_copies(project, folder, report)
     manifest.write(folder, built)
