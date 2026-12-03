@@ -125,7 +125,8 @@ def _configured_paths(folder: Path) -> dict[str, Any]:
 
 def _paths_pointed_at(folder: Path, configured: dict[str, Any]) -> set[Path]:
     values = [item for value in configured.values() for item in (value if isinstance(value, list) else [value])]
-    return {(folder / value).resolve() for value in values if isinstance(value, str)}
+    return {path for value in values if isinstance(value, str)
+            for path in (Path(os.path.normpath(folder / value)), (folder / value).resolve())}
 
 
 def _skill_copies(project: Project | None, folder: Path, report: UpdateReport) -> None:
