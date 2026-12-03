@@ -1,5 +1,5 @@
 """Pending edits in Chrome: the marks, their bar, the banner and its batches, the Edits control
-and a review comment's edits."""
+and keeping them separate from review comments."""
 
 import unittest
 from unittest.mock import patch
@@ -197,56 +197,36 @@ class EditMarksTests(PreviewBrowserTestCase):
         preview.change_comments({"op": "reply", "id": cid, "by": "agent", "text": "Added a paragraph."})
         return cid
 
-    def test_resolve_accepts_a_review_comments_edits(self):
-        cid = self.review_comment()
-        self.open()
-        self.wait_for("document.querySelector('.pv-card.review [data-op=\"reject-edits\"]')")
-        self.evaluate("document.querySelector('.pv-card.review [data-op=\"resolve\"]').click()")
-        self.wait_for("!document.querySelector('.pv-card.review')")
-        self.assertEqual(self.calls, [self.asked("accept", "e1", "e2")])
-        self.assertEqual(next(c for c in preview.load_comments() if c["id"] == cid)["status"], "done")
-
-    def test_a_block_with_two_edits_gives_the_comment_both(self):
-        page = preview.OUT_DIR / "manuscript.html"
-        page.write_text(page.read_text().replace(
-            "<p>A <em>word</em>", '<p><span class="pv-blk" data-edit="e4"></span><span class="pv-blk" data-edit="e5"></span>A <em>word</em>'))
-        self.edits = [{"file": INTRO, "id": i, "line": 1, "old": "x", "new": "y", "seen": ""} for i in ("e4", "e5")]
-        cid = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶1",
-            "section": "Introduction", "quote": "word", "comment": "Check"})["comments"][-1]["id"]
-        preview.change_comments({"op": "reply", "id": cid, "by": "agent", "text": "Done."})
-        self.open()
-        self.wait_for("document.querySelector('.pv-card.review [data-op=\"reject-edits\"]')")
-        self.evaluate("document.querySelector('.pv-card.review [data-op=\"resolve\"]').click()")
-        self.wait_for("!document.querySelector('.pv-card.review')")
-        self.assertEqual(self.calls, [self.asked("accept", "e4", "e5")])
-
-    def test_stale_edits_keep_the_comment_in_review(self):
-        cid = self.review_comment()
+    def test_stale_edit_keeps_its_mark_and_notifies(self):
         self.stale = True
         self.open()
-        self.wait_for("document.querySelector('.pv-card.review [data-op=\"reject-edits\"]')")
-        self.evaluate("document.querySelector('.pv-card.review [data-op=\"reject-edits\"]').click()")
+        self.wait_for("!document.querySelector('.pv-edits').hidden")
+        self.click_text('.pv-edit-ins[data-edit="e1"]')
+        self.wait_for("!document.querySelector('.pv-edit-bar').hidden")
+        self.key("a", 65)
         self.wait_for("document.querySelector('.pv-toast')?.textContent.includes('changed since the page was built')")
-        self.assertEqual(next(c for c in preview.load_comments() if c["id"] == cid)["status"], "review")
+        self.assertEqual(self.calls, [self.asked("accept", "e1")])
+        self.assertEqual(self.evaluate("document.querySelector('.pv-edits-toggle .n').textContent"), "3")
         self.assertTrue(self.evaluate("!!document.querySelector('.pv-edit-ins[data-edit=e1]')"))
-        # Until the rebuilt page arrives, Resolve is refused the same way.
-        self.evaluate("document.querySelector('.pv-card.review [data-op=\"resolve\"]').click()")
-        self.wait_for("document.querySelector('.pv-card.review')")
-        self.evaluate("new Promise(resolve => setTimeout(resolve, 300))")
-        self.assertEqual(len(self.calls), 2)
-        self.assertEqual(next(c for c in preview.load_comments() if c["id"] == cid)["status"], "review")
 
-    def test_reject_undoes_a_review_comments_edits_and_reopens_it(self):
-        cid = self.review_comment()
+    def test_review_comment_resolve_leaves_pending_edits_alone(self):
+        first = self.review_comment()
+        second = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
+            "section": "Introduction", "quote": "Another", "comment": "Tighten wording"})["comments"][-1]["id"]
+        preview.change_comments({"op": "reply", "id": second, "by": "agent", "text": "Tightened."})
         self.open()
-        self.wait_for("document.querySelector('.pv-card.review [data-op=\"reject-edits\"]')")
-        self.evaluate("document.querySelector('.pv-card.review [data-op=\"reject-edits\"]').click()")
-        self.wait_for("document.querySelector('.pv-card.open')")
-        self.assertEqual(self.calls, [self.asked("reject", "e1", "e2")])
-        comment = next(c for c in preview.load_comments() if c["id"] == cid)
-        self.assertEqual(comment["status"], "open")
-        self.assertEqual(comment["replies"][-1]["by"], "author")
-        self.assertIn("rejected your edits", comment["replies"][-1]["text"])
+        self.wait_for("!document.querySelector('.pv-edits').hidden")
+        self.wait_for("document.querySelectorAll('.pv-card.review').length === 2")
+        self.assertFalse(self.evaluate("!!document.querySelector('.pv-card.review [data-op=\"reject-edits\"]')"))
+        self.evaluate(f"document.querySelector('.pv-card[data-id=\"{first}\"] [data-op=\"resolve\"]').click()")
+        self.wait_for("document.querySelectorAll('.pv-card.review').length === 1")
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.evaluate("document.querySelector('.pv-edits-toggle .n').textContent"), "3")
+        self.assertTrue(self.evaluate("!!document.querySelector('.pv-edit-ins[data-edit=e1]')"))
+        self.assertTrue(self.evaluate("!!document.querySelector('[data-edit-block=e2]')"))
+        statuses = {c["id"]: c["status"] for c in preview.load_comments()}
+        self.assertEqual(statuses[first], "done")
+        self.assertEqual(statuses[second], "review")
 
 
 if __name__ == "__main__":

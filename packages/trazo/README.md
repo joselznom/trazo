@@ -47,8 +47,7 @@ figures, tables and references; see [Word counts](#word-counts)), and on the rig
 and **Source** (the Markdown file of the section in view) tabs. Select text to add a review comment, click to [write](../../docs/preview-writing.md); click a paragraph
 marker (¶) to open its source. Source edits since your
 last review are marked in the text: click one to accept or reject it (`a` / `r`),
-or use **Edits** above the page to step through them or take them all. Resolve or
-Reject on a comment the agent answered takes the edits next to its text. Undo save
+or use **Edits** above the page to step through them or take them all. Undo save
 (Source tab) reverses a rejection; your own preview saves count as reviewed
 (`notes/review/edits.json`). Keys: `[` and `]` fold the sidebars, `j` / `k`
 step through open comments. Sidebars resize by dragging their inner edge;
