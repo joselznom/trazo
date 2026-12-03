@@ -1,0 +1,5 @@
+#!/bin/sh
+# verify.py with this checkout's trazo: run it from the checkout (or worktree) root.
+set -e
+root=$(git rev-parse --show-toplevel)
+exec uv run --quiet --project "$root/packages/trazo" python "$(dirname -- "$0")/verify.py" "$@"
