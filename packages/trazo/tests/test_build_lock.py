@@ -106,7 +106,7 @@ tables = [{json.dumps(sys.executable)}, "-c", "open('tables.txt', 'w').write('re
         (self.root / ".trazo" / "build").mkdir(parents=True)
         (self.root / ".trazo/build/steps.json").write_text("{}")
         holder = self.hold()
-        shutil.rmtree(self.root / ".trazo" / "build")  # a person or an agent cleaning up
+        shutil.rmtree(self.root / ".trazo" / "build")
         waiter = self.start("fast")
         self.assert_waits(waiter)
         (self.root / "go").write_text("")

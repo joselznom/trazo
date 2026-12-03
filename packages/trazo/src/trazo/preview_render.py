@@ -63,7 +63,6 @@ def doc_files(name):
 
 
 def diagram_links():
-    """The diagrams with an exported figures/output/diagrams/<name>.png."""
     from .workspace import diagram_links as links
     return links()
 

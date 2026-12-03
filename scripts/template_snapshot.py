@@ -43,7 +43,6 @@ def snapshot(target: Path) -> Path:
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_bytes(source.read_bytes())
         copy.chmod(source.stat().st_mode)
-    # --force: a file the patch adds under an ignored folder (figures/output/) is tracked here.
     git("add", "--all", "--force", cwd=target)
     git("commit", "--quiet", "--allow-empty", "-m", "Snapshot of the working tree", cwd=target)
     return target

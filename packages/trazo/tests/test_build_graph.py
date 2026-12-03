@@ -21,7 +21,6 @@ import _support
 from trazo import build_graph, project
 from trazo.project import PACKAGE_DIR
 
-# A step script: logs its name to runs.log, writes $MODE (or "none") to each output.
 STEP = """import os, sys
 from pathlib import Path
 name, *outputs = sys.argv[1:]

@@ -261,7 +261,7 @@ class UpdateTest(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "SIGKILL and the executable bit")
     def test_an_executable_added_by_a_killed_update_is_executable_after_the_rerun(self):
         saved = manifest.read(self.project)
-        del saved["files"][".trazo/trazo"]  # as if new in this release
+        del saved["files"][".trazo/trazo"]
         manifest.write(self.project, saved)
         (self.project / ".trazo/trazo").unlink()
         killed = subprocess.run([sys.executable, "-c", KILLED_UPDATE, str(self.project)], timeout=120,

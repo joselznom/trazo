@@ -323,7 +323,6 @@ def check(project: Path) -> None:
                        [" ".join(item.get("c", "") for item in paper_title["c"] if item["t"] == "Str")])
         settings.write_text(original_settings)
 
-        # An after-docx step runs in a one-document build too.
         (root / "analysis/mark_docx.py").write_text(
             "import sys\nfrom pathlib import Path\n"
             "with open('marks.log', 'a') as log:\n    log.write(Path(sys.argv[1]).name + '\\n')\n")

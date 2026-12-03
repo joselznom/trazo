@@ -143,7 +143,7 @@ DEFAULTS: dict[str, Any] = {
         "cover_letter": "manuscript/cover-letter",
         "bibliography": "bibliography/references.bib",
         "csl": "bibliography/csl/ieee.csl",
-        "reference_doc": ".trazo/templates/reference_universal.docx",  # Word styles
+        "reference_doc": ".trazo/templates/reference_universal.docx",
         "values": "data/values.json",
         "review": ".trazo/review",
         "build": ".trazo/build",
@@ -158,7 +158,6 @@ DEFAULTS: dict[str, Any] = {
         "table_output": "tables/output",
         "skills": ".trazo/skills",
         "skill_targets": [".agents/skills", ".claude/skills"],
-        # Built-in values and tables stages (trazo build); sibling *.py are inputs.
         "values_script": "analysis/build_values.py",
         "table_generator": "tables/scripts/generate_tables.py",
     },

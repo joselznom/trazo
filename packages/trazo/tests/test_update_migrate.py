@@ -1,5 +1,3 @@
-"""trazo update of a paper made before the `.trazo/` layout (v1.2.0 and older)."""
-
 import hashlib
 import json
 import os
@@ -9,12 +7,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support  # noqa: F401
 
 from trazo import manifest, new, update, variants
 from trazo.project import Project
 
-# Where v1.2.0 kept what the current template keeps elsewhere.
 LEGACY_PATHS = {
     ".trazo/trazo": "scripts/trazo",
     ".trazo/trazo.cmd": "scripts/trazo.cmd",
@@ -45,7 +42,6 @@ def legacy_path(path: str) -> str:
 
 
 def legacy_store(folder: Path) -> variants.Store:
-    """The current store as v0.1.0, in the layout of v1.2.0 and older."""
     current = variants.Store()
     shutil.copytree(current.root, folder)
     index = json.loads((folder / "index.json").read_text(encoding="utf-8"))
@@ -95,7 +91,6 @@ class LegacyUpdateTest(unittest.TestCase):
         for gone in (".build", "notes/review", "agent-workflows", "inputs", "figures/output/pdf",
                      "scripts/trazo", "figures/style", "figures/fonts", "templates/reference_universal.docx"):
             self.assertFalse((self.paper / gone).exists(), gone)
-        # The author's values script, diagram exports and sections keep their paths.
         self.assertTrue(self.read("scripts/build_values.py").endswith("# ours\n"))
         self.assertTrue((self.paper / "figures/external/fig2_workflow.png").is_file())
         for renamed in ("analysis/build_values.py", "manuscript/main/00-abstract.md",

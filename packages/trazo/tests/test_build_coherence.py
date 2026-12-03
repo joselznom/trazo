@@ -156,7 +156,7 @@ class WordInputs(unittest.TestCase):
 @unittest.skipUnless(diagram.CHROME and Path(diagram.CHROME).exists(), "needs Chrome")
 class DiagramInputs(unittest.TestCase):
     def test_an_input_edited_while_the_export_runs_is_exported_again(self):
-        photo = "figures/output/diagrams/photo.png"  # an image a1 shows, beside the exports
+        photo = "figures/output/diagrams/photo.png"
         edits = {"figures/diagrams/a1.json": lambda path: path.write_text(
                      path.read_text().replace('"Input"', '"Inputs"')),
                  photo: lambda path: path.write_bytes(png(200))}

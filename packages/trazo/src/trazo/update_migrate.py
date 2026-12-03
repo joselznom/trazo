@@ -1,11 +1,3 @@
-"""Migrate papers made before the `.trazo/` layout (scripts/trazo, figures/external,
-notes/review) during `trazo update` without breaking the author's paths.
-
-New papers get the layout from the template. Older papers move trazo's own
-folders into `.trazo/` and keep the paths the author's files use (Markdown image
-links, build steps, build_values.py), pinned in `trazo.toml` [paths].
-"""
-
 from __future__ import annotations
 
 import re
@@ -18,8 +10,6 @@ from typing import Any
 from .project import CONFIG_NAME
 from .review_storage import write_atomic
 
-# Renamed project-owned starter files and their names before `.trazo/`: when the
-# paper has the old one, the update does not add the new one beside it.
 LEGACY_EQUIVALENTS: dict[str, str] = {
     "manuscript/main/00-abstract.md": "manuscript/main/00_abstract.md",
     "manuscript/main/05-abbreviations.md": "manuscript/main/00c_abbreviations.md",
@@ -39,7 +29,6 @@ LEGACY_EQUIVALENTS: dict[str, str] = {
     "figures/output/diagrams/fig2_workflow.pdf": "figures/external/fig2_workflow.pdf",
     "notes/reviews/.gitkeep": "notes/reviewer_responses/.gitkeep",
 }
-# Folders the old layout left behind once their template files are gone.
 LEFTOVER_DIRS = ("figures/output/pdf", "figures/style", "figures/fonts", "scripts",
                  "agent-workflows/skills", "agent-workflows")
 
@@ -47,18 +36,15 @@ _PATHS_HEADER = re.compile(r"^\[paths\][ \t]*(?:#.*)?$", re.M)
 
 
 def is_legacy_layout(old: dict[str, Any]) -> bool:
-    """True for a manifest written before `.trazo/`: its launcher was scripts/trazo."""
     return "scripts/trazo" in old["files"]
 
 
 def skip_legacy_starter(path: str, known: set[str]) -> bool:
-    """True when `path` is a renamed starter file whose legacy counterpart exists."""
     legacy = LEGACY_EQUIVALENTS.get(path)
     return legacy is not None and legacy in known
 
 
 def _toml_paths(folder: Path) -> dict[str, Any] | None:
-    """The author's [paths] table, or None when trazo.toml does not parse."""
     try:
         data = tomllib.loads((folder / CONFIG_NAME).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -68,8 +54,6 @@ def _toml_paths(folder: Path) -> dict[str, Any] | None:
 
 
 def _pin_paths(toml_path: Path, pins: dict[str, str]) -> bool:
-    """Add `[paths]` entries to trazo.toml without rewriting the rest; False when the
-    result would not parse (a [paths] written as dotted keys, say)."""
     text = toml_path.read_text(encoding="utf-8")
     lines = "\n".join(f'{key} = "{value}"' for key, value in pins.items())
     match = _PATHS_HEADER.search(text)
@@ -99,7 +83,6 @@ def _ensure_gitignore_entry(folder: Path, entry: str, comment: str) -> bool:
 
 
 def _move_folder(folder: Path, old: str, new: str, ignore: str, notes: list[str]) -> None:
-    """Move an internal folder that git ignores, ignoring its new place first."""
     source, target = folder / old, folder / new
     if not source.is_dir() or target.exists():
         return
@@ -111,7 +94,6 @@ def _move_folder(folder: Path, old: str, new: str, ignore: str, notes: list[str]
 
 
 def _move_children(source: Path, target: Path, keep: Callable[[Path], bool]) -> list[str]:
-    """Move the entries of `source` that `keep` accepts into `target`, never over one."""
     moved = []
     for entry in sorted(source.iterdir()) if source.is_dir() else []:
         if keep(entry) and not (target / entry.name).exists():
@@ -122,7 +104,6 @@ def _move_children(source: Path, target: Path, keep: Callable[[Path], bool]) -> 
 
 
 def _remove_empty_gitkeep_dir(folder: Path, rel_dir: str) -> bool:
-    """Remove a folder that holds only an empty .gitkeep; True when it did."""
     target = folder / rel_dir
     keep = target / ".gitkeep"
     if not (target.is_dir() and list(target.iterdir()) == [keep]
@@ -134,7 +115,6 @@ def _remove_empty_gitkeep_dir(folder: Path, rel_dir: str) -> bool:
 
 
 def _legacy_pins(folder: Path, configured: dict[str, Any]) -> dict[str, str]:
-    """[paths] entries that keep the author's files working where the defaults moved."""
     candidates = {
         "diagram_output": ("figures/external", (folder / "figures/external").is_dir()
                            and not (folder / "figures/output/diagrams").exists()),
@@ -149,7 +129,6 @@ def _legacy_pins(folder: Path, configured: dict[str, Any]) -> dict[str, str]:
 
 
 def migrate_legacy_project(folder: Path, notes: list[str], removed: list[str]) -> None:
-    """Move trazo's folders into `.trazo/` and pin the author's old paths."""
     configured = _toml_paths(folder)
     if "scripts/trazo" in removed:
         notes.append("launcher moved from scripts/trazo to .trazo/trazo")
