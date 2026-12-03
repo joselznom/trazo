@@ -112,15 +112,17 @@ class LegacyUpdateTest(unittest.TestCase):
         self.assertEqual(paths["review"], ".trazo/review")
 
     def test_files_trazo_toml_points_at_stay_where_they_are(self):
-        self.write("trazo.toml", 'paths.figure_tokens = "figures/style/tokens.json"\n' + self.read("trazo.toml"))
+        tokens = "../paper/figures/style/tokens.json"
+        self.write("trazo.toml", f'paths.figure_tokens = "{tokens}"\n' + self.read("trazo.toml"))
         update.update(self.paper)
         self.assertTrue((self.paper / "figures/style/tokens.json").is_file())
         self.assertEqual((self.paths()["figure_tokens"], self.paths()["values_script"]),
-                         ("figures/style/tokens.json", "scripts/build_values.py"))
+                         (tokens, "scripts/build_values.py"))
 
     def test_a_trazo_toml_it_cannot_extend_stops_the_update_before_any_change(self):
         original = self.read("trazo.toml")
-        for broken in ("paths = [\n", 'paths = {csl = "bibliography/csl/ieee.csl"}\n'):
+        for broken in ("paths = [\n", 'paths = {csl = "bibliography/csl/ieee.csl"}\n',
+                       'note = """\n[paths]\n"""\n'):
             with self.subTest(broken=broken):
                 self.write("trazo.toml", broken + original)
                 with self.assertRaises(ValueError):
@@ -128,14 +130,15 @@ class LegacyUpdateTest(unittest.TestCase):
                 self.assertEqual(manifest.read(self.paper)["template"], "v0.1.0")
                 self.assertTrue((self.paper / ".build/steps.json").is_file())
 
-    def test_review_state_already_in_dot_trazo_is_merged_without_overwriting(self):
+    def test_review_state_already_in_dot_trazo_keeps_the_old_one_whole(self):
         self.write(".trazo/review/comments.json", "[1]")
-        self.write("notes/review/replies.json", "{}")
+        self.write("notes/review/history.json", "{}")
         notes = update.update(self.paper).notes
         self.assertEqual(self.read(".trazo/review/comments.json"), "[1]")
-        self.assertEqual(self.read(".trazo/review/replies.json"), "{}")
-        self.assertEqual(self.read("notes/review/comments.json"), "[]")
-        self.assertTrue(any("comments.json in notes/review/" in note for note in notes), notes)
+        self.assertFalse((self.paper / ".trazo/review/history.json").exists())
+        self.assertEqual((self.read("notes/review/comments.json"), self.read("notes/review/history.json")),
+                         ("[]", "{}"))
+        self.assertTrue(any(note.startswith("kept notes/review/") for note in notes), notes)
 
     def test_a_second_update_changes_nothing(self):
         update.update(self.paper)

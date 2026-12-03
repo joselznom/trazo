@@ -44,7 +44,7 @@ import os
 import sys
 import tomllib
 from dataclasses import asdict, dataclass, field
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 from . import agents, manifest, update_migrate, variants
@@ -123,9 +123,9 @@ def _configured_paths(folder: Path) -> dict[str, Any]:
     return paths if isinstance(paths, dict) else {}
 
 
-def _paths_pointed_at(configured: dict[str, Any]) -> set[str]:
+def _paths_pointed_at(folder: Path, configured: dict[str, Any]) -> set[Path]:
     values = [item for value in configured.values() for item in (value if isinstance(value, list) else [value])]
-    return {PurePosixPath(value).as_posix() for value in values if isinstance(value, str)}
+    return {(folder / value).resolve() for value in values if isinstance(value, str)}
 
 
 def _skill_copies(project: Project | None, folder: Path, report: UpdateReport) -> None:
@@ -185,7 +185,7 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
     known = set(old["files"]) | set(old["project"])
     legacy = update_migrate.is_legacy_layout(old)
     configured = update_migrate.legacy_config_paths(folder) if legacy else _configured_paths(folder)
-    pointed_at = _paths_pointed_at(configured)
+    pointed_at = _paths_pointed_at(folder, configured)
     for path in variant["dirs"]:
         (folder / path).mkdir(parents=True, exist_ok=True)
     for path, data in files.items():
@@ -230,7 +230,7 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
         target = folder / path
         if path in files or path.startswith(manifest.SKILL_COPIES) or not target.is_file():
             continue
-        if any(path == kept or path.startswith(f"{kept}/") for kept in pointed_at):
+        if any(target.resolve().is_relative_to(kept) for kept in pointed_at):
             report.skipped.append({"path": path, "reason": f"removed from the template; {CONFIG_NAME} [paths] uses it, kept"})
             continue
         if manifest.file_hash(path, target.read_bytes()) == old_hash:

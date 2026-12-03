@@ -224,7 +224,9 @@ Internal changes (tests, CI, refactoring) stay out.
   update moves `.build/`, `notes/review/` and the skills in
   `agent-workflows/skills/` into `.trazo/`. Your sections keep their
   names, and the paths your paper already uses (`scripts/build_values.py`,
-  `figures/external/`) are written in `trazo.toml` `[paths]`.
+  `figures/external/`) are written in `trazo.toml` `[paths]`. Files your
+  `[paths]` point at stay where they are. If `trazo.toml` does not parse,
+  the update stops before it changes anything: fix it and run it again.
 - `trazo update` adds the lines that hide trazo's temporary files to
   `.gitignore`; if you changed that file, merge `.gitignore.new` into it.
 

@@ -71,11 +71,12 @@ def _with_pins(text: str, pins: dict[str, str]) -> str | None:
         at = table.start() if table else len(text)
         sep = "" if at == 0 or text[:at].endswith("\n") else "\n"
         updated = f"{text[:at]}{sep}{lines}{text[at:]}"
+    expected = tomllib.loads(text)
+    expected.setdefault("paths", {}).update(pins)
     try:
-        tomllib.loads(updated)
+        return updated if tomllib.loads(updated) == expected else None
     except tomllib.TOMLDecodeError:
         return None
-    return updated
 
 
 def _ensure_gitignore_entry(folder: Path, entry: str, comment: str) -> bool:
@@ -97,7 +98,11 @@ def _move_folder(folder: Path, old: str, new: str, gitignore_entry: str, notes: 
     if _ensure_gitignore_entry(folder, gitignore_entry, f"# trazo's working state ({new}/)."):
         notes.append(f"added {gitignore_entry} to .gitignore")
     if target.exists():
-        _move_entries(folder, old, new, notes)
+        clashes = sorted(entry.name for entry in source.iterdir() if (target / entry.name).exists())
+        if clashes:
+            notes.append(f"kept {old}/ where it is: {new}/ already has {', '.join(clashes)}")
+        else:
+            _move_entries(folder, old, new, notes)
         return
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(source), str(target))
