@@ -170,7 +170,7 @@
   let tab = prefs.tab === "source" ? "source" : "comments";
   const rightOpen = () => (S.narrow ? S.drawer === "right" : S.right);
   let comments = [];
-  var commentsReady = false, sourceReady = false;  // set later; read by early callers
+  var sourceReady = false;  // set later; read by early callers
   // The last submission report (see the Submission view), kept for the tab.
   let submission = null, submissionError = "", submissionSeq = 0;
   // Fresh checks (see loadSubmission()): how many full ones are on their way

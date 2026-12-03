@@ -181,10 +181,10 @@
     }
   }
   // Accept or reject `list`; resolves to the server's answer ({done,
-  // missing, missed}), or null when it refused. Missed edits changed since
+  // missing, missed}), or null when empty or refused. Missed edits changed since
   // the page was built: they keep their marks until the rebuilt page.
   async function applyEdits(op, list, message) {
-    if (!list.length) return { done: 0, missing: 0, missed: [] };
+    if (!list.length) return null;
     const { ok, payload } = await postJson("/__edits", { op, edits: list.map(({ file, id }) => ({ file, id })) });
     if (!ok) { toast(`Could not ${op} the edits: ${payload.error || "the server refused"}`); return null; }
     hideEditBar();

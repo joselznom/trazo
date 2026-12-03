@@ -191,10 +191,10 @@ class EditMarksTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('.pv-card button.pv-del')")
         self.assertNotEqual(self.evaluate("getComputedStyle(document.querySelector('.pv-card button.pv-del')).display"), "none")
 
-    def review_comment(self):
+    def review_comment(self, quote="Another long paragraph.", comment="Say more", reply="Added a paragraph."):
         cid = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
-            "section": "Introduction", "quote": "Another long paragraph.", "comment": "Say more"})["comments"][-1]["id"]
-        preview.change_comments({"op": "reply", "id": cid, "by": "agent", "text": "Added a paragraph."})
+            "section": "Introduction", "quote": quote, "comment": comment})["comments"][-1]["id"]
+        preview.change_comments({"op": "reply", "id": cid, "by": "agent", "text": reply})
         return cid
 
     def test_stale_edit_keeps_its_mark_and_notifies(self):
@@ -211,9 +211,7 @@ class EditMarksTests(PreviewBrowserTestCase):
 
     def test_review_comment_resolve_leaves_pending_edits_alone(self):
         first = self.review_comment()
-        second = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
-            "section": "Introduction", "quote": "Another", "comment": "Tighten wording"})["comments"][-1]["id"]
-        preview.change_comments({"op": "reply", "id": second, "by": "agent", "text": "Tightened."})
+        second = self.review_comment(quote="Another", comment="Tighten wording", reply="Tightened.")
         self.open()
         self.wait_for("!document.querySelector('.pv-edits').hidden")
         self.wait_for("document.querySelectorAll('.pv-card.review').length === 2")
