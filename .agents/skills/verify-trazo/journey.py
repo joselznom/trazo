@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from runs import get, load, trazo
+from runs import get, load, owner_problem, paper_env, trazo
 from trazo.browser import BrowserError, Chrome
 
 MODIFIERS = {"alt": 1, "ctrl": 2, "meta": 4, "shift": 8}
@@ -62,7 +62,7 @@ class Run:
 
     def diff(self) -> str:
         text = subprocess.run(["git", "-C", str(self.paper), "diff"], capture_output=True, text=True,
-                              check=True).stdout
+                              env=paper_env(), check=True).stdout
         (self.evidence / "paper.diff").write_text(text, encoding="utf-8")
         self.note(f"paper.diff: {text.count(chr(10))} lines")
         return text
@@ -87,12 +87,14 @@ class Page:
     def __init__(self, chrome: Chrome, session: str, run: Run, record: bool) -> None:
         self.chrome, self.session, self.run = chrome, session, run
         self.shots = 0
+        self.earlier_errors: list[str] = []
         self.frames: list[tuple[float, Path]] = []
         self.frame_dir = run.evidence / "frames" if record else None
         if self.frame_dir:
             self.frame_dir.mkdir(exist_ok=True)
         self.call("Emulation.setDeviceMetricsOverride", {"width": 1280, "height": 800, "deviceScaleFactor": 1,
                                                          "mobile": False})
+        self.call("Page.enable")
         self.call("Page.addScriptToEvaluateOnNewDocument", {"source": ERRORS_SCRIPT})
 
     def call(self, method: str, params: dict | None = None) -> dict:
@@ -115,6 +117,7 @@ class Page:
     def goto(self, path: str = "/", ready: str = "document.querySelector('.pv-app-root .pv-scroller')") -> None:
         url = self.run.url.rstrip("/") + "/" + path.lstrip("/")
         self.run.note(f"goto {url}")
+        self.earlier_errors += self.errors_here()
         self.call("Page.navigate", {"url": url})
         self.wait_for(f"document.readyState === 'complete' && ({ready})")
 
@@ -241,6 +244,9 @@ class Page:
         return path
 
     def errors(self) -> list[str]:
+        return [*self.earlier_errors, *self.errors_here()]
+
+    def errors_here(self) -> list[str]:
         return self.eval("window.__verifyErrors || []")
 
     def video(self, name: str) -> Path | None:
@@ -267,6 +273,12 @@ class Page:
 
 def drive(args: argparse.Namespace) -> None:
     folder, record = load(args.run)
+    try:
+        problem = owner_problem(record, get(record["port"], "/__status"))
+    except OSError as exc:
+        problem = f"nothing answers on port {record['port']}: {exc}"
+    if problem:
+        sys.exit(f"verify: {problem}; run `doctor --run {record['id']}`")
     journey = Path(args.journey).resolve()
     stamp = datetime.now(UTC).strftime("%H%M%SZ") + f"-{os.getpid()}"
     evidence = folder / "evidence" / f"{journey.stem}-{stamp}"
@@ -298,5 +310,3 @@ def drive(args: argparse.Namespace) -> None:
     run.note(outcome)
     print(f"evidence: {evidence}")
     sys.exit(0 if outcome == "PASS" else 1)
-
-

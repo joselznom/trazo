@@ -14,16 +14,19 @@ ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_outp
 RUNS = ROOT / ".build" / "verify"
 PAPERS = Path(tempfile.gettempdir()).resolve() / "trazo-verify"
 STATUS_KEYS = {"comments", "docx", "building", "digest", "synced", "server"}
+LOCAL_GIT_VARS = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True,
+                                check=True).stdout.split()
 
 
-def trazo_env() -> dict[str, str]:
+def paper_env() -> dict[str, str]:
     env = dict(os.environ)
-    env.pop("TRAZO_ROOT", None)
+    for name in ("TRAZO_ROOT", *LOCAL_GIT_VARS):
+        env.pop(name, None)
     return env
 
 
 def trazo(*args: str, cwd: Path, log: Path | None = None) -> subprocess.CompletedProcess[str]:
-    done = subprocess.run([sys.executable, "-m", "trazo", *args], cwd=cwd, env=trazo_env(),
+    done = subprocess.run([sys.executable, "-m", "trazo", *args], cwd=cwd, env=paper_env(),
                           capture_output=True, text=True)
     if log:
         with log.open("a", encoding="utf-8") as out:
@@ -68,7 +71,20 @@ def load(run_id: str | None) -> tuple[Path, dict]:
     return folder, json.loads((folder / "run.json").read_text())
 
 
-def alive(pid: int) -> bool:
-    command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
-    return "trazo preview serve" in command
+def save(folder: Path, record: dict) -> None:
+    (folder / "run.json").write_text(json.dumps(record, indent=2) + "\n")
 
+
+def serving(run: dict) -> bool:
+    if run.get("stopped") or not run.get("pid"):
+        return False
+    command = subprocess.run(["ps", "-o", "command=", "-p", str(run["pid"])], capture_output=True,
+                             text=True).stdout
+    return f"trazo preview serve --port {run['port']}" in command
+
+
+def owner_problem(run: dict, status: dict) -> str | None:
+    server = status["server"]
+    if server["pid"] != run["pid"] or Path(server["project"]).resolve() != Path(run["paper"]).resolve():
+        return f"port {run['port']} belongs to pid {server['pid']} serving {server['project']}, not this run"
+    return None
