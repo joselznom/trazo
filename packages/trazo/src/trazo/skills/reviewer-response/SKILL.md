@@ -1,7 +1,7 @@
 ---
 name: reviewer-response
 user-invocable: false
-description: Draft point-by-point replies to journal peer-reviewer or editor comments on a submitted paper: "response to reviewers", "responde a los revisores", "rebuttal". Not for preview comments (comments) or coauthor Word edits (import-word-edits).
+description: "Draft point-by-point replies to journal peer-reviewer or editor comments on a submitted paper: \"response to reviewers\", \"responde a los revisores\", \"rebuttal\". Not for preview comments (comments) or coauthor Word edits (import-word-edits)."
 ---
 
 # Reviewer Response

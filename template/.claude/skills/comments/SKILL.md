@@ -1,6 +1,6 @@
 ---
 name: comments
-description: Answer review comments left in trazo's live preview, diagram editor, table editor or ChatGPT Annotate: "answer my comments", "resuelve mis comentarios". Not for journal peer-reviewer replies (reviewer-response) or Word files (import-word-edits).
+description: "Answer review comments left in trazo's live preview, diagram editor, table editor or ChatGPT Annotate: \"answer my comments\", \"resuelve mis comentarios\". Not for journal peer-reviewer replies (reviewer-response) or Word files (import-word-edits)."
 ---
 
 # Preview Review Comments

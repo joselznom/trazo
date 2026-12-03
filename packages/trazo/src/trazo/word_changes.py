@@ -2,14 +2,14 @@
 
 Combines OOXML inspection (`word/document.xml`, `word/comments.xml`,
 `word/commentsExtended.xml`) with Pandoc (`--track-changes=all|accept`) so
-resolved Word comments are filtered out, reply threads stay grouped, title-block
-comments are never dropped, and `#ref-KEY` citation links remain visible.
+resolved Word comments are filtered out, reply threads stay grouped, title and
+author edits are preserved, and `#ref-KEY` citation links remain visible.
 """
 
 from __future__ import annotations
 
 import difflib
-import re
+import json
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -21,8 +21,8 @@ from .project import PROJECT
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 W14 = "{http://schemas.microsoft.com/office/word/2010/wordml}"
 W15 = "{http://schemas.microsoft.com/office/word/2012/wordml}"
-TRACKED_RE = re.compile(r"\{\.(?:insertion|deletion|paragraph-insertion|paragraph-deletion|mark)\b")
-COMMENT_ATTR_RE = re.compile(r"\{\.comment-(?:start|end)\b[^}]*\}")
+TRACKED_CLASSES = frozenset({"insertion", "deletion", "paragraph-insertion", "paragraph-deletion", "mark"})
+COMMENT_CLASSES = frozenset({"comment-start", "comment-end"})
 PANDOC_TIMEOUT = 120.0
 
 
@@ -53,6 +53,14 @@ def _comment_quotes(document: ET.Element) -> dict[str, str]:
     return quotes
 
 
+def _comment_text(elem: ET.Element) -> str:
+    paragraphs = [" ".join("".join(p.itertext()).split()) for p in elem.findall(f".//{W}p")]
+    nonempty = [p for p in paragraphs if p]
+    if nonempty:
+        return "\n".join(nonempty)
+    return " ".join("".join(elem.itertext()).split())
+
+
 def _comment_threads(archive: zipfile.ZipFile, document: ET.Element) -> tuple[list[dict[str, Any]], int]:
     names = set(archive.namelist())
     if "word/comments.xml" not in names:
@@ -78,12 +86,11 @@ def _comment_threads(archive: zipfile.ZipFile, document: ET.Element) -> tuple[li
         for pid in para_ids:
             if pid in extended:
                 parent_para, resolved = extended[pid]
-        text = " ".join("".join(elem.itertext()).split())
         raw.append({
             "id": cid,
             "author": elem.attrib.get(f"{W}author", ""),
             "date": elem.attrib.get(f"{W}date", ""),
-            "text": text,
+            "text": _comment_text(elem),
             "quote": quotes.get(cid, ""),
             "parent_para": parent_para,
             "resolved": resolved,
@@ -127,34 +134,78 @@ def _comment_threads(archive: zipfile.ZipFile, document: ET.Element) -> tuple[li
     return ordered, len(raw)
 
 
-def _strip_comment_spans(line: str) -> str:
-    while match := COMMENT_ATTR_RE.search(line):
-        close = match.start() - 1
-        if close < 0 or line[close] != "]":
-            break
-        depth, pos = 1, close - 1
-        while pos >= 0 and depth > 0:
-            if line[pos] == "]":
-                depth += 1
-            elif line[pos] == "[":
-                depth -= 1
-            pos -= 1
-        if depth != 0:
-            break
-        line = line[: pos + 1] + line[match.end() :]
-    return line
+def _node_classes(node: dict[str, Any]) -> list[str]:
+    if node.get("t") not in ("Span", "Div"):
+        return []
+    content = node.get("c")
+    if isinstance(content, list) and content and isinstance(content[0], list) and len(content[0]) >= 2:
+        classes = content[0][1]
+        if isinstance(classes, list):
+            return [str(c) for c in classes]
+    return []
 
 
-def _pandoc_markdown(path: Path, mode: str, pandoc: list[str]) -> list[str]:
-    command = [*pandoc, f"--track-changes={mode}", str(path), "-t", "markdown", "--wrap=none"]
+def _strip_comment_nodes(node: Any) -> Any:
+    if isinstance(node, list):
+        out: list[Any] = []
+        for item in node:
+            if isinstance(item, dict) and COMMENT_CLASSES.intersection(_node_classes(item)):
+                continue
+            out.append(_strip_comment_nodes(item))
+        return out
+    if isinstance(node, dict):
+        return {k: _strip_comment_nodes(v) for k, v in node.items()}
+    return node
+
+
+def _has_tracked(node: Any) -> bool:
+    if isinstance(node, dict):
+        if TRACKED_CLASSES.intersection(_node_classes(node)):
+            return True
+        return any(_has_tracked(v) for v in node.values())
+    if isinstance(node, list):
+        return any(_has_tracked(item) for item in node)
+    return False
+
+
+def _run_pandoc(argv: list[str], *, text_input: str | None = None, label: str) -> str:
     try:
-        result = processes.run(command, text=True, timeout=PANDOC_TIMEOUT)
+        result = processes.run(argv, input=text_input, text=True, timeout=PANDOC_TIMEOUT)
     except (OSError, processes.Timeout) as exc:
-        raise WordError(f"pandoc failed on {path}: {exc}") from exc
+        raise WordError(f"pandoc failed on {label}: {exc}") from exc
     if result.returncode:
         detail = (result.stderr or result.stdout).strip()
-        raise WordError(f"pandoc exited with {result.returncode} on {path}: {detail}")
-    return str(result.stdout).splitlines()
+        raise WordError(f"pandoc exited with {result.returncode} on {label}: {detail}")
+    return str(result.stdout)
+
+
+def _tracked_markdown_lines(path: Path, pandoc: list[str]) -> list[str]:
+    raw_json = _run_pandoc([*pandoc, "--track-changes=all", str(path), "-t", "json"], label=str(path))
+    try:
+        ast: dict[str, Any] = json.loads(raw_json)
+    except ValueError as exc:
+        raise WordError(f"pandoc returned invalid JSON for {path}: {exc}") from exc
+    clean_meta: dict[str, Any] = _strip_comment_nodes(ast.get("meta", {}))
+    clean_blocks: list[Any] = _strip_comment_nodes(ast.get("blocks", []))
+    filtered_meta = {k: v for k, v in clean_meta.items() if _has_tracked(v)}
+    filtered_blocks = [block for block in clean_blocks if _has_tracked(block)]
+    if not filtered_meta and not filtered_blocks:
+        return []
+    filtered_ast = {
+        "pandoc-api-version": ast["pandoc-api-version"],
+        "meta": filtered_meta,
+        "blocks": filtered_blocks,
+    }
+    argv = [*pandoc, "-f", "json", "-t", "markdown", "--wrap=none"]
+    if filtered_meta:
+        argv.append("--standalone")
+    rendered = _run_pandoc(argv, text_input=json.dumps(filtered_ast), label=str(path))
+    return rendered.strip().splitlines()
+
+
+def _accepted_markdown(path: Path, pandoc: list[str]) -> list[str]:
+    argv = [*pandoc, "--track-changes=accept", "--standalone", str(path), "-t", "markdown", "--wrap=none"]
+    return _run_pandoc(argv, label=str(path)).splitlines()
 
 
 def extract(
@@ -189,16 +240,15 @@ def extract(
     shown_threads = threads if all_comments else [t for t in threads if not t["resolved"]]
 
     pandoc_cmd = pandoc if pandoc is not None else PROJECT.command("pandoc")
-    all_lines = _pandoc_markdown(path, "all", pandoc_cmd)
-    tracked_lines = [clean for line in all_lines if TRACKED_RE.search(clean := _strip_comment_spans(line))]
+    tracked_lines = _tracked_markdown_lines(path, pandoc_cmd)
 
     diff_lines: list[str] = []
     if base_path is not None:
         base = Path(base_path)
         if not base.is_file():
             raise WordError(f"base file {base} does not exist")
-        base_md = _pandoc_markdown(base, "accept", pandoc_cmd)
-        new_md = _pandoc_markdown(path, "accept", pandoc_cmd)
+        base_md = _accepted_markdown(base, pandoc_cmd)
+        new_md = _accepted_markdown(path, pandoc_cmd)
         diff_lines = list(difflib.unified_diff(
             base_md, new_md, fromfile=base.name, tofile=path.name, n=1, lineterm="",
         ))
@@ -227,15 +277,18 @@ def format_report(report: dict[str, Any]) -> str:
         lines.append("\nComments:")
         for thread in report["comments"]:
             state = "resolved" if thread["resolved"] else "open"
-            header = f"  [{thread['id']}] {state} | {thread['author']} ({thread['date']})"
-            lines.append(header)
+            lines.append(f"  [{thread['id']}] {state} | {thread['author']} ({thread['date']})")
             if thread["quote"]:
                 lines.append(f"    on: {thread['quote']!r}")
-            lines.append(f"    {thread['text']}")
+            for part in thread["text"].splitlines():
+                lines.append(f"    {part}")
             for reply in thread["replies"]:
-                lines.append(f"    reply [{reply['id']}] {reply['author']}: {reply['text']}")
+                reply_lines = reply["text"].splitlines() or [""]
+                lines.append(f"    reply [{reply['id']}] {reply['author']}: {reply_lines[0]}")
+                for cont in reply_lines[1:]:
+                    lines.append(f"      {cont}")
     if report["tracked_lines"]:
-        lines.append(f"\nTracked-change / highlight paragraphs ({len(report['tracked_lines'])}):")
+        lines.append(f"\nTracked-change / highlight blocks ({len(report['tracked_lines'])} lines):")
         for item in report["tracked_lines"]:
             lines.append(f"  {item}")
     if report["diff"]:

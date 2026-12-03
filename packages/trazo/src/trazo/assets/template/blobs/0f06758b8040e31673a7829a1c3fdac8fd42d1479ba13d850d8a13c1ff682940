@@ -1,7 +1,7 @@
 ---
 name: add-reference
 user-invocable: false
-description: Add a BibTeX entry to bibliography/references.bib from a DOI, PMID, URL or title, or fix a missing citation key: "add this DOI", "añade esta referencia", "missing citation". Always fetches metadata; never from memory.
+description: "Add a BibTeX entry to bibliography/references.bib from a DOI, PMID, URL or title, or fix a missing citation key: \"add this DOI\", \"añade esta referencia\", \"missing citation\". Always fetches metadata; never from memory."
 ---
 
 # Add Reference

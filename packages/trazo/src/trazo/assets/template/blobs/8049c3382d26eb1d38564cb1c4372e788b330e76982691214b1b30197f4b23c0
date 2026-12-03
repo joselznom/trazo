@@ -1,7 +1,7 @@
 ---
 name: diagram-authoring
 user-invocable: false
-description: Draw or edit a declarative boxes-and-arrows diagram (flowchart, CONSORT, patient selection, pipeline) in figures/diagrams: "draw a flow diagram", "dibuja un diagrama". Not for data plots (paper-figure-generation).
+description: "Draw or edit a declarative boxes-and-arrows diagram (flowchart, CONSORT, patient selection, pipeline) in figures/diagrams: \"draw a flow diagram\", \"dibuja un diagrama\". Not for data plots (paper-figure-generation)."
 ---
 
 # Diagram Authoring

@@ -1,7 +1,7 @@
 ---
 name: paper-values
 user-invocable: false
-description: Compute or update study numbers in prose, captions or diagrams (counts, means, %, p-values, CIs, sample size) via {{v:key}}, scripts/build_values.py and data/values.json: "use sample size in text", "añade este valor".
+description: "Compute or update study numbers in prose, captions or diagrams (counts, means, %, p-values, CIs, sample size) via {{v:key}}, scripts/build_values.py and data/values.json: \"use sample size in text\", \"añade este valor\"."
 ---
 
 # Paper Values

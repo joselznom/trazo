@@ -150,6 +150,91 @@ class WordChangesTests(unittest.TestCase):
         self.assertTrue(any("-Original methods paragraph." in line for line in data["diff"]))
         self.assertTrue(any("+Revised methods paragraph with clarity." in line for line in data["diff"]))
 
+    def test_title_author_edits_multiline_insertions_and_multiparagraph_comments(self):
+        pandoc = shutil.which("pandoc")
+        if not pandoc:
+            self.skipTest("needs Pandoc")
+        src = self.tmp / "paper.md"
+        src.write_text("---\ntitle: Old Title\nauthor: Jane Doe\n---\n\nBody text.\n", encoding="utf-8")
+        base = self.tmp / "styled_base.docx"
+        import subprocess
+        subprocess.run([pandoc, str(src), "-o", str(base)], check=True)
+
+        with zipfile.ZipFile(base, "r") as zin:
+            parts = {name: zin.read(name) for name in zin.namelist()}
+        xml = parts["word/document.xml"].decode("utf-8")
+        xml = xml.replace(
+            '<w:r><w:t xml:space="preserve">Old Title</w:t></w:r>',
+            '<w:del w:id="1" w:author="Ana"><w:r><w:delText>Old</w:delText></w:r></w:del>'
+            '<w:ins w:id="2" w:author="Ana"><w:r><w:t>New</w:t></w:r></w:ins>'
+            '<w:r><w:t xml:space="preserve"> Title</w:t></w:r>',
+        )
+        xml = xml.replace(
+            '<w:r><w:t xml:space="preserve">Jane Doe</w:t></w:r>',
+            '<w:r><w:t xml:space="preserve">Jane </w:t></w:r>'
+            '<w:del w:id="3" w:author="Ana"><w:r><w:delText>Doe</w:delText></w:r></w:del>'
+            '<w:ins w:id="4" w:author="Ana"><w:r><w:t>Smith</w:t></w:r></w:ins>',
+        )
+        extra_paras = (
+            '<w:p><w:ins w:id="5" w:author="Ana"><w:r>'
+            '<w:t>First inserted line</w:t><w:br/><w:t>Second inserted line</w:t>'
+            '</w:r></w:ins></w:p>'
+            '<w:p><w:commentRangeStart w:id="9"/>'
+            '<w:ins w:id="6" w:author="Ana"><w:r><w:t>Updated sentence.</w:t></w:r></w:ins>'
+            '<w:commentRangeEnd w:id="9"/><w:r><w:commentReference w:id="9"/></w:r></w:p>'
+        )
+        xml = xml.replace("</w:body>", extra_paras + "</w:body>")
+        parts["word/document.xml"] = xml.encode("utf-8")
+        parts["word/comments.xml"] = (
+            b'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            b'<w:comments xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            b'<w:comment w:id="9" w:author="Bob">'
+            b'<w:p><w:r><w:t>Comment paragraph one.</w:t></w:r></w:p>'
+            b'<w:p><w:r><w:t>Comment paragraph two.</w:t></w:r></w:p>'
+            b'</w:comment></w:comments>'
+        )
+        ct = parts["[Content_Types].xml"].decode("utf-8")
+        if "word/comments.xml" not in ct:
+            ct = ct.replace(
+                "</Types>",
+                '<Override PartName="/word/comments.xml" '
+                'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/></Types>',
+            )
+            parts["[Content_Types].xml"] = ct.encode("utf-8")
+        rels = parts["word/_rels/document.xml.rels"].decode("utf-8")
+        if "comments.xml" not in rels:
+            rels = rels.replace(
+                "</Relationships>",
+                '<Relationship Id="rId999" '
+                'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" '
+                'Target="comments.xml"/></Relationships>',
+            )
+            parts["word/_rels/document.xml.rels"] = rels.encode("utf-8")
+
+        edited = self.tmp / "styled_edited.docx"
+        with zipfile.ZipFile(edited, "w") as zout:
+            for name, payload in parts.items():
+                zout.writestr(name, payload)
+
+        report = word_changes.extract(edited, base_path=base)
+        tracked = "\n".join(report["tracked_lines"])
+        self.assertIn("[Old]{.deletion", tracked)
+        self.assertIn("[New]{.insertion", tracked)
+        self.assertIn("[Doe]{.deletion", tracked)
+        self.assertIn("[Smith]{.insertion", tracked)
+        self.assertIn("First inserted line", tracked)
+        self.assertIn("Second inserted line", tracked)
+        self.assertIn("Updated sentence.", tracked)
+        self.assertNotIn("Comment paragraph one.", tracked)
+        self.assertNotIn("Comment paragraph two.", tracked)
+        self.assertEqual(report["comments"][0]["text"], "Comment paragraph one.\nComment paragraph two.")
+
+        diff = "\n".join(report["diff"])
+        self.assertIn("-title: Old Title", diff)
+        self.assertIn("+title: New Title", diff)
+        self.assertIn("-author: Jane Doe", diff)
+        self.assertIn("+author: Jane Smith", diff)
+
     def test_invalid_file_raises_word_error(self):
         bad = self.tmp / "not-a-docx.docx"
         bad.write_text("plain text", encoding="utf-8")

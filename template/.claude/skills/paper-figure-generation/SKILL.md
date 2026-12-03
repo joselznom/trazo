@@ -1,7 +1,7 @@
 ---
 name: paper-figure-generation
 user-invocable: false
-description: Create or update data plots and charts via Python scripts in figures/scripts and [[build.steps]]: "plot X by Y", "haz una gráfica", "update figure 1". Not for boxes-and-arrows diagrams (diagram-authoring).
+description: "Create or update data plots and charts via Python scripts in figures/scripts and [[build.steps]]: \"plot X by Y\", \"haz una gráfica\", \"update figure 1\". Not for boxes-and-arrows diagrams (diagram-authoring)."
 ---
 
 # Paper Figure Generation

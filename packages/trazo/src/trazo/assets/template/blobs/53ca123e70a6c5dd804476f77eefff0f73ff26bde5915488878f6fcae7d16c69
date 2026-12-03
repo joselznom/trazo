@@ -1,7 +1,7 @@
 ---
 name: paper-table-generation
 user-invocable: false
-description: Create or edit a manuscript table (computed from data or typed by hand) and its spec in tables/specs: "make a table", "haz una tabla", "import CSV/Word table". Preview comments go to comments.
+description: "Create or edit a manuscript table (computed from data or typed by hand) and its spec in tables/specs: \"make a table\", \"haz una tabla\", \"import CSV/Word table\". Preview comments go to comments."
 ---
 
 # Paper Table Generation

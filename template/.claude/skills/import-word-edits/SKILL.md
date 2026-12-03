@@ -1,7 +1,7 @@
 ---
 name: import-word-edits
 user-invocable: false
-description: Apply edits, Track Changes, highlights and comments from a reviewed Word (.docx) file back into trazo Markdown: "import Word changes", "trae los cambios del Word", "sync reviewed docx". Not for peer-reviewer rebuttal letters (reviewer-response).
+description: "Apply edits, Track Changes, highlights and comments from a reviewed Word (.docx) file back into trazo Markdown: \"import Word changes\", \"trae los cambios del Word\", \"sync reviewed docx\". Not for peer-reviewer rebuttal letters (reviewer-response)."
 ---
 
 # Import Word Edits
@@ -16,15 +16,17 @@ sources while preserving trazo's generated syntax.
 2. **Extract changes and open comment threads:**
 
 ```bash
-scripts/trazo review word FILE.docx
-scripts/trazo review word FILE.docx --base BASE.docx   # when no Track Changes
+scripts/trazo review word FILE.docx --base BASE.docx   # always pass --base when the sent copy exists
+scripts/trazo review word FILE.docx                    # when no sent baseline exists
 ```
 
-   This filters out resolved Word comments, groups reply threads, keeps
+   Pass `--base` whenever you have the copy sent to the coauthor, even if
+   the file also has Track Changes, so untracked edits are caught too. This
+   filters out resolved Word comments, groups reply threads, keeps
    title-block comments and preserves `(#ref-KEY)` citation links. When
-   there are no Track Changes and `HEAD` moved since sending, locate the
-   sent commit with `git log -S "<phrase>"` and separate real edits from
-   stale-version differences or Word typos.
+   `HEAD` moved since sending, locate the sent commit with
+   `git log -S "<phrase>"` and separate real edits from stale-version
+   differences or Word typos.
 3. **Re-read target files first** (the author may have saved edits in the
    live preview). Map each hunk to its source using distinctive untouched
    words (never rendered numbers or citations).

@@ -1,7 +1,7 @@
 ---
 name: audit-ai-writing
 user-invocable: false
-description: Audit manuscript prose, responses or docs for AI-writing tells and humanize on request: "sounds AI-written", "humanize", "suena a IA", "revisa estilo IA". Not for peer-review critique or preview comments.
+description: "Audit manuscript prose, responses or docs for AI-writing tells and humanize on request: \"sounds AI-written\", \"humanize\", \"suena a IA\", \"revisa estilo IA\". Not for peer-review critique or preview comments."
 ---
 
 # Audit AI Writing

@@ -1,7 +1,7 @@
 ---
 name: journal-submission
 user-invocable: false
-description: Prepare an article for a target journal: instructions for authors, CSL/Word template, limits, title page, declarations, cover letter, submission files: "format for journal X", "prepara el envío". Articles only.
+description: "Prepare an article for a target journal: instructions for authors, CSL/Word template, limits, title page, declarations, cover letter, submission files: \"format for journal X\", \"prepara el envío\". Articles only."
 ---
 
 # Journal Submission
