@@ -180,7 +180,7 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
         new_hash = built["files"].get(path)
         old_hash = old["files"].get(path)
         if not target.exists():
-            if legacy and new_hash is None and update_migrate.skip_legacy_starter(path, known):
+            if legacy and new_hash is None and update_migrate.old_starter_exists(path, known):
                 continue
             if path not in known:
                 _write(target, data, executable)

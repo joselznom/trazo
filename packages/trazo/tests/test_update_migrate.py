@@ -78,7 +78,7 @@ class LegacyUpdateTest(unittest.TestCase):
     def read(self, path: str) -> str:
         return (self.paper / path).read_text(encoding="utf-8")
 
-    def test_trazo_files_move_into_dot_trazo_and_author_paths_stay(self):
+    def test_trazo_files_move_into_dot_trazo(self):
         report = update.update(self.paper)
         self.assertEqual(report.needs_merge, [])
         self.assertTrue(os.access(self.paper / ".trazo/trazo", os.X_OK))
@@ -91,6 +91,11 @@ class LegacyUpdateTest(unittest.TestCase):
         for gone in (".build", "notes/review", "agent-workflows", "inputs", "figures/output/pdf",
                      "scripts/trazo", "figures/style", "figures/fonts", "templates/reference_universal.docx"):
             self.assertFalse((self.paper / gone).exists(), gone)
+        self.assertEqual(len(report.removed), len(set(report.removed)))
+        self.assertEqual(manifest.read(self.paper)["template"], variants.Store().template)
+
+    def test_the_authors_files_keep_their_paths_pinned_in_trazo_toml(self):
+        update.update(self.paper)
         self.assertTrue(self.read("scripts/build_values.py").endswith("# ours\n"))
         self.assertTrue((self.paper / "figures/external/fig2_workflow.png").is_file())
         for renamed in ("analysis/build_values.py", "manuscript/main/00-abstract.md",
@@ -101,8 +106,6 @@ class LegacyUpdateTest(unittest.TestCase):
         self.assertEqual((paths["values_script"], paths["diagram_output"], paths["figure_embeds"]),
                          ("scripts/build_values.py", "figures/external", "figures/output/svg"))
         self.assertEqual(paths["review"], ".trazo/review")
-        self.assertEqual(len(report.removed), len(set(report.removed)))
-        self.assertEqual(manifest.read(self.paper)["template"], variants.Store().template)
 
     def test_paths_it_cannot_add_to_trazo_toml_are_left_to_the_author(self):
         self.write("trazo.toml", 'paths.csl = "bibliography/csl/ieee.csl"\n' + self.read("trazo.toml"))

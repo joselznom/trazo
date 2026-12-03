@@ -10,7 +10,7 @@ from typing import Any
 from .project import CONFIG_NAME
 from .review_storage import write_atomic
 
-LEGACY_EQUIVALENTS: dict[str, str] = {
+OLD_NAME_OF_RENAMED_STARTER: dict[str, str] = {
     "manuscript/main/00-abstract.md": "manuscript/main/00_abstract.md",
     "manuscript/main/05-abbreviations.md": "manuscript/main/00c_abbreviations.md",
     "manuscript/main/10-introduction.md": "manuscript/main/01_introduction.md",
@@ -39,12 +39,12 @@ def is_legacy_layout(old: dict[str, Any]) -> bool:
     return "scripts/trazo" in old["files"]
 
 
-def skip_legacy_starter(path: str, known: set[str]) -> bool:
-    legacy = LEGACY_EQUIVALENTS.get(path)
-    return legacy is not None and legacy in known
+def old_starter_exists(path: str, known: set[str]) -> bool:
+    old_name = OLD_NAME_OF_RENAMED_STARTER.get(path)
+    return old_name is not None and old_name in known
 
 
-def _toml_paths(folder: Path) -> dict[str, Any] | None:
+def _configured_paths_or_none(folder: Path) -> dict[str, Any] | None:
     try:
         data = tomllib.loads((folder / CONFIG_NAME).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -53,7 +53,7 @@ def _toml_paths(folder: Path) -> dict[str, Any] | None:
     return paths if isinstance(paths, dict) else {}
 
 
-def _pin_paths(toml_path: Path, pins: dict[str, str]) -> bool:
+def _try_pin_paths(toml_path: Path, pins: dict[str, str]) -> bool:
     text = toml_path.read_text(encoding="utf-8")
     lines = "\n".join(f'{key} = "{value}"' for key, value in pins.items())
     match = _PATHS_HEADER.search(text)
@@ -82,12 +82,12 @@ def _ensure_gitignore_entry(folder: Path, entry: str, comment: str) -> bool:
     return True
 
 
-def _move_folder(folder: Path, old: str, new: str, ignore: str, notes: list[str]) -> None:
+def _move_folder(folder: Path, old: str, new: str, gitignore_entry: str, notes: list[str]) -> None:
     source, target = folder / old, folder / new
     if not source.is_dir() or target.exists():
         return
-    if _ensure_gitignore_entry(folder, ignore, f"# trazo's working state ({new}/)."):
-        notes.append(f"added {ignore} to .gitignore")
+    if _ensure_gitignore_entry(folder, gitignore_entry, f"# trazo's working state ({new}/)."):
+        notes.append(f"added {gitignore_entry} to .gitignore")
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(source), str(target))
     notes.append(f"moved {old}/ to {new}/")
@@ -129,7 +129,7 @@ def _legacy_pins(folder: Path, configured: dict[str, Any]) -> dict[str, str]:
 
 
 def migrate_legacy_project(folder: Path, notes: list[str], removed: list[str]) -> None:
-    configured = _toml_paths(folder)
+    configured = _configured_paths_or_none(folder)
     if "scripts/trazo" in removed:
         notes.append("launcher moved from scripts/trazo to .trazo/trazo")
     _ensure_gitignore_entry(folder, ".trazo/locks/", "# trazo's build lock.")
@@ -161,7 +161,7 @@ def migrate_legacy_project(folder: Path, notes: list[str], removed: list[str]) -
     if not pins:
         return
     pinned = ", ".join(f'{key} = "{path}"' for key, path in pins.items())
-    if _pin_paths(folder / CONFIG_NAME, pins):
+    if _try_pin_paths(folder / CONFIG_NAME, pins):
         notes.append(f"kept the paper's paths in {CONFIG_NAME} [paths]: {pinned}")
     else:
         notes.append(f"add these to {CONFIG_NAME} [paths] by hand to keep the paper's paths: {pinned}")
