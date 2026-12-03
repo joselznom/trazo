@@ -25,8 +25,9 @@ pages: use them to show the URL, never to start or stop the preview.
 3. Call trazo's `preview_start` with the paper folder's absolute path
    as `project`. It starts the preview, or returns the running one
    (`reused: true`, also when another chat started it).
-4. Open the returned `url` as it is: its port is another one when 8765
-   is busy.
+4. Open only the single returned `url` as it is: its port is another one
+   when 8765 is busy. The document, table editor and diagram editor all
+   open from that page.
    - Claude app: the Browser pane's `preview_start` with that `url`, or
      its `navigate`. The pane can stay hidden although the tool says it
      opened: one click on the app's Browser button in the toolbar shows
@@ -35,7 +36,7 @@ pages: use them to show the URL, never to start or stop the preview.
      `target: {"type": "browser", "url": <url>}`, which opens it in the
      built-in browser. Without that tool, give the URL as a link: a
      click opens it there.
-5. Reply in the user's language with the URL; in the Claude app add
-   that, if the paper is not visible, the Browser button shows it. End
-   with how to close it: `/trazo:close` in the Claude app,
+5. Reply in the user's language with that single URL only; in the Claude
+   app add that, if the paper is not visible, the Browser button shows
+   it. End with how to close it: `/trazo:close` in the Claude app,
    `$trazo:close` in the ChatGPT app.

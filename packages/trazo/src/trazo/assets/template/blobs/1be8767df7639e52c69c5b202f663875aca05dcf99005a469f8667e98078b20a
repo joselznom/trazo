@@ -9,12 +9,14 @@ scripts/trazo diagram export --all          # figures/diagrams/*.json -> figures
 scripts/trazo diagram check --all --exports # lint; fail if an export is missing or stale
 ```
 
-The diagram editor is part of the live preview, at `/diagrams`: run
-`scripts/trazo preview serve` after the build above.
+In the live preview (`scripts/trazo preview serve`, after the build
+above), **Edit diagram** on a figure (or **All diagrams** in **Figures &
+Tables**) opens the diagram editor.
 
 | Output | Source | Purpose |
 |---|---|---|
-| `figures/output/png/fig1_name.png` | `figures/scripts/fig1_name.py` | Replace with each figure |
+| `figures/output/png/fig1_trend.png` | `figures/scripts/fig1_trend.py` | Example data figure |
+| `figures/external/fig2_workflow.png` | `figures/diagrams/fig2_workflow.json` | Example diagram |
 
 - `figures/style/tokens.json`: colours, fonts, text styles and strokes
   used by diagrams (and available to figure scripts).

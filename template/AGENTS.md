@@ -46,11 +46,11 @@ project root.
   `scripts/trazo build --doc manuscript`).
 - Submission files (articles): `build` with `submission`, then `check`. The
   call succeeds even when the report has errors: read its `errors`.
-- Preview and diagram editor: `preview_start` (a free port when 8765 is
-  busy). Open the URL it returns (also in `.build/preview.json`); the editor
-  is at `/diagrams` on it. Each call first regenerates the values, tables
-  and figures whose data or scripts changed, so call it again after such a
-  change.
+- Live preview: `preview_start` (a free port when 8765 is busy). Open and
+  share only the single URL it returns (also in `.build/preview.json`); the
+  table and diagram editors open from inside the preview. Each call first
+  regenerates the values, tables and figures whose data or scripts changed,
+  so call it again after such a change.
 - Required tools: `doctor`.
 - The rest, with `scripts/trazo`: `verify` (clean, regenerate, build and
   check everything); citations, `build --prepare=inputs` then `citations`;

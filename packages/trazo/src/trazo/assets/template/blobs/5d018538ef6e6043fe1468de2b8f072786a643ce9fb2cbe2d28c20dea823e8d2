@@ -10,10 +10,11 @@ description: Use when creating or editing a declarative diagram in figures/diagr
   in `figures/external/`.
 - Reported numbers use `{{v:key}}` from `data/values.json`. An unknown key
   is an error.
-- Open the editor (part of the preview): with the trazo tools,
-  `preview_start`, then `/diagrams` on its URL; in a terminal,
-  `scripts/trazo build --prepare=inputs && scripts/trazo preview serve`,
-  then http://127.0.0.1:8765/diagrams.
+- Open the diagram editor from the live preview: with the trazo tools,
+  `preview_start` and open the single URL it returns; in a terminal,
+  `scripts/trazo build --prepare=inputs && scripts/trazo preview serve`
+  and open http://127.0.0.1:8765. Inside the preview, use **Edit diagram**
+  on a figure or **All diagrams** in **Figures & Tables**.
 - Create, check, then export:
 
 ```bash

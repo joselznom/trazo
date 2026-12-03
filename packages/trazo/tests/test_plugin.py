@@ -237,6 +237,16 @@ class PluginTests(unittest.TestCase):
         for path in [path for folder in skills for path in (REPO / folder).glob("*/SKILL.md")]:
             self.assertNotIn("CLAUDE_PLUGIN_ROOT", path.read_text(encoding="utf-8"), path)
 
+    def test_preview_instructions_use_one_url(self):
+        diagram_url = r"(?:https?://[^\s`'\">)]*|:\d+|(?<![A-Za-z0-9_.-]))/diagrams\b"
+        skills = json.loads((PLUGIN / "plugin.json").read_text())["skills"]
+        paths = [path for folder in skills for path in (REPO / folder).glob("*/SKILL.md")
+                 if path.parent.name != "comments"]
+        paths += [REPO / "template" / rel for rel in ("AGENTS.md", "README.md.jinja", "figures/README.md.jinja")]
+        for path in paths:
+            with self.subTest(path=path.relative_to(REPO)):
+                self.assertNotRegex(path.read_text(encoding="utf-8"), diagram_url)
+
     def test_hooks(self):
         # The default location, which plugin.json must not list again (it would load twice).
         hooks = json.loads((REPO / "hooks" / "hooks.json").read_text())["hooks"]
