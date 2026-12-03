@@ -112,6 +112,9 @@ Internal changes (tests, CI, refactoring) stay out.
 
 ### Fixed
 
+- Opening the live preview now shows and opens one URL; the diagram editor
+  opens from inside the preview instead of being listed as a second `/diagrams`
+  address.
 - A table saved in the table editor shows in the preview at once in a
   project with its own tables stage; the stage still runs afterwards.
 - Correcting a word the agent had just added no longer joins it to the word
