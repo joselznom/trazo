@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -267,7 +268,7 @@ class Page:
 def drive(args: argparse.Namespace) -> None:
     folder, record = load(args.run)
     journey = Path(args.journey).resolve()
-    stamp = datetime.now(UTC).strftime("%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%H%M%SZ") + f"-{os.getpid()}"
     evidence = folder / "evidence" / f"{journey.stem}-{stamp}"
     evidence.mkdir(parents=True)
     shutil.copy2(journey, evidence / journey.name)

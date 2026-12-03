@@ -29,7 +29,7 @@ The first launch on a machine downloads the example paper's Python packages into
 .agents/skills/verify-trazo/verify launch --kind report      # report (no Submission, no cover letter)
 ```
 
-It makes a run `<id>` (UTC timestamp) and:
+It makes a run `<id>` (UTC timestamp and process id) and:
 
 1. `trazo new` a paper into `<system temp>/trazo-verify/<id>/paper`, then `git init` and one commit,
    so `run.diff()` and the preview's Diff tab have a base.
@@ -107,7 +107,7 @@ Handles to prefer, in this order: `data-label="<Section> ¶N"` on paragraphs, `d
 
 ## Evidence
 
-Each `drive` writes `.build/verify/<id>/evidence/<journey>-<HHMMSSZ>/` (`.build/` is git-ignored):
+Each `drive` writes `.build/verify/<id>/evidence/<journey>-<HHMMSSZ>-<pid>/` (`.build/` is git-ignored):
 
 - `NN-<name>.png` screenshots, in the order taken;
 - `<journey>.mp4` with `--record` (a frame after every action and while waiting, real timing;

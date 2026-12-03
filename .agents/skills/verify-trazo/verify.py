@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import signal
 import subprocess
@@ -32,7 +33,7 @@ READY_TIMEOUT = 120
 
 
 def launch(args: argparse.Namespace) -> None:
-    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    run_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + f"-{os.getpid()}"
     folder, paper = RUNS / run_id, PAPERS / run_id / "paper"
     (folder / "evidence").mkdir(parents=True)
     log = folder / "setup.log"
