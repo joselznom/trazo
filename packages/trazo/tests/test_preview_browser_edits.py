@@ -215,7 +215,10 @@ class EditMarksTests(PreviewBrowserTestCase):
         self.open()
         self.wait_for("!document.querySelector('.pv-edits').hidden")
         self.wait_for("document.querySelectorAll('.pv-card.review').length === 2")
-        self.assertFalse(self.evaluate("!!document.querySelector('.pv-card.review [data-op=\"reject-edits\"]')"))
+        labels = self.evaluate(
+            "[...document.querySelectorAll('.pv-card.review .pv-actions button')]"
+            ".map(b => b.textContent.trim()).filter(Boolean)")
+        self.assertEqual(labels, ["Reply", "✓ Resolve", "Reply", "✓ Resolve"])
         self.evaluate(f"document.querySelector('.pv-card[data-id=\"{first}\"] [data-op=\"resolve\"]').click()")
         self.wait_for("document.querySelectorAll('.pv-card.review').length === 1")
         self.assertEqual(self.calls, [])
