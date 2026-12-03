@@ -1,4 +1,4 @@
 #!/bin/sh
 set -e
-root=$(git rev-parse --show-toplevel)
-exec uv run --quiet --project "$root/packages/trazo" python "$(dirname -- "$0")/verify.py" "$@"
+skill=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+exec uv run --quiet --project "$skill/../../../packages/trazo" python "$skill/verify.py" "$@"

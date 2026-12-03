@@ -9,8 +9,7 @@ import tempfile
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True,
-                           check=True).stdout.strip())
+ROOT = Path(__file__).resolve().parents[3]
 RUNS = ROOT / ".build" / "verify"
 PAPERS = Path(tempfile.gettempdir()).resolve() / "trazo-verify"
 STATUS_KEYS = {"comments", "docx", "building", "digest", "synced", "server"}

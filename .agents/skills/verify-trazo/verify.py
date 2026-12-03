@@ -53,7 +53,7 @@ def launch(args: argparse.Namespace) -> None:
     log = folder / "setup.log"
     port = free_port()
     commit = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty"], capture_output=True,
-                            text=True).stdout.strip()
+                            text=True, env=paper_env()).stdout.strip()
     record = {"id": run_id, "pid": None, "port": port, "url": f"http://127.0.0.1:{port}/",
               "paper": str(paper), "kind": args.kind, "example": not args.no_example, "checkout": str(ROOT),
               "commit": commit, "started": datetime.now(UTC).isoformat(timespec="seconds")}
