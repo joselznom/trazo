@@ -73,6 +73,7 @@ class LegacyUpdateTest(unittest.TestCase):
         self.write("notes/review/comments.json", "[]")
         self.write("agent-workflows/skills/own/SKILL.md", '---\nname: own\ndescription: "Own."\n---\nOwn.\n')
         self.write("scripts/build_values.py", self.read("scripts/build_values.py") + "# ours\n")
+        self.write("figures/fonts/Ours.ttf", "font")
 
     def write(self, path: str, text: str) -> None:
         (self.paper / path).parent.mkdir(parents=True, exist_ok=True)
@@ -90,6 +91,7 @@ class LegacyUpdateTest(unittest.TestCase):
         self.assertIn(".trazo/review/", self.read(".gitignore").splitlines())
         self.assertTrue((self.paper / ".trazo/skills/own/SKILL.md").is_file())
         self.assertTrue((self.paper / ".claude/skills/own/SKILL.md").is_file())
+        self.assertEqual(self.read(".trazo/fonts/Ours.ttf"), "font")
         for gone in (".build", "notes/review", "agent-workflows", "inputs", "figures/output/pdf",
                      "scripts/trazo", "figures/style", "figures/fonts", "templates/reference_universal.docx"):
             self.assertFalse((self.paper / gone).exists(), gone)
@@ -106,6 +108,14 @@ class LegacyUpdateTest(unittest.TestCase):
         self.assertEqual(paths["review"], ".trazo/review")
         self.assertEqual(len(report.removed), len(set(report.removed)))
         self.assertEqual(manifest.read(self.paper)["template"], variants.Store().template)
+
+    def test_paths_it_cannot_add_to_trazo_toml_are_left_to_the_author(self):
+        self.write("trazo.toml", 'paths.csl = "bibliography/csl/ieee.csl"\n' + self.read("trazo.toml"))
+        before = self.read("trazo.toml")
+        notes = update.update(self.paper).notes
+        self.assertEqual(self.read("trazo.toml"), before.replace('"v0.1.0"', f'"{variants.Store().template}"'))
+        self.assertTrue(any("by hand" in note and 'values_script = "scripts/build_values.py"' in note
+                            for note in notes), notes)
 
     def test_a_second_update_changes_nothing(self):
         update.update(self.paper)

@@ -93,6 +93,7 @@ from .local_server import Conflict, NotFound, RequestError
 from .project import ASSETS_DIR, PROJECT
 from .review_comments import CommentStore
 from .review_storage import review_lock
+from .server import FONT_URL
 
 ROOT = PROJECT.root
 
@@ -104,7 +105,6 @@ EMBED_DIR = PROJECT.path("figure_embeds")
 SERVED_PREFIXES = tuple(
     PROJECT.relative(key).strip("/") + "/" for key in ("figure_fonts", "figure_embeds", "diagram_output")
 )
-FONT_URL = "/__fonts/"
 PREFIX = "/__diagrams/"
 ASSET_URL = "__assets/diagram/"
 DIAGRAM_ASSETS = ASSETS_DIR / "diagram"

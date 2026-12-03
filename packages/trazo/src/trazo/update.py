@@ -169,10 +169,9 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
     skip = store.index["skip_if_exists"]
     built = manifest.build(store.template, saved, files, skip)
     known = set(old["files"]) | set(old["project"])
-    legacy = update_migrate.is_legacy_layout(old, files)
+    legacy = update_migrate.is_legacy_layout(old)
     for path in variant["dirs"]:
-        if not update_migrate.skip_legacy_dir(path, legacy):
-            (folder / path).mkdir(parents=True, exist_ok=True)
+        (folder / path).mkdir(parents=True, exist_ok=True)
     for path, data in files.items():
         if path.startswith(manifest.SKILL_COPIES):
             continue  # _skill_copies
@@ -221,7 +220,8 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
         else:
             report.skipped.append({"path": path, "reason": "removed from the template; changed in the project, kept"})
 
-    update_migrate.migrate_legacy_project(folder, old, files, report.notes, report.removed)
+    if legacy:
+        update_migrate.migrate_legacy_project(folder, report.notes, report.removed)
     project = _paper(folder)
     _skill_copies(project, folder, report)
     manifest.write(folder, built)
