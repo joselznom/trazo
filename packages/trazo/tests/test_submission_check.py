@@ -105,7 +105,7 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
                          ("manuscript", 3, 5, True, "Introduction"))
         self.assertEqual((letter["doc"], letter["edit"], letter.get("section")), ("cover_letter", True, None))
         self.assertEqual((metadata["doc"], metadata.get("edit"), metadata["block"]), ("manuscript", None, "front"))
-        files, fix = rows("files"), ": run scripts/trazo build --submission"
+        files, fix = rows("files"), ": run .trazo/trazo build --submission"
         self.assertEqual(files[0], ("Manuscript", "error", "output/manuscript.docx", "Missing" + fix))
         self.assertEqual([row[:3] for row in files[1:]], [
             ("Supplementary", "warn", "output/supplementary.docx"), ("Cover letter", "warn", "output/cover_letter.docx")])

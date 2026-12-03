@@ -77,7 +77,7 @@ class PreviewDeadlineTests(PreviewCase):
         self.assertTrue(wait_until(lambda: status(port)["manuscript"]["ok"]))
         spec = self.root / "tables/specs/results.json"
         section = self.root / "manuscript/main/01_introduction.md"
-        log = lambda: (self.root / ".build/preview.log").read_text(encoding="utf-8")  # noqa: E731
+        log = lambda: (self.root / ".trazo/build/preview.log").read_text(encoding="utf-8")  # noqa: E731
         with build_lock(Project(self.root, DEFAULTS, True), lambda text: None):
             spec.write_text(spec.read_text() + " ")
             section.write_text(section.read_text() + "\nWrittenDuringAnotherBuild.\n")
@@ -104,7 +104,7 @@ class PreviewDeadlineTests(PreviewCase):
         self.assertTrue(wait_until(lambda: status(port)["manuscript"]["ok"]))
         flag.touch()
         spec = self.root / "tables/specs/results.json"
-        log = lambda: (self.root / ".build/preview.log").read_text(encoding="utf-8")  # noqa: E731
+        log = lambda: (self.root / ".trazo/build/preview.log").read_text(encoding="utf-8")  # noqa: E731
         with build_lock(Project(self.root, DEFAULTS, True), lambda text: None):
             spec.write_text(spec.read_text() + " ")
             self.assertTrue(wait_until(lambda: "tables: waiting for another build" in log()), log())

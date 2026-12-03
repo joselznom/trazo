@@ -37,7 +37,7 @@ def force_quit_build(ctx: Context) -> None:
     server, preview = state["server"], state["preview"]
     assert wait_until(lambda: marker.is_file() and marker.read_text(), 60), "the build never reached commands.docx"
     building = int(marker.read_text())
-    assert serving(preview) and (paper / ".build" / "preview.json").is_file(), "no preview while the build runs"
+    assert serving(preview) and (paper / ".trazo" / "build" / "preview.json").is_file(), "no preview while the build runs"
     ctx.evidence.note(f"server {server}, preview {preview['pid']} on port {preview['port']}, "
                       f"build command {building} running: force-quitting the app (pid {app.pid})")
 
@@ -48,6 +48,6 @@ def force_quit_build(ctx: Context) -> None:
     assert wait_until(lambda: not alive(building), 30), f"commands.docx (pid {building}) kept running after the app died"
     assert wait_until(lambda: not alive(preview["pid"]) and not answers(preview["port"]), 30), \
         f"the preview (pid {preview['pid']}) outlived the app"
-    assert wait_until(lambda: not (paper / ".build" / "preview.json").exists(), 10), "preview.json is still there"
+    assert wait_until(lambda: not (paper / ".trazo" / "build" / "preview.json").exists(), 10), "preview.json is still there"
     assert docx.read_bytes() == b"last good build", "the previous Word file was changed"
     assert wait_until(lambda: not sb.stray_pids(), 30), f"processes still running: {sb.stray_pids()}"

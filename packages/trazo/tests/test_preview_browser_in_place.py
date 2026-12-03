@@ -99,7 +99,7 @@ class OtherDocumentTests(PreviewBrowserTestCase):
 
 class ImageTests(PreviewBrowserTestCase):
     def test_an_image_rebuilt_at_the_same_path_reloads_the_page(self):
-        image = _support.ROOT / "figures/external/ordinary.png"
+        image = _support.ROOT / "figures/output/diagrams/ordinary.png"
         self.keep_files(image)
         image.parent.mkdir(parents=True, exist_ok=True)
         image.write_bytes(base64.b64decode(PNG))

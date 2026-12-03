@@ -51,9 +51,9 @@ class PreviewBrowserTestCase(unittest.TestCase):
         for name in preview.DOCS:
             body = '''<section class="level1" id="intro"><h1>Introduction</h1>
 <p>A <em>word</em>, H<sub>2</sub>O.</p><p>Another paragraph.</p>
-<figure id="fig:external"><img src="figures/external/ordinary.png">
+<figure id="fig:external"><img src="figures/output/diagrams/ordinary.png">
 <figcaption>Figure 1. External image.</figcaption></figure>
-<figure id="fig:diagram"><img src="figures/external/example.png">
+<figure id="fig:diagram"><img src="figures/output/diagrams/example.png">
 <figcaption>Figure 2. Diagram caption.</figcaption></figure></section>'''
             config = {"PREVIEW_DOC": name, "PREVIEW_TITLES": preview.PROJECT.titles,
                       "PREVIEW_FILES": [], "PREVIEW_DIAGRAMS": {"names": ["example"]}}

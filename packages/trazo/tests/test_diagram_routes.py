@@ -168,11 +168,11 @@ class HttpTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             outside = Path(folder) / "image.svg"
             outside.write_text("temporary figure")
-            ordinary = _support.ROOT / "figures/external/http-probe.svg"
+            ordinary = _support.ROOT / "figures/output/diagrams/http-probe.svg"
             ordinary.parent.mkdir(parents=True, exist_ok=True)
             ordinary.write_text("ordinary figure")
             try:
-                self.assertEqual(self.call("/figures/external/http-probe.svg"), (200, "ordinary figure"))
+                self.assertEqual(self.call("/figures/output/diagrams/http-probe.svg"), (200, "ordinary figure"))
                 for _ in range(50):  # Windows: the server thread may still hold the file it served
                     try:
                         ordinary.unlink()
@@ -180,11 +180,11 @@ class HttpTests(unittest.TestCase):
                     except PermissionError:
                         time.sleep(0.1)
                 ordinary.symlink_to(outside)
-                self.assertEqual(self.call("/figures/external/http-probe.svg")[0], 404)
+                self.assertEqual(self.call("/figures/output/diagrams/http-probe.svg")[0], 404)
                 directory = ordinary.parent / "http-linked"
                 directory.symlink_to(Path(folder), target_is_directory=True)
                 try:
-                    self.assertEqual(self.call("/figures/external/http-linked/image.svg")[0], 404)
+                    self.assertEqual(self.call("/figures/output/diagrams/http-linked/image.svg")[0], 404)
                 finally:
                     directory.unlink()
             finally:

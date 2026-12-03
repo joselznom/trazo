@@ -97,7 +97,7 @@ class WatcherFailureTests(PreviewCase):
         self.assertTrue(wait_until(lambda: status(port)["manuscript"]["ok"]
                                    and b"WrittenWhileTheLockFails" in get(port, "/manuscript.html")),
                         "the edit made during the failure never reached the page")
-        log = lambda: (root / ".build/preview.log").read_text(encoding="utf-8")  # noqa: E731
+        log = lambda: (root / ".trazo/build/preview.log").read_text(encoding="utf-8")  # noqa: E731
         self.assertTrue(wait_until(lambda: "watcher recovered" in log()), log())
         self.assertEqual(log().count("watcher error"), 1, "a lasting failure was printed on every retry")
 
@@ -113,7 +113,7 @@ class WatcherFailureTests(PreviewCase):
         self.assertTrue(wait_until(lambda: status(port)["manuscript"]["ok"]
                                    and b"ReadableAgain" in get(port, "/manuscript.html"), timeout=45),
                         "the watcher did not rebuild after the file became readable")
-        log = (root / ".build/preview.log").read_text(encoding="utf-8")
+        log = (root / ".trazo/build/preview.log").read_text(encoding="utf-8")
         self.assertEqual(log.count("manuscript: error PermissionError"), 1, log)
 
 

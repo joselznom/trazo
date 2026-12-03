@@ -87,7 +87,7 @@ class DoctorTests(ToolFolderCase):
   ✓ uv 0.13.5: {uv} (PATH)
   ✓ Python {python}: {sys.executable} (running Python (may be a uv cache))
   ✓ pandoc 3.9.0.2: {pandoc} (PATH)
-  ! Chrome, Edge or Chromium not found: diagram export, the diagram editor, preview PNG/PDF exports and `scripts/trazo verify` are off
+  ! Chrome, Edge or Chromium not found: diagram export, the diagram editor, preview PNG/PDF exports and `.trazo/trazo verify` are off
       fix: install Google Chrome (https://www.google.com/chrome/) or Microsoft Edge (https://www.microsoft.com/edge), or set browser.chrome in trazo.toml
 Data folder: {self.data}
   machine.json written {written} by trazo {trazo.__version__}
@@ -109,7 +109,7 @@ Everything required is found.
                  "path": str(pandoc), "version": "pandoc 3.9.0.2", "found": "PATH"},
                 {"tool": "chrome", "status": "note",
                  "message": "Chrome, Edge or Chromium not found: diagram export, the diagram editor, "
-                            "preview PNG/PDF exports and `scripts/trazo verify` are off",
+                            "preview PNG/PDF exports and `.trazo/trazo verify` are off",
                  "fix": "install Google Chrome (https://www.google.com/chrome/) or Microsoft Edge "
                         "(https://www.microsoft.com/edge), or set browser.chrome in trazo.toml"},
             ],
@@ -125,7 +125,7 @@ Everything required is found.
         if doctor.pandoc_fix().startswith("run trazo setup"):
             self.assertIn(f"fix: run trazo setup: it downloads Pandoc 3.9.0.2 into {self.data}", out)
         self.assertIn("! Chrome, Edge or Chromium not found: diagram export, the diagram editor, "
-                      "preview PNG/PDF exports and `scripts/trazo verify` are off\n"
+                      "preview PNG/PDF exports and `.trazo/trazo verify` are off\n"
                       "      fix: install Google Chrome (https://www.google.com/chrome/)", out)
         self.assertIn("no machine.json yet (trazo setup writes it)", out)
         self.assertIn("Fix the items marked with a cross", out)
@@ -163,7 +163,7 @@ Everything required is found.
         code, out = self.run_doctor()
         self.assertEqual(code, 0, out)
         self.assertNotIn("pandoc-crossref", out)
-        self.assertNotIn("scripts/trazo setup", out)
+        self.assertNotIn(".trazo/trazo setup", out)
 
     def test_data_folder_tools_without_a_machine_file(self):
         # setup.sh unpacked uv and trazo setup unpacked Pandoc; machine.json is gone.
@@ -185,12 +185,12 @@ Everything required is found.
         tools.mkdir()
         recorded = fake_tool(tools, "pandoc", "pandoc 3.9.0.2")
         machine.write({"pandoc": {"path": str(recorded)}})
-        (self.folder / "scripts").mkdir()
-        (self.folder / "scripts/trazo").write_text("")
+        (self.folder / ".trazo").mkdir()
+        (self.folder / ".trazo/trazo").write_text("")
         code, out = self.run_doctor()
         self.assertEqual(code, 0, out)
         self.assertIn(f"! PATH has pandoc 3.12.1, but the machine file records pandoc 3.9.0.2 ({recorded})", out)
-        self.assertIn("fix: run scripts/trazo setup to record the one on PATH", out)
+        self.assertIn("fix: run .trazo/trazo setup to record the one on PATH", out)
 
 
 if __name__ == "__main__":

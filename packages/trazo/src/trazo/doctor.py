@@ -42,7 +42,7 @@ def line(entry: dict[str, str]) -> str:
 
 def setup_command() -> str:
     """How to run trazo setup here: through the project's launcher in a project."""
-    return "scripts/trazo setup" if (PROJECT.root / "scripts" / "trazo").is_file() else "trazo setup"
+    return ".trazo/trazo setup" if (PROJECT.root / ".trazo" / "trazo").is_file() else "trazo setup"
 
 
 def pandoc_fix() -> str:

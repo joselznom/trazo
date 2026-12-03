@@ -2,7 +2,7 @@
 
 The author selects text in the preview and leaves a comment for the agent. The agent answers it
 from the CLI, the comment shows "To check" with the reply, and the author resolves it, replies to
-reopen it, or undoes the change. Comments live in `notes/review/comments.json` and survive reloads.
+reopen it, or undoes the change. Comments live in `.trazo/review/comments.json` and survive reloads.
 
 ## Sub-features
 
@@ -20,13 +20,13 @@ reopen it, or undoes the change. Comments live in `notes/review/comments.json` a
 - Select text in a paragraph, then choose **Comment** in the toolbar that appears under it.
 - In the composer, Cmd+Enter saves and Esc cancels.
 - The **Comments** tab of the right sidebar, with the **Active** and **Resolved** filters.
-- The agent side: `scripts/trazo preview comments` lists, and `scripts/trazo preview resolve ID "reply"` answers.
+- The agent side: `.trazo/trazo preview comments` lists, and `.trazo/trazo preview resolve ID "reply"` answers.
 
 ## Driving it with verify
 
 Preconditions:
 
-- A fresh example-article run, with no `notes/review/comments.json` yet (the journey checks it).
+- A fresh example-article run, with no `.trazo/review/comments.json` yet (the journey checks it).
 
 - **Select.** Run `page.select_text('p[data-label="Abstract ¶1"]', "minimal template for drafting academic papers")`.
   The toolbar `.pv-fab` (aria-label `Selected text`) appears with `Comment` and `Highlight`.
@@ -36,7 +36,7 @@ Preconditions:
   `page.click('.pv-editor button[data-op="save"]')` (or `page.key("Enter", "meta")`). A `.pv-card.open`
   holds the note, the quote is painted (`CSS.highlights.get('pv-open')` or `pv-open-sel` is non-empty)
   and a toast says `Comment added` with `Undo`.
-- **Stored.** `notes/review/comments.json` has one entry with `quote`, `para: "Abstract ¶1"`,
+- **Stored.** `.trazo/review/comments.json` has one entry with `quote`, `para: "Abstract ¶1"`,
   `status: "open"`; `run.trazo("preview", "comments")` prints the note.
 - **Agent reply.** Run `run.trazo("preview", "resolve", ID, "reply")`. Without a reload, the card
   becomes `.pv-card.review` with the reply under `Claude` and the label `To check`.

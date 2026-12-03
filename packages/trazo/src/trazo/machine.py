@@ -50,7 +50,7 @@ TOOLS = ("uv", "python", "pandoc", "chrome")
 DEFAULT_PANDOC = ["pandoc"]
 # Where Homebrew puts Pandoc; a GUI-launched app's PATH lacks these folders.
 PANDOC_LOCATIONS = ("/opt/homebrew/bin/pandoc", "/usr/local/bin/pandoc")
-CHROME_OFF = "diagram export, the diagram editor, preview PNG/PDF exports and `scripts/trazo verify` are off"
+CHROME_OFF = "diagram export, the diagram editor, preview PNG/PDF exports and `.trazo/trazo verify` are off"
 CHROME_MISSING = f"Chrome, Edge or Chromium not found: {CHROME_OFF}"
 CHROME_FIX = ("install Google Chrome (https://www.google.com/chrome/) or Microsoft Edge "
               "(https://www.microsoft.com/edge), or set browser.chrome in trazo.toml")

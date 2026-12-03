@@ -122,8 +122,8 @@ Proof standards:
 - Drive the user's path: mouse, keyboard and the menus. Do not POST to `/__*` endpoints or call
   page functions to make something happen. Reading `/__status` and files to observe is fine.
 - Capture the action and the result: a shot before or during the action and one of the end state.
-- Check the side effect on disk too: the Markdown (`run.diff()`), `notes/review/comments.json`,
-  `output/*.docx`, `figures/external/*`. A toast alone is not proof.
+- Check the side effect on disk too: the Markdown (`run.diff()`), `.trazo/review/comments.json`,
+  `output/*.docx`, `figures/output/diagrams/*`. A toast alone is not proof.
 - Confirm from a second view: reload the page, or read it back with the CLI
   (`run.trazo("preview", "comments")`).
 - The agent's side of a flow (answering a comment) goes through the CLI the agent uses

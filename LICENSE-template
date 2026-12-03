@@ -1,7 +1,7 @@
 The project template in template/ (and its rendered copy in
 packages/trazo/src/trazo/assets/template/) is licensed under MIT No
 Attribution, so papers made from it carry no licence notice. The fonts in
-template/figures/fonts/ keep their own licence (OFL.txt).
+template/.trazo/fonts/ keep their own licence (OFL.txt).
 
 MIT No Attribution
 

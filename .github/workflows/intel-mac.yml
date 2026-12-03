@@ -92,14 +92,14 @@ jobs:
           "$DATA/venv/bin/trazo" new "$paper"
           cd "$paper"
           git init -q && git add -A && git commit -qm init
-          scripts/trazo diagram export --all  # verify exports only stale diagrams
-          scripts/trazo verify
-          scripts/trazo doctor
+          .trazo/trazo diagram export --all
+          .trazo/trazo verify
+          .trazo/trazo doctor
       - name: The preview serves the built paper
         if: ${{ !cancelled() }}
         run: |
           cd "$RUNNER_TEMP/paper"
-          scripts/trazo preview serve --port 8765 > "$RUNNER_TEMP/preview.log" 2>&1 &
+          .trazo/trazo preview serve --port 8765 > "$RUNNER_TEMP/preview.log" 2>&1 &
           server=$!
           built() {
             curl -fsS http://127.0.0.1:8765/__status > "$RUNNER_TEMP/status.json" 2>/dev/null &&

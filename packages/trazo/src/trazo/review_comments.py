@@ -1,6 +1,6 @@
 """Review comments on diagrams and tables, shared by their editors and CLIs.
 
-One JSON list per tool (notes/review/diagram_comments.json,
+One JSON list per tool (.trazo/review/diagram_comments.json,
 table_comments.json). A comment is {id, <scope>: name, target?, comment,
 status, replies, created}, where <scope> is "diagram" or "table". States
 follow the preview: open (the author wrote it), review (the agent replied

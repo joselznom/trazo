@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise a rendered project's builds through scripts/trazo, as the
+"""Exercise a rendered project's builds through .trazo/trazo, as the
 desktop apps run them, and a content-independent verify.
 
 The Word files come from `trazo build` (one document with `--doc`), and
@@ -33,7 +33,7 @@ def check_layout(project: Path) -> None:
     metadata = (project / "manuscript/metadata.yaml").read_text()
     abbreviations = sorted((project / "manuscript").rglob("*abbreviations*.md"))
     report = '\nkind = "report"\n' in (project / "trazo.toml").read_text()
-    expected = [] if report else [project / "manuscript/main/00c_abbreviations.md"]
+    expected = [] if report else [project / "manuscript/main/05-abbreviations.md"]
     assert abbreviations == expected, abbreviations
     author = metadata.split("author:\n", 1)[1].split("affiliations:\n", 1)[0]
     assert "\n\n    " not in author, "blank line inside author map"
@@ -72,7 +72,7 @@ def check_abbreviations(project: Path, example: bool) -> None:
 def check(project: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="trazo-build-") as folder:
         root = Path(folder) / "project"
-        shutil.copytree(project, root, ignore=shutil.ignore_patterns(".git", ".venv", ".build", "output"))
+        shutil.copytree(project, root, ignore=shutil.ignore_patterns(".git", ".venv", "build", "output"))
 
         def run(command: list, env=None) -> str:
             result = subprocess.run(command, cwd=root, env={**os.environ, **(env or {})},
@@ -84,7 +84,7 @@ def check(project: Path) -> None:
         logged = {"text": ""}
 
         def build(*argv: str, env=None) -> None:
-            logged["text"] = run(["scripts/trazo", *argv], env)
+            logged["text"] = run([".trazo/trazo", *argv], env)
 
         def ran(label: str) -> int:
             return re.findall(r"^\[build\] (.+)$", logged["text"], re.M).count(label)
@@ -125,7 +125,7 @@ def check(project: Path) -> None:
         (root / "tables/output/data/summary.json").unlink()
         tables(1, 0)
         assert (root / "tables/output/data/summary.json").is_file()
-        data = root / "data/example.csv"
+        data = root / "data/raw/example.csv"
         scores = data.read_text()
         data.write_text(scores.replace("P16,external,B,follow-up,0.72", "P16,external,B,follow-up,0.74"))
         tables(1, 1)
@@ -138,12 +138,12 @@ def check(project: Path) -> None:
         supplementary_source = root / "manuscript/supplementary/S9_build_check.md"
         supplementary_source.write_text(
             "# Supplementary build check\n\n"
-            "![Supplementary figure.](figures/output/png/fig1_trend.png){#fig:supp-build}\n\n"
+            "![Supplementary figure.](figures/output/plots/fig1_trend.png){#fig:supp-build}\n\n"
             "!include tables/output/md/summary.md\n\n"
             "See [@fig:supp-build] and [@tbl:summary].\n")
         build("build")
         check_abbreviations(root, example=True)
-        supplementary = root / ".build/supplementary.md"
+        supplementary = root / ".trazo/build/supplementary.md"
         supplementary_docx = root / "output/supplementary.docx"
         previous_supplementary = supplementary.stat().st_mtime_ns
         previous_supplementary_docx = supplementary_docx.stat().st_mtime_ns
@@ -189,7 +189,7 @@ def check(project: Path) -> None:
             assert not ran(f"expand: {name}") and ran("up to date") == 1, logged["text"]
 
         # A data update reaches each document in the same trazo build.
-        manuscript = root / ".build/manuscript.md"
+        manuscript = root / ".trazo/build/manuscript.md"
         previous = manuscript.stat().st_mtime_ns
         data.write_text(scores)
         build("build")
@@ -202,7 +202,7 @@ def check(project: Path) -> None:
         # Diagram sources and every export format participate in the DOCX build.
         diagram = root / "figures/diagrams/fig2_workflow.json"
         original_diagram = diagram.read_bytes()
-        png = root / "figures/external/fig2_workflow.png"
+        png = root / "figures/output/diagrams/fig2_workflow.png"
         svg = png.with_suffix(".svg")
         docx = root / "output/manuscript.docx"
         previous_png, previous_docx = png.stat().st_mtime_ns, docx.stat().st_mtime_ns
@@ -233,8 +233,8 @@ def check(project: Path) -> None:
         no_chrome = {"TRAZO_CHROME": "/nonexistent"}
         for argv in (["build", "--prepare=inputs"], ["counts"], ["preview", "build"]):
             build(*argv, env=no_chrome)
-        assert list((root / ".build/preview").glob("*.html")), "preview build wrote no page"
-        failed = subprocess.run(["scripts/trazo", "build"], cwd=root,
+        assert list((root / ".trazo/build/preview").glob("*.html")), "preview build wrote no page"
+        failed = subprocess.run([".trazo/trazo", "build"], cwd=root,
                                 env={**os.environ, **no_chrome}, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True)
         assert failed.returncode and "Chrome not found (/nonexistent)" in failed.stdout, \
@@ -246,12 +246,12 @@ def check(project: Path) -> None:
         content = json.loads(original_diagram)
         content["nodes"] = [content["nodes"][0], {
             "id": "image", "kind": "image", "x": 48, "y": 4, "w": 38, "h": 14,
-            "src": "figures/output/png/fig1_trend.png"}]
+            "src": "figures/output/plots/fig1_trend.png"}]
         content["nodes"][0]["text"] = "Cohort {{v:example.n}}"
         content["edges"] = []
         diagram.write_text(json.dumps(content))
         figure_script = root / "figures/scripts/fig1_trend.py"
-        figure = root / "figures/output/png/fig1_trend.png"
+        figure = root / "figures/output/plots/fig1_trend.png"
         original_data, original_script = data.read_bytes(), figure_script.read_bytes()
 
         def exported_inputs(count: int) -> None:
@@ -264,11 +264,11 @@ def check(project: Path) -> None:
 
         (root / "data/values.json").unlink()
         figure.unlink()
-        run(["scripts/trazo", "build"])
+        run([".trazo/trazo", "build"])
         exported_inputs(16)
         data.write_bytes(original_data + b"P17,external,B,baseline,0.72\n")
         figure_script.write_text(original_script.decode().replace("0.79", "0.09"))
-        run(["scripts/trazo", "build"])
+        run([".trazo/trazo", "build"])
         exported_inputs(17)
 
         # The build must also order image generation before diagram export:
@@ -278,9 +278,9 @@ def check(project: Path) -> None:
         build("build", "--doc", "manuscript")
         exported_inputs(17)
         # The changed figure script runs once, and the next build finds it
-        # fresh (.build/steps.json).
+        # fresh (.trazo/build/steps.json).
         assert ran("step fig1_trend") == 1, logged["text"]
-        assert "step fig1_trend" not in run(["scripts/trazo", "build"])
+        assert "step fig1_trend" not in run([".trazo/trazo", "build"])
         previous_png, previous_docx = png.stat().st_mtime_ns, docx.stat().st_mtime_ns
         build("build", "--doc", "manuscript")
         assert (png.stat().st_mtime_ns, docx.stat().st_mtime_ns) == (previous_png, previous_docx)
@@ -323,12 +323,11 @@ def check(project: Path) -> None:
                        [" ".join(item.get("c", "") for item in paper_title["c"] if item["t"] == "Str")])
         settings.write_text(original_settings)
 
-        # An after-docx step (DOCX post-processing) runs in a one-document build too.
-        (root / "scripts/mark_docx.py").write_text(
+        (root / "analysis/mark_docx.py").write_text(
             "import sys\nfrom pathlib import Path\n"
             "with open('marks.log', 'a') as log:\n    log.write(Path(sys.argv[1]).name + '\\n')\n")
         settings.write_text(original_settings + '\n[[build.steps]]\nname = "mark"\n'
-                            'run = ["scripts/mark_docx.py", "{docx}"]\nafter = "docx"\ndocuments = ["manuscript"]\n')
+                            'run = ["analysis/mark_docx.py", "{docx}"]\nafter = "docx"\ndocuments = ["manuscript"]\n')
         build("build", "--doc", "manuscript")
         assert ran("step mark: manuscript") == 1, logged["text"]
         assert (root / "marks.log").read_text() == "manuscript.docx\n"

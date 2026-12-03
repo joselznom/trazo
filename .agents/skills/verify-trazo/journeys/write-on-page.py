@@ -1,6 +1,6 @@
 import json
 
-SOURCE = "manuscript/main/01_introduction.md"
+SOURCE = "manuscript/main/10-introduction.md"
 PARAGRAPH = 'p[data-label="Introduction ¶2"]'
 ANCHOR = "still works."
 ADDED = "Verification adds this sentence."

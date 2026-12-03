@@ -21,8 +21,6 @@ import _support
 from trazo import build_graph, project
 from trazo.project import PACKAGE_DIR
 
-# A step script: appends its name to runs.log, then writes each output with
-# the value of $MODE (or "none").
 STEP = """import os, sys
 from pathlib import Path
 name, *outputs = sys.argv[1:]
@@ -95,7 +93,7 @@ class Steps(unittest.TestCase):
         self.assertEqual(self.runs(), ["one", "two"])
         self.builder(*steps, force=True).slot("expand")
         self.assertEqual(self.runs(), ["one", "two"])
-        state = json.loads((self.root / ".build/steps.json").read_text())
+        state = json.loads((self.root / ".trazo/build/steps.json").read_text())
         self.assertEqual(state["step:one"]["outputs"], ["out/one.txt"])
 
     def test_a_step_that_does_not_write_its_output_fails(self):
@@ -136,8 +134,8 @@ class Steps(unittest.TestCase):
         self.assertEqual(self.runs(), ["import"])
 
     def test_a_values_step_replaces_the_stage(self):
-        (self.root / "scripts").mkdir()
-        (self.root / "scripts/build_values.py").write_text("raise SystemExit('built-in values ran')")
+        (self.root / "analysis").mkdir()
+        (self.root / "analysis/build_values.py").write_text("raise SystemExit('built-in values ran')")
         self.builder(step("values", "data/values.json")).values()
         self.assertEqual(self.runs(), ["values"])
         # Without the step, the built-in stage runs the template's script.
@@ -167,7 +165,7 @@ class Steps(unittest.TestCase):
         with self.assertRaisesRegex(build_graph.BuildError, "exit 2"):
             self.builder(partial).slot("expand")
         self.assertEqual((self.root / "out.txt").read_text(), "full 1")
-        self.assertNotIn("step:partial", json.loads((self.root / ".build/steps.json").read_text()))
+        self.assertNotIn("step:partial", json.loads((self.root / ".trazo/build/steps.json").read_text()))
 
     def test_missing_inputs_fail_and_empty_globs_warn(self):
         missing = step("one", "out.txt", inputs=["data/derivd.csv"])
@@ -224,7 +222,7 @@ class Steps(unittest.TestCase):
         first, second = self.builder(), self.builder()  # both read steps.json before either writes
         first.record("a", "1")
         second.record("b", "2")
-        state = json.loads((self.root / ".build/steps.json").read_text())
+        state = json.loads((self.root / ".trazo/build/steps.json").read_text())
         self.assertEqual(sorted(state), ["a", "b"])
 
     def test_a_missing_program_names_doctor(self):

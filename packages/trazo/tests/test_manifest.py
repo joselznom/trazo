@@ -18,11 +18,11 @@ class ManifestTest(unittest.TestCase):
         files = store.render("article", True, {"title": TITLE, "project_name": "my-paper"})
         built = manifest.build(store.template, ANSWERS, files, store.index["skip_if_exists"])
         self.assertEqual(built["answers"], ANSWERS)
-        for path in ("AGENTS.md", "scripts/trazo", "trazo.toml", ".gitignore",
-                     "figures/scripts/_style.py", "templates/reference_universal.docx"):
+        for path in ("AGENTS.md", ".trazo/trazo", "trazo.toml", ".gitignore",
+                     "figures/scripts/_style.py", ".trazo/templates/reference_universal.docx"):
             self.assertIn(path, built["files"])
-        for path in ("manuscript/metadata.yaml", "manuscript/main/01_introduction.md",
-                     "data/example.csv", "figures/scripts/fig1_trend.py",
+        for path in ("manuscript/metadata.yaml", "manuscript/main/10-introduction.md",
+                     "data/raw/example.csv", "figures/scripts/fig1_trend.py",
                      "tables/scripts/generate_tables.py", "bibliography/references.bib"):
             self.assertIn(path, built["project"])
         self.assertFalse(set(built["files"]) & set(built["project"]))

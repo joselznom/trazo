@@ -72,7 +72,7 @@ class ViewParityTests(McpAppViewTestCase):
         self.wait_frame("d.documentElement.dataset.theme === 'dark'")
 
     def test_a_new_build_changes_only_its_changed_blocks(self):
-        image = Path(_support.ROOT) / "figures" / "external" / "ordinary.png"
+        image = Path(_support.ROOT) / "figures" / "output" / "diagrams" / "ordinary.png"
         self.keep_files(image)
         image.parent.mkdir(parents=True, exist_ok=True)
         image.write_bytes(base64.b64decode(PNG))
@@ -102,7 +102,7 @@ class ViewParityTests(McpAppViewTestCase):
         self.wait_frame("w?.samePage === undefined && d?.querySelector('.pv-bs-label')")
 
     def test_the_diagram_editor_has_its_figure_fonts(self):
-        tokens = json.loads((Path(_support.ROOT) / "figures" / "style" / "tokens.json").read_text())
+        tokens = json.loads((Path(_support.ROOT) / ".trazo" / "style" / "tokens.json").read_text())
         family = tokens["fonts"]["family"]
         self.host(sandbox=False)
         self.wait_frame(READY)

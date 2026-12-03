@@ -59,6 +59,18 @@ Internal changes (tests, CI, refactoring) stay out.
 
 ### Changed
 
+- New papers have a simpler folder layout. Visible folders hold the paper
+  and trazo's own files live in a hidden `.trazo/` folder: the launcher is
+  `.trazo/trazo` (it was `scripts/trazo`), and the build cache and lock, preview
+  comments, diagram styles and fonts, the default Word template and the
+  paper's own agent skills moved there too. Analysis code goes in
+  `analysis/` (with `build_values.py`), data in `data/raw/` and
+  `data/processed/`, author images in `figures/images/`, and everything
+  generated in an `output/` folder (`figures/output/plots/`,
+  `figures/output/diagrams/`), which git ignores. Sections are named
+  `00-abstract.md`, `10-introduction.md`, `20-methods.md` and so on, and
+  reviewer replies go in `notes/reviews/` in reports too. References in the
+  Word file and the preview are justified.
 - Streamlined agent skills from 16 to 14 (removing redundant writing,
   citation and critique skills, trimming the rest and rewriting trigger
   descriptions in English and Spanish). The `open` and `close` skills now
@@ -208,6 +220,13 @@ Internal changes (tests, CI, refactoring) stay out.
 
 ### Upgrade notes
 
+- Run `.trazo/trazo` instead of `scripts/trazo` after `trazo update`. The
+  update moves `.build/`, `notes/review/` and the skills in
+  `agent-workflows/skills/` into `.trazo/`. Your sections keep their
+  names, and the paths your paper already uses (`scripts/build_values.py`,
+  `figures/external/`) are written in `trazo.toml` `[paths]`. Files your
+  `[paths]` point at stay where they are. If `trazo.toml` does not parse,
+  the update stops before it changes anything: fix it and run it again.
 - `trazo update` adds the lines that hide trazo's temporary files to
   `.gitignore`; if you changed that file, merge `.gitignore.new` into it.
 

@@ -175,7 +175,8 @@ def styles_xml():
               spacing(0, AFTER) + '<w:ind w:left="567" w:right="567"/>'
               + '<w:jc w:val="both"/>', run_props(22), primary=True),
         style("paragraph", "Bibliography", "Bibliography", "Normal",
-              spacing(0, 80) + '<w:ind w:left="567" w:hanging="567"/>',
+              spacing(0, 80) + '<w:ind w:left="567" w:hanging="567"/>'
+              + '<w:jc w:val="both"/>',
               run_props(22), primary=True),
         *heading_styles(),
         style("paragraph", "BlockText", "Block Text", "BodyText",

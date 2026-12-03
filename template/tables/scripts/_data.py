@@ -1,11 +1,11 @@
 """Write table data for trazo: ``tables/output/data/<name>.json``.
 
-The generator computes the numbers; ``scripts/trazo table render``
+The generator computes the numbers; ``.trazo/trazo table render``
 formats them with ``tables/specs/<label>.json``. Records are flat objects
 whose values are strings, ints, floats, None (missing) or objects of numbers
 such as ``{"mean", "sd", "low", "high"}``. Do not round or format here; the
 spec decides every decimal. The sha256 of each input is recorded, so
-``scripts/trazo table check`` reports data that is older than its inputs.
+``.trazo/trazo table check`` reports data that is older than its inputs.
 """
 
 from __future__ import annotations

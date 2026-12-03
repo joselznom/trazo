@@ -36,7 +36,7 @@ def run(root: Path, operation: str, output: Path, fault: str, site: str) -> None
         injector.enabled = False
         dump(output, {"state": preview.STATE["manuscript"], "hits": injector.hits})
         return
-    source = "manuscript/main/01_introduction.md"
+    source = "manuscript/main/10-introduction.md"
     if operation == "source":
         state = preview.get_source(source)
         endpoint = "/__source"

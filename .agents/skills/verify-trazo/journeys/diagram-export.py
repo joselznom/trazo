@@ -1,7 +1,7 @@
 from runs import get
 
 NAME = "fig2_workflow"
-OUTPUTS = [run.paper / "figures" / "external" / f"{NAME}.{ext}" for ext in ("svg", "pdf", "png")]
+OUTPUTS = [run.paper / "figures" / "output" / "diagrams" / f"{NAME}.{ext}" for ext in ("svg", "pdf", "png")]
 
 
 def export_state() -> dict:
@@ -21,4 +21,4 @@ for path in OUTPUTS:
     check(path.stat().st_mtime_ns > before[path], f"{path.name} rewritten")
 page.wait_for("document.querySelector('#bar').textContent.includes('Export current')")
 page.shot("exported")
-run.keep(f"figures/external/{NAME}.png")
+run.keep(f"figures/output/diagrams/{NAME}.png")

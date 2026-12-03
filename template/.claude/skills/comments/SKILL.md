@@ -9,20 +9,20 @@ Comments live in the workspace's scoped review files (git-ignored) with
 states `open` (author), `review` (agent answered) and `done` (author only).
 
 ```bash
-scripts/trazo review comments                  # open ones (--all: every state)
-scripts/trazo review resolve SCOPE:ID "reply"  # SCOPE: document, diagram or table
+.trazo/trazo review comments                  # open ones (--all: every state)
+.trazo/trazo review resolve SCOPE:ID "reply"  # SCOPE: document, diagram or table
 ```
 
 - Re-read every target file before editing: the author may have edited it
   in the preview, caption editor or table editor.
-- Edit the Markdown source (for tables, `scripts/trazo table patch` via
+- Edit the Markdown source (for tables, `.trazo/trazo table patch` via
   `paper-table-generation`), then `resolve` each comment with a short reply
   saying what changed.
 - The author sees your edits marked on the page and accepts or rejects them
   directly on the marks or from the Edits menu, separately from resolving
   comments.
-- Undo with `scripts/trazo review undo SCOPE [NAME]`. Delete resolved
-  comments only when the user asks: `scripts/trazo review delete SCOPE:ID`
+- Undo with `.trazo/trazo review undo SCOPE [NAME]`. Delete resolved
+  comments only when the user asks: `.trazo/trazo review delete SCOPE:ID`
   or `--resolved` (permanent; refuses `open` and `review` comments).
 
 ## ChatGPT browser comments (Annotate)

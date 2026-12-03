@@ -23,7 +23,7 @@ SAMPLE = '''<html><head><title>Title words</title></head><body>
 <p>One <em>two</em>, H<sub>2</sub>O [1].</p>
 <table id="tbl:a"><caption>Table 1. Caption words.</caption><tr><td>cell words</td></tr></table>
 <div class="table-note"><p>Note words here.</p></div>
-<figure id="fig:a"><img src="figures/external/ordinary.png"><figcaption>Figure 1. Caption.</figcaption></figure>
+<figure id="fig:a"><img src="figures/output/diagrams/ordinary.png"><figcaption>Figure 1. Caption.</figcaption></figure>
 <section class="level2" id="use-of-ai-tools"><h2>Use of AI tools</h2><p>We used a model.</p></section>
 <section class="level2" id="analysis"><h2>Funding models</h2>
 <p>Five more words here.<a href="#fn1" class="footnote-ref" id="fnref1"><sup>1</sup></a></p></section>

@@ -4,7 +4,7 @@
   if (!window.PreviewModel) throw new Error("preview-model.js did not load");  // see preview-page.js
   // ---------------------------------------------------------------- comments
   // Review comments: select text, write a note; stored by the server in
-  // notes/review/comments.json for Claude to apply and answer; the author resolves them.
+  // .trazo/review/comments.json for Claude to apply and answer; the author resolves them.
   const unitOf = (a, el) => a.units.find((u) => u.contains(el));
   const anchorOf = (node) => {
     const el = node.nodeType === 1 ? node : node.parentElement;

@@ -69,8 +69,8 @@ def new_paper(mcp: McpClient, folder: Path) -> Path:
 
 
 def preview_record(paper: Path) -> dict:
-    """The paper's .build/preview.json, which is how an agent finds the preview's URL."""
-    return json.loads((paper / ".build" / "preview.json").read_text(encoding="utf-8"))
+    """The paper's .trazo/build/preview.json, which is how an agent finds the preview's URL."""
+    return json.loads((paper / ".trazo" / "build" / "preview.json").read_text(encoding="utf-8"))
 
 
 def mcp_session(sandbox: Sandbox, plugin: Path, cwd: Path | None = None) -> McpClient:

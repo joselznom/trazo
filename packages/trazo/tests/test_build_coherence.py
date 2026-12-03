@@ -156,7 +156,7 @@ class WordInputs(unittest.TestCase):
 @unittest.skipUnless(diagram.CHROME and Path(diagram.CHROME).exists(), "needs Chrome")
 class DiagramInputs(unittest.TestCase):
     def test_an_input_edited_while_the_export_runs_is_exported_again(self):
-        photo = "figures/external/photo.png"  # an image a1 shows, beside the exports
+        photo = "figures/output/diagrams/photo.png"
         edits = {"figures/diagrams/a1.json": lambda path: path.write_text(
                      path.read_text().replace('"Input"', '"Inputs"')),
                  photo: lambda path: path.write_bytes(png(200))}
@@ -177,10 +177,10 @@ class DiagramInputs(unittest.TestCase):
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
                     for line in proc.stdout:
                         output.append(line)
-                        if line.startswith("exported figures/external/a1.svg"):
+                        if line.startswith("exported figures/output/diagrams/a1.svg"):
                             edit(root / target)  # a save once a1 is exported, while a2 renders
                     proc.wait(timeout=180)
-                self.assertIn("exported figures/external/a2.svg", "".join(output))
+                self.assertIn("exported figures/output/diagrams/a2.svg", "".join(output))
                 again = run(root, "run", "diagrams")
                 self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
                 check = run(root, "diagram", "check", "a1", "--exports")

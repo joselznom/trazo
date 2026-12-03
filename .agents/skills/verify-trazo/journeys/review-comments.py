@@ -6,15 +6,15 @@ NOTE = "Name the artifact types in one sentence."
 
 
 def comments() -> list[dict]:
-    return json.loads(run.read("notes/review/comments.json"))
+    return json.loads(run.read(".trazo/review/comments.json"))
 
 
 def highlighted(name: str) -> str:
     return f"(CSS.highlights.get('{name}')?.size || 0) + (CSS.highlights.get('{name}-sel')?.size || 0) > 0"
 
 
-check(QUOTE in run.read("manuscript/main/00_abstract.md"), "needs the example article")
-check(not (run.paper / "notes/review/comments.json").exists(), "the paper already has comments; launch a fresh run")
+check(QUOTE in run.read("manuscript/main/00-abstract.md"), "needs the example article")
+check(not (run.paper / ".trazo/review/comments.json").exists(), "the paper already has comments; launch a fresh run")
 page.goto("/")
 page.wait_for(f"document.querySelector('{PARAGRAPH}')")
 page.shot("before")
@@ -32,7 +32,7 @@ page.wait_for(f"[...document.querySelectorAll('.pv-card.open')].some(c => c.text
 page.wait_for(highlighted("pv-open"))
 page.shot("comment-open")
 
-run.wait(lambda: any(c["quote"] == QUOTE for c in comments()), "the comment reaches notes/review/comments.json")
+run.wait(lambda: any(c["quote"] == QUOTE for c in comments()), "the comment reaches .trazo/review/comments.json")
 stored = next(c for c in comments() if c["quote"] == QUOTE)
 check(stored["status"] == "open", f"stored status {stored['status']}")
 check(stored["para"] == "Abstract ¶1", f"stored paragraph {stored['para']}")
@@ -55,4 +55,4 @@ page.goto("/")
 page.click('.pv-cfilter button[data-filter="resolved"]')
 page.wait_for(f"[...document.querySelectorAll('.pv-card.done')].some(c => c.textContent.includes({json.dumps(NOTE)}))")
 page.shot("resolved-after-reload")
-run.keep("notes/review/comments.json")
+run.keep(".trazo/review/comments.json")

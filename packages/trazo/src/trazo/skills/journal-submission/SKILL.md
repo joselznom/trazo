@@ -35,18 +35,18 @@ form-only fields with the URL, or ask the author for the text if blocked.
    affiliations, corresponding email, equal contributors and ORCIDs in
    `manuscript/metadata.yaml`. With `title_page = "separate"`, optional
    `manuscript/title-page/*.md` follows the generated title page; use
-   `scripts/trazo build --authors` only for a coauthor copy (the next build
+   `.trazo/trazo build --authors` only for a coauthor copy (the next build
    without it removes authors again). Moving authors alone is not full
    anonymization. Edit `manuscript/cover-letter/` and ask approval before
    editing highlights, graphical abstract, abstract structure or checklists.
 4. **Match `[abbreviations]`** (`style` `"table"`, `"list"` or `"inline"`,
    `sort`, `ignore`) and list position (`#abbreviations` heading) to the
-   journal, then run `scripts/trazo abbreviations check`. Define terms at
+   journal, then run `.trazo/trazo abbreviations check`. Define terms at
    first use separately in abstract and main text.
 5. **Restart the preview** after changing `[submission]` or adding/removing
    submission folders (documents register at startup).
 6. **Build and check:** run MCP `build` with `submission: true` then `check`
-   (or `scripts/trazo build --submission && scripts/trazo submission check --strict`).
+   (or `.trazo/trazo build --submission && .trazo/trazo submission check --strict`).
    Always use `--submission` so `manuscript.docx` matches submission rules.
    Read `errors` from `check` (the MCP call succeeds even with errors),
    report remaining items and point the author to the preview's

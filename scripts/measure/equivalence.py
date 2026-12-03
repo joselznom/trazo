@@ -39,7 +39,7 @@ def capture(root: Path, out: Path) -> dict:
     for path in sorted((root / "output").glob("*.docx")):
         shutil.copy2(path, out / path.name)
         result["docx"][path.name] = normalized(path)
-    for path in sorted((root / "figures/external").glob("*")):
+    for path in sorted((root / "figures/output/diagrams").glob("*")):
         if path.is_file():
             result["exports"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
     checked = command(root, "diagram", "check", "--all", "--exports", "--json")

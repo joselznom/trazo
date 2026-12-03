@@ -74,7 +74,7 @@ class UpdateTest(unittest.TestCase):
     def test_update_replaces_merges_adds_and_leaves_the_manuscript(self):
         p = self.project
         (p / "AGENTS.md").write_text((p / "AGENTS.md").read_text() + "\nOur own rule.\n")
-        (p / "manuscript/main/01_introduction.md").write_text("Our introduction.\n")
+        (p / "manuscript/main/10-introduction.md").write_text("Our introduction.\n")
         (p / "trazo.toml").write_text((p / "trazo.toml").read_text() + '\n[submission]\njournal = "J"\n')
         (p / "README.md").write_text("Our readme.\n")  # changed; same in both templates
         manuscript = {k: v for k, v in self.snapshot(p).items() if k.startswith(("manuscript/", "data/"))}
@@ -106,7 +106,7 @@ class UpdateTest(unittest.TestCase):
         for path in manifest.read(fresh)["files"]:
             if path not in ("AGENTS.md", "trazo.toml", "README.md"):
                 self.assertEqual(after[path], expected[path], path)
-        self.assertTrue(os.access(p / "scripts/trazo", os.X_OK))
+        self.assertTrue(os.access(p / ".trazo/trazo", os.X_OK))
         self.assertEqual(manifest.read(p), {**manifest.read(fresh),
                                             "answers": {**manifest.read(fresh)["answers"], "project_name": "paper"}})
 
@@ -216,7 +216,7 @@ class UpdateTest(unittest.TestCase):
         own = (".agents/skills/aaa-local/SKILL.md", "The paper's own skill.\n")  # the skills folder of "overlap"
         for name, paths, files in (
                 ("config", "[unknown_table]\n", []),
-                ("skills", "", [("agent-workflows/skills/draft/notes.md", "No SKILL.md beside it.\n")]),
+                ("skills", "", [(".trazo/skills/draft/notes.md", "No SKILL.md beside it.\n")]),
                 ("overlap", '[paths]\nskills = ".agents/skills"\n', [own]),
                 # The paper's skills inside a retired copy in a template target it dropped.
                 ("dropped", '[paths]\nskills = ".claude/skills/retired-skill/own"\nskill_targets = [".agents/skills"]\n',
@@ -225,10 +225,10 @@ class UpdateTest(unittest.TestCase):
                 # Folders that contain one another: a copy or the pruning in one would overwrite another
                 # (a skill named "skills" copied into .agents replaces .agents/skills).
                 ("ancestor", '[paths]\nskill_targets = [".agents"]\n',
-                 [("agent-workflows/skills/skills/SKILL.md", "The paper's own skill.\n"),
+                 [(".trazo/skills/skills/SKILL.md", "The paper's own skill.\n"),
                   (".agents/skills/comments/SKILL.md", "Edited by hand.\n")]),
                 ("nested", '[paths]\nskill_targets = [".agents", ".agents/skills", ".claude/skills"]\n',
-                 [("agent-workflows/skills/skills/SKILL.md", "The paper's own skill.\n"),
+                 [(".trazo/skills/skills/SKILL.md", "The paper's own skill.\n"),
                   (".agents/skills/my-notes/SKILL.md", "The author's, unmarked.\n")]),
                 ("inside", '[paths]\nskill_targets = [".agents/skills/retired-skill", ".claude/skills"]\n',
                  [(".agents/skills/retired-skill/" + MARKER, "Generated.\n")])):
@@ -243,33 +243,33 @@ class UpdateTest(unittest.TestCase):
             report = update.update(folder, self.store)
             for path, text in files:
                 self.assertEqual((folder / path).read_text(), text, f"{name}: {path}")
-            self.assertTrue([note for note in report.notes if "`scripts/trazo agents`" in note], name)
+            self.assertTrue([note for note in report.notes if "`.trazo/trazo agents`" in note], name)
 
     def test_deleted_files_stay_deleted_and_project_files_are_added_when_new(self):
         (self.project / "AGENTS.md").unlink()
-        (self.project / "data/example.csv").unlink()
+        (self.project / "data/raw/example.csv").unlink()
         saved = manifest.read(self.project)
         saved["project"].remove("notes/ideas.md")  # as if new in this release
         manifest.write(self.project, saved)
         (self.project / "notes/ideas.md").unlink()
         report = update.update(self.project, self.store)
         self.assertFalse((self.project / "AGENTS.md").exists())
-        self.assertFalse((self.project / "data/example.csv").exists())
+        self.assertFalse((self.project / "data/raw/example.csv").exists())
         self.assertIn({"path": "AGENTS.md", "reason": "deleted in the project; not restored"}, report.skipped)
         self.assertIn("notes/ideas.md", report.added)
 
     @unittest.skipIf(os.name == "nt", "SIGKILL and the executable bit")
     def test_an_executable_added_by_a_killed_update_is_executable_after_the_rerun(self):
         saved = manifest.read(self.project)
-        del saved["files"]["scripts/trazo"]  # as if new in this release
+        del saved["files"][".trazo/trazo"]
         manifest.write(self.project, saved)
-        (self.project / "scripts/trazo").unlink()
+        (self.project / ".trazo/trazo").unlink()
         killed = subprocess.run([sys.executable, "-c", KILLED_UPDATE, str(self.project)], timeout=120,
                                 env={**os.environ, "PYTHONPATH": str(PACKAGE_DIR.parent)})
         self.assertEqual(killed.returncode, -signal.SIGKILL)
-        self.assertTrue((self.project / "scripts/trazo").is_file())
+        self.assertTrue((self.project / ".trazo/trazo").is_file())
         update.update(self.project, self.store)
-        self.assertTrue(os.access(self.project / "scripts/trazo", os.X_OK))
+        self.assertTrue(os.access(self.project / ".trazo/trazo", os.X_OK))
 
     def test_same_release_changes_nothing(self):
         fresh = self.tmp / "same"

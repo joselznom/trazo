@@ -20,7 +20,7 @@ Instructions for AI agents working on the trazo suite.
 
 ## Rules
 
-- Projects run trazo through `scripts/trazo` (the per-user
+- Projects run trazo through `.trazo/trazo` (the per-user
   install); never make a project import trazo or add it to its
   `uv.lock`.
 - Every path or command a project may change belongs in
@@ -29,8 +29,8 @@ Instructions for AI agents working on the trazo suite.
   Its sha256 is part of every diagram export stamp, so a change makes all
   projects' exports stale.
 - Generated files in `template/` (`.agents/skills`, `.claude/skills`,
-  `figures/external`, `templates/reference_universal.docx`) come from
-  `make template-agents`, `make template-diagrams` and
+  `figures/output/diagrams`, `.trazo/templates/reference_universal.docx`)
+  come from `make template-agents`, `make template-diagrams` and
   `make template-reference`; trazo's rendered copy of the template,
   `packages/trazo/src/trazo/assets/template`, from
   `make template-variants` (rerun after any `template/` change). Change
@@ -121,8 +121,8 @@ that contains it: generated files stay low inside `template/`, and
   `CHANGELOG.md`, and the root `AGENTS.md`, `CLAUDE.md`,
   `CODING_STANDARDS.md` and `REVIEW.md`), and generated files
   (`S/assets/template/`, `template/.agents/skills/`,
-  `template/.claude/skills/`, `template/figures/external/`,
-  `template/templates/reference_universal.docx`).
+  `template/.claude/skills/`, `template/figures/output/diagrams/`,
+  `template/.trazo/templates/reference_universal.docx`).
 - Everything else is medium.
 
 ## Where to look

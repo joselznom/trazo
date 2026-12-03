@@ -6,8 +6,8 @@ name: windows
 # uv, Python and Pandoc, and finds the preinstalled Edge (Chrome is removed).
 # Then the MCP server starts through plugin\mcp.cmd, a paper in a folder with
 # a space and non-ASCII letters is created and previewed through it, and it
-# builds, verifies and exports its diagram with scripts\trazo.cmd and with
-# scripts/trazo in Git Bash. The desktop apps themselves are not covered.
+# builds, verifies and exports its diagram with .trazo\trazo.cmd and with
+# .trazo/trazo in Git Bash. The desktop apps themselves are not covered.
 on:
   pull_request:
     paths:
@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  PYTHONUTF8: "1"  # as plugin\mcp.cmd, setup.ps1 and scripts\trazo.cmd set it
+  PYTHONUTF8: "1"
 
 jobs:
   test-package:
@@ -196,18 +196,18 @@ jobs:
           assert "resources" in capabilities(), "the view is off without --no-views"
           assert "resources" not in capabilities("--no-views"), "--no-views left the view on"
           EOF
-      - name: scripts\trazo.cmd builds, verifies and exports the diagram
+      - name: .trazo\trazo.cmd builds, verifies and exports the diagram
         shell: cmd
         run: |
           cd /d "%PAPER%"
-          call scripts\trazo.cmd diagram export --all || exit /b 1
-          call scripts\trazo.cmd verify || exit /b 1
-          call scripts\trazo.cmd doctor || exit /b 1
-      - name: scripts/trazo runs in Git Bash
+          call .trazo\trazo.cmd diagram export --all || exit /b 1
+          call .trazo\trazo.cmd verify || exit /b 1
+          call .trazo\trazo.cmd doctor || exit /b 1
+      - name: .trazo/trazo runs in Git Bash
         run: |
           cd "$PAPER"
-          scripts/trazo version
-          scripts/trazo build
+          .trazo/trazo version
+          .trazo/trazo build
       - name: setup.ps1 --paper says when the paper's template is older
         shell: pwsh
         run: |

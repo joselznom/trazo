@@ -29,7 +29,7 @@ class SourceEdits(unittest.TestCase):
     def test_caption_changes_original_image_and_conflicts_and_undoes(self):
         original = ("# Caption edit\n\n<!-- ![Commented](x.png){#fig:edit} -->\n"
             "`![Code](x.png){#fig:edit}`\n\n````markdown\n```\n![Example](x.png){#fig:edit}\n````\n\n"
-            "![Original **title** and [link](https://example.org).](figures/external/a.png \"Image title\"){#fig:edit width=80%}\n")
+            "![Original **title** and [link](https://example.org).](figures/output/diagrams/a.png \"Image title\"){#fig:edit width=80%}\n")
         self.path.write_text(original, newline="\n")
         state = preview.get_figure_text("manuscript", "fig:edit")
         changed = preview.change_figure_text({"doc": "manuscript", "id": "fig:edit",
@@ -131,16 +131,16 @@ class ObjectExports(unittest.TestCase):
     def setUp(self):
         self.path = _support.ROOT / "manuscript/main/99_viewer_export.md"
         self.addCleanup(self.path.unlink, missing_ok=True)
-        self.svg = _support.ROOT / "figures/external/viewer-export.svg"
+        self.svg = _support.ROOT / "figures/output/diagrams/viewer-export.svg"
         self.svg.parent.mkdir(parents=True, exist_ok=True)
         self.svg.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 60">'
                             '<rect width="200" height="60" fill="#117799"/><text x="10" y="35">Vector content</text></svg>')
         self.addCleanup(self.svg.unlink, missing_ok=True)
-        self.path.write_text("# Export first\n\n![First figure.](figures/external/viewer-export.svg){#fig:export-first}\n\n"
+        self.path.write_text("# Export first\n\n![First figure.](figures/output/diagrams/viewer-export.svg){#fig:export-first}\n\n"
             "## Export child\n\nChild prose [@smith2020].\n\n"
             "# Export omitted\n\nUnselected prose.\n\n"
             "# Export selected\n\nSelected prose [with underline]{.underline}, $x^2$, and [@smith2020].\n\n"
-            "![**Second title**. Legend $x^2$.](figures/external/viewer-export.svg){#fig:export-second}\n\n"
+            "![**Second title**. Legend $x^2$.](figures/output/diagrams/viewer-export.svg){#fig:export-second}\n\n"
             "| A | B |\n|---|---|\n| 1 | 2 |\n\nTable: **Second table title**. Legend. {#tbl:export-second}\n")
 
     def docx(self, kind, identifier, **options):
@@ -253,8 +253,8 @@ class ObjectExports(unittest.TestCase):
         self.addCleanup(second.unlink, missing_ok=True)
         self.path.write_text(
             '# Multiple panels\n\n::: {#fig:panels}\n'
-            '![First panel](figures/external/viewer-export.svg){#fig:panel-a}\n\n'
-            '![Second panel](figures/external/viewer-export-second.svg){#fig:panel-b}\n\n'
+            '![First panel](figures/output/diagrams/viewer-export.svg){#fig:panel-a}\n\n'
+            '![Second panel](figures/output/diagrams/viewer-export-second.svg){#fig:panel-b}\n\n'
             'Combined figure caption.\n:::\n')
         for fmt, signature in (("png", b"\x89PNG\r\n\x1a\n"), ("pdf", b"%PDF-")):
             with self.subTest(format=fmt):

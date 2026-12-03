@@ -135,16 +135,19 @@ three places: `data/` for your files, `manuscript/` for the text, and
 
 | Folder | What it holds | Who works there |
 |---|---|---|
-| `manuscript/` | The text: one Markdown file per section in `main/` (introduction, methods, results...), and the title, authors and keywords in `metadata.yaml` | You and the agent |
-| `data/` | Your experiment's data files, and the numbers computed from them for the text | You add the data; the agent computes |
-| `bibliography/` | Your references (`references.bib`, which Zotero can export) and the citation style | Mostly the agent |
-| `figures/` | The scripts that draw your plots, and your diagrams | Mostly the agent; diagrams also in the diagram editor |
-| `tables/` | How each table is computed from the data and formatted | Mostly the agent |
-| `notes/` | Decisions, ideas and answers to reviewers | You and the agent |
+| `manuscript/` | The text: numbered Markdown sections in `main/` (`00-abstract.md`, `10-introduction.md`...), and title, authors and keywords in `metadata.yaml` | You and the agent |
+| `data/` | `raw/` for original datasets, `processed/` for cleaned data, and `values.json` for computed prose numbers | You add raw data; scripts compute the rest |
+| `analysis/` | Study analysis scripts and `build_values.py` | You and the agent |
+| `figures/` | `scripts/` (plots), `diagrams/` (JSON), `images/` (your photos) and `output/` (generated) | Mostly the agent; diagrams also in the diagram editor |
+| `tables/` | `scripts/` (numbers), `specs/` (formatting) and `output/` (generated) | Mostly the agent; formatting also in the table editor |
+| `bibliography/` | Your references (`references.bib`, which Zotero can export) and citation styles (`csl/`) | Mostly the agent |
+| `templates/` | Optional Word style templates (`.docx`) from your journal | You or the agent, when a journal provides one |
+| `notes/` | `decisions.md`, `ideas.md` and `reviews/` (responses to reviewers) | You and the agent |
 | `output/` | The Word files, ready to send | Nobody: they are rebuilt every time, so do not edit them |
 
-The paper's own `README.md` is the full guide: writing, references,
-figures, tables and a journal's format.
+Trazo's own internal files (launcher, build cache, preview review state,
+default Word template, diagram styles and fonts) stay hidden in `.trazo/`.
+The paper's own `README.md` opens with the full folder map and guide.
 
 ## Questions
 

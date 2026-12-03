@@ -16,7 +16,11 @@ def verify(path: Path) -> None:
             raise SystemExit(f"{path}: missing example text: {expected}")
     with zipfile.ZipFile(path) as docx:
         document = ET.fromstring(docx.read("word/document.xml"))
+        styles = ET.fromstring(docx.read("word/styles.xml"))
     ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    bib_jc = styles.find('.//w:style[@w:styleId="Bibliography"]/w:pPr/w:jc', ns)
+    if bib_jc is None or bib_jc.get(f"{{{ns['w']}}}val") != "both":
+        raise SystemExit(f"{path}: Bibliography style must be justified (w:jc val=both)")
     paragraphs = [(paragraph.find('w:pPr/w:pStyle', ns),
                    "".join(paragraph.itertext())) for paragraph in document.findall('.//w:body/w:p', ns)]
     styled = [(style.get(f"{{{ns['w']}}}val") if style is not None else "", text)

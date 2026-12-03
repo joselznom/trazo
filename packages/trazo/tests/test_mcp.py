@@ -165,7 +165,7 @@ class McpServerTests(unittest.TestCase):
         info = start["structuredContent"]
         self.assertEqual((info["project"], info["port"], info["reused"]), (str(self.project), self.port, False))
         self.assertEqual(info["url"], f"http://127.0.0.1:{self.port}")
-        recorded = json.loads((self.project / ".build" / "preview.json").read_text())
+        recorded = json.loads((self.project / ".trazo" / "build" / "preview.json").read_text())
         self.assertEqual(recorded, {k: info[k] for k in ("url", "port", "pid", "id", "project")})
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         connection.request("GET", "/__status")
@@ -180,7 +180,7 @@ class McpServerTests(unittest.TestCase):
 
         stop = self.session.tool("preview_stop", project=str(self.project))["structuredContent"]
         self.assertEqual(stop, {"stopped": True, "pid": info["pid"], "started_here": True})
-        self.assertFalse((self.project / ".build" / "preview.json").exists())
+        self.assertFalse((self.project / ".trazo" / "build" / "preview.json").exists())
         self.assertFalse(answers(self.port))
 
     def test_errors(self):

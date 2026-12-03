@@ -81,7 +81,7 @@ class Chrome:
 
     def __init__(self, timeout: float = CHROME_TIMEOUT) -> None:
         if not CHROME or not Path(CHROME).exists():
-            raise BrowserError(f"Chrome not found ({CHROME or 'no known location'}); run `scripts/trazo setup` "
+            raise BrowserError(f"Chrome not found ({CHROME or 'no known location'}); run `.trazo/trazo setup` "
                                "(it downloads one where it can), or set TRAZO_CHROME or [browser] chrome in trazo.toml")
         _check_macos_sandbox()
         self.timeout = timeout

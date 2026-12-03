@@ -28,13 +28,13 @@ def docx_text(path):
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class DocumentNumbering(unittest.TestCase):
     def setUp(self):
-        self.image = _support.ROOT / "figures/external/numbering.svg"
+        self.image = _support.ROOT / "figures/output/diagrams/numbering.svg"
         self.image.parent.mkdir(parents=True, exist_ok=True)
         self.image.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">'
                               '<rect width="10" height="10"/></svg>')
         self.addCleanup(self.image.unlink, missing_ok=True)
         self.source = ("# Numbering contract\n\n"
-            "![Numbering figure.](figures/external/numbering.svg){#fig:numbering}\n\n"
+            "![Numbering figure.](figures/output/diagrams/numbering.svg){#fig:numbering}\n\n"
             "| A | B |\n|---|---|\n| 1 | 2 |\n\nTable: Numbering table. {#tbl:numbering}\n\n"
             "Figure reference: [@fig:numbering]. Table reference: [@tbl:numbering].\n\n"
             "Bare reference: [-@fig:numbering; -@tbl:numbering].\n")
@@ -69,7 +69,7 @@ class DocumentNumbering(unittest.TestCase):
                 self.assertIn(f"Table {prefix}{table_number}", data.decode())
 
     def test_panelled_figures_keep_the_document_prefix(self):
-        image = "figures/external/numbering.svg"
+        image = "figures/output/diagrams/numbering.svg"
         self.source = (f"# Panels\n\n::: {{#fig:panels}}\n![First.]({image}){{#fig:first}}\n\n"
                        f"![Second.]({image}){{#fig:second}}\n\nBoth panels.\n:::\n\n"
                        "See [@fig:panels] and [@fig:second].\n")
@@ -99,17 +99,17 @@ class BetweenDocuments(unittest.TestCase):
         self.addCleanup(path.unlink, missing_ok=True)
 
     def setUp(self):
-        image = _support.ROOT / "figures/external/cross.svg"
+        image = _support.ROOT / "figures/output/diagrams/cross.svg"
         image.parent.mkdir(parents=True, exist_ok=True)
         image.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>')
         self.addCleanup(image.unlink, missing_ok=True)
-        self.write("main", "# Cross\n\n![Main.](figures/external/cross.svg){#fig:cross-main}\n\n"
+        self.write("main", "# Cross\n\n![Main.](figures/output/diagrams/cross.svg){#fig:cross-main}\n\n"
                            "See [@fig:cross-extra] and [@sec:cross-sens].\n")
         self.supplementary("")
 
     def supplementary(self, before):
         self.write("supplementary", f"# Cross\n\n## Sensitivity {{#sec:cross-sens}}\n\n{before}"
-                                    "![Extra.](figures/external/cross.svg){#fig:cross-extra}\n\n"
+                                    "![Extra.](figures/output/diagrams/cross.svg){#fig:cross-extra}\n\n"
                                     "As in [@fig:cross-main].\n")
 
     def test_preview_pages_link_to_the_other_document(self):
@@ -163,13 +163,13 @@ class BetweenDocuments(unittest.TestCase):
         return built
 
     def test_the_watcher_rebuilds_pages_that_cite_new_numbers(self):
-        self.assertEqual(self.watched("![New.](figures/external/cross.svg){#fig:cross-new}\n\n"),
+        self.assertEqual(self.watched("![New.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n"),
                          ["supplementary", "manuscript"])
         self.assertIn('href="supplementary.html#fig:cross-extra">S2</a>',
                       (preview.OUT_DIR / "manuscript.html").read_text())
 
     def test_pages_rebuilt_together_index_each_document_once(self):
-        self.watched("![New.](figures/external/cross.svg){#fig:cross-new}\n\n")
+        self.watched("![New.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n")
         self.assertEqual(sorted(self.indexed), sorted(PROJECT.documents))
 
     def test_the_first_pages_and_the_watcher_share_one_index(self):
@@ -192,7 +192,7 @@ class BetweenDocuments(unittest.TestCase):
         for name in ("manuscript", "supplementary"):
             self.assertTrue(preview.build(name), preview.STATE[name]["error"])
         polls, build = 0, preview.build
-        figure = "![New.](figures/external/cross.svg){{#fig:cross-new{}}}\n\n"
+        figure = "![New.](figures/output/diagrams/cross.svg){{#fig:cross-new{}}}\n\n"
 
         def tick(_):  # the watcher's wait between passes; True stops it after three passes
             nonlocal polls
@@ -216,7 +216,7 @@ class BetweenDocuments(unittest.TestCase):
                       (preview.OUT_DIR / "manuscript.html").read_text())
 
     def test_the_watcher_compares_with_the_numbers_its_pages_used(self):
-        self.assertEqual(self.watched("![New.](figures/external/cross.svg){#fig:cross-new}\n\n", refresh=True),
+        self.assertEqual(self.watched("![New.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n", refresh=True),
                          ["supplementary", "manuscript"])
 
     def test_an_edit_during_the_first_builds_rebuilds_every_page_before_the_first_wait(self):
@@ -225,7 +225,7 @@ class BetweenDocuments(unittest.TestCase):
         def building(name):
             done = build(name)
             if name == "manuscript":
-                self.supplementary("![New.](figures/external/cross.svg){#fig:cross-new}\n\n")
+                self.supplementary("![New.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n")
             return done
 
         # The first wait stops the watcher: a change it already saw is rebuilt without a poll interval.
@@ -242,7 +242,7 @@ class BetweenDocuments(unittest.TestCase):
             built.append(name)
             done = build(name)
             if built == ["manuscript"]:
-                self.write("main", "# Cross\n\n![Main.](figures/external/cross.svg){#fig:cross-main}\n\n"
+                self.write("main", "# Cross\n\n![Main.](figures/output/diagrams/cross.svg){#fig:cross-main}\n\n"
                                    "Saved while the preview opened.\n")
             return done
 
@@ -297,7 +297,7 @@ class BetweenDocuments(unittest.TestCase):
         def indexing(*args, **kwargs):  # the edit lands while the watcher reads the numbers
             if not self.edited:
                 self.edited = True
-                self.supplementary("![New.](figures/external/cross.svg){#fig:cross-new}\n\n")
+                self.supplementary("![New.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n")
             return expand_files(*args, **kwargs)
 
         self.edited = False
@@ -314,9 +314,9 @@ class BetweenDocuments(unittest.TestCase):
         self.assertIn(f"See fig.{NBSP}S1 and sec.{NBSP}S1.1.", docx_text(io.BytesIO(data)))
 
     def test_the_submission_check_lists_what_cannot_be_resolved(self):
-        self.write("main", "# Cross\n\n![Main.](figures/external/cross.svg){#fig:cross-main}\n\n"
+        self.write("main", "# Cross\n\n![Main.](figures/output/diagrams/cross.svg){#fig:cross-main}\n\n"
                            "See [@fig:cross-extra], [@fig:nowhere] and [@eq:cross-eq].\n")
-        self.supplementary("$$x$$ {#eq:cross-eq}\n\n![Again.](figures/external/cross.svg){#fig:cross-main}\n\n")
+        self.supplementary("$$x$$ {#eq:cross-eq}\n\n![Again.](figures/output/diagrams/cross.svg){#fig:cross-main}\n\n")
         found = [(item["status"], item["detail"]) for item in labels.check(PROJECT, "manuscript")]
         self.assertEqual(found, [
             ("error", "Undefined cross-reference: fig:nowhere"),
@@ -333,7 +333,7 @@ class BetweenDocuments(unittest.TestCase):
         self.addCleanup(output.unlink, missing_ok=True)
         builder.pandoc_docx("manuscript")
         self.assertIn(f"See fig.{NBSP}S1 and sec.{NBSP}S1.1.", docx_text(output))
-        self.supplementary("![Inserted.](figures/external/cross.svg){#fig:cross-new}\n\n")
+        self.supplementary("![Inserted.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n")
         builder.pandoc_docx("manuscript")
         self.assertIn(f"See fig.{NBSP}S2 and sec.{NBSP}S1.1.", docx_text(output))
         self.assertEqual(labels.stored(PROJECT)["supplementary"]["labels"]["fig:cross-extra"], "fig 2")

@@ -67,7 +67,7 @@ def create(root: Path, scale: float = 1.0, seed: int = 1, image: tuple[int, int]
     root = Path(root).resolve()
     trazo("new", "--no-example", "--title", "Stress", str(root))
     # No project scripts: values and table data are written here, so a build never syncs a venv.
-    for name in ("scripts/build_values.py", "tables/scripts"):
+    for name in ("analysis/build_values.py", "tables/scripts"):
         target = root / name
         shutil.rmtree(target) if target.is_dir() else target.unlink()
     for folder in ("manuscript/main", "manuscript/supplementary"):
@@ -103,14 +103,14 @@ class Figures:
 
     def png(self, name: str) -> str:
         self.count += 1
-        path = self.root / "figures/output/png" / f"{name}.png"
+        path = self.root / "figures/output/plots" / f"{name}.png"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(assets.png(*self.image, seed=self.count))
-        return f"figures/output/png/{name}.png"
+        return f"figures/output/plots/{name}.png"
 
     def diagram(self, name: str) -> str:
         assets.diagram(self.root, name, self.rng, [self.rng.choice(FOREIGN) for _ in range(3)])
-        return f"figures/external/{name}.png"
+        return f"figures/output/diagrams/{name}.png"
 
 
 def body(doc: Doc, root: Path, figures: Figures, paragraphs: int, counts: dict, label: str,

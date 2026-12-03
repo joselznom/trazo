@@ -12,7 +12,7 @@ from trazo import preview
 
 class McpAppViewTests(McpAppViewTestCase):
     def test_the_view_shows_the_page_through_the_tool(self):
-        image = Path(_support.ROOT) / "figures" / "external" / "view-test.png"
+        image = Path(_support.ROOT) / "figures" / "output" / "diagrams" / "view-test.png"
         self.keep_files(image)
         image.parent.mkdir(parents=True, exist_ok=True)
         image.write_bytes(base64.b64decode(PNG))
@@ -31,7 +31,7 @@ class McpAppViewTests(McpAppViewTestCase):
 
         # An image the page adds later becomes a data: URL.
         self.frame("(() => { const i = d.createElement('img'); i.id = 'late'; "
-                   "i.setAttribute('src', 'figures/external/view-test.png'); d.body.append(i); })()")
+                   "i.setAttribute('src', 'figures/output/diagrams/view-test.png'); d.body.append(i); })()")
         self.wait_frame("d.getElementById('late').getAttribute('src').startsWith('data:image/png;base64,')")
 
         # A local link opens the other document in the view; another site's goes to the host.
@@ -65,7 +65,7 @@ class McpAppViewTests(McpAppViewTestCase):
         self.assertLessEqual(self.evaluate("window.calls.length") - polls, 1)
 
     def test_pages_keep_what_a_browser_keeps(self):
-        figures = Path(_support.ROOT) / "figures" / "external"
+        figures = Path(_support.ROOT) / "figures" / "output" / "diagrams"
         diagram, late, svg = figures / "example.png", figures / "view-test.png", figures / "view-test.svg"
         self.keep_files(diagram, late, svg)
         figures.mkdir(parents=True, exist_ok=True)
@@ -75,20 +75,20 @@ class McpAppViewTests(McpAppViewTestCase):
         self.host(sandbox=False)
         self.wait_frame("d?.querySelector('.pv-bs-label')?.textContent.length > 0")
         # An inlined figure still links to its diagram.
-        self.assertTrue(self.frame("d.querySelector('figure img[data-trazo-src=\"figures/external/example.png\"]')"
+        self.assertTrue(self.frame("d.querySelector('figure img[data-trazo-src=\"figures/output/diagrams/example.png\"]')"
                                    ".getAttribute('src').startsWith('data:image/png;base64,')"))
         self.wait_frame("d.querySelector('.pv-diagram a')")
         add = ("(() => {{ const i = d.createElement('img'); i.className = 'late'; "
                "i.setAttribute('src', '{}'); d.body.append(i); }})()")
         # Images added later become data: URLs, SVG ones too, and a new page fetches them again.
-        self.frame(add.format("figures/external/view-test.svg"))
+        self.frame(add.format("figures/output/diagrams/view-test.svg"))
         self.wait_frame("d.querySelector('img.late').getAttribute('src').startsWith('data:image/svg+xml')")
-        self.frame(add.format("figures/external/view-test.png"))
+        self.frame(add.format("figures/output/diagrams/view-test.png"))
         self.wait_frame("d.querySelectorAll('img.late')[1].getAttribute('src') === 'data:image/png;base64,' + btoa('first')")
         late.write_bytes(b"second")
         self.frame("v.TRAZO_VIEW.reload()")
         self.wait_frame("d && !d.querySelector('img.late') && d.querySelector('.pv-bs-label')?.textContent.length > 0")
-        self.frame(add.format("figures/external/view-test.png"))
+        self.frame(add.format("figures/output/diagrams/view-test.png"))
         self.wait_frame("d.querySelector('img.late').getAttribute('src') === 'data:image/png;base64,' + btoa('second')")
 
         other = list(preview.DOCS)[1]

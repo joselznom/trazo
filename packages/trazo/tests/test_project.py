@@ -39,7 +39,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(found.documents["manuscript"], "manuscript/main")
         self.assertEqual(found.number_prefixes, {"manuscript": "", "supplementary": "S"})
         self.assertEqual(found.command("docx"), [])  # built in
-        self.assertEqual(found.command_hint("values"), "scripts/trazo build --prepare=inputs")
+        self.assertEqual(found.command_hint("values"), ".trazo/trazo build --prepare=inputs")
         self.assertEqual(found.config["build"], {"env": {}, "steps": [], "timeout": 3600})
 
     def test_root_is_found_from_a_subfolder(self):
@@ -55,7 +55,7 @@ class ProjectTests(unittest.TestCase):
         found = load('[paths]\nvalues = "results/values.json"\n'
                      '[commands]\ntables = \'make "tables fast"\'\n')
         self.assertEqual(found.relative("values"), "results/values.json")
-        self.assertEqual(found.relative("review"), "notes/review")
+        self.assertEqual(found.relative("review"), ".trazo/review")
         self.assertEqual(found.command("tables"), ["make", "tables fast"])
 
     def test_documents_replace_the_defaults(self):

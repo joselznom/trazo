@@ -18,7 +18,7 @@ index.json:
      "variants": {"article-example": {
          "kind": "article", "example": true,
          "files": {"README.md": "<sha256 of the stored content>", ...},
-         "executable": ["scripts/trazo", ...],
+         "executable": [".trazo/trazo", ...],
          "dirs": ["data", ...],   # folders Copier creates empty
          "filled": {"README.md": ["title"], ...}}, ...}}
 
@@ -69,7 +69,7 @@ FILLS = {
     "pyproject.toml": {"project_name": _as_is,            # name = "{{ project_name }}"
                        "title": _json},                   # description = {{ title | to_json }}
     "manuscript/metadata.yaml": {"title": _yaml_json},    # title:, short-title:
-    "manuscript/cover-letter/cover_letter.md": {"title": _quoted},
+    "manuscript/cover-letter/cover-letter.md": {"title": _quoted},
 }
 
 

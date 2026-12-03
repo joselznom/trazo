@@ -1,5 +1,5 @@
 """One build of a project at a time: concurrent runs wait, runs a build starts do not, and the lock outlives
-`rm -rf .build` and is freed when its holder dies."""
+`rm -rf .trazo/build` and is freed when its holder dies."""
 
 import contextlib
 import io
@@ -97,16 +97,16 @@ tables = [{json.dumps(sys.executable)}, "-c", "open('tables.txt', 'w').write('re
         self.assertEqual(holder.wait(60), 0)
         self.assertEqual(waiter.wait(60), 0)
         self.assertEqual([(self.root / f"{name}.txt").read_text() for name in ("slow", "fast")], ["slow", "fast"])
-        state = json.loads((self.root / ".build/steps.json").read_text())
+        state = json.loads((self.root / ".trazo/build/steps.json").read_text())
         self.assertEqual({key: state[key]["outputs"] for key in ("step:slow", "step:fast")},
                          {"step:slow": ["slow.txt"], "step:fast": ["fast.txt"]})
         self.assertTrue(all(state[key]["hash"] for key in ("step:slow", "step:fast")))
 
     def test_removing_the_build_folder_during_a_build_keeps_the_lock(self):
-        (self.root / ".build").mkdir()
-        (self.root / ".build/steps.json").write_text("{}")
+        (self.root / ".trazo" / "build").mkdir(parents=True)
+        (self.root / ".trazo/build/steps.json").write_text("{}")
         holder = self.hold()
-        shutil.rmtree(self.root / ".build")  # a person or an agent cleaning up
+        shutil.rmtree(self.root / ".trazo" / "build")
         waiter = self.start("fast")
         self.assert_waits(waiter)
         (self.root / "go").write_text("")
@@ -115,7 +115,7 @@ tables = [{json.dumps(sys.executable)}, "-c", "open('tables.txt', 'w').write('re
     def test_a_build_folder_that_contains_the_lock_is_refused(self):
         # verify deletes the build folder while it holds the lock: the next build would lock a new file.
         config = (self.root / "trazo.toml").read_text()
-        for build in (".cache", ".cache/trazo"):
+        for build in (".trazo", ".trazo/locks"):
             with self.subTest(build):
                 (self.root / "trazo.toml").write_text(f'[paths]\nbuild = "{build}"\n' + config)
                 result = self.run_step("fast")

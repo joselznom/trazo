@@ -1,7 +1,7 @@
 """Time the stress paper: create, build, preview and checks (stress_fixture.py bench).
 
 Each step runs this checkout's trazo in a subprocess with TRAZO_ROOT
-set to the paper, as scripts/trazo does, and is timed by the wall clock.
+set to the paper, as .trazo/trazo does, and is timed by the wall clock.
 The preview steps start `trazo preview serve` on a free port and time:
 the port answering, every page built (/__status), the review list
 (/__review), and finding the source of the longest commented paragraph
@@ -65,7 +65,7 @@ def wait(condition: Callable[[], bool], timeout: float = 1800) -> None:
 def longest_paragraph(root: Path, expected: dict) -> tuple[str, str]:
     """The text and file of the longest commented paragraph of the manuscript."""
     files = {q["id"]: q["file"] for q in expected["comments"]["quotes"] if q["doc"] == "manuscript"}
-    comments = json.loads((root / "notes/review/comments.json").read_text(encoding="utf-8"))
+    comments = json.loads((root / ".trazo/review/comments.json").read_text(encoding="utf-8"))
     comment = max((c for c in comments if c["id"] in files), key=lambda c: len(c["anchor"]["text"]))
     return comment["anchor"]["text"], files[comment["id"]]
 

@@ -134,7 +134,7 @@ class ZoomTests(PreviewBrowserTestCase):
             + ('<p>' + 'More manuscript text for scrolling. ' * 12 + '</p>') * 40
             + '<table><caption>Table caption.</caption><thead><tr><th>Header</th></tr></thead>'
               '<tbody><tr><td>Cell text</td></tr></tbody></table>').replace(
-            'src="figures/external/ordinary.png"',
+            'src="figures/output/diagrams/ordinary.png"',
             'src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'180\' height=\'60\'/%3E"'))
         self.open()
         sizes = """(() => {

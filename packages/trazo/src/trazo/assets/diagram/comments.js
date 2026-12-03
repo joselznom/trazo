@@ -2,8 +2,8 @@
  * (the author wrote it), review (the agent replied with `trazo diagram
  * resolve`; "To check"), done (only the author resolves it). Active lists
  * open and to-check comments in pin order, Resolved the last resolved first.
- * Each change but a deletion (see app.js) shows a notice with Undo. The server stores them in
- * notes/review/diagram_comments.json. A comment is pinned to an element id,
+ * Each change but a deletion (see app.js) shows a notice with Undo. The server keeps them in
+ * .trazo/review/diagram_comments.json. A comment is pinned to an element id,
  * a point in millimetres, both, or the whole diagram.
  */
 (function () {

@@ -1,7 +1,7 @@
 """Copy agent skills into the Codex and Claude layouts.
 
 Skills come from trazo itself (shared by every project) and from the
-project's own folder ([paths] skills, agent-workflows/skills by default),
+project's own folder ([paths] skills, .trazo/skills by default),
 which may add skills or replace a trazo skill of the same name. Each
 copy goes to every [paths] skill_targets folder (.agents/skills and
 .claude/skills) with a marker file, and a marked copy of a skill neither

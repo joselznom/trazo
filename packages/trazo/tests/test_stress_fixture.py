@@ -100,7 +100,7 @@ class StressPaper(unittest.TestCase):
             result = run(cls.root, *args)
             if result.returncode:
                 raise AssertionError(f"trazo {' '.join(args)}:\n{result.stdout}{result.stderr}")
-        cls.pages = {name: Page(cls.root / ".build/preview" / f"{name}.html") for name in cls.expected["documents"]}
+        cls.pages = {name: Page(cls.root / ".trazo/build/preview" / f"{name}.html") for name in cls.expected["documents"]}
 
     def numbers(self, name):
         """Label -> number the generator gave it."""
@@ -175,7 +175,7 @@ class StressPaper(unittest.TestCase):
         for item in comments["quotes"]:
             with self.subTest(comment=item["id"]):
                 self.assertIn(item["quote"], self.pages[item["doc"]].text)
-        texts = {c["id"]: c["quote"] for c in json.loads((self.root / "notes/review/comments.json").read_text())}
+        texts = {c["id"]: c["quote"] for c in json.loads((self.root / ".trazo/review/comments.json").read_text())}
         self.assertNotIn(texts[comments["stale"][0]], self.pages["manuscript"].text)
         self.assertEqual(self.pages["manuscript"].text.count(texts[comments["repeated"]]), 3)
 

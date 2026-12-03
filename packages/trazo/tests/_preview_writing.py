@@ -23,7 +23,7 @@ class WritingCase(PreviewBrowserTestCase):
     def setUp(self):
         super().setUp()
         self.chapter = _support.ROOT / CHAPTER
-        self.keep_files(self.chapter, preview.FILE_HISTORY_PATH, _support.ROOT / "notes/review/edits.json")
+        self.keep_files(self.chapter, preview.FILE_HISTORY_PATH, _support.ROOT / ".trazo/review/edits.json")
 
     def build(self, text=TEXT):
         self.chapter.write_text(text, encoding="utf-8")

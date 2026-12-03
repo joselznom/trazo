@@ -43,7 +43,7 @@ def snapshot(target: Path) -> Path:
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_bytes(source.read_bytes())
         copy.chmod(source.stat().st_mode)
-    git("add", "-A", cwd=target)
+    git("add", "--all", "--force", cwd=target)
     git("commit", "--quiet", "--allow-empty", "-m", "Snapshot of the working tree", cwd=target)
     return target
 
