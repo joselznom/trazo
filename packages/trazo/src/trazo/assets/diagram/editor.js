@@ -1,34 +1,15 @@
-/* Diagram editor: edits figures/diagrams/<name>.json in the browser.
+/* Diagram editor: edits figures/diagrams/<name>.json at /diagrams#<name>.
+ * Plain browser JS; renderer.js draws canvas and exports identically.
  *
- * Served by the preview at /diagrams#<name>. Plain browser
- * JavaScript, no build step. Drawing is done by renderer.js (the same code
- * that exports), so the canvas matches the export exactly.
+ * State: S.diagram is the JSON model. commit(label, mutate) clones it and
+ * pushes {before, after} on S.undo (repeats within MERGE_MS merge). S.disk
+ * holds {sha, json}; saves send base_sha256 so 409 conflicts never overwrite
+ * silently. GET /__diagrams/status reloads clean pages or offers Keep/Load.
  *
- * State. S.diagram is the diagram JSON and the only model. Every edit is a
- * command: commit(label, mutate) clones the JSON, applies `mutate` to the
- * clone and pushes {before, after} JSON strings on the undo stack, so undo
- * and redo restore exact snapshots (nudges and repeated inspector edits
- * with the same label within MERGE_MS merge into one step). S.disk is the
- * version known to be on disk ({sha, json}); saves send base_sha256 =
- * S.disk.sha, so the server refuses (409) instead of overwriting a file
- * that changed behind the editor. A poll of GET /__diagrams/status reloads when the
- * file changes and this page is clean, and otherwise offers Keep mine /
- * Load theirs. Nothing is overwritten silently.
- *
- * Rendering loop. After each change render() calls DiagramRenderer.render
- * and swaps the SVG; its geometry (absolute millimetres) drives hit
- * testing, snapping, the inspector and the overlay (selection, handles,
- * guides, grid, panel and print-size guides), which is a second SVG with
- * the same viewBox. While dragging, a draft JSON is re-rendered once per
- * animation frame and committed on release.
- *
- * Coordinates are millimetres; a node with "panel" stores x/y relative to
- * the panel's top-left corner, and moves and resizes write them back in
- * that frame. Zoom is CSS px per mm. 100 % = physical size: 96/25.4 CSS px
- * per mm (the CSS definition of a millimetre; the browser maps CSS px to
- * device pixels with devicePixelRatio, which is close to but not exactly
- * physical), times a calibration factor kept in localStorage (set it in
- * the help popover by measuring the 50 mm ruler).
+ * Rendering: render() swaps the SVG; its mm geometry drives hits, snapping,
+ * inspector and overlay. Drags render per frame and commit on release.
+ * Coordinates are mm (panel children relative to panel top-left); zoom is
+ * CSS px/mm (96/25.4 * localStorage calibration).
  */
 (function () {
   "use strict";
@@ -308,6 +289,7 @@
   /* ---------- commands ---------- */
 
   function commit(label, mutate, opts = {}) {
+    if (S.editing && !opts.base) finishTextEdit(true);
     const base = opts.base || JSON.stringify(S.diagram);
     const draft = JSON.parse(base);
     if (mutate(draft) === false) return false;
@@ -1818,6 +1800,10 @@
 
   function startTextEdit(id, selectAll) {
     if (routing) return;
+    if (S.editing) {
+      if (S.editing.id === id) return;
+      finishTextEdit(true);
+    }
     const found = findItem(id);
     if (!found || !TEXT_KINDS.has(found.item.kind)) return;
     if (isLocked(id)) return toast("Locked", "lock");
@@ -2977,6 +2963,29 @@
       ic(i.level === "error" ? "error" : "warning", 15), h("span", {}, i.message))));
   }
 
+  let inspectorPressed = false;
+  let inspectorDirty = false;
+  $("#inspector").addEventListener("mousedown", (e) => {
+    if (!e.target.closest("button")) return;
+    inspectorPressed = true;
+    if (S.editing) e.preventDefault();
+  });
+  const releaseInspector = () => {
+    if (!inspectorPressed) return;
+    setTimeout(() => {
+      inspectorPressed = false;
+      if (inspectorDirty) {
+        inspectorDirty = false;
+        renderInspector();
+      }
+    }, 0);
+  };
+  window.addEventListener("mouseup", releaseInspector);
+  window.addEventListener("blur", releaseInspector);
+  $("#inspector").addEventListener("click", (e) => {
+    if (S.editing && e.target.closest("button")) finishTextEdit(true);
+  }, true);
+
   /* Tab between inspector fields commits the field first; the re-render
      would otherwise drop the focus, so remember where it was going. */
   $("#inspector").addEventListener("keydown", (e) => {
@@ -2994,6 +3003,11 @@
   });
 
   function renderInspector() {
+    if (inspectorPressed) {
+      inspectorDirty = true;
+      return;
+    }
+    inspectorDirty = false;
     const box = $("#inspector");
     const tabbing = !!S.pendingFocus;
     const focused = S.pendingFocus || (box.contains(document.activeElement) ? document.activeElement.dataset.field : null);

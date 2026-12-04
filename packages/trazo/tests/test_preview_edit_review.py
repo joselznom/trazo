@@ -33,7 +33,7 @@ class EditReviewTests(unittest.TestCase):
     def agent_edits(self, old, new):
         text = self.path.read_text(encoding="utf-8")
         self.assertIn(old, text)
-        self.path.write_text(text.replace(old, new, 1), encoding="utf-8")
+        self.path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
 
     def pending(self):
         return preview.edits_payload("manuscript")["edits"]
@@ -107,7 +107,7 @@ class EditReviewTests(unittest.TestCase):
     def test_a_correction_in_a_new_file_leaves_the_rest_of_it_pending(self):
         self.pending()
         path = _support.ROOT / "manuscript/main/02_new.md"
-        path.write_text("# New\n\nFirst paragraph here.\n\nSecond paragraph here.\n", encoding="utf-8")
+        path.write_text("# New\n\nFirst paragraph here.\n\nSecond paragraph here.\n", encoding="utf-8", newline="\n")
         self.addCleanup(path.unlink, missing_ok=True)
         name = "manuscript/main/02_new.md"
         source = preview.get_source(name)
@@ -223,7 +223,7 @@ class EditReviewTests(unittest.TestCase):
         with patch.object(preview_watch, "own_tables_stage", return_value=False):
             preview_edit_review.check_outputs()
             self.assertEqual(preview.WATCHER["outputs"], [])
-            path.write_text(path.read_text(encoding="utf-8") + "\nAdded by hand.\n", encoding="utf-8")
+            path.write_text(path.read_text(encoding="utf-8") + "\nAdded by hand.\n", encoding="utf-8", newline="\n")
             preview_edit_review.check_outputs()
             self.assertEqual(preview.WATCHER["outputs"], ["tables/output/md/cohorts.md"])
             preview.WATCHER["outputs"] = []

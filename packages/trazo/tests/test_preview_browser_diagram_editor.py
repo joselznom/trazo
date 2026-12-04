@@ -1,4 +1,5 @@
 import json
+import time
 import unittest
 
 from _preview_browser import PreviewBrowserTestCase
@@ -9,7 +10,8 @@ from trazo import diagram, diagram_editor
 class DiagramEditorBrowserTests(PreviewBrowserTestCase):
     def setUp(self):
         super().setUp()
-        self.keep_files(diagram.diagram_path("example"), diagram.HISTORY_PATH)
+        self.keep_files(diagram.diagram_path("example"), diagram.HISTORY_PATH, *diagram.export_paths("example"))
+        self.addCleanup(diagram_editor.shutdown)
 
     def point(self, selector: str, fx: float = 0.5, fy: float = 0.5) -> tuple[float, float]:
         x, y = self.evaluate(
@@ -71,6 +73,44 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
     def test_inspector_align_while_editing_text_keeps_both_changes(self):
+        self.chrome.call("Page.enable", None, self.session)
+        self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+          (() => {
+            const origFetch = window.fetch;
+            window.__checkHeld = false;
+            window.__releaseCheck = null;
+            window.fetch = (url, options) => {
+              if (String(url).includes('/__diagrams/check/example')) {
+                window.__checkHeld = true;
+                return new Promise((resolve, reject) => {
+                  window.__releaseCheck = () => origFetch(url, options).then(resolve, reject);
+                });
+              }
+              return origFetch(url, options);
+            };
+          })();"""}, self.session)
+        self.chrome.call(
+            "Page.navigate",
+            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
+            self.session,
+        )
+        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.wait_for("window.__checkHeld === true")
+        self.evaluate("DiagramEditor.startTextEdit('a', true)")
+        self.wait_for("!!document.querySelector('.text-editor')")
+        self.chrome.call("Input.insertText", {"text": "DRAFT"}, self.session)
+        x, y = self.point('button[title="Centre"]')
+        self.mouse("mousePressed", x, y)
+        self.evaluate("window.__releaseCheck && window.__releaseCheck()")
+        self.wait_for("document.querySelector('#lint .source-note')?.textContent.includes('Checked on disk')")
+        self.mouse("mouseReleased", x, y)
+        self.wait_for("!document.querySelector('.text-editor')")
+        node = self.evaluate("DiagramEditor.state.diagram.nodes.find((n) => n.id === 'a')")
+        self.assertEqual(node["text"], "DRAFT")
+        self.assertEqual(node["align"], "center")
+        self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
+
+    def test_inspector_non_commit_button_while_editing_commits_text_first(self):
         self.chrome.call(
             "Page.navigate",
             {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
@@ -80,11 +120,19 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.evaluate("DiagramEditor.startTextEdit('a', true)")
         self.wait_for("!!document.querySelector('.text-editor')")
         self.chrome.call("Input.insertText", {"text": "DRAFT"}, self.session)
-        self.click('button[title="Centre"]')
+        x, y = self.evaluate("""(() => {
+          const btn = [...document.querySelectorAll('#inspector button')].find((b) => b.textContent.includes('Copy style'));
+          btn.scrollIntoView({ block: 'center' });
+          const r = btn.getBoundingClientRect();
+          return [r.left + r.width * 0.5, r.top + r.height * 0.5];
+        })()""")
+        self.mouse("mousePressed", float(x), float(y))
+        time.sleep(0.05)
+        self.mouse("mouseReleased", float(x), float(y))
         self.wait_for("!document.querySelector('.text-editor')")
+        self.wait_for("document.querySelector('#toast')?.textContent.includes('Copied the style of a')")
         node = self.evaluate("DiagramEditor.state.diagram.nodes.find((n) => n.id === 'a')")
         self.assertEqual(node["text"], "DRAFT")
-        self.assertEqual(node["align"], "center")
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
     def test_switching_diagrams_while_load_is_in_flight_does_not_leak_text_edit(self):
@@ -137,9 +185,9 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
     def prepare_second_diagram(self):
-        self.addCleanup(diagram_editor.shutdown)
         second_path = diagram.diagram_path("second")
         self.keep_files(second_path, *diagram.export_paths("example"), *diagram.export_paths("second"))
+        self.addCleanup(diagram_editor.shutdown)
         second = {
             "schema_version": 1,
             "canvas": {"width_mm": 120, "height_mm": 60, "grid": 1},

@@ -18,7 +18,7 @@ class EditorTests(Restore):
     def setUpClass(cls):
         cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
         cls.port = cls.server.server_port
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         cls.thread.start()
 
     @classmethod

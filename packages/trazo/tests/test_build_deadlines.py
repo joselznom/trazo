@@ -43,6 +43,7 @@ class BuildDeadlines(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_a_hung_pandoc_stops_the_build_and_keeps_the_earlier_word_file(self) -> None:
+        (self.root / "figures" / "diagrams" / "example.json").unlink(missing_ok=True)
         _hang.set_command(self.root, "pandoc", self.stand_in("pandoc", "docx"))
         earlier = self.root / "output" / "supplementary.docx"
         earlier.parent.mkdir(exist_ok=True)

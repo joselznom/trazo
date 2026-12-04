@@ -104,9 +104,18 @@ class ExportTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("JSON.parse(localStorage.getItem('trazo-preview')).exportIndexes"),
                          {"manuscript": {"toc": False, "lof": True, "lot": False}})
         # Only applicable indexes reach the export.
-        self.evaluate("""window.exported = null; window.fetch = (url) => {
-          window.exported = String(url); return Promise.resolve(new Response(new Blob(['x']), {status: 200})); };
-          document.querySelector('.pv-export-submit').click()""")
+        self.evaluate("""(() => {
+          const orig = window.fetch;
+          window.exported = null;
+          window.fetch = (url, options) => {
+            if (String(url).includes('/__export')) {
+              window.exported = String(url);
+              return Promise.resolve(new Response(new Blob(['x']), {status: 200}));
+            }
+            return orig(url, options);
+          };
+          document.querySelector('.pv-export-submit').click();
+        })()""")
         self.wait_for("window.exported")
         query = self.evaluate("Object.fromEntries(new URLSearchParams(window.exported.split('?')[1]))")
         self.assertEqual((query["toc"], query["lof"], query["lot"]), ("0", "1", "0"))

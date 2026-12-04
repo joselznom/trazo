@@ -77,7 +77,7 @@
     dotLabel.textContent = label;
     buildBtn.dataset.tip = text;
     buildBtn.setAttribute("aria-label", `Build status: ${label}`);
-    sset(buildKey, JSON.stringify([state, label, text]));
+    if (state !== "off") sset(buildKey, JSON.stringify([state, label, text]));
   }
   try {
     const last = JSON.parse(sget(buildKey));

@@ -37,7 +37,7 @@ class IndependentWriters(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
-        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         cls.thread.start()
 
     @classmethod

@@ -24,12 +24,22 @@ from trazo.browser import BrowserError
 @unittest.skipUnless(diagram.CHROME and Path(diagram.CHROME).exists(), "needs Chrome")
 class PreviewBrowserTestCase(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):
+    def _start_chrome(cls):
         cls.chrome = diagram.Chrome()
-        cls.addClassCleanup(cls.chrome.close)
         # 6 of the 9 Windows label timeouts were in the first two tests of a class, the
         # first pages this Chrome opens: record each page's place in its Chrome's life.
         cls.chrome_started, cls.pages = trace.record(event="chrome", cls=cls.__name__)["t"], 0
+
+    @classmethod
+    def _restart_chrome(cls):
+        if getattr(cls, "chrome", None) is not None:
+            cls.chrome.discard()
+        cls._start_chrome()
+
+    @classmethod
+    def setUpClass(cls):
+        cls._start_chrome()
+        cls.addClassCleanup(lambda: cls.chrome.close())
 
     def setUp(self):
         self.trace_start = trace.record(event="test", id=self.id().split(".", 1)[-1])["t"]
@@ -69,14 +79,25 @@ class PreviewBrowserTestCase(unittest.TestCase):
         server = self.server = trace.TracedServer(("127.0.0.1", 0), trace.TracedHandler)
         server.daemon_threads = False  # server_close waits for the requests in flight
         self.addCleanup(server.server_close)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
         self.addCleanup(thread.join)
         self.addCleanup(server.shutdown)
         self.url = f"http://127.0.0.1:{server.server_port}/manuscript.html"
+        self.context = None
+        self.addCleanup(self.close_page)
+        if self.chrome.proc.poll() is not None:
+            type(self)._restart_chrome()
+        try:
+            self._open_tab()
+        except BrowserError:
+            self.context = None
+            type(self)._restart_chrome()
+            self._open_tab()
+
+    def _open_tab(self):
         context = self.chrome.call("Target.createBrowserContext")["browserContextId"]
         self.context = context
-        self.addCleanup(self.close_page)
         target = self.chrome.call("Target.createTarget", {"url": "about:blank", "browserContextId": context})["targetId"]
         self.session = self.chrome.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
         self.chrome.call("Emulation.setDeviceMetricsOverride", {
@@ -225,7 +246,10 @@ class PreviewBrowserTestCase(unittest.TestCase):
     def close_page(self):
         context, self.context = self.context, None
         if context:
-            self.chrome.call("Target.disposeBrowserContext", {"browserContextId": context})
+            try:
+                self.chrome.call("Target.disposeBrowserContext", {"browserContextId": context})
+            except BrowserError:
+                type(self)._restart_chrome()
 
     def tearDown(self):
         # Before the cleanups delete files: Windows refuses to delete one a request is reading.

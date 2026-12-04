@@ -13,9 +13,10 @@ from trazo import diagram
 class DiagramExportTests(PreviewBrowserTestCase):
     def open_diagram(self, data=None):
         from trazo import diagram_editor
-        self.addCleanup(diagram_editor.shutdown)
+        diagram_editor.shutdown()
         self.path = _support.ROOT / "figures/diagrams/example.json"
         self.keep_files(self.path, *diagram.export_paths("example"))
+        self.addCleanup(diagram_editor.shutdown)
         if data is not None:
             self.path.write_text(json.dumps(data))
         self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/diagrams#example")}, self.session)

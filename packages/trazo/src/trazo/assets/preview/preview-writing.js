@@ -128,6 +128,10 @@
     sset(caretKey, JSON.stringify({ file, h, text: bare(flat), at }));
   }
   function restoreCaret() {
+    if (document.readyState === "loading" || getComputedStyle(document.body).visibility !== "visible") {
+      requestAnimationFrame(restoreCaret);
+      return;
+    }
     let kept = null;
     try { kept = JSON.parse(sget(caretKey)); } catch (e) { kept = null; }
     sdel(caretKey);

@@ -65,7 +65,7 @@ from trazo.local_server import LocalServer
 assert cli.main(['diagram', 'export', 'example', '--stale']) == 0
 assert preview.build('manuscript')
 with LocalServer(('127.0.0.1', 0), server.Handler) as app:
-    thread = threading.Thread(target=app.serve_forever, daemon=True)
+    thread = threading.Thread(target=app.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
     thread.start()
     base = f'http://127.0.0.1:{app.server_port}'
     try:
