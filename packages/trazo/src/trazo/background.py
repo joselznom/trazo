@@ -18,6 +18,7 @@ class CommandJob:
         self.state = {"state": "idle", "started": "", "finished": "", "exit_code": None,
                       log_key: [], **details}
         self.proc: subprocess.Popen | None = None
+        self.thread: threading.Thread | None = None
         self.reason: str | None = None
 
     def status(self) -> dict[str, Any]:
@@ -37,6 +38,12 @@ class CommandJob:
                 processes.stop(self.proc, self.grace)
             return True
 
+    def wait(self, timeout: float = 10.0) -> None:
+        with self.lock:
+            thread = self.thread
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout)
+
     def start(self, command: list[str], cwd: Path, timeout: float,
               initial: tuple[str, ...] = (), **details: Any) -> bool:
         with self.lock:
@@ -45,7 +52,9 @@ class CommandJob:
             self.reason = None
             self.state.update(state="running", started=time.strftime("%H:%M:%S"),
                               finished="", exit_code=None, **{self.log_key: []}, **details)
-        threading.Thread(target=self.run, args=(command, cwd, timeout, initial), daemon=True).start()
+            thread = threading.Thread(target=self.run, args=(command, cwd, timeout, initial), daemon=True)
+            self.thread = thread
+            thread.start()
         return True
 
     def run(self, command: list[str], cwd: Path, timeout: float, initial: tuple[str, ...]) -> None:

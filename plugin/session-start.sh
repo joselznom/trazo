@@ -33,11 +33,31 @@ newer() {
     done
     return 1
 }
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+case $0 in
+    */*) dir=${0%/*} ;;
+    *) dir=. ;;
+esac
+root=$(CDPATH= cd -- "${dir:-/}/.." && pwd)
 data=${TRAZO_DATA_DIR:-$default}
 
 # The top-level "version" (two-space indent); tests check it matches json.load.
-plugin=$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' "$root/.claude-plugin/plugin.json" 2>/dev/null | head -n 1)
+plugin=
+if [ -r "$root/.claude-plugin/plugin.json" ]; then
+    while IFS= read -r line; do
+        case $line in
+            '  "version":'*)
+                val=${line#*:}
+                case $val in
+                    *\"*\"*)
+                        val=${val#*\"}
+                        plugin=${val%%\"*}
+                        ;;
+                esac
+                break
+                ;;
+        esac
+    done < "$root/.claude-plugin/plugin.json"
+fi
 # Only version-like text goes into the JSON below.
 case $plugin in *[!A-Za-z0-9.+_-]*) plugin= ;; esac
 # A plugin.json this cannot read is the plugin's own bug, not the user's.

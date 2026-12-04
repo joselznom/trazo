@@ -448,6 +448,7 @@ def post_route(path: str, body: Callable[[], Any]) -> Route | None:
 def shutdown() -> None:
     """Stop a running export and close the shared Chrome (at server shutdown)."""
     EXPORT_JOB.stop("cancelled")
+    EXPORT_JOB.wait(timeout=10.0)
     if CHECKER.lock.acquire(timeout=5):
         try:
             CHECKER.drop()
