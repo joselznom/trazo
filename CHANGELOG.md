@@ -16,7 +16,9 @@ its line under "Unreleased"; a release renames that heading to
 Internal changes (tests, CI, refactoring) stay out.
 -->
 
-## Unreleased
+## v1.3.0 (2026-12-04)
+
+Write and review your paper on the preview itself, with tracked changes, tables typed by hand and coauthor edits brought back from Word.
 
 ### New
 
@@ -71,12 +73,10 @@ Internal changes (tests, CI, refactoring) stay out.
   `00-abstract.md`, `10-introduction.md`, `20-methods.md` and so on, and
   reviewer replies go in `notes/reviews/` in reports too. References in the
   Word file and the preview are justified.
-- Streamlined agent skills from 16 to 14 (removing redundant writing,
-  citation and critique skills, trimming the rest and rewriting trigger
-  descriptions in English and Spanish). The `open` and `close` skills now
-  also activate automatically from natural requests to open or close the
-  preview.
-
+- The agent has 14 skills instead of 16: the overlapping writing, citation
+  and critique skills are gone, and the rest are shorter and answer to
+  requests in English and Spanish. Asking to open or close the preview in
+  your own words now opens or closes it.
 - The preview shows what you saved sooner: leaving a paragraph brings its new
   build in about 0.7 s instead of about 2 s.
 - The preview no longer reloads after a save: only the paragraphs that
@@ -166,7 +166,7 @@ Internal changes (tests, CI, refactoring) stay out.
   overwrites a change that an agent, an editor or a sync app makes to the same
   file while it is saved, on a Mac's APFS disk or Linux's ext4, XFS, Btrfs or
   tmpfs: that version stays in the file, your text is copied to
-  `notes/review/conflicts/`, and the editor's conflict message says where the
+  `.trazo/review/conflicts/`, and the editor's conflict message says where the
   copy is. On other disks the Source tab says once that a write at the instant
   of saving can still be lost.
 - When the preview cannot rebuild for an unexpected reason (a file it cannot
@@ -205,18 +205,23 @@ Internal changes (tests, CI, refactoring) stay out.
   undo history is set aside in a separate file, as the manuscript's already
   is, instead of blocking every save. Saves now reach the disk before trazo
   reports them (on a Mac, past the drive's cache for the files you write), and
-  a paper update killed midway leaves `scripts/trazo` executable.
+  a paper update killed midway leaves `.trazo/trazo` executable.
 - The word counts no longer fail on a manuscript whose `::: abstract` block
   holds a raw HTML `<header>`; clearing a table note whose closing `:::` line
   ends in a stray carriage return or non-breaking space removes it instead of
   answering "server error"; and a comment change sent without a comment id is
   refused as an invalid request instead of "no comment with id None".
-- After a save from the preview, the page reloads once, when its build has
-  the save. It could reload first to an older build, without the words you
-  had just written, and then again.
+- After a save from the preview, the page waits for the build that has the
+  save before it shows it. It could show an older build first, without the
+  words you had just written.
 - The diagram editor keeps the notice that says where your version was kept
   when another program wrote the diagram during a save. A second notice,
   about inputs it could not read again, could replace it.
+
+### Removed
+
+- The preview's Diff tab, which compared a file with the last git commit:
+  the marks in the text replace it (`git diff` still shows it) (#16).
 
 ### Upgrade notes
 
@@ -229,11 +234,6 @@ Internal changes (tests, CI, refactoring) stay out.
   the update stops before it changes anything: fix it and run it again.
 - `trazo update` adds the lines that hide trazo's temporary files to
   `.gitignore`; if you changed that file, merge `.gitignore.new` into it.
-
-### Removed
-
-- The preview's Diff tab, which compared a file with the last git commit:
-  the marks in the text replace it (`git diff` still shows it) (#16).
 
 ## v1.2.0 (2026-11-02)
 

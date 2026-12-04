@@ -1,6 +1,6 @@
 {
  "format": 1,
- "template": "v1.2.0",
+ "template": "v1.3.0",
  "src_path": "https://github.com/joselznom/trazo",
  "copier": "9.19.1",
  "placeholders": {
@@ -114,7 +114,7 @@
     "tables/specs/_shared.json": "07b7bf27875e0e4c2b73f921287628fe974c33cccd7ed3476a11e61c672d98ec",
     "tables/specs/summary.json": "0467eccc273174200366492b575f0802b7c558e3b451866283ba06abbbff023f",
     "templates/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "trazo.toml": "00ead13581c0a077f88a7e2ecd9717f765b18424b76a9ae3399fc6180c54d0b9"
+    "trazo.toml": "577241399390ebddd733afdb263f43e6504480ce26e4e9f6a2fb88d4ea59cb6c"
    },
    "executable": [
     ".trazo/trazo"
@@ -230,7 +230,7 @@
     "tables/scripts/generate_tables.py": "669a9e1b8337b32c3b9ec7bbe43f77413f52452d8d5c9fd4ac41bc9b7fb84ef9",
     "tables/specs/_shared.json": "07b7bf27875e0e4c2b73f921287628fe974c33cccd7ed3476a11e61c672d98ec",
     "templates/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "trazo.toml": "f6054a37c9f54a03e55fd6eb7574535cd80e1f51d6495b0ba823a0f54dba2809"
+    "trazo.toml": "0d9ac78b39ae1c0961ac4e1adcd240190aff3244bd8f8e4caa7efd2f634c8ff5"
    },
    "executable": [
     ".trazo/trazo"
@@ -353,7 +353,7 @@
     "tables/specs/_shared.json": "07b7bf27875e0e4c2b73f921287628fe974c33cccd7ed3476a11e61c672d98ec",
     "tables/specs/summary.json": "0467eccc273174200366492b575f0802b7c558e3b451866283ba06abbbff023f",
     "templates/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "trazo.toml": "3a913bf49c9175f566b65f1e81489ae6dcc3cbd06aa73f6c64866512fa33f348"
+    "trazo.toml": "2d32c113934c606d0d15a8551708d6c4367599b391cae3247972f98f172ad7a2"
    },
    "executable": [
     ".trazo/trazo"
@@ -463,7 +463,7 @@
     "tables/scripts/generate_tables.py": "669a9e1b8337b32c3b9ec7bbe43f77413f52452d8d5c9fd4ac41bc9b7fb84ef9",
     "tables/specs/_shared.json": "07b7bf27875e0e4c2b73f921287628fe974c33cccd7ed3476a11e61c672d98ec",
     "templates/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "trazo.toml": "06843798ed2dc5734c91a033f9f7e1e41fb0b3cf2074b214df69c259280b6d50"
+    "trazo.toml": "288e25cdfe1df7eac9ff460d1c4d04437fde2556249c0622224ba4ab3e1aa2cc"
    },
    "executable": [
     ".trazo/trazo"
