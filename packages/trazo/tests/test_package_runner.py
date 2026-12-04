@@ -71,6 +71,23 @@ class PackageRunnerTest(unittest.TestCase):
         self.assertEqual(sorted(parts[0] + parts[1]), [f"test_{name}.Sample.test_one" for name in "abc"])
         self.assertTrue(parts[0] and parts[1], parts)
 
+    def test_heavy_modules_are_spread_across_shards_instead_of_clumped(self):
+        # One heavy module and three light ones: the heavy one sits alone in its shard.
+        self.module("test_preview_deadlines.py", "test_one(self): pass")
+        for name in ("test_a.py", "test_b.py", "test_c.py"):
+            self.module(name, "test_one(self): pass")
+        shards = []
+        for shard in ("1/2", "2/2"):
+            result = self.run_tests("--shard", shard)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            shards.append({name.split(".")[0] for name in self.ran()})
+            for mark in self.tests.glob("*.ran"):
+                mark.unlink()
+        self.assertEqual(shards[0] | shards[1], {"test_preview_deadlines", "test_a", "test_b", "test_c"})
+        self.assertEqual(shards[0] & shards[1], set())
+        heavy_shard = next(part for part in shards if "test_preview_deadlines" in part)
+        self.assertEqual(heavy_shard, {"test_preview_deadlines"})
+
     def test_a_test_the_runner_would_leave_out_stops_the_run(self):
         self.module("test_a.py", "test_one(self): pass")
         self.module("more/test_inner.py", "test_inner(self): pass")  # discover runs it; no tests/test*.py holds it

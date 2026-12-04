@@ -46,7 +46,7 @@ class HeldStatus(unittest.TestCase):
         self.server = LocalServer(("127.0.0.1", 0), preview.Handler)
         self.server.daemon_threads = False  # closing waits for the requests in flight
         self.addCleanup(self.server.server_close)
-        thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        thread = threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
         thread.start()
         self.addCleanup(thread.join)
         self.addCleanup(self.server.shutdown)

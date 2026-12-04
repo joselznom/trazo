@@ -148,7 +148,7 @@ class FrontmatterTests(unittest.TestCase):
     def test_invalid_metadata_returns_clear_export_http_errors_and_preview_errors(self):
         self.source.write_text("# Introduction\n\nBody.\n")
         with LocalServer(("127.0.0.1", 0), preview.Handler) as server:
-            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
             worker.start()
             try:
                 for metadata, message in (

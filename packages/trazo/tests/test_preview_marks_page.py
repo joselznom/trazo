@@ -24,6 +24,17 @@ LINES = ("- One item.", "- Two item.", "1. Num item.", "2. Num two.", "a. Let on
          "> 1. \\begin{equation}", "> <div>", "> text", "Plain words here.", "$$", "  $$", "```", "  ```",
          "::: note", ":::")
 
+# Run inside one `pandoc lua` process over stdin/stdout (no sockets, isolated pandoc.read per sample).
+LUA_READ_BATCH = """
+local texts = pandoc.json.decode(io.read("a"))
+local out = {}
+for i, text in ipairs(texts) do
+  local doc = pandoc.read(text, "markdown")
+  out[i] = pandoc.json.decode(pandoc.write(doc, "json")).blocks
+end
+io.write(pandoc.json.encode(out))
+"""
+
 
 def samples():
     rng, found = random.Random(SEED), {}
@@ -32,10 +43,11 @@ def samples():
     return list(found)
 
 
-def read(text):
-    answer = subprocess.run(["pandoc", "--from=markdown", "--to=json"], input=text.encode("utf-8"),
+def read_batch(texts: list[str]) -> list[list]:
+    answer = subprocess.run(["pandoc", "lua", "-e", LUA_READ_BATCH],
+                            input=json.dumps(texts).encode("utf-8"),
                             capture_output=True, check=True)
-    return json.loads(answer.stdout)["blocks"]
+    return json.loads(answer.stdout)
 
 
 def without_marks(node):
@@ -56,8 +68,12 @@ def without_marks(node):
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class MarksKeepThePageTests(unittest.TestCase):
     def test_pandoc_reads_a_file_the_same_with_its_marks(self):
-        changed = [text for text in samples()
-                   if without_marks(read(edit_diff.with_marks(text, preview_blocks.marks(text, "a.md")))) != read(text)]
+        plain = samples()
+        marked = [edit_diff.with_marks(text, preview_blocks.marks(text, "a.md")) for text in plain]
+        parsed = read_batch(plain + marked)
+        plain_blocks, marked_blocks = parsed[:len(plain)], parsed[len(plain):]
+        changed = [text for text, before, after in zip(plain, plain_blocks, marked_blocks, strict=True)
+                   if without_marks(after) != before]
         self.assertEqual(changed[:5], [], f"{len(changed)} of {SAMPLES} files change")
 
 

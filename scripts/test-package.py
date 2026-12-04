@@ -39,6 +39,74 @@ SKIPPED = re.compile(r"^(?:OK|FAILED) \(.*?skipped=(\d+)", re.MULTILINE)
 # time on a 10-processor Mac, and with 2 at a time on GitHub's 3- and 4-processor runners.
 JOBS = max(1, (os.cpu_count() or 1) // 2 - 1)
 
+# Approximate CI seconds for the heaviest modules so --shard I/N balances shards by runtime
+# rather than alphabetically; unlisted modules fall back to a heuristic from their test count.
+MODULE_WEIGHTS: dict[str, float] = {
+    "test_preview_deadlines.py": 55.0,
+    "test_mcp_lifetime.py": 34.0,
+    "test_preview_block_format.py": 28.0,
+    "test_preview_browser_paragraphs.py": 26.0,
+    "test_preview_browser_writing.py": 26.0,
+    "test_preview_browser_write_undo.py": 23.0,
+    "test_preview_browser_diagram_export.py": 22.0,
+    "test_preview_blocks.py": 22.0,
+    "test_preview_browser_shell.py": 21.0,
+    "test_preview_browser_format.py": 20.0,
+    "test_preview_browser_figures.py": 20.0,
+    "test_processes.py": 19.0,
+    "test_background.py": 18.0,
+    "test_build_coherence.py": 18.0,
+    "test_preview_browser_submission_view.py": 16.0,
+    "test_preview_browser_in_place_writing.py": 15.0,
+    "test_preview_browser_table_editor.py": 15.0,
+    "test_preview_browser_mcp_app.py": 15.0,
+    "test_preview_browser_table_hand.py": 14.0,
+    "test_preview_browser_in_place.py": 14.0,
+    "test_preview_browser_editor_writers.py": 13.0,
+    "test_preview_browser_resolved_comments.py": 12.0,
+    "test_preview_browser_edits.py": 11.0,
+    "test_preview_browser_comment_anchors.py": 10.0,
+    "test_preview_browser_headings.py": 10.0,
+    "test_build_deadlines.py": 10.0,
+    "test_stress_fixture.py": 10.0,
+    "test_numbering.py": 9.0,
+    "test_preview_block_structure.py": 9.0,
+    "test_preview_browser_diagram_editor.py": 9.0,
+    "test_preview_browser_export.py": 8.0,
+    "test_preview_browser_source_edits.py": 8.0,
+    "test_preview_browser_table_inline.py": 8.0,
+    "test_preview_browser_comment_flow.py": 8.0,
+    "test_preview_browser_comment_groups.py": 8.0,
+    "test_preview_browser_comment_navigation.py": 8.0,
+    "test_preview_browser_mentions.py": 8.0,
+    "test_preview_browser_submission_menu.py": 8.0,
+    "test_preview_browser_table_notes.py": 8.0,
+    "test_preview_browser_write_undo_waiting.py": 8.0,
+}
+
+
+def module_weight(name: str, tests: int) -> float:
+    """Estimated seconds for one module, used to pack shards and schedule long modules first."""
+    if name in MODULE_WEIGHTS:
+        return MODULE_WEIGHTS[name]
+    if name.startswith("test_preview_browser_"):
+        return max(5.0, tests * 1.2)
+    return max(0.5, tests * 0.15)
+
+
+def shard_modules(expected: dict[str, int], part: int, parts: int) -> list[str]:
+    """Longest-processing-time bin packing across `parts` shards; returns shard `part` heaviest-first."""
+    ranked = sorted(expected, key=lambda name: (-module_weight(name, expected[name]), name))
+    if parts == 1:
+        return ranked
+    buckets: list[list[str]] = [[] for _ in range(parts)]
+    loads = [0.0] * parts
+    for name in ranked:
+        lightest = min(range(parts), key=lambda i: (loads[i], len(buckets[i]), i))
+        buckets[lightest].append(name)
+        loads[lightest] += module_weight(name, expected[name])
+    return buckets[part - 1]
+
 
 def discovered(package: Path) -> dict[str, int]:
     """The number of tests in each tests/test*.py that has any, as unittest discovers them."""
@@ -78,13 +146,13 @@ def main() -> int:
     args = parser.parse_args()
     package, jobs, (part, parts) = args.package.resolve(), max(1, args.jobs), args.shard
     expected = discovered(package)
-    # By name, in turns: the long browser modules sit together in the alphabet.
-    expected = {name: expected[name] for name in sorted(expected)[part - 1::parts]}
+    selected = shard_modules(expected, part, parts)
+    expected = {name: expected[name] for name in selected}
     start = time.monotonic()
     ran = skipped = 0
     failed: list[str] = []
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        for future in as_completed([pool.submit(run_module, package, name) for name in expected]):
+        for future in as_completed([pool.submit(run_module, package, name) for name in selected]):
             name, status, report, seconds = future.result()
             # The last lines of unittest's report; a test's own output comes before them.
             tests = int((RAN.findall(report) or ["0"])[-1])
