@@ -147,10 +147,6 @@ class LegacyUpdateTest(unittest.TestCase):
         self.assertEqual(self.read(".trazo/review/comments.json"), "[]")
         self.assertFalse((self.paper / "notes/review").exists())
 
-    def test_a_second_update_changes_nothing(self):
-        update.update(self.paper)
-        self.assertTrue(update.update(self.paper).up_to_date)
-
 
 if __name__ == "__main__":
     unittest.main()

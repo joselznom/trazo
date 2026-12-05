@@ -75,11 +75,13 @@ class SavedMentionTests(unittest.TestCase):
         self.assertEqual(self.source(), "Plain words.\n")
 
     def test_what_does_not_exist_is_not_inserted(self):
-        for mention in ({"kind": "reference", "key": "nobody2020"}, {"kind": "value", "key": "no.such"},
-                        {"kind": "object", "key": "fig:no-such"}, {"kind": "other", "key": "smith2020"}, "smith2020"):
-            with self.assertRaises(RequestError):
-                self.save(mention)
-            self.assertEqual(self.source(), "Plain words.\n")
+        with self.assertRaises(RequestError):
+            self.save({"kind": "reference", "key": "nobody2020"})
+        self.assertEqual(self.source(), "Plain words.\n")
+        for mention in ({"kind": "value", "key": "no.such"}, {"kind": "object", "key": "fig:no-such"},
+                        {"kind": "other", "key": "smith2020"}, "smith2020"):
+            with self.subTest(mention=mention), self.assertRaises(RequestError):
+                preview_mentions.sources({"mentions": {CHIP: mention}})
 
     def test_a_character_outside_the_new_chips_is_refused(self):
         with self.assertRaises(RequestError):

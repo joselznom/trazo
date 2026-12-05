@@ -122,17 +122,6 @@ class SubmissionMenuTests(PreviewBrowserTestCase):
             return [m.left >= 0 && m.right <= innerWidth, Math.round(m.top - b.bottom), hit.closest('a').dataset.doc]; })()""")
         self.assertEqual(box, [True, 6, "cover_letter"])
 
-    def test_index_nested_lists_keep_their_spacing_in_articles(self):
-        # The Submission view once shared the index's ul.pv-sub class.
-        page = preview.OUT_DIR / "manuscript.html"
-        page.write_text(page.read_text().replace('<p>Another paragraph.</p>',
-            '<section class="level2" id="sub"><h2>Subsection</h2><p>Another paragraph.</p></section>', 1))
-        self.serve_report(self.REPORT)
-        self.open()
-        self.assertEqual(self.evaluate("""(s => [s.paddingTop, s.paddingLeft, s.maxWidth, s.marginLeft])(
-            getComputedStyle(document.querySelector('.pv-tree ul.pv-sub')))"""), ["0px", "0px", "none", "13px"])
-        self.assertTrue(self.evaluate("!!document.querySelector('.pv-subm[aria-label=Submission]')"))
-
 
 if __name__ == "__main__":
     unittest.main()

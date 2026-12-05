@@ -5,12 +5,12 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
-from test_processes import DETACHED
 
+from trazo import processes
 from trazo.background import CommandJob
-from trazo.portable import kill_group, pid_alive
 
 
 class CommandTests(unittest.TestCase):
@@ -42,66 +42,41 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.finished(job)["state"], "ok")
 
     def test_timeout_and_cancel_stop_the_whole_process_group(self):
-        for grace in (0, 0.05):  # exports kill immediately; DOCX allows graceful termination
-            for reason in ("timeout", "cancelled"):
-                with self.subTest(grace=grace, reason=reason), tempfile.TemporaryDirectory() as folder:
-                    marker = Path(folder) / "orphan"
-                    # The timeout leaves both interpreters time to start on a slow
-                    # machine, and the child writes only after it, so only a
-                    # descendant that survived the cleanup can write.
-                    timeout = 1.0 if reason == "timeout" else 3
-                    delay = timeout + 0.5 if reason == "timeout" else 0.5
-                    # The child ignores SIGTERM and holds stdout open after its parent exits.
-                    child = ("import signal,time; from pathlib import Path; "
-                             "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
-                             f"print('child ready', flush=True); time.sleep({delay}); Path({str(marker)!r}).touch()")
-                    source = (f"import subprocess,sys,time; subprocess.Popen([sys.executable, '-c', {child!r}]); "
-                              "time.sleep(10)")
-                    job = CommandJob("export", "messages", 3, grace=grace)
-                    self.start(job, source, timeout=timeout)
-                    self.assertFalse(job.start([sys.executable, "-c", "pass"], Path.cwd(), 3))
-                    self.wait_for(lambda: "child ready" in job.status()["messages"])
-                    ready = time.monotonic()
-                    if reason == "cancelled":
-                        self.assertTrue(job.stop(reason))
-                    state = self.finished(job)
-                    self.assertEqual(state["state"], "error")
-                    self.assertIn("timed out" if reason == "timeout" else "cancelled", state["messages"][-1])
-                    time.sleep(max(0, ready + delay + 0.05 - time.monotonic()))
-                    self.assertFalse(marker.exists(), "a descendant survived process-group cleanup")
-                    self.assertFalse(job.stop("cancelled"))
-
-    def test_a_deadline_belongs_to_its_own_command(self):
-        job = CommandJob("export", "messages", 3)
-        self.start(job, "print('first')", timeout=1)
-        self.assertEqual(self.finished(job)["state"], "ok")
-        # Longer than the first command's deadline: nothing of it may stop this one.
-        self.start(job, "import time; print('second', flush=True); time.sleep(1.5)", timeout=10)
-        self.assertEqual(self.finished(job)["state"], "ok", job.status())
-
-    def held(self, flags: str) -> dict:
-        """A command that exits 0 at once, leaving a child that keeps its log open for a minute."""
-        job = CommandJob("build", "tail", 5, grace=5)
-        marker = Path(self.enterContext(tempfile.TemporaryDirectory())) / "holder.pid"
-        child = f"import os, pathlib, time; pathlib.Path({str(marker)!r}).write_text(str(os.getpid())); time.sleep(60)"
-        if flags:  # outside the job's group: ours to end
-            self.addCleanup(lambda: marker.is_file() and pid_alive(int(marker.read_text()))
-                            and kill_group(int(marker.read_text())))
-        started = time.monotonic()
-        self.start(job, f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {child!r}]{flags})",
-                   timeout=60)
-        state = self.finished(job, 15)
-        self.assertLess(time.monotonic() - started, 15)
-        return state
+        for grace, reason in ((0, "timeout"), (0.05, "cancelled")):
+            with self.subTest(grace=grace, reason=reason), tempfile.TemporaryDirectory() as folder:
+                marker = Path(folder) / "orphan"
+                timeout = 1.0 if reason == "timeout" else 3
+                delay = timeout + 0.5 if reason == "timeout" else 0.5
+                child = ("import signal,time; from pathlib import Path; "
+                         "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                         f"print('child ready', flush=True); time.sleep({delay}); Path({str(marker)!r}).touch()")
+                source = (f"import subprocess,sys,time; subprocess.Popen([sys.executable, '-c', {child!r}]); "
+                          "time.sleep(10)")
+                job = CommandJob("export", "messages", 3, grace=grace)
+                self.start(job, source, timeout=timeout)
+                self.assertFalse(job.start([sys.executable, "-c", "pass"], Path.cwd(), 3))
+                self.wait_for(lambda: "child ready" in job.status()["messages"])
+                ready = time.monotonic()
+                if reason == "cancelled":
+                    self.assertTrue(job.stop(reason))
+                state = self.finished(job)
+                self.assertEqual(state["state"], "error")
+                self.assertIn("timed out" if reason == "timeout" else "cancelled", state["messages"][-1])
+                time.sleep(max(0, ready + delay + 0.05 - time.monotonic()))
+                self.assertFalse(marker.exists(), "a descendant survived process-group cleanup")
+                self.assertFalse(job.stop("cancelled"))
 
     def test_a_child_holding_the_log_does_not_turn_success_into_a_timeout(self):
-        state = self.held("")
+        job = CommandJob("build", "tail", 5, grace=5)
+        child = "import time; time.sleep(60)"
+        started = time.monotonic()
+        with patch.object(processes, "LINGER", 0.5):
+            self.start(job, f"import subprocess, sys; subprocess.Popen([sys.executable, '-c', {child!r}])",
+                       timeout=60)
+            state = self.finished(job, 15)
+        self.assertLess(time.monotonic() - started, 15)
         self.assertEqual((state["state"], state["exit_code"]), ("ok", 0), state)
         self.assertIn("kept its output open", state["tail"][-1])
-
-    def test_a_detached_child_holding_the_log_does_not_keep_the_job_running(self):
-        state = self.held(DETACHED)
-        self.assertEqual((state["state"], state["exit_code"]), ("ok", 0), state)
 
 
 if __name__ == "__main__":

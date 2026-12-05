@@ -1,15 +1,9 @@
-"""Cmd+Z and Cmd+Shift+Z inside the text, in Chrome: real keys against the real page and server.
+"""Cmd+Z and Cmd+Shift+Z inside the text, in Chrome: real keys against the real page and server."""
 
-Enter, Backspace at the start and a style save at once, so the browser's own
-undo has nothing of theirs to take back; the viewer's history does. Steps whose
-saves are still on their way: test_preview_browser_write_undo_waiting.py.
-"""
-
-import time
 import unittest
 from unittest.mock import patch
 
-from _preview_undo import PARAGRAPHS, TEXT, UndoCase
+from _preview_undo import BOLD, PARAGRAPHS, TEXT, UndoCase
 
 from trazo import preview
 
@@ -59,20 +53,6 @@ class WriteUndoTests(UndoCase):
         self.leave()
         self.saved_now()
         self.assertEqual(self.source(), "One sentence. Extra. Two sentences here.\n\nNext paragraph.\n")
-
-    def test_cmd_shift_z_breaks_it_again(self):
-        self.broken()
-        self.undo()
-        self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here.')")
-        self.settled()
-        self.redo()
-        self.wait_for(f"{PARAGRAPHS}.includes('Two sentences here.')")
-        self.settled()
-        self.assertEqual(self.source(), "One sentence.\n\nTwo sentences here.\n\nNext paragraph.\n")
-        self.undo()
-        self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here.')")
-        self.settled()
-        self.assertEqual(self.source(), TEXT)
 
     def test_cmd_z_removes_a_new_empty_paragraph(self):
         self.build(TEXT)
@@ -174,6 +154,9 @@ class WriteUndoTests(UndoCase):
         self.wait_for(f"{PARAGRAPHS}.includes('sentences here.')")
         self.assertEqual(self.source(), twice)
         self.assertEqual(self.paragraphs()[1:4], ["One sentence.", "Two", "sentences here."])
+        self.undo()
+        self.settled()
+        self.assertEqual(self.source(), "One sentence.\n\nTwo sentences here.\n\nNext paragraph.\n")
 
     def test_cmd_z_does_not_undo_over_a_change_on_disk(self):
         self.broken()
@@ -196,24 +179,145 @@ class WriteUndoTests(UndoCase):
             self.evaluate("document.querySelector('.pv-toast').remove()")
         self.assertEqual(self.source(), "One sentence.\n\nTwo sentences here.\n\nNext paragraph.\n")
 
-
-class ReloadAfterSavesTests(UndoCase):
-    def test_the_page_waits_for_the_build_of_its_last_save(self):
+    def test_steps_go_back_in_the_order_they_were_made_whatever_order_they_saved_in(self):
         self.build(TEXT)
-        shown = preview.STATE["manuscript"]["version"]
-        self.write_in("Next")
-        self.type("Edited ")
-        with preview.LOCK:  # a build of an earlier save finished while the caret was in the text
-            preview.STATE["manuscript"]["version"] += 1
+        self.write_in("sentence")
+        self.caret_after("One sentence.")
+        with self.held("change_block"):
+            self.enter()
+            self.caret_after("Two sentences here.")
+            self.enter()
+            self.type("Unsaved words.")
+        self.undo()
+        self.wait_for(f"!{PARAGRAPHS}.includes('Unsaved words.')")
+        self.assertEqual(len(self.paragraphs()), 5)
+        self.undo()
+        self.wait_for(f"{PARAGRAPHS}.length === 4")
+        self.undo()
+        self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here.')")
+        self.settled()
+        self.assertEqual(self.source(), TEXT)
+
+    def test_a_new_paragraph_taken_back_keeps_the_key_its_neighbour_got_meanwhile(self):
+        self.build(TEXT)
+        self.write_in("sentence")
+        self.caret_after("One sentence.")
+        with self.held("change_block"):
+            self.enter()
+            self.caret_after("Two sentences here.")
+            self.enter()
+        self.undo()
+        self.wait_for(f"{PARAGRAPHS}.length === 4")
+        self.type(" More.")
         self.leave()
         self.saved_now()
-        # The watcher has not caught up with this save: that build lacks it, so the page keeps its own.
-        time.sleep(2.5)  # two polls of the page's status
-        self.assertEqual(self.evaluate("loaded?.manuscript"), shown)
-        with preview.LOCK:
-            preview.STATE["manuscript"]["version"] += 1
-            preview.WATCHER["synced"] = time.time()
-        self.wait_for(f"loaded?.manuscript === {shown + 2}")
+        self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-failed')"))
+        self.assertEqual(self.source(), "One sentence.\n\nTwo sentences here. More.\n\nNext paragraph.\n")
+
+    def test_cmd_z_does_not_take_text_typed_while_a_style_saved_with_the_style(self):
+        self.build(TEXT)
+        self.select_word("Two")
+        with self.held("change_format"):
+            self.chord("b", 66)
+            self.caret_after("here.")
+            self.type(" Late words.")
+        self.wait_for("document.querySelector('.pv-writing strong')")
+        self.undo()
+        self.settled()
+        self.assertTrue(self.evaluate("!!document.querySelector('.pv-writing strong')"))
+        self.assertIn("One sentence. Two sentences here. Late words.", self.paragraphs())
+        self.assertEqual(self.source(), "One sentence. **Two** sentences here.\n\nNext paragraph.\n")
+
+    def test_text_saved_before_a_style_stays_saved_after_undoing_the_style(self):
+        self.build(TEXT)
+        self.write_in("sentence")
+        self.caret_after("here.")
+        self.type(" Extra.")
+        self.select_word("Two")
+        self.chord("b", 66)
+        self.wait_for("document.querySelector('.pv-writing strong') && !saves")
+        self.undo()
+        self.wait_for("!document.querySelector('.pv-writing strong')")
+        self.settled()
+        self.assertEqual(self.source(), "One sentence. Two sentences here. Extra.\n\nNext paragraph.\n")
+        self.caret_after("One")
+        self.type(" more")
+        self.leave()
+        self.saved_now()
+        self.assertEqual(self.source(), "One more sentence. Two sentences here. Extra.\n\nNext paragraph.\n")
+
+    def test_styles_made_while_the_one_before_saves_go_back_one_by_one(self):
+        self.build("One sentence. *Two* sentences here.\n")
+        self.select_word("One")
+        with self.held("change_format"):
+            self.chord("b", 66)
+            self.select_word("here")
+            self.chord("b", 66)
+        self.wait_for(f"{BOLD}.length === 2")
+        self.assertEqual(self.source(), "**One** sentence. *Two* sentences **here**.\n")
+        self.undo()
+        self.wait_for(f"{BOLD}.length === 1")
+        self.settled()
+        self.assertEqual(self.evaluate(BOLD), ["One"])
+        self.assertEqual(self.source(), "**One** sentence. *Two* sentences here.\n")
+        self.undo()
+        self.wait_for(f"{BOLD}.length === 0")
+        self.settled()
+        self.assertEqual(self.source(), "One sentence. *Two* sentences here.\n")
+        self.assertEqual(self.evaluate("[...document.querySelectorAll('.pv-writing em')].map(e => e.textContent)"), ["Two"])
+
+    def test_a_join_made_while_a_style_saves_goes_back_with_the_style_kept(self):
+        self.build(TEXT)
+        self.select_word("paragraph")
+        with self.held("change_format"):
+            self.chord("b", 66)
+            self.caret_before_next()
+            self.key("Backspace", 8)
+        self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here. Next paragraph.')")
+        self.settled()
+        self.assertEqual(self.source(), "One sentence. Two sentences here. Next **paragraph**.\n")
+        self.undo()
+        self.wait_for(f"{PARAGRAPHS}.includes('Next paragraph.')")
+        self.settled()
+        self.assertEqual(self.source(), "One sentence. Two sentences here.\n\nNext **paragraph**.\n")
+        self.assertEqual(self.evaluate(BOLD), ["paragraph"])
+
+    def test_a_join_waits_for_a_style_saving_in_the_paragraph_before(self):
+        self.build("One sentence.\n\nNext paragraph.\n")
+        self.select_word("One")
+        with self.held("change_format"):
+            self.chord("b", 66)
+            self.caret_after("sentence.")
+            self.key("ArrowRight", 39)
+            self.wait_for("document.querySelector('.pv-writing')?.textContent.includes('Next')")
+            self.key("Backspace", 8)
+        self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Next paragraph.')")
+        self.settled()
+        self.assertEqual(self.source(), "**One** sentence. Next paragraph.\n")
+        self.undo()
+        self.wait_for(f"{PARAGRAPHS}.includes('Next paragraph.')")
+        self.settled()
+        self.assertEqual(self.source(), "**One** sentence.\n\nNext paragraph.\n")
+        self.assertEqual(self.evaluate(BOLD), ["One"])
+
+    def test_enter_while_a_style_saves_waits_for_it_and_cmd_z_then_redo_keep_the_style(self):
+        self.build("One *sentence* here.\n")
+        self.select_word("One")
+        with self.held("change_format"):
+            self.chord("b", 66)
+            self.caret_after("here.")
+            self.enter()
+            self.undo()
+        self.wait_for(f"{BOLD}.length === 1 && document.querySelectorAll('.pv-page p.pv-can-write').length === 2")
+        self.settled()
+        self.assertEqual(self.source(), "**One** *sentence* here.\n")
+        self.redo()
+        self.wait_for("document.querySelector('.pv-writing')?.textContent === ''")
+        self.assertEqual(self.evaluate(BOLD), ["One"])
+        self.key("Escape", 27)
+        self.wait_for("!document.querySelector('.pv-writing')")
+        self.assertEqual(self.evaluate(BOLD), ["One"])
+        self.assertEqual(self.source(), "**One** *sentence* here.\n")
 
 
 if __name__ == "__main__":

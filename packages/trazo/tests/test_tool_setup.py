@@ -14,8 +14,6 @@ import stat
 import tempfile
 import threading
 import unittest
-import urllib.error
-import urllib.request
 from pathlib import Path
 from unittest.mock import patch
 
@@ -96,6 +94,15 @@ def run(argv):
 
 @unittest.skipIf(os.name == "nt", "the fake Pandoc is a shell script")
 class SetupTests(unittest.TestCase):
+    FILES = {f"/{tool_setup.PANDOC_VERSION}/pandoc-test.zip": PANDOC_ZIP,
+             f"/{tool_setup.PANDOC_VERSION}/pandoc-test.tar.gz": PANDOC_TAR,
+             f"/{tool_setup.CHROME_VERSION}/test/chrome-headless-shell-test.zip": CHROME_ZIP}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.server = Server(dict(cls.FILES))
+        cls.addClassCleanup(cls.server.close)
+
     def setUp(self):
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder, True)
@@ -105,10 +112,8 @@ class SetupTests(unittest.TestCase):
                         patch.object(machine, "CHROME_PATHS", ()), patch.object(machine, "PANDOC_LOCATIONS", ())):
             patcher.start()
             self.addCleanup(patcher.stop)
-        self.server = Server({f"/{tool_setup.PANDOC_VERSION}/pandoc-test.zip": PANDOC_ZIP,
-                              f"/{tool_setup.PANDOC_VERSION}/pandoc-test.tar.gz": PANDOC_TAR,
-                              f"/{tool_setup.CHROME_VERSION}/test/chrome-headless-shell-test.zip": CHROME_ZIP})
-        self.addCleanup(self.server.close)
+        self.server.files = dict(self.FILES)
+        self.server.requests.clear()
         self.use(asset_for(PANDOC_ZIP))
         self.use_chrome(None)  # the Pandoc tests download no Chrome
 
@@ -286,8 +291,6 @@ class SetupTests(unittest.TestCase):
         (self.bin / "chromium").write_bytes(CHROME_SCRIPT)
         (self.bin / "chromium").chmod(0o755)
         self.assertIn(f"Chrome: {self.bin / 'chromium'} (PATH); nothing to download", run(["--plan"])[1])
-        with contextlib.suppress(urllib.error.HTTPError):  # what a port prober sends; it is not a download
-            urllib.request.urlopen(self.server.url + "/", timeout=5).close()
         code, out, err = run([])
         self.assertEqual(code, 0, out + err)
         self.assertEqual(self.server.requests, [f"/{tool_setup.PANDOC_VERSION}/pandoc-test.zip"])

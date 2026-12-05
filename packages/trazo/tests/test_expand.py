@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _support
+import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 
 from trazo import build_inputs, dependencies, expand, submission_check
 
@@ -157,11 +157,6 @@ class SubstitutionTests(unittest.TestCase):
         doc.write_text(f"!include {doc}\n", encoding="utf-8")
         with self.assertRaises(RecursionError):
             expand.expand_files([doc])
-
-    def test_fixture_document_uses_the_project_values(self):
-        out = expand.expand_files(sorted((_support.ROOT / "manuscript/main").glob("*.md")))
-        self.assertIn("We studied 120 patients", out)
-        self.assertIn("{#tbl:example}", out)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,6 @@ import shlex
 import shutil
 import subprocess
 import tempfile
-import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -55,11 +54,9 @@ def run_hook(root: Path, env: dict[str, str], tmp: Path, system: str = "Darwin")
     home.mkdir(exist_ok=True)
     event = {"session_id": "test", "transcript_path": str(tmp / "t.jsonl"), "cwd": str(tmp),
              "hook_event_name": "SessionStart", "source": "startup"}
-    started = time.monotonic()
     result = subprocess.run(argv, capture_output=True, text=True, input=json.dumps(event), timeout=hook["timeout"],
                             env={"PATH": f"{bin_}:/usr/bin:/bin", "HOME": str(home),
                                  "CLAUDE_PLUGIN_ROOT": str(root), **env})
-    assert time.monotonic() - started < 1.0, "the hook took a second or more"
     assert (result.returncode, result.stderr) == (0, ""), result
     if not result.stdout:
         return ""

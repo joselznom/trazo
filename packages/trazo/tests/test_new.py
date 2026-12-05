@@ -36,9 +36,10 @@ class NewTest(unittest.TestCase):
         self.assertFalse((folder / ".git").exists())
         saved = manifest.read(folder)
         self.assertEqual(saved["template"], store.template)
-        answers = {"example": False, "kind": "article", "project_name": "my-paper", "title": HOSTILE}
-        self.assertEqual(saved, manifest.build(store.template, answers, store.render(
-            "article", False, {"title": HOSTILE, "project_name": "my-paper"}), store.index["skip_if_exists"]))
+        self.assertEqual(saved["answers"], {"example": False, "kind": "article", "project_name": "my-paper", "title": HOSTILE})
+        self.assertIn(".trazo/trazo", saved["files"])
+        self.assertIn("manuscript/metadata.yaml", saved["project"])
+        self.assertNotIn("manuscript/metadata.yaml", saved["files"])
 
     def test_refuses_a_folder_that_is_not_empty_or_bad_answers(self):
         (self.root / "note.txt").write_text("mine")

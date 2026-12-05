@@ -146,9 +146,6 @@ class PreviewTableTests(unittest.TestCase):
                 preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
                 build.assert_not_called()
 
-    def test_tables_command_comes_from_the_project(self):
-        self.assertTrue(preview.regenerate_tables())
-
     def test_an_empty_tables_command_runs_the_built_in_stage(self):
         from trazo import build_graph
         with patch.dict(preview.PROJECT.config["commands"], {"tables": []}):

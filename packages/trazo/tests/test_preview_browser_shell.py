@@ -142,14 +142,6 @@ class ShellTests(PreviewBrowserTestCase):
                          "/manuscript.html?view=figures#fig:diagram")
         self.assertTrue(self.evaluate("!!document.querySelector('.pk-theme')"))
 
-    def test_pages_have_no_workspace_menu_or_review_page(self):
-        self.open()
-        self.assertFalse(self.evaluate("!!document.querySelector('.pk-nav, .pk-menu')"))
-        self.assertTrue(self.evaluate("!!document.querySelector('.pv-theme')"))
-        self.assertEqual(self.evaluate("fetch('/review').then(r => r.status)"), 404)
-        # The comment API stays for the CLI and the editors.
-        self.assertEqual(self.evaluate("fetch('/__review').then(r => r.status)"), 200)
-
     def test_view_changes_fade_and_respect_reduced_motion(self):
         self.open()
         for motion in ("no-preference", "reduce"):

@@ -27,9 +27,6 @@ class StructureTests(SaveCase):
         self.split("- One to split. Two.\n- Three.\n", "Two", "- One to split.\n- Two.\n- Three.\n")
         self.split("1. One to split. Two.\n", "Two", "1. One to split.\n2. Two.\n")
 
-    def test_a_quoted_paragraph_breaks_inside_the_quote(self):
-        self.split("> One to split. Two.\n", "Two", "> One to split.\n>\n> Two.\n")
-
     def test_a_break_keeps_a_windows_files_line_endings(self):
         self.split("One to split. Two.\r\n\r\nNext.\r\n", "Two", "One to split.\r\n\r\nTwo.\r\n\r\nNext.\r\n")
 

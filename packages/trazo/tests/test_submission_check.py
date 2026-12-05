@@ -225,7 +225,7 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
         import xml.etree.ElementTree as ET
         import zipfile
 
-        from trazo import edit_diff
+        from trazo import docx_indexes, edit_diff
         self.write("data/values.json", json.dumps({"values": {"cohort.n": {"value": 120, "text": "120"}}}))
         self.write("manuscript/main/00_abbreviations.md",
                    "# Abbreviations {#abbreviations .uncounted}\n\nMRI\n:   *Imaging* $x^2$ {{v:cohort.n}} [@first]; see [@tbl:study]\n")
@@ -236,40 +236,39 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
         for style in ("table", "list", "inline"):
             with self.subTest(style=style):
                 project = self.bind(self.project({"abbreviations": {"style": style}}))
-                with patch.object(preview_export, "PROJECT", project):
-                    _support.docx(project, "manuscript")
-                    word = subprocess.run(["pandoc", str(project.document_docx("manuscript")), "-t", "plain"],
-                                          check=True, capture_output=True, text=True).stdout
-                    self.assertIn("Summary [2].", word)
-                    self.assertIn("120 [1]", word)
-                    self.assertRegex(word, r"see tbl\.\s+1")
-                    self.assertRegex(word, r"Table\s+1[:.]")
-                    self.assertNotRegex(word, r"Table\s+2[:.]")
-                    folder = self.root / "preview"
-                    self.assertEqual(preview.render("manuscript", folder)[0], "")
-                    html = (folder / "manuscript.html").read_text()
-                    self.assertIn("<em>Imaging</em>", html)
-                    self.assertIn('<math', html)
-                    self.assertIn('<span class="pv-val" data-key="cohort.n">120</span>', html)
-                    self.assertRegex(html, r'see tbl\.\s*<a\s+href="#tbl:study">1</a>')
-                    self.assertRegex(html, r'Summary .*?\[2\]')
-                    found = counts.page_counts("manuscript", html)
-                    self.assertEqual((found["references"], found["tables"]), (2, 1))
+                _support.docx(project, "manuscript")
+                word = subprocess.run(["pandoc", str(project.document_docx("manuscript")), "-t", "plain"],
+                                      check=True, capture_output=True, text=True).stdout
+                self.assertIn("Summary [2].", word)
+                self.assertIn("120 [1]", word)
+                self.assertRegex(word, r"see tbl\.\s+1")
+                self.assertRegex(word, r"Table\s+1[:.]")
+                self.assertNotRegex(word, r"Table\s+2[:.]")
+                folder = self.root / "preview"
+                self.assertEqual(preview.render("manuscript", folder)[0], "")
+                html = (folder / "manuscript.html").read_text()
+                self.assertIn("<em>Imaging</em>", html)
+                self.assertIn('<math', html)
+                self.assertIn('<span class="pv-val" data-key="cohort.n">120</span>', html)
+                self.assertRegex(html, r'see tbl\.\s*<a\s+href="#tbl:study">1</a>')
+                self.assertRegex(html, r'Summary .*?\[2\]')
+                found = counts.page_counts("manuscript", html)
+                self.assertEqual((found["references"], found["tables"]), (2, 1))
+                if style == "table":
                     fields = {field["label"]: field for field in submission_fields.form_fields(frontmatter.read_metadata())}
                     self.assertEqual(fields["Abstract"]["text"], "Summary [2].")
                     self.assertIn("120 [1]", fields["Abbreviations"]["text"])
                     self.assertRegex(fields["Abbreviations"]["text"], r"see tbl\.\s+1")
-                    from trazo import docx_indexes
-                    data, _, _ = preview_export.export("manuscript", "section", "abbreviations", "docx")
+                    with patch.object(preview_export, "PROJECT", project):
+                        data, _, _ = preview_export.export("manuscript", "section", "abbreviations", "docx")
                     with zipfile.ZipFile(io.BytesIO(data)) as archive:
                         document = ET.fromstring(archive.read("word/document.xml"))
                     self.assertIn("Imaging", "".join(document.itertext()))
                     ns = {"w": docx_indexes.W}
-                    if style == "table":
-                        self.assertEqual(document.find(".//w:tblPr/w:tblStyle", ns).get(f"{{{docx_indexes.W}}}val"), "Abbreviations")
-                        self.assertIsNotNone(document.find(".//w:i", ns))
-                        self.assertIn("oMath", ET.tostring(document).decode())
-                    self.assertTrue(edit_diff.edits("MRI\n:   Old meaning\n", "MRI\n:   *Imaging*\n"))
+                    self.assertEqual(document.find(".//w:tblPr/w:tblStyle", ns).get(f"{{{docx_indexes.W}}}val"), "Abbreviations")
+                    self.assertIsNotNone(document.find(".//w:i", ns))
+                    self.assertIn("oMath", ET.tostring(document).decode())
+        self.assertTrue(edit_diff.edits("MRI\n:   Old meaning\n", "MRI\n:   *Imaging*\n"))
 
     def test_failed_form_only_build_keeps_serving_cold_cached_snapshot(self):
         self.write("manuscript/main/00_abstract.md", "# Abstract\n\nSummary.\n")

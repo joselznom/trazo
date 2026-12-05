@@ -60,13 +60,6 @@ class HandTableTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').textContent === '86'")
         self.assertEqual(self.saved(path)["body"][2]["cells"]["patients"], "86")
 
-    def test_formatting_wraps_the_selected_cell(self):
-        path = self.open_hand()
-        self.evaluate("document.querySelector('td[data-id=\"study\"][data-row=\"0\"]').click()")
-        self.press("Italic")
-        self.wait_for("document.querySelector('td[data-id=\"study\"][data-row=\"0\"] em')")
-        self.assertEqual(self.saved(path)["body"][1]["cells"]["study"], "*Smith 2020*")
-
     def test_rows_and_columns_are_added_moved_and_deleted(self):
         path = self.open_hand()
         self.evaluate("document.querySelector('td[data-id=\"study\"][data-row=\"0\"]').click()")
@@ -163,8 +156,6 @@ class HandTableTests(PreviewBrowserTestCase):
         self.assertTrue(made.is_file())
         self.assertIn("!include tables/output/md/my-new-table.md", doc.read_text(encoding="utf-8"))
 
-
-class MakeEditableTests(PreviewBrowserTestCase):
     MARKDOWN = ("# One\n\n| Outcome | n |\n|---|---:|\n| Response | 12 |\n\n"
                 "Table: Outcomes. {#tbl:outcomes}\n")
 

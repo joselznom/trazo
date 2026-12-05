@@ -156,15 +156,6 @@ Everything required is found.
         self.assertEqual(code, 1)
         self.assertIn("✗ commands.pandoc runs no-such-pandoc, which is not found", out)
 
-    def test_outside_a_project_setup_is_not_named_as_scripts_trazo(self):
-        self.use({}, found=False)
-        fake_tool(self.bin, "uv", "uv 0.13.5")
-        fake_tool(self.bin, "pandoc", "pandoc 3.9.0.2")
-        code, out = self.run_doctor()
-        self.assertEqual(code, 0, out)
-        self.assertNotIn("pandoc-crossref", out)
-        self.assertNotIn(".trazo/trazo setup", out)
-
     def test_data_folder_tools_without_a_machine_file(self):
         # setup.sh unpacked uv and trazo setup unpacked Pandoc; machine.json is gone.
         self.use({})

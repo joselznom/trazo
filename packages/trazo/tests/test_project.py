@@ -28,10 +28,10 @@ class ProjectTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaisesRegex(project.ConfigError, "kind"):
                 load(f"kind = {value}")
 
-    def test_fixture_is_the_current_project(self):
-        self.assertEqual(project.PROJECT.root, _support.ROOT)
-        self.assertTrue(project.PROJECT.found)
-        self.assertIsNone(project.LOAD_ERROR)
+    def test_command_hints_name_built_in_and_configured_stages(self):
+        self.assertEqual(load().command_hint("submission"), ".trazo/trazo build --submission")
+        self.assertEqual(load('[commands]\nvalues = ["python3", "v.py"]\n').command_hint("values"), "python3 v.py")
+        self.assertEqual(load('kind = "report"\n').command_hint("submission"), ".trazo/trazo build")
 
     def test_defaults_without_a_config_file(self):
         found = load()
