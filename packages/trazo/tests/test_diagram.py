@@ -1,4 +1,4 @@
-"""Diagram checks, editor paths and the shared review folder."""
+"""Diagram checks and exports."""
 
 import contextlib
 import io
@@ -7,32 +7,7 @@ from pathlib import Path
 
 import _support
 
-from trazo import diagram, diagram_editor
-from trazo.project import ASSETS_DIR
-
-
-class EditorPathTests(unittest.TestCase):
-    def test_editor_page_and_assets_come_from_the_package(self):
-        self.assertEqual(diagram_editor.EDITOR_PAGE, ASSETS_DIR / "diagram" / "editor.html")
-        page = diagram_editor.EDITOR_PAGE.read_text(encoding="utf-8")
-        for name in ("editor.css", "icons.js", "renderer.js", "editor.js", "comments.js"):
-            self.assertIn(f"/__assets/diagram/{name}", page)
-            self.assertEqual(diagram_editor.static_file(f"__assets/diagram/{name}"),
-                             ASSETS_DIR / "diagram" / name)
-
-    def test_project_files_are_served_read_only(self):
-        self.assertEqual(diagram_editor.static_file("__fonts/OFL.txt"),
-                         _support.ROOT / ".trazo/fonts/OFL.txt")
-        for bad in ("__assets/diagram/../renderer.js", "__assets/other/x.js",
-                    "trazo.toml", "figures/diagrams/example.json", "figures/.hidden.png",
-                    ".trazo/fonts/OFL.txt"):
-            with self.subTest(bad=bad):
-                self.assertIsNone(diagram_editor.static_file(bad))
-
-    def test_diagram_files_are_in_the_project(self):
-        self.assertEqual(diagram_editor.diagram_file("example"),
-                         _support.ROOT / "figures/diagrams/example.json")
-        self.assertEqual(diagram.RENDERER_PATH, ASSETS_DIR / "diagram" / "renderer.js")
+from trazo import diagram
 
 
 class ValidationTests(unittest.TestCase):

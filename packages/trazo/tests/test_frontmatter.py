@@ -135,15 +135,12 @@ class FrontmatterTests(unittest.TestCase):
         self.assertIn("Today:", html)
         self.assertEqual(html.count('custom-style="Date"'), 1)
 
-    def test_unknown_ref_fails_cli_and_preview(self):
+    def test_unknown_ref_fails_cli(self):
         self.source.write_text("# Introduction\n\nBody.\n")
         self.metadata.write_text('author: [{name: A, affiliations: [{ref: missing}]}]')
         with redirect_stderr(io.StringIO()) as error, redirect_stdout(io.StringIO()):
             self.assertEqual(expand.main([str(self.source)]), 1)
         self.assertIn("unknown affiliation ref: missing", error.getvalue())
-        with patch.object(preview, "ROOT", self.root):
-            error, _ = preview.render("manuscript", self.root / "preview")
-        self.assertIn("unknown affiliation ref: missing", error)
 
     def test_invalid_metadata_returns_clear_export_http_errors_and_preview_errors(self):
         self.source.write_text("# Introduction\n\nBody.\n")

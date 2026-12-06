@@ -20,26 +20,13 @@ class HeadingTests(WritingCase):
           getSelection().collapseToEnd();
         })()""")
 
-    def test_a_heading_takes_new_text_and_keeps_its_id(self):
-        self.build("# Old title {#sec:old}\n\nText here.\n")
-        self.write_at_end_of_heading("Old title")
-        self.type(" again")
-        self.leave()
-        self.saved("# Old title again {#sec:old}\n\nText here.\n")
-
     def test_enter_in_a_heading_goes_on_to_the_text(self):
-        self.build("# Old title\n\nText here.\n")
+        self.build("# Old title\n\n## Inner title\n\nText here.\n")
         self.write_at_end_of_heading("Old title")
         self.type(" again")
         self.key("Enter", 13)
         self.wait_for("document.querySelector('.pv-writing')?.textContent.includes('Text here.')")
-        self.saved("# Old title again\n\nText here.\n")
-
-    def test_enter_in_a_heading_passes_over_the_heading_after_it(self):
-        self.build("# Outer title\n\n## Inner title\n\nText here.\n")
-        self.write_at_end_of_heading("Outer title")
-        self.key("Enter", 13)
-        self.wait_for("document.querySelector('.pv-writing')?.textContent.includes('Text here.')")
+        self.saved("# Old title again\n\n## Inner title\n\nText here.\n")
 
     def test_a_heading_left_empty_is_refused(self):
         text = "# Old title\n\nText here.\n"
@@ -66,8 +53,6 @@ class HeadingTests(WritingCase):
         self.saved("# Old title again {#sec:old}\n\nSee [above](#sec:old) here.\n")
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-toast')"))
 
-
-class UndoTests(WritingCase):
     def undo(self):
         for kind in ("keyDown", "keyUp"):
             self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": "z", "code": "KeyZ", "modifiers": META,

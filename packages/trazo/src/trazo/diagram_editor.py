@@ -43,7 +43,7 @@ POST /__diagrams/comments           {op: add|update|reply|purge|undo, ...}
 GET  /__assets/diagram/...          the editor's files; /__fonts/... (.trazo/fonts),
                                     figures/output/plots/..., figures/output/diagrams/... and
                                     image files under figures/ are read-only
-                                    (the preview serves figures/; see `static_file`)
+                                    (served by trazo.server.static_file)
 
 Comments live in .trazo/review/diagram_comments.json with the preview
 states: open (author), review (the agent replied with `trazo diagram
@@ -102,11 +102,7 @@ EXPORT_TIMEOUT = float(os.environ.get("DIAGRAM_EXPORT_TIMEOUT") or 300)
 CHECK_WAIT = 30.0
 CHROME_IDLE = 300.0
 EMBED_DIR = PROJECT.path("figure_embeds")
-SERVED_PREFIXES = tuple(
-    PROJECT.relative(key).strip("/") + "/" for key in ("figure_fonts", "figure_embeds", "diagram_output")
-)
 PREFIX = "/__diagrams/"
-ASSET_URL = "__assets/diagram/"
 DIAGRAM_ASSETS = ASSETS_DIR / "diagram"
 EDITOR_PAGE = DIAGRAM_ASSETS / "editor.html"
 
@@ -377,15 +373,6 @@ def change_comments(request: Any) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- HTTP
-
-
-def static_file(rel_path: str) -> Path | None:
-    """A served read-only file for a decoded URL path, or None."""
-    from .server import static_file as resolve
-    # Keep the old helper's public subset; containment is owned by the host.
-    if not (rel_path.startswith((ASSET_URL, FONT_URL.lstrip("/"), *SERVED_PREFIXES)) or dg.IMAGE_RE.match(rel_path)):
-        return None
-    return resolve("/" + rel_path)
 
 
 Route = Callable[[], Any]

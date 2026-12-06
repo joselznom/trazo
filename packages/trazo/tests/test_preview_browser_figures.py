@@ -242,10 +242,6 @@ class FigureTests(PreviewBrowserTestCase):
             parsed = urlsplit(link)
             self.assertEqual((parsed.path, parsed.fragment), ("/diagrams", "example"))
             self.assertEqual(parse_qs(parsed.query)["return"], ["/manuscript.html?view=figures#fig:diagram"])
-
-    def test_gallery_links_to_all_diagrams(self):
-        self.open("?view=figures")
-        self.wait_for("document.querySelector('.pv-figs-meta a') !== null")
         self.assertEqual(self.evaluate("""(() => { const a = document.querySelector('.pv-figs-meta a');
           return [a.getAttribute('href'), a.target, a.textContent]; })()"""),
                          ["/diagrams", "", "All diagrams"])

@@ -42,18 +42,20 @@ class DataFolderTests(unittest.TestCase):
             self.assertEqual(machine.machine_path(), Path("/tmp/elsewhere/machine.json"))
 
     def test_windows_chrome_and_edge_locations(self):
-        if os.name == "nt":  # the real folders: a child's environment cannot replace them reliably there
-            folders = [os.environ[name] for name in ("ProgramFiles", "ProgramFiles(x86)")]
-            self.assertEqual(list(machine.CHROME_PATHS[3:]), [str(Path(folder) / app) for app in (
-                r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe") for folder in folders])
+        if os.name == "nt":
+            for env_var in ("ProgramFiles", "ProgramFiles(x86)"):
+                root = Path(os.environ[env_var])
+                self.assertIn(str(root / r"Google\Chrome\Application\chrome.exe"), machine.CHROME_PATHS)
+                self.assertIn(str(root / r"Microsoft\Edge\Application\msedge.exe"), machine.CHROME_PATHS)
             return
         env = {**os.environ, "ProgramFiles": "/pf", "ProgramFiles(x86)": "/pf86"}
         out = subprocess.run([sys.executable, "-c", "from trazo.project import CHROME_PATHS; print('\\n'.join(CHROME_PATHS))"],
                              env=env, capture_output=True, text=True, check=True).stdout.splitlines()
-        self.assertEqual(out[3:], [str(Path("/pf") / r"Google\Chrome\Application\chrome.exe"),
-                                   str(Path("/pf86") / r"Google\Chrome\Application\chrome.exe"),
-                                   str(Path("/pf") / r"Microsoft\Edge\Application\msedge.exe"),
-                                   str(Path("/pf86") / r"Microsoft\Edge\Application\msedge.exe")])
+        for expected in (str(Path("/pf") / r"Google\Chrome\Application\chrome.exe"),
+                         str(Path("/pf86") / r"Google\Chrome\Application\chrome.exe"),
+                         str(Path("/pf") / r"Microsoft\Edge\Application\msedge.exe"),
+                         str(Path("/pf86") / r"Microsoft\Edge\Application\msedge.exe")):
+            self.assertIn(expected, out)
 
 
 class ToolFolderCase(unittest.TestCase):

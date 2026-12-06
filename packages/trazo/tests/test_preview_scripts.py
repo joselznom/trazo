@@ -23,7 +23,7 @@ class ViewerScriptTests(unittest.TestCase):
         self.assertEqual(sorted({name for name in names if names.count(name) > 1}), [])
 
     def test_the_parts_make_no_external_requests(self):
-        for name in preview.VIEWER_SCRIPTS:
+        for name in ("preview-model.js", *preview.VIEWER_SCRIPTS):
             with self.subTest(part=name):
                 self.assertNotRegex((SCRIPTS / name).read_text(), r"https?://(?!127\.0\.0\.1[:/])")
 

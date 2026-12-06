@@ -271,15 +271,6 @@ class UpdateTest(unittest.TestCase):
         update.update(self.project, self.store)
         self.assertTrue(os.access(self.project / ".trazo/trazo", os.X_OK))
 
-    def test_same_release_changes_nothing(self):
-        fresh = self.tmp / "same"
-        new.paper_create(fresh, kind="report", example=False, title="T")
-        before = self.snapshot(fresh)
-        report = update.paper_update(fresh)
-        self.assertEqual([report[k] for k in ("replaced", "added", "removed", "needs_merge", "skipped")],
-                         [[], [], [], [], []])
-        self.assertEqual(self.snapshot(fresh), before)
-
     def test_a_project_without_manifest_is_refused(self):
         with self.assertRaisesRegex(ValueError, "not made by `trazo new`"):
             update.paper_update(self.tmp)

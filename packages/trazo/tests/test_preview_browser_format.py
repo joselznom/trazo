@@ -37,31 +37,6 @@ class FormatTests(WritingCase):
         self.wait_for("!document.querySelector('.pv-writing strong')")
         self.saved("A quick brown fox.\n")
 
-    def test_cmd_i_on_part_of_a_bold_leaves_the_rest_as_it_was(self):
-        self.build("A **quick brown** fox.\n")
-        self.select("quick")
-        self.chord("i", 73)
-        self.wait_for("document.querySelector('.pv-writing strong em')?.textContent === 'quick'")
-        self.saved("A ***quick* brown** fox.\n")
-
-    def test_the_bar_offers_bold_and_italic_for_a_selection_in_a_paragraph(self):
-        self.build("A quick brown fox.\n")
-        self.select("quick")
-        self.wait_for("document.querySelector('.pv-fab [data-select=strong]')")
-        self.click_text(".pv-fab [data-select=em]")
-        self.wait_for("document.querySelector('.pv-writing em')?.textContent === 'quick'")
-        self.saved("A *quick* brown fox.\n")
-
-    def test_cmd_u_underlines_the_selection_for_word_and_again_takes_it_off(self):
-        self.build("A quick brown fox.\n")
-        self.select("quick")
-        self.chord("u", 85)
-        self.wait_for("document.querySelector('.pv-writing u')?.textContent === 'quick'")
-        self.saved("A [quick]{.underline} brown fox.\n")
-        self.chord("u", 85)
-        self.wait_for("!document.querySelector('.pv-writing u')")
-        self.saved("A quick brown fox.\n")
-
     def test_the_bar_sets_the_formats_apart_and_presses_the_ones_the_selection_has(self):
         self.build("A **quick** brown fox.\n")
         self.select("quick")
@@ -73,6 +48,12 @@ class FormatTests(WritingCase):
         self.wait_for("document.querySelector('.pv-fab [data-select=underline]').getAttribute('aria-pressed') === 'true'")
         self.saved("A **[quick]{.underline}** brown fox.\n")
         self.assertEqual(self.evaluate(bar), ["Comment", "Highlight", "|", "B*", "I", "U*"])
+        self.chord("u", 85)
+        self.wait_for("!document.querySelector('.pv-writing u')")
+        self.saved("A **quick** brown fox.\n")
+        self.click_text(".pv-fab [data-select=em]")
+        self.wait_for("document.querySelector('.pv-writing em')?.textContent === 'quick'")
+        self.saved("A ***quick*** brown fox.\n")
 
     def test_what_was_typed_is_saved_with_the_format(self):
         self.build("A quick brown fox.\n")

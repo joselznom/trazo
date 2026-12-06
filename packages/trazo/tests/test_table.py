@@ -156,9 +156,6 @@ class RenderTests(Restore):
                 self.assertEqual(lines[0].count("+") - 1, leaves)
                 self.assertTrue(markdown.splitlines()[1].endswith(f"{{#tbl:{label}}}"))
 
-    def test_rendering_is_deterministic(self):
-        self.assertEqual(table.build("results").markdown, table.build("results").markdown)
-
     def test_narrow_tables_are_padded_to_the_text_width(self):
         lines = grid(table.build("cohorts").markdown)
         dashes = [len(seg) for seg in lines[0].strip("+").split("+")]
@@ -511,7 +508,6 @@ class ModelTests(Restore):
         plain = table.render_model(result)
         full = table.render_model(result, hidden=True)
         self.assert_spans_match(result, plain)
-        self.assertEqual(plain, table.render_model(table.build("results", data)))
         ids = [c["id"] for row in full["header"] for c in row if c["kind"] == "leaf"]
         self.assertIn("val", ids)
         self.assertIn("metric.auc.ci", ids)

@@ -55,15 +55,6 @@ class WritingTests(WritingCase):
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved'")
         self.assertNotIn("smith2020", self.source())
 
-    def test_a_selection_across_paragraphs_is_not_writing(self):
-        self.build()
-        start, end = self.word_at("quick"), self.word_at("plain")
-        self.mouse("mousePressed", *start)
-        self.mouse("mouseMoved", *end)
-        self.mouse("mouseReleased", *end)
-        self.wait_for("document.querySelector('.pv-fab').hidden === false")
-        self.assertFalse(self.evaluate("!!document.querySelector('.pv-writing')"))
-
     def test_a_refused_save_keeps_the_text_and_offers_the_markdown(self):
         self.build("Plain words here.\n")
         with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
@@ -233,15 +224,6 @@ class WritingTests(WritingCase):
         self.leave()
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved'")
         self.assertEqual(self.source(), "A plain sentence withone word.\n")
-
-    def test_the_page_takes_a_build_with_the_caret_in_the_text(self):
-        self.build()
-        shown = preview.STATE["manuscript"]["version"]
-        self.write_in("plain")
-        with preview.LOCK:
-            preview.STATE["manuscript"]["version"] += 1
-        self.wait_for(f"loaded?.manuscript === {shown + 1}")
-        self.assertTrue(self.evaluate("!!writing && document.activeElement === writing.el"))
 
 
 if __name__ == "__main__":

@@ -2,14 +2,18 @@
 the real handler and real builds."""
 
 import base64
+import time
 import unittest
+from unittest.mock import patch
 
 import _support
 from _mcp_app_view import PNG
-from _preview_browser import PreviewBrowserTestCase
 from _preview_writing import TEXT, WritingCase
 
 from trazo import preview
+
+ASKED = ("performance.getEntriesByType('resource').map(e => new URL(e.name).pathname)"
+         ".filter(path => path === '/__workspace' || path === '/__status').length")
 
 # What a fresh load and an in-place update must agree on: the page as the viewer
 # made it (white space, comments and the order of classes aside), its labels,
@@ -78,7 +82,6 @@ class InPlaceTests(WritingCase):
         self.wait_for("!!document.querySelector('[data-label=\"Another part ¶1\"]')")
 
 
-class OtherDocumentTests(PreviewBrowserTestCase):
     def test_citations_from_another_document_stay_after_an_update(self):
         other = preview.OUT_DIR / "supplementary.html"
         other.write_text(other.read_text().replace("<p>Another paragraph.</p>",
@@ -96,8 +99,6 @@ class OtherDocumentTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('[data-label=\"Introduction ¶2\"]')?.textContent.includes('rewritten')")
         self.assertEqual(self.evaluate(cites), 1)
 
-
-class ImageTests(PreviewBrowserTestCase):
     def test_an_image_rebuilt_at_the_same_path_reloads_the_page(self):
         image = _support.ROOT / "figures/output/diagrams/ordinary.png"
         self.keep_files(image)
@@ -109,6 +110,19 @@ class ImageTests(PreviewBrowserTestCase):
         with preview.LOCK:
             preview.STATE["manuscript"]["version"] += 1
         self.wait_for("window.samePage === undefined")
+
+    def test_an_idle_page_asks_about_twice_a_second_and_still_takes_a_build(self):
+        self.open()
+        self.wait_for("performance.getEntriesByType('resource')"
+                      ".filter(e => new URL(e.name).pathname === '/__workspace').length >= 2")
+        self.evaluate("performance.clearResourceTimings()")
+        self.evaluate("new Promise(resolve => setTimeout(resolve, 3000))")
+        self.assertIn(self.evaluate(ASKED), range(4, 8))
+        with patch.object(preview, "render", lambda name, out: ("", [])):
+            self.assertTrue(preview.build("manuscript"))
+        built = time.monotonic()
+        self.wait_for(f"loaded?.manuscript === {preview.STATE['manuscript']['version']} && document.readyState === 'complete'")
+        self.assertLess(time.monotonic() - built, 1)
 
 
 if __name__ == "__main__":

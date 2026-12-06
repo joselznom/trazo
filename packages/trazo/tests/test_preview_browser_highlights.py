@@ -9,7 +9,7 @@ from trazo import preview
 
 
 class HighlightTests(PreviewBrowserTestCase):
-    def test_a_rewritten_paragraph_shows_every_state_it_holds_and_its_highlight_can_be_removed(self):
+    def test_a_rewritten_paragraph_shows_every_state_it_holds(self):
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace("<p>Another paragraph.</p>",
             '<p>The finding now <span id="reads">reads</span> more precisely.</p>'))

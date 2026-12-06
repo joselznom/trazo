@@ -10,9 +10,11 @@ from unittest.mock import patch
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 from _preview_browser import PreviewBrowserTestCase
 
-from trazo import diagram, portable, preview, review_history, table
+from trazo import diagram, portable, preview, preview_sources, review_history, table
 
 MARKER = "spec-key-another-program-wrote"
+SOURCE_FILE = "manuscript/main/01_introduction.md"
+SOURCE_MARKER = "Text another program saved meanwhile."
 
 
 class EditorWriterNoticeTests(PreviewBrowserTestCase):
@@ -115,6 +117,47 @@ class EditorWriterNoticeTests(PreviewBrowserTestCase):
         self.evaluate("DiagramEditor.save(false)")
         self.wait_for("document.querySelector('#banner').textContent.includes('could not set the replaced version aside')")
         self.assertIn("Typed in the editor", self.diagram.read_text())
+
+    def test_a_source_collision_keeps_both_versions_and_a_disk_without_exchange_says_so_once(self):
+        source = _support.ROOT / SOURCE_FILE
+        self.keep_files(source, preview.FILE_HISTORY_PATH)
+        page = preview.OUT_DIR / "manuscript.html"
+        page.write_text(page.read_text().replace("window.PREVIEW_FILES = [];", "window.PREVIEW_FILES = "
+                                                 + json.dumps([{"file": SOURCE_FILE, "title": "Introduction"}]) + ";"))
+        original = preview_sources.save_file_history
+
+        def history_then_write(entries):
+            original(entries)
+            source.write_text(source.read_text() + f"\n{SOURCE_MARKER}\n")
+        with patch.object(portable, "filesystem_type", lambda folder: "exfat"):
+            self.open()
+            self.evaluate("document.querySelector('[data-tab=source]').click()")
+            self.wait_for("document.querySelector('.pv-src-text')?.value.includes('Introduction')")
+            inexact = "document.querySelector('[data-note=inexact]')"
+            self.wait_for(f"!{inexact}.hidden && {inexact}.textContent.includes('cannot swap files atomically')")
+            self.evaluate(f"{inexact}.querySelector('button').click()")
+            self.wait_for(f"{inexact}.hidden")
+            self.evaluate("""(() => {
+              const area = document.querySelector('.pv-src-text');
+              area.value += '\\nThe browser paragraph.\\n';
+              area.dispatchEvent(new Event('input', {bubbles: true}));
+            })()""")
+            with patch.object(preview_sources, "save_file_history", history_then_write):
+                self.evaluate("document.querySelector('.pv-src-bar [data-op=save]').click()")
+                self.wait_for("!document.querySelector('.pv-src-conflict').hidden")
+            banner = self.evaluate("document.querySelector('.pv-src-conflict span').textContent")
+            self.assertIn("Another program changed this file while it was being saved", banner)
+            copies = sorted(p.relative_to(_support.ROOT).as_posix() for p in self.copies())
+            self.assertEqual(len(copies), 1)
+            self.assertIn(copies[0], banner)
+            self.assertIn("The browser paragraph.", (_support.ROOT / copies[0]).read_text())
+            self.assertIn(SOURCE_MARKER, source.read_text())
+            self.wait_for(f"document.querySelector('[data-note=copies]').textContent.includes({json.dumps(copies[0])})")
+            self.assertTrue(self.evaluate("document.querySelector('.pv-src-text').value.includes('The browser paragraph.')"))
+            self.open()
+            self.evaluate("document.querySelector('[data-tab=source]').click()")
+            self.wait_for("!document.querySelector('[data-note=copies]').hidden")
+            self.assertTrue(self.evaluate(f"{inexact}.hidden"))
 
 
 if __name__ == "__main__":

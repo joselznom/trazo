@@ -54,50 +54,51 @@ class SourceHistoryRecovery(unittest.TestCase):
                        json.dumps([{"file": FILE, "before_text": None, "after_sha": "x"}]).encode(),
                        json.dumps([{"file": FILE, "before_text": "old", "after_sha": "x", "at": "x"}]).encode(),
                        json.dumps([{"file": FILE, "before_text": "old", "after_sha": "x", "kind": "\ud800"}]).encode()]
-        for damaged in corruptions:
-            for operation in ("save", "read", "latest", "reject"):
-                with self.subTest(corrupt=damaged, operation=operation), tempfile.TemporaryDirectory() as folder:
-                    root = Path(folder)
-                    history = root / "file_history.json"
-                    path.write_bytes(original)
-                    with patch.object(preview, "FILE_HISTORY_PATH", history), \
-                         patch.object(preview, "EDITS_PATH", root / "edits.json"):
-                        status, state = self.call(f"/__source?file={FILE}")
-                        self.assertEqual(status, 200, state)
-                        save = {"file": FILE, "text": state["text"] + "\nA new paragraph.\n",
-                                "base_sha256": state["sha256"]}
-                        route, body = "/__source", save
-                        if operation == "read":
-                            route, body = f"/__source?file={FILE}", None
-                        elif operation == "latest":
-                            route, body = "/__undo?doc=manuscript", None
-                        elif operation == "reject":
-                            self.assertEqual(self.call("/__edits?doc=manuscript")[0], 200)
-                            path.write_bytes(original.replace(b"We studied", b"We followed"))
-                            status, edits = self.call("/__edits?doc=manuscript")
-                            self.assertEqual(status, 200, edits)
-                            self.assertTrue(edits["edits"])
-                            route, body = "/__edits", {"op": "reject", "edits": edits["edits"]}
-                        before = path.read_bytes()
-                        history.write_bytes(damaged)
-                        status, error = self.call(route, body)
-                        self.assertEqual(status, 500, error)
-                        self.assertEqual(path.read_bytes(), before)
-                        backups = [p for p in root.iterdir() if p.name not in ("file_history.json", "edits.json")]
-                        self.assertEqual(len(backups), 1, error)
-                        self.assertEqual(backups[0].read_bytes(), damaged)
-                        self.assertIn(str(backups[0]), error["error"])
-                        self.assertIn("retry", error["error"].lower())
-                        self.assertFalse(history.exists())
-                        status, reply = self.call(route, body)
+        cases = [(corruptions[0], op) for op in ("save", "read", "latest", "reject")] + [
+            (damaged, "save") for damaged in corruptions[1:]]
+        for damaged, operation in cases:
+            with self.subTest(corrupt=damaged, operation=operation), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                history = root / "file_history.json"
+                path.write_bytes(original)
+                with patch.object(preview, "FILE_HISTORY_PATH", history), \
+                     patch.object(preview, "EDITS_PATH", root / "edits.json"):
+                    status, state = self.call(f"/__source?file={FILE}")
+                    self.assertEqual(status, 200, state)
+                    save = {"file": FILE, "text": state["text"] + "\nA new paragraph.\n",
+                            "base_sha256": state["sha256"]}
+                    route, body = "/__source", save
+                    if operation == "read":
+                        route, body = f"/__source?file={FILE}", None
+                    elif operation == "latest":
+                        route, body = "/__undo?doc=manuscript", None
+                    elif operation == "reject":
+                        self.assertEqual(self.call("/__edits?doc=manuscript")[0], 200)
+                        path.write_bytes(original.replace(b"We studied", b"We followed"))
+                        status, edits = self.call("/__edits?doc=manuscript")
+                        self.assertEqual(status, 200, edits)
+                        self.assertTrue(edits["edits"])
+                        route, body = "/__edits", {"op": "reject", "edits": edits["edits"]}
+                    before = path.read_bytes()
+                    history.write_bytes(damaged)
+                    status, error = self.call(route, body)
+                    self.assertEqual(status, 500, error)
+                    self.assertEqual(path.read_bytes(), before)
+                    backups = [p for p in root.iterdir() if p.name not in ("file_history.json", "edits.json")]
+                    self.assertEqual(len(backups), 1, error)
+                    self.assertEqual(backups[0].read_bytes(), damaged)
+                    self.assertIn(str(backups[0]), error["error"])
+                    self.assertIn("retry", error["error"].lower())
+                    self.assertFalse(history.exists())
+                    status, reply = self.call(route, body)
+                    self.assertEqual(status, 200, reply)
+                    if operation in ("read", "latest"):
+                        status, reply = self.call("/__source", save)
                         self.assertEqual(status, 200, reply)
-                        if operation in ("read", "latest"):
-                            status, reply = self.call("/__source", save)
-                            self.assertEqual(status, 200, reply)
-                        status, reply = self.call("/__source", {"op": "undo", "file": FILE})
-                        self.assertEqual(status, 200, reply)
-                        self.assertEqual(path.read_bytes(), before)
-                        self.assertEqual(backups[0].read_bytes(), damaged)
+                    status, reply = self.call("/__source", {"op": "undo", "file": FILE})
+                    self.assertEqual(status, 200, reply)
+                    self.assertEqual(path.read_bytes(), before)
+                    self.assertEqual(backups[0].read_bytes(), damaged)
 
     @unittest.skipIf(os.name == "nt" or (hasattr(os, "geteuid") and os.geteuid() == 0),
                      "requires unprivileged POSIX directory permissions")

@@ -79,7 +79,7 @@ class StepInputs(unittest.TestCase):
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class WordInputs(unittest.TestCase):
     def build(self, root, expect=0):
-        result = run(root, "build")
+        result = run(root, "build", "--doc", "manuscript")
         self.assertEqual(result.returncode, expect, result.stdout + result.stderr)
         return result.stdout + result.stderr
 

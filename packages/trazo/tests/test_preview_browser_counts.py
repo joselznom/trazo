@@ -11,10 +11,6 @@ from trazo import preview
 
 
 class CountTests(PreviewBrowserTestCase):
-    def test_word_count_ignores_inline_markup_boundaries(self):
-        self.open()
-        self.assertEqual(self.evaluate("document.querySelector('.pv-words').textContent"), "5 words")
-
     def open_counts_page(self, **limits):
         """The manuscript page as test_counts.SAMPLE, served with these [limits]."""
         import copy

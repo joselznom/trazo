@@ -102,6 +102,31 @@ class RunTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(processes.stop(started[0]), "a finished command is no longer stoppable")
 
+    @unittest.skipIf(os.name == "nt", "POSIX detached session holding an inherited pipe")
+    def test_detached_descendant_cannot_block_a_timeout(self) -> None:
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        marker = folder / "child.pid"
+        child = ("import os, pathlib, sys, time; "
+                 "print('stdout context', flush=True); "
+                 "print('stderr context', file=sys.stderr, flush=True); "
+                 f"pathlib.Path({str(marker)!r}).write_text(str(os.getpid())); time.sleep(60)")
+        code = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {child!r}], start_new_session=True)"
+        self.addCleanup(lambda: marker.is_file() and portable.pid_alive(int(marker.read_text()))
+                        and portable.kill_group(int(marker.read_text())))
+        started = time.monotonic()
+        with self.assertRaises(processes.Timeout) as caught:
+            processes.run([PY, "-c", code], timeout=1, text=True)
+        self.assertLess(time.monotonic() - started, 1 + processes.STOP_WAIT + 3)
+        self.assertIn("stdout context", caught.exception.stdout)
+        self.assertIn("stderr context", caught.exception.stderr)
+        self.assertTrue(portable.pid_alive(int(marker.read_text())))
+
+    def test_env_seconds_rejects_non_positive_or_non_finite_values(self) -> None:
+        for value in ("0", "-1", "nan", "inf", "invalid"):
+            with self.subTest(value=value), patch.dict(os.environ, {"TRAZO_TEST_TIMEOUT": value}):
+                with self.assertRaisesRegex(ValueError, "positive finite"):
+                    processes.env_seconds("TRAZO_TEST_TIMEOUT", 10)
+
 
 @unittest.skipIf(os.name == "nt", "POSIX signals; Windows has no SIGTERM to forward")
 class SignalTests(unittest.TestCase):

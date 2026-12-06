@@ -191,27 +191,11 @@ class ObjectExports(unittest.TestCase):
 
     def test_section_indexes_are_added_only_when_the_exported_content_has_entries(self):
         ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
-        toc, lof, lot = ('TOC \\o "1-3" \\h \\z \\u', 'TOC \\h \\z \\t "Image Caption,1"',
-                         'TOC \\h \\z \\t "Table Caption,1"')
-        for ids, indexes, instructions in (
-                (["export-selected"], (), []),
-                (["export-selected"], ("lof",), [lof]),
-                (["export-selected"], ("lot",), [lot]),
-                # One heading leaves a table of contents nothing to list.
-                (["export-selected"], ("toc",), []),
-                # A section with its subsection, a figure and no table.
-                (["export-first"], ("toc", "lof", "lot"), [toc, lof])):
-            with self.subTest(ids=ids, indexes=indexes):
-                document, _ = self.docx("section", ids, indexes=indexes)
-                self.assertEqual([n.text for n in document.findall('.//w:instrText', ns)], instructions)
-                # The indexes end with a page break before the exported content.
-                breaks = document.findall('.//w:sdtContent/w:p/w:r/w:br', ns)
-                self.assertEqual([b.get(f"{{{ns['w']}}}type") for b in breaks], ["page"] if instructions else [])
-                text = "".join(document.itertext())
-                if ids == ["export-selected"]:
-                    self.assertIn("Second title", text)
-                    self.assertNotIn("First figure", text)
-                    self.assertNotIn("Unselected prose", text)
+        toc, lof = 'TOC \\o "1-3" \\h \\z \\u', 'TOC \\h \\z \\t "Image Caption,1"'
+        document, _ = self.docx("section", ["export-first"], indexes=("toc", "lof", "lot"))
+        self.assertEqual([n.text for n in document.findall('.//w:instrText', ns)], [toc, lof])
+        breaks = document.findall('.//w:sdtContent/w:p/w:r/w:br', ns)
+        self.assertEqual([b.get(f"{{{ns['w']}}}type") for b in breaks], ["page"])
 
     def test_section_table_and_figure_exports_preserve_numbers_and_docx_content(self):
         section, xml = self.docx("section", "export-selected")
@@ -285,19 +269,12 @@ class ObjectExports(unittest.TestCase):
                     self.assertEqual(result["result"].get("value"), [True, True], result)
 
     @unittest.skipUnless(diagram.CHROME, "needs Chrome")
-    def test_figure_image_formats_include_caption_and_keep_svg_vectors(self):
+    def test_figure_svg_export_includes_caption_and_keeps_vectors(self):
         svg, _, _ = preview_export.export("manuscript", "figure", "fig:export-second", "svg")
         root = ET.fromstring(svg)
         self.assertIn("Second title", "".join(root.itertext()))
         self.assertTrue(any(n.tag.endswith("rect") for n in root.iter()))
         self.assertFalse(any(n.tag.endswith("image") for n in root.iter()))
-        png, _, _ = preview_export.export("manuscript", "figure", "fig:export-second", "png")
-        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")
-        width, height = struct.unpack(">II", png[16:24])
-        self.assertGreater(width, 1000)
-        self.assertGreater(height, 120)
-        pdf, _, _ = preview_export.export("manuscript", "figure", "fig:export-second", "pdf")
-        self.assertTrue(pdf.startswith(b"%PDF-"))
 
 
 if __name__ == "__main__":

@@ -165,12 +165,9 @@ class BetweenDocuments(unittest.TestCase):
     def test_the_watcher_rebuilds_pages_that_cite_new_numbers(self):
         self.assertEqual(self.watched("![New.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n"),
                          ["supplementary", "manuscript"])
+        self.assertEqual(sorted(self.indexed), sorted(PROJECT.documents))
         self.assertIn('href="supplementary.html#fig:cross-extra">S2</a>',
                       (preview.OUT_DIR / "manuscript.html").read_text())
-
-    def test_pages_rebuilt_together_index_each_document_once(self):
-        self.watched("![New.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n")
-        self.assertEqual(sorted(self.indexed), sorted(PROJECT.documents))
 
     def test_the_first_pages_and_the_watcher_share_one_index(self):
         expand_files, indexed = expand.expand_files, []
