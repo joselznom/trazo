@@ -1,6 +1,7 @@
 """trazo mcp's processes: the preview's port, reuse and stop, and the
 subprocesses a session ends or cancels. Each test runs its own server."""
 
+import functools
 import json
 import os
 import queue
@@ -17,7 +18,7 @@ from unittest.mock import patch
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo is imported)
 from test_mcp import Session, answers, free_port, gone, make_project, wait_until
 
-from trazo import mcp_calls, processes
+from trazo import mcp, mcp_calls, processes
 
 # Windows has no SIGKILL: os.kill ends a process with any other signal.
 KILL = getattr(signal, "SIGKILL", signal.SIGTERM)
@@ -186,12 +187,12 @@ class McpLifetimeTests(unittest.TestCase):
         recovered = session.tool("build", project=str(project))
         self.assertFalse(recovered["isError"], recovered)
 
-    def test_held_build_output_adds_its_note_to_stderr_without_failing(self):
+    def test_held_build_output_is_a_warning_not_a_failure(self):
+        project = make_project(self.tmp, docx="pass")
         held = processes.Held(["trazo", "build"], 0, "ok\n", "", stopped=True)
         with patch.object(processes, "run", return_value=held):
-            result = mcp_calls.Calls().run(1, self.tmp, "build")
-        self.assertEqual(result.returncode, 0)
-        self.assertIn("kept its output open", result.stderr)
+            result = mcp.build({"project": str(project)}, functools.partial(mcp_calls.Calls().run, 1))
+        self.assertIn("kept its output open", " ".join(result["warnings"]))
 
     def test_invalid_deadlines_fail_before_running_the_command(self):
         marker = self.tmp / "must-not-run"

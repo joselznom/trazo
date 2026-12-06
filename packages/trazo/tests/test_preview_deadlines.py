@@ -165,6 +165,8 @@ class InProcessDeadlineTests(unittest.TestCase):
             spec.parent.mkdir(parents=True)
             spec.write_text("{}")
             calls, polls = 0, 0
+            failing = [sys.executable, "-c", "import sys; sys.exit('the tables command failed')"]
+            real_regenerate = preview.regenerate_tables
 
             def tick(_: float) -> bool:
                 nonlocal polls
@@ -178,15 +180,17 @@ class InProcessDeadlineTests(unittest.TestCase):
                 calls += 1
                 if calls == 1:
                     raise Busy("another build")
-                return False
+                return real_regenerate()
 
             with patch.object(preview, "ROOT", root), patch.object(preview, "build"), \
+                    patch.dict(preview.PROJECT.config["commands"], {"tables": failing}), \
                     patch.object(preview, "regenerate_tables", side_effect=regenerate), \
                     patch.object(preview_watch, "own_tables_stage", return_value=True), \
-                    patch.dict(preview.STATE, clear=True), \
+                    patch.dict(preview.STATE, {name: {} for name in preview.DOCS}, clear=True), \
                     patch.dict(preview.WATCHER, {"synced": 0.0, "rebuild": set(), "outputs": []}), \
                     contextlib.redirect_stdout(io.StringIO()):
                 preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+                self.assertIn("the tables command failed", preview.STATE["manuscript"]["error"])
             self.assertEqual(calls, 2, "the failing tables command ran again on later ticks")
 
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
@@ -195,28 +199,23 @@ class InProcessDeadlineTests(unittest.TestCase):
         self.addCleanup(_hang.end, pids)
         command = _hang.command(pids, shutil.which("pandoc"), "fail-page")
         out_dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        with patch.dict(preview.PROJECT.config["commands"], {"pandoc": command}):
-            error, _ = preview_render.render("manuscript", out_dir)
-        self.assertIn("rejected", error)
-
-        built, polls = [], 0
-
-        def build(name: str) -> bool:
-            built.append(name)
-            return False
+        polls = 0
 
         def tick(_: float) -> bool:
             nonlocal polls
             polls += 1
             return polls > 5
 
-        with patch.object(preview, "build", side_effect=build), \
+        with patch.dict(preview.PROJECT.config["commands"], {"pandoc": command}), \
+                patch.object(preview, "OUT_DIR", out_dir), \
+                patch.object(preview, "build", wraps=preview.build) as build, \
                 patch.dict(preview.STATE, {name: {} for name in preview.DOCS}), \
                 patch.dict(preview.WATCHER, {"synced": 0.0, "rebuild": {"manuscript", "supplementary"}, "outputs": []}), \
-                patch.object(preview_watch.time, "monotonic", side_effect=itertools.count(1000, 100)), \
+                patch.object(preview_watch, "time", Mock(wraps=time, monotonic=Mock(side_effect=itertools.count(1000, 100)))), \
                 contextlib.redirect_stdout(io.StringIO()):
             preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
-        self.assertEqual(built, ["manuscript", "supplementary"],
+            self.assertIn("rejected", preview.STATE["manuscript"]["error"])
+        self.assertEqual([call.args[0] for call in build.call_args_list], ["manuscript", "supplementary"],
                          "a text rejection was retried without a source change")
 
 

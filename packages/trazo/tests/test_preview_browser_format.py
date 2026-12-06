@@ -51,6 +51,9 @@ class FormatTests(WritingCase):
         self.chord("u", 85)
         self.wait_for("!document.querySelector('.pv-writing u')")
         self.saved("A **quick** brown fox.\n")
+        self.click_text(".pv-fab [data-select=em]")
+        self.wait_for("document.querySelector('.pv-writing em')?.textContent === 'quick'")
+        self.saved("A ***quick*** brown fox.\n")
 
     def test_what_was_typed_is_saved_with_the_format(self):
         self.build("A quick brown fox.\n")

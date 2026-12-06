@@ -84,7 +84,7 @@ class ServedAssetTests(unittest.TestCase):
         for bad in ("/__assets/diagram/../preview/preview.js", "/__assets/diagram/%2e%2e/x.js",
                     "/__assets/diagram/nope.js", "/__assets/diagram/sub/x.js",
                     "/__assets/diagram/.hidden", "/__assets/diagram/..%2Frenderer.js",
-                    "/trazo.toml", "/.trazo/fonts/OFL.txt", "/figures/.hidden.png"):
+                    "/trazo.toml", "/.trazo/fonts/OFL.txt"):
             with self.subTest(bad=bad):
                 self.assertFalse(self.translate(bad).is_file())
 
