@@ -76,7 +76,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/crossref"
           curl -fsSL --retry 3 --retry-all-errors "https://github.com/lierdakil/pandoc-crossref/releases/download/${CROSSREF_VERSION}/pandoc-crossref-macOS-X64.tar.xz" \
             | tar -xJ -C "$RUNNER_TEMP/crossref"
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         if: github.event_name != 'pull_request'
         with:
           python-version: "3.12" # the Python setup.sh gives users
