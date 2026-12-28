@@ -49,10 +49,8 @@ class WriteSessionTests(UndoCase):
             self.settled()
             self.leave()
             self.settled()
-            self.built_again(self.source())
-            for n, action in enumerate(did):
-                if action == "theirs":
-                    self.wait_for(f"document.querySelector('.pv-page').textContent.includes('typed{n} added')")
+            version = self.built_again(self.source())
+            self.wait_for(f"loaded?.manuscript === {version}")
         shown, saved = self.evaluate(SHOWN), self.source()
         for word in words:
             if word.startswith("start") or "undo" not in did:
@@ -69,6 +67,7 @@ class WriteSessionTests(UndoCase):
         shown = [word for word in words if self.evaluate(f"document.querySelector('.pv-page').textContent.includes({word!r})")]
         word = rng.choice(shown)
         if action == "move":
+            self.leave()  # an empty paragraph goes then, and moves the text below it
             self.settled()
             self.go_to(word)
             return f"move {word}"

@@ -23,6 +23,9 @@ Internal changes (tests, CI, refactoring) stay out.
 - Cmd+Z pressed while Backspace was still joining two paragraphs no longer
   takes back an earlier save behind the page, which left the page and the
   file with different text.
+- A sentence typed before a paragraph and followed by Enter no longer shows
+  twice after the next build, and a build that lands after breaking one
+  paragraph and joining two others no longer hides one of them.
 - Correcting a word in a paragraph you had just added no longer glues it to
   the next word.
 - A line that starts with `#` inside a paragraph shows as written, without

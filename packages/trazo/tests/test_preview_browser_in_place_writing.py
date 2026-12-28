@@ -72,6 +72,35 @@ class WritingInPlaceTests(UndoCase):
         self.wait_for(f"loaded?.manuscript === {version}")
         self.assertIn("121 fields", self.evaluate(PAGE_TEXT))
 
+    def test_a_break_and_a_join_leave_each_paragraph_once(self):
+        self.build("One here. Two here.\n\nThree here.\n\nFour here.\n")
+        self.write_in("One")
+        self.caret_after("One here.")
+        self.enter()
+        self.settled()
+        self.write_in("Four")
+        self.evaluate("getSelection().collapse(writing.el, 0)")
+        self.key("Backspace", 8)
+        self.wait_for("!saves && writing && !writing.joining")
+        self.assertEqual(self.source(), "One here.\n\nTwo here.\n\nThree here. Four here.\n")
+        version = self.built_again(self.source())  # as many paragraphs as before, and not the same ones
+        self.wait_for(f"loaded?.manuscript === {version}")
+        self.assertEqual(self.paragraphs()[1:], ["One here.", "Two here.", "Three here. Four here."])
+
+    def test_a_sentence_typed_before_a_paragraph_shows_once(self):
+        self.build("One here.\n\nTwo here.\n")
+        self.write_in("One")
+        self.evaluate("getSelection().collapse(writing.el, 0)")
+        self.type("New.")
+        self.enter()
+        self.settled()
+        self.leave()
+        self.settled()
+        self.assertEqual(self.source(), "New.\n\nOne here.\n\nTwo here.\n")
+        version = self.built_again(self.source())
+        self.wait_for(f"loaded?.manuscript === {version}")
+        self.assertEqual(self.paragraphs()[1:], ["New.", "One here.", "Two here."])
+
     def test_undo_takes_back_a_break_after_a_build_changed_its_section(self):
         self.build()
         self.write_in("plain")
