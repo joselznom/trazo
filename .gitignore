@@ -9,6 +9,7 @@ __pycache__/
 *.py[cod]
 dist/
 scripts/fuzz/node_modules/
+scripts/lint/js/node_modules/
 
 # Internal notes (kept locally in the main checkout)
 /internal/

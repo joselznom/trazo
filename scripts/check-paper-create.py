@@ -16,8 +16,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from trazo import manifest, new, variants
 from template_snapshot import COPIER, snapshot
+
+from trazo import manifest, new, variants
 
 HOSTILE = 'A "quoted" title: C:\\papers 😀'
 DEFAULT_TITLE = "Paper title"  # copier.yml's, and `trazo new --title`'s

@@ -58,9 +58,10 @@ Instructions for AI agents working on the trazo suite.
   keychain; if a scenario skips for a missing login or usage limit, tell the
   owner. Details (cache, seed, retries, credentials):
   `scripts/acceptance/README.md`.
-- A change to a module listed under `[[tool.mypy.overrides]]` in
-  `packages/trazo/pyproject.toml`: `make typecheck` reports nothing for
-  it. The other modules' errors are known and do not block yet.
+- `make lint` fails on a finding of mypy or of the browser scripts' check
+  that its baseline does not list. Fix the code; never add to a baseline or
+  loosen a rule. Details: "Lint baselines" in `CONTRIBUTING.md`. A change to
+  `scripts/lint/`: also `make test-lint`.
 - A change to `template/`, `copier.yml` or trazo's `new`, `update` or
   `variants`: also `make test-update`.
 - Every commit: the hooks in `.githooks/` run (`make hooks` once per
@@ -112,7 +113,7 @@ that contains it: generated files stay low inside `template/`, and
   - setup: `S/tool_setup.py`, `S/doctor.py`, `S/machine.py`,
     `S/dependencies.py`, `S/browser.py`;
   - release and the quality gate: `Makefile`, `.githooks/`,
-    `scripts/check-file-size.sh`, `scripts/ci-*.sh`, `.github/`, `.gitattributes`,
+    `scripts/check-file-size.sh`, `scripts/lint/`, `scripts/ci-*.sh`, `.github/`, `.gitattributes`,
     `packages/trazo/pyproject.toml`, `packages/trazo/uv.lock`,
     `S/__init__.py`.
 - Low: the editors and the preview's look (`S/diagram_editor.py`,

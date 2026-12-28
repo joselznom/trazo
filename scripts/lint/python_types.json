@@ -1,0 +1,184 @@
+{
+ "abbreviations.py": {
+  "Need type annotation for \"active\" (hint: \"active: list[<type>] = ...\")  [var-annotated]": 1,
+  "Need type annotation for \"parts\" (hint: \"parts: list[<type>] = ...\")  [var-annotated]": 1,
+  "Need type annotation for \"regions\"  [var-annotated]": 1
+ },
+ "browser.py": {
+  "Argument 1 to \"read\" has incompatible type \"int | None\"; expected \"int\"  [arg-type]": 2,
+  "Item \"None\" of \"IO[Any] | Any | None\" has no attribute \"fileno\"  [union-attr]": 1,
+  "Item \"None\" of \"Popen[Any] | None\" has no attribute \"poll\"  [union-attr]": 1,
+  "Item \"None\" of \"Popen[Any] | None\" has no attribute \"stderr\"  [union-attr]": 1,
+  "Item \"None\" of \"Popen[Any] | None\" has no attribute \"wait\"  [union-attr]": 1,
+  "Module has no attribute \"STARTUPINFO\"  [attr-defined]": 1,
+  "Module has no attribute \"get_osfhandle\"  [attr-defined]": 1,
+  "Module has no attribute \"set_handle_inheritable\"; maybe \"set_inheritable\" or \"get_inheritable\"?  [attr-defined]": 1,
+  "Value of type variable \"_R\" of \"select\" cannot be \"int | None\"  [type-var]": 1
+ },
+ "build_graph.py": {
+  "Argument 1 to \"ZipFile\" has incompatible type \"Path | None\"; expected \"str | PathLike[str] | IO[bytes]\"  [arg-type]": 1,
+  "Argument 1 to \"rel\" of \"Builder\" has incompatible type \"Path | None\"; expected \"Path\"  [arg-type]": 1,
+  "Argument 1 to \"write_atomic\" has incompatible type \"Path | None\"; expected \"Path\"  [arg-type]": 2,
+  "Argument 3 to \"pandoc\" of \"Builder\" has incompatible type \"Path | None\"; expected \"Path\"  [arg-type]": 1,
+  "Cannot infer type of lambda  [misc]": 1,
+  "Incompatible types in assignment (expression has type \"Callable[[], Any]\", variable has type \"Callable[[Any, Any], Any]\")  [assignment]": 1,
+  "Item \"None\" of \"Path | None\" has no attribute \"is_file\"  [union-attr]": 3,
+  "Item \"None\" of \"Path | None\" has no attribute \"name\"  [union-attr]": 1,
+  "Item \"None\" of \"Path | None\" has no attribute \"parent\"  [union-attr]": 3,
+  "Item \"None\" of \"Path | None\" has no attribute \"read_bytes\"  [union-attr]": 1,
+  "Item \"None\" of \"Path | None\" has no attribute \"unlink\"  [union-attr]": 1
+ },
+ "citations.py": {
+  "Need type annotation for \"keys\" (hint: \"keys: set[<type>] = ...\")  [var-annotated]": 1
+ },
+ "cli.py": {
+  "Incompatible types in assignment (expression has type Module, variable has type \"str\")  [assignment]": 1
+ },
+ "counts.py": {
+  "Need type annotation for \"open_heads\" (hint: \"open_heads: list[<type>] = ...\")  [var-annotated]": 1
+ },
+ "crossref.py": {
+  "Argument 1 to \"template\" has incompatible type \"Any | None\"; expected \"str\"  [arg-type]": 1,
+  "Argument 1 to \"template\" has incompatible type \"Sequence[str]\"; expected \"str\"  [arg-type]": 1,
+  "Item \"None\" of \"Any | None\" has no attribute \"__iter__\" (not iterable)  [union-attr]": 1,
+  "Need type annotation for \"captions\" (hint: \"captions: list[<type>] = ...\")  [var-annotated]": 1,
+  "Need type annotation for \"out\" (hint: \"out: list[<type>] = ...\")  [var-annotated]": 2,
+  "Unsupported operand types for + (\"str\" and \"int\")  [operator]": 1
+ },
+ "diagram.py": {
+  "Argument 1 to \"add\" of \"set\" has incompatible type \"Any | None\"; expected \"str\"  [arg-type]": 1
+ },
+ "diagram_editor.py": {
+  "Item \"None\" of \"Popen[Any] | None\" has no attribute \"poll\"  [union-attr]": 1
+ },
+ "docx_indexes.py": {
+  "Argument 1 to \"SubElement\" has incompatible type \"Element[str] | None\"; expected \"Element[Any]\"  [arg-type]": 2,
+  "Argument 1 to \"list\" has incompatible type \"Element[str] | None\"; expected \"Iterable[Element[str]]\"  [arg-type]": 1,
+  "Item \"None\" of \"Element[str] | None\" has no attribute \"__iter__\" (not iterable)  [union-attr]": 1,
+  "Item \"None\" of \"Element[str] | None\" has no attribute \"find\"  [union-attr]": 1,
+  "Item \"None\" of \"Element[str] | None\" has no attribute \"insert\"  [union-attr]": 1,
+  "Item \"None\" of \"Element[str] | None\" has no attribute \"iterfind\"  [union-attr]": 1,
+  "Item \"None\" of \"Element[str] | None\" has no attribute \"remove\"  [union-attr]": 1
+ },
+ "expand.py": {
+  "Need type annotation for \"covered\" (hint: \"covered: set[<type>] = ...\")  [var-annotated]": 1
+ },
+ "frontmatter.py": {
+  "No overload variant of \"update\" of \"MutableMapping\" matches argument types \"list[Never]\", \"list[Never]\", \"list[Never]\", \"list[Never]\"  [call-overload]": 1
+ },
+ "local_server.py": {
+  "Cannot infer type of lambda  [misc]": 1,
+  "Incompatible types in assignment (expression has type \"str | bytes | bytearray\", variable has type \"str\")  [assignment]": 1,
+  "Value of type \"tuple[Any, ...] | str | Buffer\" is not indexable  [index]": 1
+ },
+ "mcp.py": {
+  "Cannot call function of unknown type  [operator]": 2,
+  "Item \"None\" of \"Project | None\" has no attribute \"config\"  [union-attr]": 1,
+  "Item \"None\" of \"Project | None\" has no attribute \"document_docx\"  [union-attr]": 1,
+  "Item \"None\" of \"Project | None\" has no attribute \"documents\"  [union-attr]": 1,
+  "Item \"None\" of \"Project | None\" has no attribute \"root\"  [union-attr]": 2
+ },
+ "mcp_preview.py": {
+  "Argument 1 to \"info_path\" has incompatible type \"Project | None\"; expected \"Project\"  [arg-type]": 4,
+  "Argument 1 to \"read_info\" has incompatible type \"Path | None\"; expected \"Path\"  [arg-type]": 2,
+  "Argument 1 to \"running\" of \"Previews\" has incompatible type \"Project | None\"; expected \"Project\"  [arg-type]": 3,
+  "Argument 1 to \"start\" has incompatible type \"Project | None\"; expected \"Project\"  [arg-type]": 1,
+  "Item \"None\" of \"IO[Any] | None\" has no attribute \"close\"  [union-attr]": 1,
+  "Item \"None\" of \"Path | None\" has no attribute \"unlink\"  [union-attr]": 1,
+  "Item \"None\" of \"Project | None\" has no attribute \"root\"  [union-attr]": 2,
+  "Item \"None\" of \"dict[str, Any] | None\" has no attribute \"get\"  [union-attr]": 1,
+  "Value of type \"dict[str, Any] | None\" is not indexable  [index]": 2
+ },
+ "pandoc_run.py": {
+  "Argument 1 to \"append\" of \"list\" has incompatible type \"tuple[str, list[str]]\"; expected \"tuple[None, list[str]]\"  [arg-type]": 1,
+  "Incompatible return value type (got \"list[tuple[None, list[str]]]\", expected \"list[tuple[str | None, list[str]]]\")  [return-value]": 1
+ },
+ "portable.py": {
+  "Module has no attribute \"CREATE_NEW_PROCESS_GROUP\"  [attr-defined]": 1,
+  "Module has no attribute \"CREATE_NO_WINDOW\"  [attr-defined]": 2,
+  "Module has no attribute \"LK_NBLCK\"  [attr-defined]": 1,
+  "Module has no attribute \"LK_UNLCK\"  [attr-defined]": 1,
+  "Module has no attribute \"WinDLL\"  [attr-defined]": 1,
+  "Module has no attribute \"get_last_error\"  [attr-defined]": 1,
+  "Module has no attribute \"locking\"  [attr-defined]": 1
+ },
+ "preview.py": {
+  "Unsupported operand types for + (\"object\" and \"int\")  [operator]": 1
+ },
+ "preview_block_save.py": {
+  "Argument 1 to \"get\" of \"dict\" has incompatible type \"Any | None\"; expected \"str\"  [arg-type]": 1
+ },
+ "preview_blocks.py": {
+  "Argument 1 to \"append\" of \"list\" has incompatible type \"tuple[int | None, int]\"; expected \"tuple[int, int]\"  [arg-type]": 1
+ },
+ "preview_captions.py": {
+  "Item \"None\" of \"Any | None\" has no attribute \"items\"  [union-attr]": 1,
+  "Unsupported right operand type for in (\"Any | None\")  [operator]": 2,
+  "Value of type \"Any | None\" is not indexable  [index]": 3
+ },
+ "preview_export.py": {
+  "Incompatible types in assignment (expression has type \"list[Any]\", variable has type \"set[Any]\")  [assignment]": 1,
+  "Need type annotation for \"open_\" (hint: \"open_: list[<type>] = ...\")  [var-annotated]": 1,
+  "Value of type \"set[Any]\" is not indexable  [index]": 1
+ },
+ "preview_locate.py": {
+  "Need type annotation for \"count\"  [var-annotated]": 1,
+  "Need type annotation for \"current\" (hint: \"current: list[<type>] = ...\")  [var-annotated]": 1
+ },
+ "preview_sources.py": {
+  "\"object\" not callable  [operator]": 1,
+  "Incompatible types in assignment (expression has type \"dict[Never, Never]\", variable has type \"Values\")  [assignment]": 1
+ },
+ "preview_submission.py": {
+  "Incompatible return value type (got \"dict[str, Any] | None\", expected \"dict[str, Any]\")  [return-value]": 1
+ },
+ "preview_tables.py": {
+  "Argument 1 to \"append\" of \"list\" has incompatible type \"tuple[str, Any, Any | str]\"; expected \"tuple[str, Any]\"  [arg-type]": 1
+ },
+ "project.py": {
+  "Incompatible types in assignment (expression has type \"bool | str\", variable has type \"bool\")  [assignment]": 1
+ },
+ "review_comments.py": {
+  "Argument 1 to \"entry\" of \"CommentStore\" has incompatible type \"list[tuple[dict[str, Any], None]]\"; expected \"list[tuple[dict[str, Any], dict[str, Any] | None]]\"  [arg-type]": 1
+ },
+ "server.py": {
+  "Argument 1 to \"escape\" has incompatible type \"object\"; expected \"str\"  [arg-type]": 1
+ },
+ "submission_check.py": {
+  "Need type annotation for \"declared\" (hint: \"declared: dict[<type>, <type>] = ...\")  [var-annotated]": 1
+ },
+ "submission_fields.py": {
+  "Need type annotation for \"found\" (hint: \"found: dict[<type>, <type>] = ...\")  [var-annotated]": 1,
+  "Value of type \"Any | None\" is not indexable  [index]": 5
+ },
+ "table.py": {
+  "\"bytes\" has no attribute \"is_file\"  [attr-defined]": 1,
+  "Argument 1 to \"file_digest\" has incompatible type \"bytes\"; expected \"Path\"  [arg-type]": 1,
+  "Argument 1 to \"pop\" of \"list\" has incompatible type \"dict[Any, Any] | None\"; expected \"SupportsIndex\"  [arg-type]": 2,
+  "Argument 1 to \"setdefault\" of \"MutableMapping\" has incompatible type \"str\"; expected \"tuple[str, str]\"  [arg-type]": 1,
+  "Incompatible types in assignment (expression has type \"Path | Any\", variable has type \"bytes\")  [assignment]": 1,
+  "Incompatible types in assignment (expression has type \"int\", variable has type \"dict[Any, Any] | None\")  [assignment]": 5,
+  "Incompatible types in assignment (expression has type \"str | None\", variable has type \"str\")  [assignment]": 1,
+  "Incompatible types in assignment (expression has type \"tuple[str, str]\", variable has type \"str\")  [assignment]": 1,
+  "Invalid index type \"str\" for \"dict[tuple[str, str], str]\"; expected type \"tuple[str, str]\"  [index]": 1,
+  "No overload variant of \"__getitem__\" of \"list\" matches argument type \"dict[Any, Any] | None\"  [call-overload]": 1,
+  "Value of type \"tuple[str, str] | None\" is not indexable  [index]": 1
+ },
+ "table_editor.py": {
+  "Argument 1 to \"get\" of \"dict\" has incompatible type \"Any | None\"; expected \"str\"  [arg-type]": 1,
+  "Incompatible types in assignment (expression has type \"Any | None\", variable has type \"str\")  [assignment]": 1,
+  "Invalid index type \"Any | None\" for \"dict[str, int]\"; expected type \"str\"  [index]": 1
+ },
+ "table_model.py": {
+  "Incompatible types in assignment (expression has type \"Any | int\", variable has type \"tuple[int, int, str] | None\")  [assignment]": 1,
+  "Incompatible types in assignment (expression has type \"int\", variable has type \"tuple[int, int, str] | None\")  [assignment]": 1,
+  "No overload variant of \"__add__\" of \"tuple\" matches argument type \"int\"  [operator]": 1,
+  "Unsupported operand types for + (\"None\" and \"int\")  [operator]": 1,
+  "Unsupported operand types for + (\"int\" and \"None\")  [operator]": 1,
+  "Unsupported operand types for + (\"int\" and \"tuple[int, int, str]\")  [operator]": 1
+ },
+ "workspace.py": {
+  "Need type annotation for \"uses\" (hint: \"uses: dict[<type>, <type>] = ...\")  [var-annotated]": 1,
+  "No overload variant of \"list\" matches argument type \"object\"  [call-overload]": 1
+ }
+}

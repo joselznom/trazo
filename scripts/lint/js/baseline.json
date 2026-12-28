@@ -1,0 +1,348 @@
+{
+ "TS18047": {
+  "'S.diagram' is possibly 'null'.": {
+   "diagram/editor.js": 15
+  },
+  "'S.drag' is possibly 'null'.": {
+   "diagram/editor.js": 1
+  },
+  "'S.editing' is possibly 'null'.": {
+   "diagram/editor.js": 5
+  },
+  "'S.geo' is possibly 'null'.": {
+   "diagram/editor.js": 5
+  },
+  "'S.tokens' is possibly 'null'.": {
+   "diagram/editor.js": 11
+  },
+  "'active' is possibly 'null'.": {
+   "preview/preview-comment-list.js": 1
+  },
+  "'all' is possibly 'null'.": {
+   "diagram/editor.js": 6
+  },
+  "'cell' is possibly 'null'.": {
+   "table/editor.js": 2
+  },
+  "'d' is possibly 'null'.": {
+   "diagram/editor.js": 5
+  },
+  "'document.activeElement' is possibly 'null'.": {
+   "diagram/editor.js": 1
+  },
+  "'e.clipboardData' is possibly 'null'.": {
+   "table/editor-hand.js": 1
+  },
+  "'e.target' is possibly 'null'.": {
+   "diagram/editor.js": 1,
+   "preview/preview-build.js": 4,
+   "preview/preview-comment-highlights.js": 1,
+   "preview/preview-comment-list.js": 2,
+   "preview/preview-export-picker.js": 1,
+   "preview/preview-new-comments.js": 2,
+   "preview/preview-paragraphs.js": 1,
+   "preview/preview-writing.js": 4,
+   "table/editor-hand.js": 3,
+   "table/editor.js": 9
+  },
+  "'ev.target' is possibly 'null'.": {
+   "preview/preview-edits.js": 1
+  },
+  "'exp' is possibly 'null'.": {
+   "diagram/editor.js": 1
+  },
+  "'id' is possibly 'null'.": {
+   "diagram/editor.js": 1
+  },
+  "'n.parentElement' is possibly 'null'.": {
+   "diagram/editor.js": 1
+  },
+  "'node.parentElement' is possibly 'null'.": {
+   "preview/preview-format.js": 1
+  },
+  "'p' is possibly 'null'.": {
+   "mcp-app/view.js": 2
+  },
+  "'parent.li' is possibly 'null'.": {
+   "preview/preview-navigation.js": 1
+  },
+  "'sel' is possibly 'null'.": {
+   "app/app.js": 1,
+   "diagram/editor.js": 4,
+   "preview/preview-caption-editors.js": 3,
+   "preview/preview-captions.js": 3
+  },
+  "'selection' is possibly 'null'.": {
+   "preview/preview-format.js": 6,
+   "preview/preview-mentions.js": 6,
+   "preview/preview-paragraphs.js": 8,
+   "preview/preview-update.js": 1,
+   "preview/preview-writing.js": 7
+  },
+  "'t' is possibly 'null'.": {
+   "diagram/editor.js": 4
+  }
+ },
+ "TS2349": {
+  "This expression is not callable.   Type 'never' has no call signatures.": {
+   "preview/preview-writing.js": 2
+  }
+ },
+ "TS2362": {
+  "The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": {
+   "preview/preview-comment-list.js": 1
+  }
+ },
+ "TS2363": {
+  "The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": {
+   "diagram/editor.js": 1,
+   "preview/preview-comment-list.js": 1
+  }
+ },
+ "TS2367": {
+  "This comparison appears to be unintentional because the types '\"failed\" | \"stale\" | null' and '\"current\"' have no overlap.": {
+   "diagram/editor.js": 2
+  },
+  "This comparison appears to be unintentional because the types '\"failed\" | \"stale\" | null' and '\"error\"' have no overlap.": {
+   "diagram/editor.js": 1
+  },
+  "This comparison appears to be unintentional because the types '\"failed\" | \"stale\"' and '\"draft\"' have no overlap.": {
+   "diagram/editor.js": 1
+  }
+ },
+ "TS2531": {
+  "Object is possibly 'null'.": {
+   "diagram/editor.js": 17,
+   "mcp-app/view.js": 4,
+   "preview/preview-edits.js": 2,
+   "preview/preview-history.js": 6,
+   "preview/preview-new-comments.js": 3,
+   "preview/preview-paragraphs.js": 7,
+   "preview/preview-submission.js": 2,
+   "preview/preview-writing.js": 5
+  }
+ },
+ "TS2532": {
+  "Object is possibly 'undefined'.": {
+   "app/app.js": 1,
+   "preview/preview-edit-batches.js": 1
+  }
+ },
+ "TS6133": {
+  "'POLL' is declared but its value is never read.": {
+   "table/editor.js": 1
+  },
+  "'colorNames' is declared but its value is never read.": {
+   "diagram/editor.js": 1
+  },
+  "'reloadFromDisk' is declared but its value is never read.": {
+   "diagram/editor.js": 1
+  }
+ },
+ "no-loop-func": {
+  "Function declared in a loop contains unsafe references to variable(s) 'drag'.": {
+   "table/editor.js": 4
+  },
+  "Function declared in a loop contains unsafe references to variable(s) 'gone'.": {
+   "diagram/editor.js": 3
+  },
+  "Function declared in a loop contains unsafe references to variable(s) 'moved'.": {
+   "preview/preview.js": 1
+  },
+  "Function declared in a loop contains unsafe references to variable(s) 'nodes'.": {
+   "diagram/editor.js": 1
+  },
+  "Function declared in a loop contains unsafe references to variable(s) 'numbers', 'label'.": {
+   "table/editor.js": 1
+  },
+  "Function declared in a loop contains unsafe references to variable(s) 'numbers'.": {
+   "table/editor.js": 1
+  },
+  "Function declared in a loop contains unsafe references to variable(s) 'parts', 'i'.": {
+   "table/editor.js": 2
+  },
+  "Function declared in a loop contains unsafe references to variable(s) 'word'.": {
+   "diagram/renderer.js": 1
+  }
+ },
+ "no-shadow": {
+  "'e' is already declared in the upper scope.": {
+   "preview/preview-edit-batches.js": 1
+  },
+  "'field' is already declared in the upper scope.": {
+   "diagram/editor.js": 1
+  },
+  "'h' is already declared in the upper scope.": {
+   "diagram/editor.js": 3
+  },
+  "'items' is already declared in the upper scope.": {
+   "preview/preview-model.js": 1
+  },
+  "'list' is already declared in the upper scope.": {
+   "table/editor.js": 2
+  },
+  "'n' is already declared in the upper scope.": {
+   "diagram/editor.js": 1
+  },
+  "'run' is already declared in the upper scope.": {
+   "diagram/editor.js": 2
+  },
+  "'sections' is already declared in the upper scope.": {
+   "preview/preview-model.js": 1
+  },
+  "'shared' is already declared in the upper scope.": {
+   "preview/preview-comment-anchors.js": 2
+  },
+  "'target' is already declared in the upper scope.": {
+   "table/editor-inline.js": 2
+  },
+  "'undo' is already declared in the upper scope.": {
+   "table/editor.js": 1
+  },
+  "'x' is already declared in the upper scope.": {
+   "preview/preview-new-comments.js": 1
+  }
+ },
+ "no-useless-assignment": {
+  "The value assigned to 'at' is not used in subsequent statements.": {
+   "preview/preview-navigation.js": 1
+  },
+  "The value assigned to 'data' is not used in subsequent statements.": {
+   "diagram/comments.js": 1
+  },
+  "The value assigned to 'handoff' is not used in subsequent statements.": {
+   "preview/preview.js": 1
+  },
+  "The value assigned to 'on' is not used in subsequent statements.": {
+   "diagram/editor.js": 1
+  }
+ },
+ "require-atomic-updates": {
+  "Possible race condition: `S.blocked` might be assigned based on an outdated state of `S`.": {
+   "diagram/editor.js": 6
+  },
+  "Possible race condition: `S.conflict` might be assigned based on an outdated state of `S`.": {
+   "diagram/editor.js": 3
+  },
+  "Possible race condition: `S.disk` might be assigned based on an outdated state of `S`.": {
+   "diagram/editor.js": 2
+  },
+  "Possible race condition: `S.embeds[p.embed]` might be assigned based on an outdated state of `S`.": {
+   "diagram/editor.js": 2
+  },
+  "Possible race condition: `S.exporting` might be assigned based on an outdated state of `S`.": {
+   "diagram/export.js": 2
+  },
+  "Possible race condition: `S.inputs` might be assigned based on an outdated state of `S`.": {
+   "diagram/editor.js": 1
+  },
+  "Possible race condition: `S.saving` might be assigned based on an outdated state of `S`.": {
+   "diagram/editor.js": 1
+  },
+  "Possible race condition: `addingComment` might be reassigned based on an outdated value of `addingComment`.": {
+   "preview/preview-new-comments.js": 1
+  },
+  "Possible race condition: `b.base` might be assigned based on an outdated state of `b`.": {
+   "preview/preview-source.js": 1
+  },
+  "Possible race condition: `b.canUndo` might be assigned based on an outdated state of `b`.": {
+   "preview/preview-source.js": 1
+  },
+  "Possible race condition: `b.conflict` might be assigned based on an outdated state of `b`.": {
+   "preview/preview-source.js": 1
+  },
+  "Possible race condition: `b.sha` might be assigned based on an outdated state of `b`.": {
+   "preview/preview-source.js": 1
+  },
+  "Possible race condition: `blocked` might be reassigned based on an outdated value of `blocked`.": {
+   "table/editor.js": 1
+  },
+  "Possible race condition: `blocksHeld` might be reassigned based on an outdated value of `blocksHeld`.": {
+   "preview/preview.js": 1
+  },
+  "Possible race condition: `digest` might be reassigned based on an outdated value of `digest`.": {
+   "app/app.js": 1
+  },
+  "Possible race condition: `latest` might be reassigned based on an outdated value of `latest`.": {
+   "app/app.js": 1
+  },
+  "Possible race condition: `loaded[doc]` might be assigned based on an outdated state of `loaded`.": {
+   "preview/preview.js": 1
+  },
+  "Possible race condition: `pending` might be reassigned based on an outdated value of `pending`.": {
+   "preview/preview-new-comments.js": 1
+  },
+  "Possible race condition: `pin` might be reassigned based on an outdated value of `pin`.": {
+   "diagram/comments.js": 1
+  },
+  "Possible race condition: `polling` might be reassigned based on an outdated value of `polling`.": {
+   "app/app.js": 1,
+   "preview/preview.js": 2
+  },
+  "Possible race condition: `state.busy` might be assigned based on an outdated state of `state`.": {
+   "preview/preview-captions.js": 2
+  },
+  "Possible race condition: `state.canUndo` might be assigned based on an outdated state of `state`.": {
+   "preview/preview-captions.js": 1
+  },
+  "Possible race condition: `state.sha` might be assigned based on an outdated state of `state`.": {
+   "preview/preview-captions.js": 1
+  },
+  "Possible race condition: `timer` might be reassigned based on an outdated value of `timer`.": {
+   "app/app.js": 1
+  },
+  "Possible race condition: `workspaceAt` might be reassigned based on an outdated value of `workspaceAt`.": {
+   "app/app.js": 1
+  }
+ },
+ "ts/no-floating-promises": {
+  "Promises must be awaited, end with a call to .catch, end with a call to .then with a rejection handler or be explicitly marked as ignored with the `void` operator.": {
+   "app/app.js": 3,
+   "diagram/comments.js": 6,
+   "diagram/editor.js": 8,
+   "diagram/export.js": 3,
+   "mcp-app/view.js": 3,
+   "preview/preview-build.js": 2,
+   "preview/preview-caption-editors.js": 3,
+   "preview/preview-captions.js": 2,
+   "preview/preview-comment-highlights.js": 4,
+   "preview/preview-comment-list.js": 4,
+   "preview/preview-diff.js": 6,
+   "preview/preview-edit-batches.js": 2,
+   "preview/preview-edits.js": 5,
+   "preview/preview-figures.js": 2,
+   "preview/preview-history.js": 2,
+   "preview/preview-new-comments.js": 2,
+   "preview/preview-page.js": 3,
+   "preview/preview-source.js": 2,
+   "preview/preview-submission.js": 4,
+   "preview/preview-update.js": 2,
+   "preview/preview-writing.js": 2,
+   "preview/preview.js": 14,
+   "table/editor-comments.js": 2,
+   "table/editor.js": 14
+  }
+ },
+ "ts/no-misused-promises": {
+  "Promise returned in function argument where a void return was expected.": {
+   "diagram/editor.js": 1,
+   "mcp-app/view.js": 1,
+   "preview/preview.js": 1,
+   "table/editor-hand.js": 1,
+   "table/editor.js": 1
+  }
+ },
+ "ts/restrict-plus-operands": {
+  "Invalid operand for a '+' operation. Operands must each be a number or string, allowing a string + any of: `any`, `boolean`, `null`, `RegExp`, `undefined`. Got `URLSearchParams`.": {
+   "preview/preview-submission.js": 1
+  }
+ },
+ "ts/restrict-template-expressions": {
+  "Invalid type \"never\" of template literal expression.": {
+   "diagram/editor.js": 4
+  },
+  "Invalid type \"null\" of template literal expression.": {
+   "diagram/editor.js": 3
+  }
+ }
+}

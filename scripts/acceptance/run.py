@@ -125,7 +125,7 @@ def execute(entry: registry.Entry, args: argparse.Namespace, shared: Shared, see
         result.status, result.reason = report.NOT_APPLICABLE, str(first)
     except AssertionError as failure:
         result.status, result.reason, result.traceback = report.FAILED, str(failure) or "assertion failed", traceback.format_exc()
-    except Exception as failure:  # a scenario's bug or an unexpected state is a failure, not a crash of the run
+    except Exception as failure:  # a scenario's bug or an unexpected state is a failure, not a crash of the run  # noqa: BLE001
         result.status, result.reason, result.traceback = report.FAILED, f"{type(failure).__name__}: {failure}", traceback.format_exc()
     finally:
         if sandbox is not None:

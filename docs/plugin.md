@@ -129,5 +129,6 @@ by hand. Agents run the scenarios, not the manual app checks.
 - In each app's browser (the Claude Browser pane and the ChatGPT browser),
   write on the preview's text: click a paragraph and type, Enter, Backspace
   at its start, ⌘B, `@`, the right-click menu and a paste from Word. If a
-  browser fails, turn writing off there before a release. By hand.
+  browser fails, turn writing off there before a release.
+  `n2-write-in-app-browsers` is not automated: by hand.
 

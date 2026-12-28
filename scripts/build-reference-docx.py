@@ -10,11 +10,11 @@ the existing file. Output is byte-stable, so `--check` can compare it.
 Usage: build-reference-docx.py PATH [--check]
 """
 
-from pathlib import Path
 import io
 import re
 import sys
 import zipfile
+from pathlib import Path
 
 FONT = "Times New Roman"
 MONO = "Consolas"

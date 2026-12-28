@@ -1,0 +1,11 @@
+{
+  "name": "trazo-js-checks",
+  "private": true,
+  "description": "Type check and lint of the browser scripts in packages/trazo/src/trazo/assets.",
+  "type": "module",
+  "devDependencies": {
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
+  }
+}

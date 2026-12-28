@@ -29,8 +29,8 @@
 
 - trazo uses the standard library only (Python 3.12+): never add a runtime dependency. Development tools go in a uv dependency group.
 - Tests use `unittest` and run through the Makefile (`make test-package`), which calls uv.
-- Ruff is the linter (`make lint`; rules in `packages/trazo/pyproject.toml`). `ruff format` is not used yet: it would grow files already over the size limit.
-- mypy reports on the whole package (`make typecheck`); a module that comes back clean joins the strict override in `packages/trazo/pyproject.toml` and must stay clean.
+- `make lint` runs ruff (rules in `packages/trazo/pyproject.toml`). `ruff format` is not used yet: it would grow files already over the size limit.
+- mypy checks the whole package (`make typecheck`) and fails on an error that `scripts/lint/python_types.json` does not list. Never add one to the list. A module that comes back clean joins the strict override in `packages/trazo/pyproject.toml` and must stay clean.
 - A name imported only so other modules or tests can reach it (a re-export, `import _support`) carries `# noqa: F401` and says why.
 - Annotate every parameter and return value; write unions with PEP 604 (`int | None`).
 - f-strings for exception messages and prints.

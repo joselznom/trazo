@@ -96,7 +96,7 @@ def locked(path: Path) -> Iterator[None]:
     """Hold an exclusive lock on `path` (made if absent) against every other process that locks it,
     other worktrees' runs included. The system drops it when the process ends, however it ends."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a") as handle:
+    with path.open("a", encoding="utf-8") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         yield
 

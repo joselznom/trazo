@@ -135,6 +135,14 @@ level = "n2"
 title = "In Codex, after an update the modified hook is skipped in a real session, and after trusting it again the 'not set up' note arrives (needs a Codex login)"
 source = "new"
 
+[[scenario]]
+id = "n2-write-in-app-browsers"
+level = "n2"
+title = "Writing on the preview's text works in the Claude Browser pane and the ChatGPT browser (by hand)"
+source = "docs/plugin.md check 12"
+checkout = false
+areas = ["packages/trazo/src/trazo/assets/preview/**"]
+
 # codex-host
 [[scenario]]
 id = "n2-codex-tools-by-state"

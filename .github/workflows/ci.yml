@@ -21,6 +21,7 @@ concurrency:
 jobs:
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,10 +32,16 @@ jobs:
           enable-cache: true
           cache-dependency-glob: packages/trazo/uv.lock
       - run: make lint
-      # Fails only on mypy errors in the strict modules; the rest is reported, not blocking.
-      - name: Strict type check
+      # Each runs even when the one before failed, so one run shows every failure.
+      - name: Tests of the lint checks
         if: ${{ !cancelled() }}
-        run: make typecheck-strict
+        run: make test-lint
+      - name: Tests of the acceptance harness
+        if: ${{ !cancelled() }}
+        run: make test-acceptance
+      - name: Tests of the UI fuzz runner
+        if: ${{ !cancelled() }}
+        run: make test-fuzz
       # The pre-commit hook runs this too, but a contributor may not have the hooks.
       - name: File size
         if: github.event_name == 'pull_request'
@@ -67,6 +74,7 @@ jobs:
           - os: macos-latest
             suite: template
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,7 +134,11 @@ jobs:
         if: startsWith(matrix.suite, 'package')
         env:
           SUITE: ${{ matrix.suite }}
-        run: make test-package SHARD="${SUITE#package }"
+        # From a folder with a space and an accent, as many authors' are.
+        run: |
+          cp -R . "$RUNNER_TEMP/a folder é"
+          cd "$RUNNER_TEMP/a folder é"
+          make test-package SHARD="${SUITE#package }"
       - name: Template variants, built and verified with this trazo
         if: matrix.suite == 'template'
         run: make test-template

@@ -24,14 +24,15 @@ review guide in [REVIEW.md](REVIEW.md).
 
 ## Set up and test
 
-You need [uv](https://docs.astral.sh/uv/), Make and Pandoc. `make
+You need [uv](https://docs.astral.sh/uv/), Make, Pandoc and Node 22 or newer. `make
 test-linux` also needs Docker.
 
 ```bash
 git clone https://github.com/joselznom/trazo.git
 cd trazo
 make hooks           # once per clone: check each commit, test it before it is pushed
-make lint            # ruff on trazo and on the acceptance harness
+make lint            # ruff, trazo's own rules, mypy, shellcheck, actionlint, browser scripts
+make test-lint       # tests of those rules and of the baselines
 make test-package    # trazo unit tests, a process per module (JOBS=1: one at a time)
 make test-template   # make each template variant with trazo new, verify
 make test-update     # update between trazo template versions, verify
@@ -64,10 +65,23 @@ Work happens on `develop`: branch from it and open pull requests against
 it. `main` moves only at a release, because both apps install the plugin
 from it.
 
+## Lint baselines
+
+mypy and the check of the browser scripts started with known findings, listed
+in `scripts/lint/python_types.json` and `scripts/lint/js/baseline.json`. A new
+finding fails `make lint`; fix the code instead of adding it. When you fix a
+known one, run `make typecheck-baseline` or `make js-baseline` and commit the
+shorter list: neither command can add a finding.
+
+trazo's own rules are in `scripts/lint/rules.py`. A line that breaks one on
+purpose ends in `# allow <rule>: <reason>`. A new rule needs a case in
+`scripts/lint/test_rules.py`: the mistake and its repair.
+
 ## Quality gate
 
-GitHub Actions runs `make lint` and the three test targets on Linux and
-macOS for every pull request and every push to `develop`, `main` or a tag.
+GitHub Actions runs `make lint`, `make test-lint`, `make test-acceptance` and
+`make test-fuzz` on Linux, and the three test targets on Linux and macOS, for
+every pull request and every push to `develop`, `main` or a tag.
 With `make hooks`, `git push` runs
 `test-package`, `test-template` and `test-update` on a clean checkout of
 the tip of each pushed branch or tag (a few minutes), then the acceptance

@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[3]
 RUNS = ROOT / ".build" / "verify"
 PAPERS = Path(tempfile.gettempdir()).resolve() / "trazo-verify"
 STATUS_KEYS = {"comments", "docx", "building", "digest", "synced", "server"}
-LOCAL_GIT_VARS = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True,
-                                check=True).stdout.split()
+LOCAL_GIT_VARS = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True,  # allow git-environment: it only names them
+                                check=True, timeout=60).stdout.split()
 
 
 def paper_env() -> dict[str, str]:
@@ -26,7 +26,7 @@ def paper_env() -> dict[str, str]:
 
 def trazo(*args: str, cwd: Path, log: Path | None = None) -> subprocess.CompletedProcess[str]:
     done = subprocess.run([sys.executable, "-m", "trazo", *args], cwd=cwd, env=paper_env(),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, timeout=600)
     if log:
         with log.open("a", encoding="utf-8") as out:
             out.write(f"$ trazo {' '.join(args)}  (exit {done.returncode})\n{done.stdout}{done.stderr}\n")
@@ -78,7 +78,7 @@ def serving(run: dict) -> bool:
     if run.get("stopped") or not run.get("pid"):
         return False
     command = subprocess.run(["ps", "-o", "command=", "-p", str(run["pid"])], capture_output=True,
-                             text=True).stdout
+                             text=True, timeout=60).stdout
     return f"trazo preview serve --port {run['port']}" in command
 
 

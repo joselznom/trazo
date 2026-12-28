@@ -22,22 +22,35 @@ dev = [
     "mypy>=2.4.0",
     "ruff>=0.17.1",
 ]
+lint = [
+    "actionlint-py>=1.7,<2",
+    "shellcheck-py>=0.10,<1",
+]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
+# B, BLE, S110, S112, PLE, PLW1509, RUF006: past bugs were a swallowed exception, a closure over a
+# loop variable and a task or process nobody kept. PLW1514: text read in the system's encoding.
+select = ["E", "F", "I", "UP", "B", "BLE001", "S110", "S112", "PLE", "PLW1509", "PLW1514", "RUF006"]
+preview = true
+explicit-preview-rules = true
 # E501: long lines wait for `ruff format`, which waits for the large files to be split.
 # E731: the code names short lambdas on purpose (many already carry `noqa: E731`).
-ignore = ["E501", "E731"]
+# B007, B905: no past bug, and `zip` over unequal lists is used on purpose.
+ignore = ["E501", "E731", "B007", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["B023"]  # lambdas called inside the iteration that makes them
 
 [tool.mypy]
-# `make typecheck` reports every module and blocks nothing. A module that comes back clean
-# joins the strict override below, and CI's `make typecheck-strict` fails on its errors.
+# `make typecheck` fails on any error that scripts/lint/python_types.json does not list. A module
+# that comes back clean joins the strict override below, which allows none.
 files = ["src"]
 python_version = "3.12"
+platform = "linux"  # the same errors on every machine
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true
