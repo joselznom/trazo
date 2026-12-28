@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the checks a change needs before it is done, chosen by the files it touches.
 
-    make check                 # everything the change needs; stops at the first failure
+    make check                 # everything the change needs
     make check CHECK=--list    # only name the checks
     make check CHECK=--quick   # lint and types, seconds
 
@@ -13,6 +13,7 @@ import argparse
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from risk import REPO, SRC, changed_files, matches
 
@@ -37,6 +38,12 @@ def needed(changed: list[str]) -> list[str]:
             if not paths or any(matches(pattern, path) for path in changed for pattern in paths)]
 
 
+def run(target: str) -> tuple[str, float, str | None]:
+    started = time.monotonic()
+    done = subprocess.run(["make", "--no-print-directory", target], cwd=REPO, capture_output=True, text=True)
+    return target, time.monotonic() - started, done.stdout + done.stderr if done.returncode else None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base", help="branch or commit to compare with")
@@ -47,12 +54,17 @@ def main() -> int:
     if args.list:
         print("\n".join(targets))
         return 0
-    for target in targets:
-        started = time.monotonic()
-        done = subprocess.run(["make", "--no-print-directory", target], cwd=REPO, capture_output=True, text=True)
-        print(f"{'ok' if done.returncode == 0 else 'FAILED':<7} make {target}  {time.monotonic() - started:.0f} s", flush=True)
-        if done.returncode:
-            print("\n".join((done.stdout + done.stderr).splitlines()[-60:]))
+    fast = [target for target in targets if target in ("lint", "typecheck-strict")]
+    for group in (fast, [target for target in targets if target not in fast]):
+        failed = False
+        with ThreadPoolExecutor(max(len(group), 1)) as pool:
+            for future in as_completed([pool.submit(run, target) for target in group]):
+                target, seconds, output = future.result()
+                print(f"{'ok' if output is None else 'FAILED':<7} make {target}  {seconds:.0f} s", flush=True)
+                if output is not None:
+                    print("\n".join(output.splitlines()[-60:]), flush=True)
+                    failed = True
+        if failed:
             return 1
     return 0
 
