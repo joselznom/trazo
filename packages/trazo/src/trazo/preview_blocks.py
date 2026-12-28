@@ -23,6 +23,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from . import edit_diff
+from .edit_diff import MARKER
 from .expand import FENCE
 
 # Text the alignment must not treat as prose. `atom` is what a chip stands for.
@@ -37,14 +38,11 @@ PROTECTED = re.compile(r"""
       | \[\^[^\]]+\]
       | \[[^\[\]]*\]\(\#[^)]*\)(?:\{[^{}]*\})?
       | \[[^\[\]]*@[^\[\]]*\](?![(\[{])
-      | (?<![\w@\\])-?@[\w:.\#$%&+?<>~/-]*\w(?:[ ]\[[^\[\]]*\](?![(\[]))?
+      | (?<![\w@\\])-?@[\w:.\#$%&+?<>~/-]*\w(?:[ \n]\[[^\[\]]*\](?![(\[]))?
     )
   | \]\([^)]*\) | \]\[[^\]]*\] | \{[^{}]*\} | <[^>\n]+> | \\[A-Za-z]+(?:\{[^{}]*\})*
 """, re.X | re.S)
 QUOTE = re.compile(r"[ \t]{0,3}(?:>[ \t]?)+")
-# One capital, a period and one space are prose to Pandoc: `E. coli`, and not `II. Next`.
-# A marker has one reading here, so a pattern that repeats it cannot backtrack.
-MARKER = r"(?![A-Z]\. \S)(?:[-*+]|\(?\d+[.)]|\(?#[.)]|\(@\w*\)|\(?[A-Za-z][.)]|\(?[ivxlcdmIVXLCDM]{2,}[.)])"
 ITEM = re.compile(rf"[ \t]*{MARKER}[ \t]+")
 # Where a block's text would start, text that only reads as it does at the start
 # of a block: task boxes, example lists, line blocks, a lone attribute,
@@ -55,11 +53,12 @@ SETEXT = re.compile(r"[ \t]*(?:=+|-+)[ \t\r]*")
 COMMENT_LINE = re.compile(r"[ \t]*<!--.*-->[ \t\r]*")
 # An HTML tag at the start of a line, after any mix of quote marks, list markers and task boxes.
 RAW_TAG = re.compile(rf"(?:[ \t>]|(?:{MARKER}|\[[ xX]\])[ \t])*<[A-Za-z!/?]")
-RAW_TEX = re.compile(r"\\begin\{")
+# These open raw content anywhere in a line.
+RAW_INSIDE = re.compile(r"\\(?:begin|end)\{|<(?:pre|script|style|textarea)\b", re.I)
 # Groups: the marker, the text, closing marks, the attributes. Other braces at the
 # end of a heading are text, or belong to the span before them.
 ATTRIBUTE = r"""(?:[#.][\w:.\-]+|-|[\w:.\-]+=(?:"[^"]*"|'[^']*'|[^\s}]*))"""
-HEADING_LINE = re.compile(rf"( {{0,3}}#{{1,6}}[ \t]+)(.*?)((?:[ \t]+#+)?[ \t]*)((?<=[ \t])\{{\s*(?:{ATTRIBUTE}\s*)*\}})?[ \t]*\r?")
+HEADING_LINE = re.compile(rf"(#{{1,6}}[ \t]+)(.*?)((?:[ \t]+#+)?[ \t]*)((?<=[ \t])\{{\s*(?:{ATTRIBUTE}\s*)*\}})?[ \t]*\r?")
 # A name that could not sit in the mark's quoted attribute: its file gets no marks.
 UNQUOTABLE = re.compile(r'["\\\n]')
 # Key -> the Markdown of each block marked since the preview started, oldest first. A
@@ -94,9 +93,9 @@ def _indented(line: str) -> bool:
 
 
 def _raw(lines: edit_diff.Lines, i: int) -> bool:
-    """Whether line i opens raw content: a TeX environment, or an HTML tag at its start."""
+    """Whether line i opens raw content: a TeX environment, a tag like <pre>, or any tag at its start."""
     line, tag = lines.lines[i], RAW_TAG.match(lines.lines[i])
-    opens = [m.start() for m in RAW_TEX.finditer(line)] + ([tag.end() - 1] if tag else [])
+    opens = [m.start() for m in RAW_INSIDE.finditer(line)] + ([tag.end() - 1] if tag else [])
     return any(not lines.hidden[lines.starts[i] + at] for at in opens)
 
 
@@ -126,15 +125,14 @@ def blocks_of(text: str, lines: edit_diff.Lines | None = None) -> list[Block]:
             if any(_raw(lines, line) for line in range(i, end)):
                 i, listed = end, _listed(lines.lines[i], listed)
                 continue
-        # A heading, a comment line or a div's fence ends with itself: the next line starts afresh.
-        if (blank(lines.lines[i]) or edit_diff.HEADING.match(lines.lines[i]) or COMMENT_LINE.fullmatch(lines.lines[i])
-                or edit_diff.FENCED_DIV.match(lines.lines[i])):
+        if _ends_with_itself(lines.lines[i]):
             listed = listed and blank(lines.lines[i])
             i += 1
             continue
         at = lines.block_mark_at(lines.starts[i])
         prose = (at is not None and lines.line_of(at) == i and not lines.hidden[at] and not NOT_TEXT.match(text, at)
-                 and not ITEM.match(text, at) and not RULE.fullmatch(lines.lines[i]))
+                 and not ITEM.match(text, at) and not RULE.fullmatch(lines.lines[i])
+                 and not RULE.fullmatch(text, at, lines.starts[i] + len(lines.lines[i])))
         listed = _listed(lines.lines[i], listed)
         # In a list a line like an item starts one. In a paragraph it goes on with the text.
         last = i
@@ -160,12 +158,22 @@ def _keyed(text: str, found: list[tuple[int, int]], heading: bool = False) -> li
     return blocks
 
 
+def _ends_with_itself(line: str) -> bool:
+    """A blank line, a heading, a comment line or a div's fence: the next line starts afresh."""
+    return (blank(line) or bool(edit_diff.HEADING.match(line)) or bool(edit_diff.FENCED_DIV.match(line))
+            or bool(COMMENT_LINE.fullmatch(line)))
+
+
 def headings_of(text: str, lines: edit_diff.Lines | None = None) -> list[Block]:
-    """The text of each heading of `#` marks, without them or its attributes."""
+    """The text of each heading of `#` marks, without them or its attributes. To
+    Pandoc a line like one inside a paragraph is the paragraph's text."""
     lines = lines or edit_diff.Lines(text)
     found = []
+    afresh = True
     for i, line in enumerate(lines.lines):
-        m = HEADING_LINE.fullmatch(line)
+        m = HEADING_LINE.fullmatch(line) if afresh else None
+        afresh = blank(line) or bool(FENCE.match(line)) or (
+            afresh and _ends_with_itself(line) and (m is not None or not edit_diff.HEADING.match(line)))
         if m and m[2] and lines.prose[i] and not lines.hidden[lines.starts[i]]:
             found.append((lines.starts[i] + m.start(2), lines.starts[i] + m.end(2)))
     return _keyed(text, found, heading=True)

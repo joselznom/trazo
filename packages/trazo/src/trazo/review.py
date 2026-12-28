@@ -25,7 +25,7 @@ def revision():
 
 
 def store_for(scope):
-    if scope not in stores():
+    if not isinstance(scope, str) or scope not in stores():
         raise RequestError("scope must be document, table or diagram")
     return stores()[scope]
 

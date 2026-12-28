@@ -387,7 +387,7 @@ def main(argv=None):
             print(f"[{args.target[0]}] review: reply added")
             return
     except (CommentError, StoreError) as exc:
-        raise SystemExit(f"error: {exc}")
+        raise SystemExit(f"error: {exc}") from exc
 
     if args.command == "build":
         results = [build(name) for name in DOCS]

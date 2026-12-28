@@ -16,6 +16,25 @@ its line under "Unreleased"; a release renames that heading to
 Internal changes (tests, CI, refactoring) stay out.
 -->
 
+## Unreleased
+
+### Fixed
+
+- Cmd+Z pressed while Backspace was still joining two paragraphs no longer
+  takes back an earlier save behind the page, which left the page and the
+  file with different text.
+- Correcting a word in a paragraph you had just added no longer glues it to
+  the next word.
+- A line that starts with `#` inside a paragraph shows as written, without
+  `{.pv-head …}` after it.
+- Pending edits no longer break lettered, example and task lists, HTML and
+  TeX blocks or a citation next to a deleted word.
+- An included file with damaged text shows its error in the preview instead
+  of stopping the build.
+- The table editor no longer raises an error after an undo that finds the
+  table changed by another program.
+- The preview inside ChatGPT no longer raises an error as it opens.
+
 ## v1.3.0 (2026-12-04)
 
 Write and review your paper on the preview itself, with tracked changes, tables typed by hand and coauthor edits brought back from Word.

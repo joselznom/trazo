@@ -39,17 +39,20 @@ TOKEN = re.compile(r"\s+|\w+|[^\w\s]")
 # Citations: a span may hold one whole, never cut one or sit inside its brackets.
 CITATION = re.compile(r"\[[^\[\]]*@[^\[\]]*\]|@[\w:.#$%&+?<>~/-]*\w")
 BLANK_LINE = re.compile(r"\n[ \t\r]*\n")
+# One capital, a period and one space are prose to Pandoc: `E. coli`, and not `II. Next`.
+# A marker has one reading here, so a pattern that repeats it cannot backtrack.
+MARKER = r"(?![A-Z]\. \S)(?:[-*+]|\(?\d+[.)]|\(?#[.)]|\(@\w*\)|\(?[A-Za-z][.)]|\(?[ivxlcdmIVXLCDM]{2,}[.)])"
 # A line that starts a block: a span may not begin a line with one.
-BLOCK_START = re.compile(r"[ \t]*(?:[-*+]\s|\d+[.)]\s|#|>|\||:|`{3}|~{3}|\$\$|!\[|<|\[\^|Table:|$)")
+BLOCK_START = re.compile(rf"[ \t]*(?:{MARKER}\s|\[[ xX]\]\s|#|>|\||:|`{{3}}|~{{3}}|\$\$|!\[|<|\[\^|Table:|$)")
 # Where a block's text starts after a list, quote or heading marker.
 BLOCK_PREFIX = re.compile(r"[ \t]{0,3}(?:(?:[-*+]|\d+[.)])[ \t]+|>[ \t]?|#{1,6}[ \t]+)*")
 DEFINITION = re.compile(r" {0,3}[:~][ \t]")
 FENCED_DIV = re.compile(r" {0,3}:{3,}")
 # The markers a line's block starts with: a span may not cover any of them.
-STRUCTURE = re.compile(r"[ \t]*(?:(?:[-*+]|\d+[.)]|[:~])[ \t]+|>[ \t]?)*")
-# Blocks that get no mark: figures alone in their paragraph, fenced divs,
-# table captions, footnote definitions and definition-list markers.
-NO_BLOCK_MARK = re.compile(r"!\[|:::|Table:|:\s|\[\^|\$\$")
+STRUCTURE = re.compile(rf"[ \t]*(?:(?:{MARKER}|[:~]|\[[ xX]\])[ \t]+|>[ \t]?)*")
+# Blocks that get no mark: raw HTML, figures alone in their paragraph, fenced divs,
+# table captions, footnote definitions, rules and markers BLOCK_PREFIX does not skip.
+NO_BLOCK_MARK = re.compile(rf"!\[|<[A-Za-z!/?]|\\begin\{{|:::|Table:|:\s|\[\^|\$\$|(?:{MARKER}|\[[ xX]\])\s|(?:[-*_][ \t]*){{3,}}\r?$")
 # Characters that open and close inline Markdown in pairs.
 PAIRED = "*~^`$"
 GAP_WORDS = 1     # edits this many words apart (or fewer) are one edit
@@ -155,23 +158,34 @@ def reject(current: str, chosen: list[Edit]) -> str:
     return current
 
 
-def _kept(before: str, start: int, end: int, removed: list[tuple[int, int, str, bool]]) -> str:
-    """before[start:end] without the parts `removed` deletes."""
+class _Gap(str):
+    """What separated words a merge leaves out from the text around them."""
+
+
+def _kept(before: str, start: int, end: int, removed: list[tuple[int, int, str, bool]]) -> list[str]:
+    """before[start:end] with a _Gap for each part `removed` deletes."""
     out, at = [], start
     for b0, b1, _, _ in sorted(removed):
         if b1 <= at or b0 >= end:
             continue
-        out.append(before[at:max(at, b0)])
         gone = before[max(at, b0):min(b1, end)]
-        if _word_spacing(gone):
-            out.append(gone)
+        out += [before[at:max(at, b0)], _Gap("\n\n" if BLANK_LINE.search(gone) else "".join(re.findall(r"\s", gone)[:1]))]
         at = max(at, b1)
-    out.append(before[at:end] if at < end else "")
-    return "".join(out)
+    return [*out, before[at:end]] if at < end else out
 
 
-def _word_spacing(text: str) -> bool:
-    return not text.strip() and "\n" not in text
+def _joined(parts: list[str]) -> str:
+    """The parts in order. Where a _Gap meets spacing that stays, the wider of the two is kept."""
+    text, gap = "", ""
+    for part in parts:
+        if isinstance(part, _Gap):
+            gap = max(gap, part, key=lambda g: (g.count("\n"), len(g)))
+        elif part:
+            words, spacing = text.rstrip(), part[:len(part) - len(part.lstrip())]
+            widest = max(text[len(words):], gap, spacing, key=lambda g: (g.count("\n"), len(g)))
+            text = (words and words + widest) + part[len(spacing):] if gap else text + part
+            gap = ""
+    return text
 
 
 def merge(before: str, ours: str, theirs: str) -> str:
@@ -183,7 +197,8 @@ def merge(before: str, ours: str, theirs: str) -> str:
     other = [(b0, b1, theirs[c0:c1], True) for b0, b1, c0, c1 in changes(before, theirs, exact=True)]
     if not other:
         return ours
-    pieces, at = [], 0
+    pieces: list[str] = []
+    at = 0
     hunks = sorted(mine + other, key=lambda h: (h[0], h[1]))
     i = 0
     while i < len(hunks):
@@ -198,16 +213,15 @@ def merge(before: str, ours: str, theirs: str) -> str:
         theirs_part = [h for h in group if h[3]]
         removed = [h for h in group if not h[3]]
         side = theirs_part or group
-        texts, cursor = [], start
+        correction = any(h[2] for h in theirs_part) and not any(h[2] for h in removed)
+        pieces.append(before[at:start])
+        cursor = start
         for b0, b1, text, _ in sorted(side, key=lambda h: (h[0], h[1])):
-            gap = _kept(before, cursor, b0, removed) if theirs_part and not any(h[2] for h in removed) else before[cursor:b0]
-            texts.append(gap + text)
+            pieces += [*(_kept(before, cursor, b0, removed) if correction else [before[cursor:b0]]), text]
             cursor = b1
-        tail = _kept(before, cursor, end, removed) if theirs_part and not any(h[2] for h in removed) else before[cursor:end]
-        pieces.append(before[at:start] + "".join(texts) + tail)
+        pieces += _kept(before, cursor, end, removed) if correction else [before[cursor:end]]
         at = end
-    pieces.append(before[at:])
-    return "".join(pieces)
+    return _joined([*pieces, before[at:]])
 
 
 def _escaped(text: str) -> str:
@@ -276,6 +290,9 @@ class Lines:
                 return False
         segment = self.text[c0:c1]
         if BLANK_LINE.search(segment) or not _balanced(segment) or segment.endswith("\n"):
+            return False
+        # After a bracket, the span's own would make a reference link of the two.
+        if self.text[c0 - 1:c0] == "]":
             return False
         # After a backslash, the span's own bracket would be the character it escapes.
         for edge in (c0, c1):

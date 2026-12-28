@@ -55,6 +55,10 @@ class BlockTests(unittest.TestCase):
         self.assertRegex(lines[0], r'^# One \{#sec:one \.pv-head data-file="a\.md" data-h="h\w+"\}$')
         self.assertRegex(lines[2], r'^## Two \{\.pv-head data-file="a\.md" data-h="h\w+" data-auto="1"\}$')
 
+    def test_a_line_like_a_heading_inside_a_paragraph_takes_no_mark(self):
+        self.assertEqual(preview_blocks.headings_of("Some text\n## Not a heading\n# Nor this\n"), [])
+        self.assertEqual(len(preview_blocks.headings_of("# One\n## Two\n```\nx\n```\n# Three\n")), 3)
+
     def test_other_braces_at_the_end_of_a_heading_are_not_its_attributes(self):
         for text in ("# A {literal}\n", "# A [word]{.smallcaps}\n"):
             marked = edit_diff.with_marks(text, preview_blocks.marks(text, "a.md"))
@@ -92,6 +96,7 @@ class BlockTests(unittest.TestCase):
                      "a. > <pre>\n   > - raw one\n   > + raw two</pre>\n",
                      "a. <pre>\n   - raw one\n   + raw two</pre>\n",
                      "- [ ] <pre>\n  - raw one\n  + raw two</pre>\n",
+                     "* E. <pre>\n  + raw two</pre>\n",
                      "- Use `\\begin{a}` then \\begin{equation}\n  y\n  + a\n  \\end{equation}\n"):
             self.assertEqual(self.blocks(text), [], text)
         self.assertEqual(self.blocks("\\begin{equation}\ny\n\\end{equation}\n\nNext item.\n"), ["Next item."])

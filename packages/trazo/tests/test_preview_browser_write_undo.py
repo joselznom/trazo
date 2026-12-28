@@ -89,6 +89,15 @@ class WriteUndoTests(UndoCase):
         self.settled()
         self.assertEqual(self.source(), TEXT)
 
+    def test_cmd_z_while_a_join_saves_leaves_the_save_before_it(self):
+        self.broken()
+        with self.held("change_block"):
+            self.key("Backspace", 8)
+            self.wait_for("saves && writing.joining")
+            self.undo()
+        self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here.')")
+        self.assertEqual(self.source(), TEXT)
+
     def test_a_paste_of_two_paragraphs_goes_back_piece_by_piece(self):
         self.build(TEXT)
         self.write_in("sentence")

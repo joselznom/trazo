@@ -165,7 +165,7 @@ def download(url: str, target: Path, asset: Asset) -> None:
     digest = hashlib.sha256()
     read = 0
     try:
-        with urllib.request.urlopen(url, timeout=60) as response, open(target, "wb") as out:
+        with urllib.request.urlopen(url, timeout=60) as response, open(target, "wb") as out:  # allow raw-write: checked by sha256 before use
             while chunk := response.read(1 << 20):
                 read += len(chunk)
                 if read > asset.size:
@@ -240,11 +240,11 @@ def unpack(archive: Path, folder: Path) -> None:
                 if os.path.isabs(content) or ".." in Path(content).parts:
                     raise SetupError(f"{archive.name}: link {name} points outside {folder}")
                 if os.name == "nt":  # a link needs a privilege there: its target becomes the file's text
-                    target.write_text(content, encoding="utf-8")
+                    target.write_text(content, encoding="utf-8")  # allow raw-write: a scratch folder
                 else:
                     target.symlink_to(content)
                 continue
-            with content() as source, open(target, "wb") as out:
+            with content() as source, open(target, "wb") as out:  # allow raw-write: a scratch folder
                 shutil.copyfileobj(source, out)
             if mode & 0o777 and os.name != "nt":
                 target.chmod(mode & 0o755)

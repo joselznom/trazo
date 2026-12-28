@@ -80,7 +80,7 @@ class Previews:
             log_path = project.path("build") / "preview.log"
             log_path.parent.mkdir(parents=True, exist_ok=True)
             preview_id = secrets.token_hex(8)
-            with open(log_path, "wb") as log:
+            with open(log_path, "wb") as log:  # allow raw-write: a log
                 child = subprocess.Popen(trazo_argv("mcp", "--serve", str(PREVIEW_PORT)), cwd=project.root,
                                          env={**project_env(project), PREVIEW_ID_ENV: preview_id},
                                          stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT)
@@ -156,7 +156,7 @@ class Previews:
                 child.wait(10)
             except subprocess.TimeoutExpired:
                 kill_tree(child)
-                child.wait()
+                child.wait()  # allow unbounded-wait: killed
         if started_by(child, read_info(path) or {}):  # the child could not remove it
             path.unlink(missing_ok=True)
         return preview_pid(child, recorded)

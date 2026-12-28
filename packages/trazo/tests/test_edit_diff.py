@@ -141,6 +141,11 @@ class EditsTests(unittest.TestCase):
         merged = edit_diff.merge("The red fox.\n", "The brown fox.\n", "The redder fox.\n")
         self.assertEqual(merged, "The redder fox.\n")
 
+    def test_correcting_a_word_of_an_added_paragraph_keeps_it_apart_from_the_reviewed_one(self):
+        now = "Risk fell.\n\nThe agent added this.\n"
+        merged = edit_diff.merge(now, "Risk fell.\n", now.replace("agent", "author"))
+        self.assertEqual(merged.split(), ["Risk", "fell.", "author"])
+
     def test_the_same_edit_in_two_files_has_two_ids(self):
         [a], [b] = edit_diff.edits("x y\n", "x z\n", "a.md"), edit_diff.edits("x y\n", "x z\n", "b.md")
         self.assertNotEqual(a.id, b.id)
@@ -192,6 +197,18 @@ class MarksTests(unittest.TestCase):
     def test_an_edit_that_ends_on_a_list_marker_keeps_the_list(self):
         found, text = self.marked("1. Old Two\n", "1. New words:\n   - Two\n")
         self.assertIn("<ul>", html(text))
+
+    def test_an_added_item_of_any_list_stays_an_item(self):
+        for item in ("a. First", "(@) First", "#. First", "(iv) First", "- [ ] First"):
+            with self.subTest(item=item):
+                _, text = self.marked("Intro.\n", f"Intro.\n\n{item}\n")
+                self.assertIn("<li>", html(text))
+                self.assertNotIn("[ ]", html(text))
+
+    def test_a_word_deleted_after_a_citation_keeps_the_citation(self):
+        _, text = self.marked("Seen [@first] often, twice.\n", "Seen [@first], twice.\n")
+        self.assertIn('data-cites="first"', html(text))
+        self.assertNotIn("][", text)
 
     def test_an_edit_across_the_end_of_a_bold_keeps_it(self):
         found, text = self.marked("**Abc.** one\n", "**Abc!** two\n")

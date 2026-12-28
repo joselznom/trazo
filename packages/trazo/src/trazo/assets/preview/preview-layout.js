@@ -254,10 +254,6 @@
     typeMenu.open = false;
     $("summary", typeMenu).focus();
   });
-  new ResizeObserver(() => {
-    if (view === "figures") applyFigsZoom();
-    else if (zoom === "fit") applyZoom();
-  }).observe(scroller);
   // Show a place in the page (leaving the Figures & Tables view first).
   function goToEl(el, flashEl) {
     setView("doc", true);

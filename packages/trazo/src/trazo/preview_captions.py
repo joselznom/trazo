@@ -16,7 +16,7 @@ from .review_comments import text_field
 def caption_source(doc, identifier, kind):
     from . import preview
     prefix = "fig:" if kind == "figure" else "tbl:"
-    if doc not in preview.DOCS or not isinstance(identifier, str) or not identifier.startswith(prefix):
+    if not isinstance(doc, str) or doc not in preview.DOCS or not isinstance(identifier, str) or not identifier.startswith(prefix):
         raise CommentError(f"choose a {kind} in a document")
     captions = preview_edits.image_captions if kind == "figure" else preview_edits.table_captions
     found = []
@@ -65,7 +65,7 @@ def change_figure_text(request):
 def get_table_caption(doc, identifier):
     """One caption editor payload, backed by the table's original source."""
     from . import preview
-    if doc not in preview.DOCS or not isinstance(identifier, str) or not identifier.startswith("tbl:"):
+    if not isinstance(doc, str) or doc not in preview.DOCS or not isinstance(identifier, str) or not identifier.startswith("tbl:"):
         raise CommentError("choose a table in a document")
     label = identifier[4:]
     # Markdown IDs may contain dots and other characters that generated table

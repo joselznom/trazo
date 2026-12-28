@@ -112,7 +112,7 @@ class Changes:
             with self._condition:
                 if self._closes != closes:
                     return value
-                self._condition.wait_for(lambda: self._changes != changes, min(left, recheck))
+                self._condition.wait_for(lambda seen=changes: self._changes != seen, min(left, recheck))
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -233,7 +233,7 @@ class GuardedHandler(SimpleHTTPRequestHandler):
             self.send_json({"error": str(exc)}, 500)
         except ValueError as exc:  # bad JSON or encoding
             self.send_json({"error": str(exc)}, 400)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             self.send_json({"error": f"server error: {exc!r}"}, 500)
         else:
             if isinstance(payload, Download):

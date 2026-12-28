@@ -198,7 +198,7 @@ class History:
         error = self.error(f"{rel(path)} changed on disk while {during}: its version stays, and the text "
                            f"that was not saved is kept at {', '.join(kept)}")
         # The editors answer it as HTTP 409 with these fields; the error classes do not declare it.
-        setattr(error, "extra", {"sha256": sha256_bytes(current) if current is not None else None,
+        setattr(error, "extra", {"sha256": sha256_bytes(current) if current is not None else None,  # noqa: B010
                                  "text": current.decode("utf-8", "replace") if current is not None else None,
                                  "kept": kept})
         return error

@@ -131,6 +131,8 @@ def _squashed(request: dict[str, Any], key: str) -> str:
 
 
 def _find(text: str, key: Any, sha256: str) -> tuple[Block, Lines]:
+    if not isinstance(key, str):
+        raise RequestError("h must be a paragraph's key")
     lines = Lines(text)
     for block in editable(text, lines):
         if block.key == key:

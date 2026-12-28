@@ -205,7 +205,7 @@ def merge_logs(first: Path, final: Path) -> None:
     try:
         entries = json.loads(first.read_text(encoding="utf-8"))
         later = json.loads(final.read_text(encoding="utf-8")) if final.exists() else []
-        final.write_text(json.dumps([*entries, *later], ensure_ascii=False), encoding="utf-8")
+        final.write_text(json.dumps([*entries, *later], ensure_ascii=False), encoding="utf-8")  # allow raw-write: a log
     except (OSError, ValueError):
         pass  # a log stage 2 could not write stays as Pandoc left it
 
@@ -221,5 +221,5 @@ def second_stage(command, args, doc, sources, cwd, timeout, folder):
     if not sources or sources[0] == "-":
         return processes.run([*command, *args], input=data, cwd=cwd, timeout=timeout)
     path = Path(folder) / f"{PurePath(sources[0]).stem}.json"
-    path.write_bytes(data)
+    path.write_bytes(data)  # allow raw-write: a scratch folder of the caller
     return processes.run([*command, *args, str(path)], cwd=cwd, timeout=timeout)
