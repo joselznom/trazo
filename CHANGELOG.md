@@ -16,6 +16,29 @@ its line under "Unreleased"; a release renames that heading to
 Internal changes (tests, CI, refactoring) stay out.
 -->
 
+## Unreleased
+
+A paper now carries much shorter agent instructions.
+
+### Changed
+
+- `trazo table new LABEL --data NAME` says which command writes the data when
+  it does not exist yet.
+
+### Removed
+
+- The `add-reference`, `paper-values`, `paper-table-generation` and
+  `diagram-authoring` skills, and most of the paper's `AGENTS.md`. Agents did
+  those jobs equally well without them. Ask for a reference, a number, a table
+  or a diagram in your own words, as before.
+
+### Upgrade notes
+
+- `trazo update` removes the four skill copies. To keep one, copy its folder
+  from `.claude/skills/` to `.trazo/skills/` before you update.
+- If you edited `AGENTS.md`, the update writes the new one as `AGENTS.md.new`:
+  keep the rules you added and delete the rest.
+
 ## v1.3.0 (2026-12-04)
 
 Write and review your paper on the preview itself, with tracked changes, tables typed by hand and coauthor edits brought back from Word.

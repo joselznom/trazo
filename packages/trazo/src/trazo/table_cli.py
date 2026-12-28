@@ -16,6 +16,7 @@ from typing import Any
 from . import table as _table
 from . import table_hand
 from .build_lock import exclusive
+from .project import PROJECT
 from .review_storage import StoreError, write_atomic
 from .table import (
     COMMENTS,
@@ -114,6 +115,10 @@ def cmd_new(label: str, data_name: str | None) -> None:
         return
     if not NAME_RE.match(data_name):
         raise TableError(f"invalid data name {data_name!r}")
+    if not data_path(data_name).is_file():
+        raise TableError(f"table data not found: {rel(data_path(data_name))}; write it from "
+                         f"{PROJECT.relative('table_generator')}, then: "
+                         f"uv run python {PROJECT.relative('table_generator')}")
     data, _ = read_json(data_path(data_name), "table data")
     problems = Checker().data(data, data_name)
     if problems:

@@ -170,8 +170,8 @@ class UpdateTest(unittest.TestCase):
             for target in targets:
                 for skill, file, text in (("retired-skill", "SKILL.md", "A skill trazo no longer ships.\n"),
                                           ("retired-skill", MARKER, "Generated.\n"),
-                                          ("add-reference", "SKILL.md", "Generated before the paper had its own.\n"),
-                                          ("add-reference", "extra.md", "A file the template dropped.\n"),
+                                          ("reviewer-response", "SKILL.md", "Generated before the paper had its own.\n"),
+                                          ("reviewer-response", "extra.md", "A file the template dropped.\n"),
                                           ("comments", "SKILL.md", "Edited by hand.\n"),
                                           ("my-notes", "SKILL.md", "The author's, unmarked.\n")):
                     path = target / skill / file
@@ -184,8 +184,8 @@ class UpdateTest(unittest.TestCase):
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_text(text)
                 (folder / dropped / "comments/SKILL.md").write_text("Edited by hand.\n")
-                shutil.rmtree(folder / dropped / "add-reference")
-            own = project.path("skills") / "add-reference"
+                shutil.rmtree(folder / dropped / "reviewer-response")
+            own = project.path("skills") / "reviewer-response"
             own.mkdir(parents=True, exist_ok=True)
             (own / "SKILL.md").write_text("The paper's own skill.\n")
             return folder, project
@@ -200,13 +200,13 @@ class UpdateTest(unittest.TestCase):
             for target in targets:
                 self.assertIn(Path(os.path.relpath(target / "retired-skill", folder)).as_posix(), report.removed, name)
                 self.assertFalse((target / "retired-skill").exists(), name)
-                self.assertEqual((target / "add-reference/SKILL.md").read_text(), "The paper's own skill.\n")
+                self.assertEqual((target / "reviewer-response/SKILL.md").read_text(), "The paper's own skill.\n")
                 self.assertTrue((target / "my-notes/SKILL.md").is_file(), name)
             for dropped in dropped_targets(folder, targets):
                 self.assertIn(f"{dropped}/retired-skill", report.removed, name)
                 self.assertFalse((folder / dropped / "retired-skill").exists(), name)
                 self.assertEqual((folder / dropped / "comments/SKILL.md").read_text(), "Edited by hand.\n")
-                self.assertFalse((folder / dropped / "add-reference").exists(), name)
+                self.assertFalse((folder / dropped / "reviewer-response").exists(), name)
                 self.assertTrue([note for note in report.notes if note.startswith(f"{dropped} is not among")], name)
             self.assertFalse([path for path in manifest.read(folder)["files"] if path.startswith(manifest.SKILL_COPIES)],
                              name)
