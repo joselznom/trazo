@@ -108,8 +108,8 @@ class FingerprintTests(Repo):
         entry = Entry("n1-runs", "n1", "t", ("plugin/**",), uses_checkout=True)
         read = ("packages/trazo/src/trazo/skills/x/SKILL.md", "template/AGENTS.md.jinja", "packages/trazo/src/trazo/mcp.py",
                 "packages/trazo/README.md", "packages/trazo/src/trazo/assets/template/AGENTS.md")
-        for name in ("docs/x.md", "docs/deep/y.md", "README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "CODING_STANDARDS.md",
-                     "REVIEW.md", "scripts/acceptance/README.md", "scripts/acceptance/scenarios.md"):
+        for name in ("docs/x.md", "docs/deep/y.md", "README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md",
+                     "scripts/acceptance/README.md"):
             first = self.fingerprint(entry)
             self.write(name, "edited")
             self.assertEqual(self.fingerprint(entry), first, name)

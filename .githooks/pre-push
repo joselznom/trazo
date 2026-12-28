@@ -52,7 +52,7 @@ for commit in $commits; do
 done
 
 # Acceptance. The cache of passes and the data seed are shared with every worktree (see
-# scripts/acceptance/README.md), so a tip that already passed costs a second. A failure cancels the
+# scripts/acceptance/auto.py), so a tip that already passed costs a second. A failure cancels the
 # push. A skipped scenario (no login, usage limit) is listed and the push goes on; a release tag
 # cancels on it, since its run needs n1 and n2 since the previous release to pass.
 acceptance() {  # <commit> <label> <make args...>

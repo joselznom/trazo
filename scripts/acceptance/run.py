@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Run the acceptance scenarios (see scripts/acceptance/README.md).
+"""Run the acceptance scenarios: the plugin installs, updates and works, without the desktop apps.
+
+Level n1 drives the plugin offline; n2 drives the real claude and codex CLIs with their logins. A
+scenario is a row of catalog.toml and an @scenario function in n1/ or n2/, which gets a context.Context.
 
     uv run --quiet --project packages/trazo python scripts/acceptance/run.py --list
     ... run.py --level n1 [--scenario 'n1-port*'] [--changed-from main] [--online] [--keep] [--no-cache]

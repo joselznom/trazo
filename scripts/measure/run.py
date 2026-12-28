@@ -1,4 +1,12 @@
-"""Measure seven end-to-end user operations, retaining every observation."""
+"""Measure seven end-to-end user operations, retaining every observation.
+
+    PY="uv run --quiet --project packages/trazo python scripts/measure"
+    $PY/fixture.py .build/measure/papers/example            # --load: a long paper
+    $PY/run.py .build/measure/papers/example .build/measure/before
+    $PY/compare.py BEFORE.json AFTER.json OUTPUT.json       # noise interval and 5% floor
+
+Run suites one at a time on a quiet machine. Cold is a new process and Chrome profile, not a cold
+disk. `--smoke` and `--profile` runs are diagnostic, never a baseline."""
 
 from __future__ import annotations
 

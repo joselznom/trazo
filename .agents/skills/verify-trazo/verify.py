@@ -9,12 +9,14 @@ Run it through the wrapper next to it, from the checkout root, so it uses the ch
     .agents/skills/verify-trazo/verify list                                     runs and whether they are up
 
 Runs live in .build/verify/<id>/ (run.json, serve.log, evidence/); the paper in
-<system temp>/trazo-verify/<id>/paper. A command without --run uses the newest run.
+<system temp>/trazo-verify/<id>/paper. A command without --run uses the newest run. Stop every run you
+launch; other previews on this computer may be the owner's.
 """
 
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import os
 import shutil
@@ -25,6 +27,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+import journey
 from journey import drive
 from runs import (
     PAPERS,
@@ -167,8 +170,20 @@ def list_runs(args: argparse.Namespace) -> None:
         print(f"{run['id']}  {state:16} {run['url']}  {run['kind']}{'' if run['example'] else ' blank'}")
 
 
+def journey_help() -> str:
+    lines = [str(journey.__doc__)]
+    for name, owner in (("page", journey.Page), ("run", journey.Run)):
+        for method, function in inspect.getmembers(owner, inspect.isfunction):
+            if not method.startswith("_"):
+                signature = inspect.signature(function)
+                own = [p.replace(annotation=p.empty) for key, p in signature.parameters.items() if key != "self"]
+                lines.append(f"    {name}.{method}{signature.replace(parameters=own, return_annotation=signature.empty)}")
+    return "\n".join(lines)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, epilog=journey_help(),
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     start = commands.add_parser("launch")
     start.add_argument("--kind", choices=("article", "report"), default="article")
@@ -178,11 +193,11 @@ def main() -> None:
         command = commands.add_parser(name)
         command.add_argument("--run")
         command.set_defaults(handler=handler)
-    journey = commands.add_parser("drive")
-    journey.add_argument("journey")
-    journey.add_argument("--run")
-    journey.add_argument("--record", action="store_true", help="also write evidence/<journey>.mp4")
-    journey.set_defaults(handler=drive)
+    driver = commands.add_parser("drive")
+    driver.add_argument("journey")
+    driver.add_argument("--run")
+    driver.add_argument("--record", action="store_true", help="also write evidence/<journey>.mp4")
+    driver.set_defaults(handler=drive)
     commands.add_parser("list").set_defaults(handler=list_runs)
     args = parser.parse_args()
     args.handler(args)

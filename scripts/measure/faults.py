@@ -1,4 +1,8 @@
-"""Enumerate reached writes, kill at each boundary, and assert disk/recovery invariants."""
+"""Enumerate reached writes, kill at each boundary, and assert disk/recovery invariants.
+
+The contract: an acknowledged save keeps its whole text, and the version it replaced stays in history;
+published files are complete, old or new; a bounded operation ends and names its failure; a failed
+build keeps the last good output and shows the error; the next normal run recovers without help."""
 
 from __future__ import annotations
 

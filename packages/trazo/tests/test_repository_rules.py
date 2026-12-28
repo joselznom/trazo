@@ -65,6 +65,14 @@ class ContractTests(unittest.TestCase):
                    if not re.search(rf"\b{re.escape(key.rpartition('.')[2])}\b", project.__doc__)]
         self.assertEqual(missing, [], "describe these trazo.toml settings in the docstring of project.py")
 
+    def test_every_document_setting_is_documented_beside_its_default(self):
+        with self.assertRaises(project.ConfigError) as refused:
+            project.merge(project.DEFAULTS, {"documents": {"manuscript": {"path": "x", "nonsense": 1}}})
+        named = re.search(r"needs (\w+) \(and optional (.+)\)", str(refused.exception))
+        for key in [named[1], *re.split(r", | and ", named[2])]:
+            self.assertRegex(project.__doc__.split("[paths]")[0], rf"\b{key} = ",
+                             f"show documents.{key} in the trazo.toml example at the top of project.py")
+
     def test_the_diagram_renderer_is_unchanged(self):
         digest = hashlib.sha256((SRC / "assets/diagram/renderer.js").read_bytes()).hexdigest()
         self.assertEqual(digest, RENDERER_SHA256, "renderer.js stamps every diagram export, so this change makes the "
@@ -89,7 +97,15 @@ class ContractTests(unittest.TestCase):
 
 
 class InstructionTests(unittest.TestCase):
-    """What a document says exists, exists."""
+    """What a document says exists, exists, and the text an agent always reads stays small."""
+
+    BUDGET = {"AGENTS.md": 1000, "CLAUDE.md": 100, "template/AGENTS.md": 1000, "template/CLAUDE.md": 100}
+
+    def test_always_loaded_text_stays_small(self):
+        for name, limit in self.BUDGET.items():
+            self.assertLessEqual((REPO / name).stat().st_size, limit,
+                                 f"{name}: in a blinded comparison longer instructions did not improve the work. "
+                                 "Turn the rule into a check, or cut another line")
 
     def documents(self) -> dict[str, str]:
         generated = ("template/.agents/", "template/.claude/", "packages/trazo/tests/", "packages/trazo/src/trazo/assets/")
