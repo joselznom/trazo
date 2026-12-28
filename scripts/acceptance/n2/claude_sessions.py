@@ -32,7 +32,7 @@ def slash_commands(ctx: Context) -> None:
     for label, run in (("empty folder", plain), ("paper", paper)):
         trazo = {c for c in run.slash_commands if c.startswith("trazo:")}
         assert trazo == wanted, f"{label}: /trazo: commands are {sorted(trazo)}, expected {sorted(wanted)}"
-    # What the paper's own .claude/skills add beside the plugin's three (docs/plugin.md check 1).
+    # What the paper's own .claude/skills add beside the plugin's three.
     added = [c for c in paper.slash_commands if c not in plain.slash_commands]
     ctx.evidence.data("slash commands the paper adds", added)
     ctx.evidence.data("skills the paper adds", [s for s in paper.init.get("skills", []) if s not in plain.init.get("skills", [])])

@@ -73,7 +73,7 @@ def port_holders(port: int) -> list[str]:
 
 @contextmanager
 def busy_port(port: int, evidence: Evidence | None = None) -> Iterator[None]:
-    """Something listens on 127.0.0.1:port (docs/plugin.md: `nc -lk 127.0.0.1 8765`).
+    """Something listens on 127.0.0.1:port (as `nc -lk 127.0.0.1 8765`).
 
     Holds the port itself when it is free. When another process already listens there, that
     satisfies the precondition, so the scenario runs against it: the process is left alone and

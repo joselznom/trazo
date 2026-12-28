@@ -63,7 +63,7 @@ class BaseTests(GitCase):
         (self.repo / "docs").mkdir()
         git(self.repo, "mv", "plugin/session-start.sh", "docs/disabled.sh")
         self.assertEqual(registry.changed_files(base, self.repo), ["docs/disabled.sh", "plugin/session-start.sh"])
-        entry = Entry("n1-a", "n1", "t", "new", ("plugin/**",))
+        entry = Entry("n1-a", "n1", "t", ("plugin/**",))
         self.assertEqual(auto.choose([entry], registry.changed_files(base, self.repo)), [entry])
 
     def test_origin_develop_wins_over_a_develop_that_moved_on(self):
@@ -134,7 +134,7 @@ class TagTests(GitCase):
 
 
 class SelectionTests(unittest.TestCase):
-    entries = [Entry("n1-a", "n1", "t", "new", ("plugin/**",)), Entry("n2-b", "n2", "t", "new", ("plugin/**",))]
+    entries = [Entry("n1-a", "n1", "t", ("plugin/**",)), Entry("n2-b", "n2", "t", ("plugin/**",))]
 
     def ids(self, changed, patterns=()):
         return [e.id for e in auto.choose(self.entries, changed, patterns)]

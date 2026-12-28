@@ -18,13 +18,22 @@ CHANGED_FROM ?=
 ACCEPTANCE_ARGS ?=
 ACCEPTANCE_FILTER = $(if $(CHANGED_FROM),--changed-from $(CHANGED_FROM)) $(ACCEPTANCE_ARGS)
 
-.PHONY: hooks lint typecheck typecheck-strict test test-package test-template test-update test-linux test-acceptance test-fuzz fuzz acceptance acceptance-auto template-agents template-diagrams template-reference template-variants clean help
+.PHONY: check risk hooks lint typecheck typecheck-strict test test-package test-template test-update test-linux test-acceptance test-fuzz fuzz acceptance acceptance-auto template-agents template-diagrams template-reference template-variants clean help
 
 test: test-package test-template
 
+# The checks this change needs, chosen by the files it touches (the table in scripts/check.py).
+CHECK ?=
+check:
+	@python3 scripts/check.py $(CHECK)
+
+# The lowest risk tier this change may have (the tables in scripts/risk.py).
+risk:
+	@python3 scripts/risk.py
+
 lint:
 	cd "$(TRAZO_DIR)" && uv run --quiet ruff check
-	cd "$(TRAZO_DIR)" && uv run --quiet ruff check --config pyproject.toml "$(CURDIR)/scripts/acceptance" "$(CURDIR)/scripts/fuzz"
+	cd "$(TRAZO_DIR)" && uv run --quiet ruff check --config pyproject.toml --extend-ignore ANN "$(CURDIR)/scripts/acceptance" "$(CURDIR)/scripts/fuzz"
 
 # mypy on trazo; reports only. typecheck-strict (run by CI) fails on errors in the modules of
 # the strict override in pyproject.toml.
@@ -102,7 +111,7 @@ test-update:
 
 # Unit tests of the acceptance harness itself (they run no scenario and call no model).
 test-acceptance:
-	$(TRAZO_PYTHON) -m unittest discover -s scripts/acceptance/tests
+	$(TRAZO_PYTHON) scripts/test-package.py scripts/acceptance
 
 test-fuzz:
 	$(TRAZO_PYTHON) -m unittest discover -s scripts/fuzz
@@ -156,6 +165,8 @@ clean:
 	rm -rf .build
 
 help:
+	@echo "make check           every check this change needs, by the files it touches (CHECK=--list, CHECK=--quick)"
+	@echo "make risk            the lowest risk tier this change may have"
 	@echo "make hooks           test every pushed commit first (.githooks/pre-push)"
 	@echo "make lint            ruff check on trazo, scripts/acceptance and scripts/fuzz"
 	@echo "make typecheck       mypy on trazo (reports only)"

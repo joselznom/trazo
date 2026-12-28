@@ -41,7 +41,7 @@ class Repo(unittest.TestCase):
         git(self.repo, "init", "-q")
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-qm", "init")
-        self.entry = Entry("n1-fake", "n1", "A fake", "new", ("plugin/**",))
+        self.entry = Entry("n1-fake", "n1", "A fake", ("plugin/**",))
 
     def write(self, name, text):
         path = self.repo / name
@@ -97,15 +97,15 @@ class FingerprintTests(Repo):
         self.assertNotEqual(self.fingerprint(), first)
 
     def test_a_scenario_that_runs_the_checkout_plugin_depends_on_the_whole_checkout(self):
-        plain = Entry("n1-plain", "n1", "t", "new", ("plugin/**",))
-        runs_plugin = Entry("n1-runs", "n1", "t", "new", ("plugin/**",), uses_checkout=True)
+        plain = Entry("n1-plain", "n1", "t", ("plugin/**",))
+        runs_plugin = Entry("n1-runs", "n1", "t", ("plugin/**",), uses_checkout=True)
         before = self.fingerprint(runs_plugin), self.fingerprint(plain)
         self.write("other/forgotten.txt", "an input the catalog forgot")
         self.assertNotEqual(self.fingerprint(runs_plugin), before[0])
         self.assertEqual(self.fingerprint(plain), before[1])
 
     def test_docs_do_not_change_the_checkout_fingerprint_but_what_the_plugin_reads_does(self):
-        entry = Entry("n1-runs", "n1", "t", "new", ("plugin/**",), uses_checkout=True)
+        entry = Entry("n1-runs", "n1", "t", ("plugin/**",), uses_checkout=True)
         read = ("packages/trazo/src/trazo/skills/x/SKILL.md", "template/AGENTS.md.jinja", "packages/trazo/src/trazo/mcp.py",
                 "packages/trazo/README.md", "packages/trazo/src/trazo/assets/template/AGENTS.md")
         for name in ("docs/x.md", "docs/deep/y.md", "README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "CODING_STANDARDS.md",
@@ -122,7 +122,7 @@ class FingerprintTests(Repo):
             self.assertNotEqual(self.fingerprint(entry), added, name)
 
     def test_the_checkout_dependence_matches_the_plugin_folders_content(self):
-        entry = Entry("n1-runs", "n1", "t", "new", ("plugin/**",), uses_checkout=True)
+        entry = Entry("n1-runs", "n1", "t", ("plugin/**",), uses_checkout=True)
         for name, text in (("other/c.txt", "edited"), ("packages/trazo/src/trazo/mcp.py", "raise SystemExit"), ("new/file.txt", "x")):
             key, first = versions.content_key(self.repo, versions.checkout_files(self.repo), 1), self.fingerprint(entry)
             self.write(name, text)
@@ -138,7 +138,7 @@ class FingerprintTests(Repo):
         self.assertNotEqual(self.fingerprint(chain), first)
 
     def test_the_seed_pins_change_it_even_when_the_areas_leave_them_out(self):
-        entry = Entry("n1-fake", "n1", "t", "new", ("docs/**",))
+        entry = Entry("n1-fake", "n1", "t", ("docs/**",))
         self.write("plugin/scripts/setup.sh", "UV_VERSION=0.1.0\n")
         self.write("packages/trazo/src/trazo/tool_setup.py", 'PANDOC_VERSION = "3.1"\n')
         first = self.fingerprint(entry)
@@ -146,7 +146,7 @@ class FingerprintTests(Repo):
         self.assertNotEqual(self.fingerprint(entry), first)
 
     def test_each_scenario_has_its_own_fingerprint(self):
-        other = Entry("n1-other", "n1", "t", "new", ("plugin/**",))
+        other = Entry("n1-other", "n1", "t", ("plugin/**",))
         self.assertNotEqual(self.fingerprint(other), self.fingerprint())
 
 
@@ -183,7 +183,7 @@ class Scenarios(Repo):
         self.shared = Shared(self.cache, False, repo=self.repo)
 
     def entry_for(self, id_, level="n1"):
-        entry = Entry(id_, level, "A fake", "new", ("plugin/**",))
+        entry = Entry(id_, level, "A fake", ("plugin/**",))
 
         def function(ctx):
             self.calls[id_] = self.calls.get(id_, 0) + 1

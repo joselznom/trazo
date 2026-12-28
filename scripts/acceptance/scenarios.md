@@ -2,8 +2,7 @@
 
 How to write an acceptance scenario; the levels and how to run them are in [README.md](README.md).
 
-1. Add a row to `catalog.toml` (`id` is `<level>-<name>`; `source` is
-   `docs/plugin.md check N` or `new`; `areas` are the repo globs whose change
+1. Add a row to `catalog.toml` (`id` is `<level>-<name>`; `areas` are the repo globs whose change
    selects it, on top of the shared list, see "What selects and what caches" in README.md).
    A row without a function is reported "not automated".
 2. Write the function in a module of `n1/` or `n2/` (modules are imported

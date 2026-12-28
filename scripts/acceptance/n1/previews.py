@@ -1,4 +1,4 @@
-"""The preview's port and who may share it (docs/plugin.md checks 2 and 10)."""
+"""The preview's port and who may share it."""
 
 from ..context import Context
 from ..registry import scenario

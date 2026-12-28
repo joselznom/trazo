@@ -1,4 +1,4 @@
-"""What the server leaves behind when the app dies (docs/plugin.md check 4)."""
+"""What the server leaves behind when the app dies."""
 
 import json
 import sys

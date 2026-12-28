@@ -19,6 +19,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Both apps install the plugin from main, so it moves only to a release commit.
+  base:
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::Open this pull request against develop: main moves only at a release."
+          exit 1
+
   lint:
     runs-on: ubuntu-latest
     steps:

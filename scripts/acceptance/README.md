@@ -9,8 +9,7 @@ desktop apps. Python standard library only; dev tooling, not part of trazo.
 | n2 | the real `claude` and `codex` CLIs in a throwaway config: install, update, slash commands, MCP state, hook note | `claude` and `codex` on `PATH` and their logins (see Credentials); cheap model calls |
 
 The owner checks the desktop apps and agent behavior by hand before a release.
-Agents run the scenarios, not the manual app checks. The scenario coverage is
-listed in [docs/plugin.md](../../docs/plugin.md).
+Agents run the scenarios, not the manual app checks. `--list` prints both.
 
 ## Run
 

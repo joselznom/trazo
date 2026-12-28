@@ -67,9 +67,10 @@ def git_state() -> tuple[str, bool]:
 
 
 def listing(entries: list[registry.Entry]) -> str:
-    rows = [f"{e.id:34} {'automated' if e.id in registry.IMPLEMENTATIONS else 'not automated':14} {e.source:34} {e.title}"
+    rows = [f"{e.id:34} {'automated' if e.id in registry.IMPLEMENTATIONS else 'not automated':14} {e.title}"
             for e in entries]
-    return "\n".join(rows + [f"{len(entries)} scenarios, {sum(e.id in registry.IMPLEMENTATIONS for e in entries)} automated"])
+    return "\n".join(rows + [f"{len(entries)} scenarios, {sum(e.id in registry.IMPLEMENTATIONS for e in entries)} automated", "",
+                             "By hand, by the owner, before a release:", *(f"- {c}" for c in registry.owner_checks())])
 
 
 def blocked(needs: tuple[str, ...], args: argparse.Namespace, seed: seeds.Seed | None) -> str:
