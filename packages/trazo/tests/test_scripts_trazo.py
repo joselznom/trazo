@@ -18,7 +18,7 @@ TOOLS = ("sh", "dirname", "uname", "sed", "head", "tr", "cat", "mkdir", "env")
 
 def executable(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("#!/bin/sh\n" + text)
+    path.write_text("#!/bin/sh\n" + text, encoding="utf-8")
     path.chmod(0o755)
 
 

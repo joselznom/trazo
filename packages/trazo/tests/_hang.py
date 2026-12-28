@@ -30,7 +30,7 @@ def command(pid_file: Path, real: str, mode: str) -> list[str]:
 
 
 def recorded(pid_file: Path) -> list[int]:
-    return [int(pid) for pid in pid_file.read_text().split()] if pid_file.is_file() else []
+    return [int(pid) for pid in pid_file.read_text(encoding="utf-8").split()] if pid_file.is_file() else []
 
 
 def end(pid_file: Path) -> None:
@@ -66,14 +66,14 @@ def main() -> None:
     if hit and killed:
         os.kill(os.getpid(), signal.SIGKILL)
     if hit and fail:
-        with open(pid_file, "a") as record:
+        with open(pid_file, "a", encoding="utf-8") as record:
             record.write(f"{os.getpid()}\n")
         sys.exit("pandoc: the text was rejected")
     if hit and not (once and Path(pid_file).exists()):
         if stubborn and os.name != "nt":
             signal.signal(signal.SIGTERM, signal.SIG_IGN)
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3600)"])
-        with open(pid_file, "a") as record:
+        with open(pid_file, "a", encoding="utf-8") as record:
             record.write(f"{os.getpid()} {child.pid}\n")
         time.sleep(3600)
     sys.exit(subprocess.run([real, *args]).returncode)

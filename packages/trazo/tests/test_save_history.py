@@ -74,7 +74,7 @@ class SaveHistoryTests(Restore):
                 raise OSError(error, os.strerror(error), str(target))
             exchange(source, target)
 
-        with patch("os.replace", side_effect=refuse), patch.object(source_publish, "exchange", refuse_exchange):
+        with patch("os.replace", side_effect=refuse), patch.object(source_publish, "exchange", refuse_exchange):  # allow patched-process: other targets pass through
             yield
 
     def edit(self, kind: str, text: str) -> tuple[str, dict[str, Any]]:

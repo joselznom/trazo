@@ -111,10 +111,16 @@ class PreviewBrowserTestCase(unittest.TestCase):
         self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
           window.__trazoTestErrors = [];
-          addEventListener('error', e => window.__trazoTestErrors.push({
+          const note = (error) => {
+            window.__trazoTestErrors.push(error);
+            if (error.resource || error.message?.startsWith('ResizeObserver loop')) return;
+            const uncaught = JSON.parse(sessionStorage.getItem('trazoUncaught') ?? '[]');
+            sessionStorage.setItem('trazoUncaught', JSON.stringify([...uncaught, error]));  // a reload keeps it
+          };
+          addEventListener('error', e => note({
             kind: 'error', message: e.message, file: e.filename, line: e.lineno,
             stack: e.error?.stack, resource: e.target?.src || e.target?.href}), true);
-          addEventListener('unhandledrejection', e => window.__trazoTestErrors.push({
+          addEventListener('unhandledrejection', e => note({
             kind: 'rejection', message: String(e.reason), stack: e.reason?.stack}));
         """ + trace.PAGE_SCRIPT}, self.session)
 
@@ -251,11 +257,25 @@ class PreviewBrowserTestCase(unittest.TestCase):
             except BrowserError:
                 type(self)._restart_chrome()
 
+    expected_page_error = None  # a test sets the message of the error it provokes
+
+    def assert_no_uncaught_errors(self):
+        try:
+            errors = self.evaluate("location.protocol === 'http:' ? sessionStorage.getItem('trazoUncaught') : null")
+        except (BrowserError, AssertionError):  # the test closed the tab, or left it navigating
+            return
+        unexpected = [error for error in json.loads(errors or "[]")
+                      if self.expected_page_error is None or self.expected_page_error not in error["message"]]
+        self.assertEqual(unexpected, [], "the page raised errors no script handled")
+
     def tearDown(self):
-        # Before the cleanups delete files: Windows refuses to delete one a request is reading.
-        self.close_page()
-        self.server.shutdown()
-        self.server.server_close()
+        try:
+            if self.context:
+                self.assert_no_uncaught_errors()
+        finally:  # before the cleanups delete files: Windows refuses to delete one a request is reading
+            self.close_page()
+            self.server.shutdown()
+            self.server.server_close()
 
     def keep_files(self, *paths):
         """Restore these files (or remove them) after the test."""

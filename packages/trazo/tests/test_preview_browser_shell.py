@@ -27,6 +27,7 @@ class ShellTests(PreviewBrowserTestCase):
                 self.assertEqual(self.evaluate("scriptErrors"), [])
 
     def test_without_the_model_script_only_the_reload_note_shows(self):
+        self.expected_page_error = ""  # every other script fails without it
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace('<script src="/__assets/preview/preview-model.js"></script>', ""))
         self.chrome.call("Page.navigate", {"url": self.url}, self.session)

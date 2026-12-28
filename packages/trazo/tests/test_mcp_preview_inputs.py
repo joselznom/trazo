@@ -58,7 +58,7 @@ def lock_taken(root):
     path = lock_path(paper(root))
     if not path.exists():
         return False
-    with open(path) as handle:
+    with open(path, encoding="utf-8") as handle:
         return not portable.try_lock(handle)  # closing the file releases it
 
 
@@ -86,7 +86,7 @@ class PreviewInputsTests(unittest.TestCase):
         script = self.project / "figures" / "scripts" / "fig1.py"
         script.parent.mkdir(parents=True, exist_ok=True)
         script.write_text(source)
-        with open(self.project / "trazo.toml", "a") as config:
+        with open(self.project / "trazo.toml", "a", encoding="utf-8") as config:
             config.write(FIGURE_STEP)
 
     def slow_figure(self):

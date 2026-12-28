@@ -1,0 +1,99 @@
+"""What must hold for any two versions of a file under review, on random papers.
+
+The seeds are fixed, so a failure repeats; it prints the texts that broke the rule.
+"""
+
+import random
+import re
+import unittest
+
+import _support  # noqa: F401  (points trazo at the test project before it is imported)
+from _random_prose import sentence
+
+from trazo import edit_diff
+
+SEEDS = range(400)
+
+
+def squeezed(text: str) -> list[str]:
+    return [" ".join(p.split()) for p in re.split(r"\n\s*\n", text.replace("\r\n", "\n")) if p.strip()]
+
+
+class Prose:
+    """Paragraphs, and the ways an agent or the author changes them."""
+
+    def __init__(self, seed: int) -> None:
+        self.rng, self.made = random.Random(seed), 0
+        self.paragraphs = [self.paragraph() for _ in range(self.rng.randint(1, 5))]
+
+    def paragraph(self) -> str:
+        self.made += 1
+        return sentence(self.rng, f"tag{self.made}")
+
+    def text(self, paragraphs: list[str]) -> str:
+        return "\n\n".join(paragraphs) + "\n"
+
+    def changed(self, paragraphs: list[str]) -> list[str]:
+        out = list(paragraphs)
+        for _ in range(self.rng.randint(1, 3)):
+            at = self.rng.randrange(len(out))
+            words = out[at].split(" ")
+            spot = self.rng.randrange(len(words))
+            kind = self.rng.choice(("replace", "insert", "delete", "add"))
+            self.made += 1
+            if kind == "add":
+                out.insert(at + self.rng.randint(0, 1), self.paragraph())
+                continue
+            if kind == "delete" and len(words) > 1:
+                del words[spot]
+            else:
+                words[spot:spot + (kind == "replace")] = [f"new{self.made}", f"more{self.made}"]
+            out[at] = " ".join(words)
+        return out
+
+
+class EditInvariants(unittest.TestCase):
+    def each_paper(self, check) -> None:
+        for seed in SEEDS:
+            prose = Prose(seed)
+            base = prose.paragraphs
+            current = prose.changed(base)
+            with self.subTest(seed=seed, base=base, current=current):
+                check(prose, base, current)
+
+    def test_accepting_everything_gives_the_file_and_rejecting_everything_the_reviewed_text(self):
+        def check(prose, base, current):
+            old, new = prose.text(base), prose.text(current)
+            found = edit_diff.edits(old, new)
+            self.assertEqual(squeezed(edit_diff.accept(old, found)), squeezed(new))
+            self.assertEqual(edit_diff.edits(edit_diff.accept(old, found), new), [])
+            self.assertEqual(squeezed(edit_diff.reject(new, found)), squeezed(old))
+        self.each_paper(check)
+
+    def test_a_paragraph_nobody_changed_has_no_mark(self):
+        def check(prose, base, current):
+            old, new = prose.text(base), prose.text(current)
+            marked = edit_diff.marked(new, edit_diff.edits(old, new))
+            for paragraph in set(base) & set(current):
+                self.assertIn(paragraph, marked.split("\n\n") + marked.rstrip("\n").split("\n\n"))
+        self.each_paper(check)
+
+    def test_converting_line_endings_is_no_edit(self):
+        def check(prose, base, _):
+            text = prose.text(base)
+            self.assertEqual(edit_diff.edits(text, text.replace("\n", "\r\n")), [])
+            self.assertEqual(edit_diff.edits(text.replace("\n", "\r\n"), text), [])
+        self.each_paper(check)
+
+    def test_the_authors_own_change_is_reviewed_and_makes_no_words(self):
+        def check(prose, base, current):
+            after = prose.changed(current)
+            reviewed, now, saved = map(prose.text, (base, current, after))
+            merged = edit_diff.merge(now, reviewed, saved)
+            self.assertLessEqual(set(merged.split()), set(reviewed.split()) | set(saved.split()))
+            self.assertEqual(edit_diff.merge(reviewed, reviewed, saved), saved)
+            self.assertEqual(edit_diff.merge(now, now, saved), saved)
+        self.each_paper(check)
+
+if __name__ == "__main__":
+    unittest.main()
