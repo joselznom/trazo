@@ -12,9 +12,10 @@ import _support
 from _submission_project import COUNTS, SubmissionProject
 
 from trazo import preview_export, submission_check
-from trazo.project import PACKAGE_DIR, PROJECT
+from trazo.project import DEFAULTS, PACKAGE_DIR, PROJECT
 
 MISSING = "paths.reference_doc: templates/journal.docx does not exist"
+NEEDS_CHROME = "figures/diagrams"
 
 
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
@@ -24,7 +25,7 @@ class Build(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         shutil.copytree(_support.FIXTURE, self.root, dirs_exist_ok=True)
-        shutil.rmtree(self.root / "figures/diagrams")
+        shutil.rmtree(self.root / NEEDS_CHROME)
         self.word = self.root / "output/manuscript.docx"
 
     def build(self, config=""):
@@ -35,6 +36,7 @@ class Build(unittest.TestCase):
 
     def test_a_missing_file_fails_the_build_until_it_is_there(self):
         config = '[paths]\nreference_doc = "templates/journal.docx"\n'
+        self.assertFalse((self.root / DEFAULTS["paths"]["reference_doc"]).exists())
         plain = self.build()
         self.assertEqual(plain.returncode, 0, plain.stderr)
         before = self.word.read_bytes()

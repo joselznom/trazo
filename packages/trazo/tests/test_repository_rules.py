@@ -21,6 +21,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 import check  # noqa: E402
 import risk  # noqa: E402
 
+MODULES_WITHOUT_ANNOTATIONS = 42
 RENDERER_SHA256 = "41dd04c3e8a95b79c8a404fb97a51f0b5a25e902f0b100adde44ee06023e0599"
 
 
@@ -77,6 +78,11 @@ class ContractTests(unittest.TestCase):
         for key in [named[1], *re.split(r", | and ", named[2])]:
             self.assertRegex(project.__doc__.split("[paths]")[0], rf"\b{key} = ",
                              f"show documents.{key} in the trazo.toml example at the top of project.py")
+
+    def test_no_new_module_skips_annotations(self):
+        config = tomllib.loads((REPO / "packages/trazo/pyproject.toml").read_text())
+        skipped = [name for name in config["tool"]["ruff"]["lint"]["per-file-ignores"] if name.startswith("src/")]
+        self.assertLessEqual(len(skipped), MODULES_WITHOUT_ANNOTATIONS, "annotate the new module instead of listing it")
 
     def test_the_diagram_renderer_is_unchanged(self):
         digest = hashlib.sha256((SRC / "assets/diagram/renderer.js").read_bytes()).hexdigest()
