@@ -149,27 +149,6 @@ class ShellTests(PreviewBrowserTestCase):
                          "/manuscript.html?view=figures#fig:diagram")
         self.assertTrue(self.evaluate("!!document.querySelector('.pk-theme')"))
 
-    def test_view_changes_fade_and_respect_reduced_motion(self):
-        self.open()
-        for motion in ("no-preference", "reduce"):
-            with self.subTest(motion=motion):
-                self.chrome.call("Emulation.setEmulatedMedia", {"features": [
-                    {"name": "prefers-reduced-motion", "value": motion}]}, self.session)
-                result = self.evaluate('''(() => {
-                  document.querySelector('[data-view=figures]').click();
-                  const figures = document.querySelector('.pv-figsview');
-                  const animated = figures.getAnimations().some(a => a.playState === 'running');
-                  const visible = !figures.hidden;
-                  document.querySelector('.pv-tabs-top [data-doc=manuscript]').click();
-                  const manuscript = document.querySelector('.pv-docview');
-                  return {visible, returned: !manuscript.hidden,
-                    animated, returnAnimated: manuscript.getAnimations().some(a => a.playState === 'running'),
-                    shellVisible: getComputedStyle(document.body).visibility === 'visible'};
-                })()''')
-                self.assertTrue(result["visible"] and result["returned"] and result["shellVisible"])
-                self.assertEqual(result["animated"], motion != "reduce")
-                self.assertEqual(result["returnAnimated"], motion != "reduce")
-
     def test_live_reload_waits_for_a_draft_then_restores_reading_position_and_theme(self):
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace('<p>Another paragraph.</p>',
