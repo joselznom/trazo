@@ -37,6 +37,8 @@ Internal changes (tests, CI, refactoring) stay out.
 - The table editor no longer raises an error after an undo that finds the
   table changed by another program.
 - The preview inside ChatGPT no longer raises an error as it opens.
+- Resizing the window while the preview loads no longer stops it from
+  starting.
 
 ## v1.3.0 (2026-12-04)
 

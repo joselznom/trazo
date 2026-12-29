@@ -26,6 +26,12 @@ class ShellTests(PreviewBrowserTestCase):
                 self.open(query)
                 self.assertEqual(self.evaluate("scriptErrors"), [])
 
+    def test_a_resize_while_the_scripts_load_raises_nothing(self):
+        self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+          MediaQueryList.prototype.addEventListener = function (type, call) { call({matches: this.matches}); };
+          window.ResizeObserver = class { constructor(call) { this.observe = () => call([]); } };"""}, self.session)
+        self.open()  # tearDown fails on a page error
+
     def test_without_the_model_script_only_the_reload_note_shows(self):
         self.expected_page_error = ""
         page = preview.OUT_DIR / "manuscript.html"
