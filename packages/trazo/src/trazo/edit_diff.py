@@ -32,13 +32,11 @@ from itertools import accumulate
 from .expand import INCLUDE_PREFIX, INLINE_CODE, PLACEHOLDER, UNMARKABLE, markable_lines
 from .preview_edits import markdown_context
 from .preview_locate import HEADING
-from .raw_markdown import FIGURE, MARKER, NO_BLOCK_MARK, RULE, SETEXT, raw_spans
+from .raw_markdown import CITATION, MARKER, NO_BLOCK_MARK, RULE, SETEXT, beside_figure, raw_spans
 
 # Words, spaces and single punctuation marks, so an edit next to Markdown
 # syntax ("here." to "here, edited.") leaves the syntax out of the edit.
 TOKEN = re.compile(r"\s+|\w+|[^\w\s]")
-# Citations: a span may hold one whole, never cut one or sit inside its brackets.
-CITATION = re.compile(r"\[[^\[\]]*@[^\[\]]*\]|@[\w:.#$%&+?<>~/-]*\w(?: \[[^\[\]]*\](?![(\[{]))?")
 BLANK_LINE = re.compile(r"\n[ \t\r]*\n")
 # A line that starts a block: a span may not begin a line with one.
 BLOCK_START = re.compile(rf"[ \t]*(?:{MARKER}\s|\[[ xX]\]\s|#|>|\||:|`{{3}}|~{{3}}|\$\$|!\[|<|\[\^|Table:|$)")
@@ -211,7 +209,9 @@ def merge(before: str, ours: str, theirs: str) -> str:
             i += 1
         theirs_part = [h for h in group if h[3]]
         removed = [h for h in group if not h[3]]
-        side = theirs_part or group
+        if not any(h[2] for h in group) and all(any(r[0] <= h[0] and h[1] <= r[1] for r in removed) for h in theirs_part):
+            theirs_part = []  # deletes only what `ours` lacks
+        side = theirs_part or removed
         dropped = removed if theirs_part and not any(h[2] for h in removed) else []
         pieces.append(before[at:start])
         cursor = start
@@ -299,7 +299,7 @@ class Lines:
         if self.text[c0 - 1:c0] == "]":
             return False
         prefix = self.starts[first] + len(_prefix(self.lines[first], STRUCTURE))
-        if not segment and FIGURE.fullmatch(self.text, prefix, self.starts[first] + len(self.lines[first])):
+        if not segment and beside_figure(self.lines[first][prefix - self.starts[first]:], c0 - prefix):
             return False
         # After a backslash, the span's own bracket would be the character it escapes.
         for edge in (c0, c1):

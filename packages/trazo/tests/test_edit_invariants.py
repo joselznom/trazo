@@ -102,7 +102,9 @@ class EditInvariants(unittest.TestCase):
             words = set(re.findall(r"new\d+|more\d+", " ".join(e.new for e in pending)))
             for word in (w for e in pending if not e.old for w in re.findall(r"new\d+|more\d+", e.new)):
                 saved = re.sub(rf"\b{word}\b ?", "", now)
-                left = edit_diff.edits(edit_diff.merge(now, reviewed, saved), saved)
+                merged = edit_diff.merge(now, reviewed, saved)
+                left = edit_diff.edits(merged, saved)
+                self.assertEqual(squeezed(merged), squeezed(reviewed))
                 self.assertLessEqual(words - {word}, set(re.findall(r"\w+", " ".join(e.new for e in left))), (word, saved))
         self.each_paper(check)
 

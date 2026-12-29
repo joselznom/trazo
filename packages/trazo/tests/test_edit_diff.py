@@ -134,6 +134,8 @@ class EditsTests(unittest.TestCase):
         reviewed, saved = "The fox.\n", "The brown fox.\n"
         merged = edit_diff.merge("The quick brown fox.\n", reviewed, saved)
         self.assertEqual([(e.old, e.new.strip()) for e in edit_diff.edits(merged, saved)], [("", "brown")])
+        reviewed = "The **risk** fell.\n"
+        self.assertEqual(edit_diff.merge("The **risk score estimate** fell.\n", reviewed, "The **risk estimate** fell.\n"), reviewed)
 
     def test_an_authors_change_to_a_pending_word_keeps_the_space_before_it(self):
         merged = edit_diff.merge("The quick brown fox jumps.", "The brown fox jumps.", "The quickly brown fox jumps.")
@@ -211,7 +213,7 @@ class MarksTests(unittest.TestCase):
                 self.assertNotIn("[ ]", html(text))
 
     def test_raw_content_is_not_marked_up_to_where_it_closes(self):
-        for opens, closes in (("<pre>", "</pre>"), ("\\begin{center}", "\\end{center}")):
+        for opens, closes in (("<pre>", "</pre>"), ("\\begin{center}", "\\end {center}"), ("\\begin {center}", "\\end{center}")):
             with self.subTest(opens=opens):
                 old = f"{opens}\none\n\ntwo\n\nthree\n{closes}\n\nAfter it.\n"
                 new = old.replace("two", "2").replace("After", "Since")
@@ -220,10 +222,15 @@ class MarksTests(unittest.TestCase):
                 self.assertIn("[Since]{.pv-edit-ins", text)
 
     def test_a_deletion_beside_a_figure_or_a_rule_keeps_it(self):
-        for block, tag in (("![Flow](a.png)", "<figure"), ("---", "<hr")):
+        for block, tag in (("![Flow](a.png)", "<figure"), ("![Flow](a(1).png){#fig:f}", "<figure"), ("![Flow][a]", "<figure"), ("---", "<hr")):
             with self.subTest(block=block):
-                _, text = self.marked(f"Intro.\n\nGone {block}\n", f"Intro.\n\n{block}\n")
+                _, text = self.marked(f"Intro.\n\nGone {block}\n\n[a]: a.png\n", f"Intro.\n\n{block}\n\n[a]: a.png\n")
                 self.assertIn(tag, html(text))
+
+    def test_a_word_deleted_in_a_caption_is_marked(self):
+        _, text = self.marked("![Flow old](a.png){#fig:f}\n", "![Flow](a.png){#fig:f}\n")
+        self.assertIn("pv-edit-del", text)
+        self.assertIn("<figure", html(text))
 
     def test_a_word_deleted_after_a_citation_keeps_the_citation(self):
         _, text = self.marked("Seen [@first] often, twice.\n", "Seen [@first], twice.\n")
