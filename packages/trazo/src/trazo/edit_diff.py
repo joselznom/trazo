@@ -213,6 +213,12 @@ class Lines:
     def line_of(self, offset: int) -> int:
         return min(bisect_right(self.starts, offset), len(self.lines)) - 1
 
+    def _beside_figure(self, i: int, at: int) -> bool:
+        """Whether a mark at `at`, in line i, would join the paragraph of a lone figure."""
+        joined = (i,) if self.lines[i].strip() else range(max(0, i - 1), min(len(self.lines), i + 2))
+        starts = {n: len(_prefix(self.lines[n], STRUCTURE)) for n in joined}
+        return any(beside_figure(self.lines[n][start:], at - self.starts[n] - start) for n, start in starts.items())
+
     def inline(self, c0: int, c1: int) -> bool:
         """Whether a span may cover text[c0:c1] (or sit at c0 when empty)."""
         first, last = self.line_of(c0), self.line_of(max(c0, c1 - 1))
@@ -226,7 +232,7 @@ class Lines:
         if self.text[c0 - 1:c0] == "]":
             return False
         prefix = self.starts[first] + len(_prefix(self.lines[first], STRUCTURE))
-        if not segment and beside_figure(self.lines[first][prefix - self.starts[first]:], c0 - prefix):
+        if not segment and self._beside_figure(first, c0):
             return False
         # After a backslash, the span's own bracket would be the character it escapes.
         for edge in (c0, c1):

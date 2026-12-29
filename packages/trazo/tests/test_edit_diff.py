@@ -8,6 +8,7 @@ import unittest
 import _support  # noqa: F401  (points trazo at the test project before it is imported)
 
 from trazo import edit_diff
+from trazo.edit_blocks import take_blocks
 from trazo.edit_merge import merge
 
 BASE = """# Results
@@ -322,8 +323,13 @@ class MarksTests(unittest.TestCase):
         _, text = self.marked("![Flow old](a.png){#fig:f}\n", "![Flow](a.png){#fig:f}\n")
         self.assertIn("pv-edit-del", text)
         self.assertIn("<figure", html(text))
-        _, text = self.marked("![Flow](a.png) ![Other](b.png){#fig:f}\n", "![Flow](a.png){#fig:f}\n")
-        self.assertIn("<figure", html(text))
+        base, current = "![Flow](a.png) ![Other](b.png){#fig:f}\n", "![Flow](a.png){#fig:f}\n"
+        for reviewed in (base, take_blocks(base, current)):
+            self.assertIn("<figure", html(self.marked(reviewed, current)[1]))
+        for at in (len("Before.\n"), len("Before.\n\n![Flow](a.png)\n")):
+            text = "Before.\n\n![Flow](a.png)\n\nAfter.\n"
+            gone = edit_diff.Edit("x", 0, 0, at, at, "gone", "", 1)
+            self.assertIn("<figure", html(edit_diff.marked(text, [gone])))
 
     def test_a_word_deleted_after_a_citation_keeps_the_citation(self):
         _, text = self.marked("Seen [@first] often, twice.\n", "Seen [@first], twice.\n")
