@@ -9,7 +9,7 @@ import { ESLint } from "eslint";
 import ts from "typescript";
 import tseslint from "typescript-eslint";
 import { PAGES, RULES, TYPE_ERRORS } from "./config.mjs";
-import { compare, shrink } from "./baseline.mjs";
+import { compare, tally } from "./baseline.mjs";
 
 const HERE = import.meta.dirname;
 const ASSETS = path.resolve(process.env.TRAZO_ASSETS ?? path.join(HERE, "../../../packages/trazo/src/trazo/assets"));
@@ -68,7 +68,7 @@ if (process.argv.includes("--json")) {
   const baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
   const { added, fixed } = compare(baseline, found);
   if (process.argv.includes("--update") && !added.length) {
-    writeFileSync(BASELINE, `${JSON.stringify(shrink(found), null, 1)}\n`);
+    writeFileSync(BASELINE, `${JSON.stringify(tally(found), null, 1)}\n`);
     console.log(`baseline: ${found.length} known findings`);
   } else {
     for (const f of added) console.log(`${f.file}:${f.line}: ${f.rule}: ${f.message}`);

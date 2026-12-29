@@ -45,9 +45,8 @@ PROTECTED = re.compile(r"""
 QUOTE = re.compile(r"[ \t]{0,3}(?:>[ \t]?)+")
 ITEM = re.compile(rf"[ \t]*{MARKER}[ \t]+")
 # Where a block's text would start, text that only reads as it does at the start
-# of a block: task boxes, example lists, line blocks, a lone attribute,
-# definitions, raw HTML and raw TeX environments.
-NOT_TEXT = re.compile(r"\[[ xX]\][ \t]|\(@\w*\)[ \t]|\|[ \t]|\{[^}]*\}[ \t\r]*$|~[ \t]|<|\\begin\{")
+# of a block: line blocks, a lone attribute, definitions and raw HTML.
+NOT_TEXT = re.compile(r"\|[ \t]|\{[^}]*\}[ \t\r]*$|~[ \t]|<")
 RULE = re.compile(r"[ \t]{0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})\r?")
 SETEXT = re.compile(r"[ \t]*(?:=+|-+)[ \t\r]*")
 COMMENT_LINE = re.compile(r"[ \t]*<!--.*-->[ \t\r]*")

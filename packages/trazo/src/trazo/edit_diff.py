@@ -174,15 +174,19 @@ def _kept(before: str, start: int, end: int, removed: list[tuple[int, int, str, 
     return [*out, before[at:end]] if at < end else out
 
 
+def _width(spacing: str) -> tuple[int, int]:
+    return spacing.count("\n"), len(spacing)
+
+
 def _joined(parts: list[str]) -> str:
     """The parts in order. Where a _Gap meets spacing that stays, the wider of the two is kept."""
     text, gap = "", ""
     for part in parts:
         if isinstance(part, _Gap):
-            gap = max(gap, part, key=lambda g: (g.count("\n"), len(g)))
+            gap = max(gap, part, key=_width)
         elif part:
             words, spacing = text.rstrip(), part[:len(part) - len(part.lstrip())]
-            widest = max(text[len(words):], gap, spacing, key=lambda g: (g.count("\n"), len(g)))
+            widest = max(text[len(words):], gap, spacing, key=_width)
             text = (words and words + widest) + part[len(spacing):] if gap else text + part
             gap = ""
     return text
@@ -214,12 +218,13 @@ def merge(before: str, ours: str, theirs: str) -> str:
         removed = [h for h in group if not h[3]]
         side = theirs_part or group
         correction = any(h[2] for h in theirs_part) and not any(h[2] for h in removed)
+        dropped = removed if correction else []
         pieces.append(before[at:start])
         cursor = start
         for b0, b1, text, _ in sorted(side, key=lambda h: (h[0], h[1])):
-            pieces += [*(_kept(before, cursor, b0, removed) if correction else [before[cursor:b0]]), text]
+            pieces += [*_kept(before, cursor, b0, dropped), text]
             cursor = b1
-        pieces += _kept(before, cursor, end, removed) if correction else [before[cursor:end]]
+        pieces += _kept(before, cursor, end, dropped)
         at = end
     return _joined([*pieces, before[at:]])
 

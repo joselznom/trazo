@@ -1,9 +1,11 @@
 import os
 import unittest
+from unittest.mock import patch
 
 from _legacy_paper import LegacyPaperTest
 
 from trazo import manifest, update, variants
+from trazo.project import Project
 
 
 class LegacyUpdateTest(LegacyPaperTest):
@@ -22,6 +24,10 @@ class LegacyUpdateTest(LegacyPaperTest):
             self.assertFalse((self.paper / gone).exists(), gone)
         self.assertEqual(len(report.removed), len(set(report.removed)))
         self.assertEqual(manifest.read(self.paper)["template"], variants.Store().template)
+
+    def paths(self) -> dict:
+        with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
+            return Project.load(self.paper).config["paths"]
 
     def test_the_authors_files_keep_their_paths_pinned_in_trazo_toml(self):
         (self.paper / "figures/output/diagrams").mkdir(parents=True)

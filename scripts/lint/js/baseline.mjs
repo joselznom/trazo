@@ -1,6 +1,6 @@
 // The known findings as {rule: {message: {file: count}}}, without line numbers, so editing
 // a file does not move them. A finding may move between files; a message's total may not grow.
-export function shrink(found) {
+export function tally(found) {
   const known = {};
   for (const { file, rule, message } of found) {
     const files = (known[rule] ??= {})[message] ??= {};
@@ -13,7 +13,7 @@ export function shrink(found) {
 const total = (files = {}) => Object.values(files).reduce((a, b) => a + b, 0);
 
 export function compare(baseline, found) {
-  const now = shrink(found);
+  const now = tally(found);
   const added = found.filter((f) => {
     const before = baseline[f.rule]?.[f.message];
     return total(now[f.rule][f.message]) > total(before) && now[f.rule][f.message][f.file] > (before?.[f.file] ?? 0);

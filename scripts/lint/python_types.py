@@ -55,9 +55,10 @@ def compare(found: list[tuple[str, str, str]], baseline: Known, strict: set[str]
 
 
 def shrunk(baseline: Known, gone: Known) -> dict[str, dict[str, int]]:
-    left = baseline - gone
-    files = sorted({file for file, _ in left})
-    return {file: {message: left[file, message] for f, message in sorted(left) if f == file} for file in files}
+    left: dict[str, dict[str, int]] = {}
+    for (file, message), count in sorted((baseline - gone).items()):
+        left.setdefault(file, {})[message] = count
+    return left
 
 
 def main(argv: list[str]) -> int:

@@ -75,7 +75,7 @@ class EditInvariants(unittest.TestCase):
             old, new = prose.text(base), prose.text(current)
             marked = edit_diff.marked(new, edit_diff.edits(old, new))
             for paragraph in set(base) & set(current):
-                self.assertIn(paragraph, marked.split("\n\n") + marked.rstrip("\n").split("\n\n"))
+                self.assertIn(paragraph, marked.rstrip("\n").split("\n\n"))
         self.each_paper(check)
 
     def test_converting_line_endings_is_no_edit(self):

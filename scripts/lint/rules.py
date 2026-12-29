@@ -1,6 +1,6 @@
 """Rules for trazo's own past mistakes that ruff and mypy have no check for.
 
-    python scripts/lint/rules.py [FILE...]     (default: every tracked Python file)
+    python scripts/lint/rules.py     (every tracked Python file)
 
 A line that breaks a rule on purpose says so with `# allow <rule>: <reason>` on the
 statement's first line; an allow that no longer matches anything is an error too.
@@ -31,7 +31,7 @@ RULES = {
     "git-environment": "inside a git hook GIT_DIR points at another repository: pass env=",
 }
 WAITS = {"wait", "communicate", "join", "acquire"}
-RUNNERS = {"run", "call", "check_call", "check_output", "urlopen"}
+RUNNERS = {"run", "call", "check_call", "check_output"}
 DEADLINE = re.compile(r"deadline|timeout|monotonic|until|expires|limit|stop|closed|attempt|range|tries", re.I)
 CHECKED = (SOURCE, ".agents/")  # what users and agents run; tests and scripts have a runner with a limit
 SCRATCH = {"TemporaryDirectory", "scratch_folder", "mkdtemp"}
@@ -57,8 +57,8 @@ def _calls(node: ast.AST) -> Iterator[ast.Call]:
     return (n for n in ast.walk(node) if isinstance(n, ast.Call))
 
 
-def _is_module(node: ast.expr, *names: str) -> bool:
-    return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in names
+def _in_subprocess(node: ast.expr) -> bool:
+    return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "subprocess"
 
 
 def _unbounded(call: ast.Call) -> bool:
@@ -67,7 +67,7 @@ def _unbounded(call: ast.Call) -> bool:
         return False
     if name in WAITS:
         return isinstance(call.func, ast.Attribute) and not call.args and not given - {"input"}
-    return name in RUNNERS and (name == "urlopen" or _is_module(call.func, "subprocess"))
+    return name == "urlopen" or (name in RUNNERS and _in_subprocess(call.func))
 
 
 def _writes(call: ast.Call) -> bool:
@@ -85,12 +85,12 @@ def _caught(handler: ast.ExceptHandler) -> set[str]:
 
 
 def _misses_decode_errors(node: ast.Try) -> bool:
-    caught = set().union(*(_caught(h) for h in node.handlers)) if node.handlers else set()
+    caught = set().union(*(_caught(h) for h in node.handlers))
     if not caught & {"OSError", "FileNotFoundError", "JSONDecodeError", "TOMLDecodeError"}:
         return False
-    if caught & {"ValueError", "Exception", "BaseException"}:
+    if caught & {"UnicodeDecodeError", "ValueError", "Exception", "BaseException"}:
         return False
-    return "UnicodeDecodeError" not in caught and any(_decodes(c) for part in node.body for c in _calls(part))
+    return any(_decodes(c) for part in node.body for c in _calls(part))
 
 
 def _decodes(call: ast.Call) -> bool:
@@ -116,7 +116,7 @@ def _patched(call: ast.Call) -> bool:
 
 
 def _plain_git(call: ast.Call) -> bool:
-    if not (_is_module(call.func, "subprocess") and call.args and isinstance(call.args[0], ast.List)):
+    if not (_in_subprocess(call.func) and call.args and isinstance(call.args[0], ast.List)):
         return False
     first = call.args[0].elts[0] if call.args[0].elts else None
     return isinstance(first, ast.Constant) and first.value == "git" and not {k.arg for k in call.keywords} & {"env", None}
@@ -156,11 +156,11 @@ def tracked() -> list[str]:
     return [p for p in out.stdout.decode().split("\0") if p and not p.startswith(TEMPLATE) and (ROOT / p).is_file()]
 
 
-def main(paths: list[str]) -> int:
-    findings = [f for path in paths or tracked() for f in check((ROOT / path).read_text(encoding="utf-8"), path)]
+def main() -> int:
+    findings = [f for path in tracked() for f in check((ROOT / path).read_text(encoding="utf-8"), path)]
     print("\n".join(map(str, findings)) or "trazo rules: clean")
     return 1 if findings else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

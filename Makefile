@@ -25,7 +25,7 @@ test: test-package test-template
 # Everything that reads the code without running it. The checks with a baseline (mypy and the
 # browser scripts) fail on a finding the baseline does not have; the baselines only shrink.
 RUFF := cd "$(TRAZO_DIR)" && uv run --quiet ruff check
-LINT_TOOL := cd "$(TRAZO_DIR)" && uv run --quiet --group lint
+LINT_TOOL := uv run --quiet --project "$(TRAZO_DIR)" --group lint
 SHELL_SCRIPTS = $(shell git grep -lE '^.!/.*sh$$' -- ':!packages/trazo/src/trazo/assets/template')
 JS_CHECKS := scripts/lint/js
 
@@ -44,8 +44,8 @@ typecheck-baseline:
 	$(TRAZO_PYTHON) scripts/lint/python_types.py --update
 
 lint-shell:
-	$(LINT_TOOL) shellcheck --severity=warning $(foreach file,$(SHELL_SCRIPTS),"$(CURDIR)/$(file)")
-	$(LINT_TOOL) sh -c 'cd "$(CURDIR)" && actionlint'
+	$(LINT_TOOL) shellcheck --severity=warning $(SHELL_SCRIPTS)
+	$(LINT_TOOL) actionlint
 
 $(JS_CHECKS)/node_modules/.package-lock.json: $(JS_CHECKS)/package-lock.json
 	cd $(JS_CHECKS) && npm ci --no-audit --no-fund --ignore-scripts

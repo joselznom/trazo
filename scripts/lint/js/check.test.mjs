@@ -5,27 +5,27 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { compare, shrink } from "./baseline.mjs";
+import { compare, tally } from "./baseline.mjs";
 
 const finding = (file, message = "Possibly null", rule = "TS18047") => ({ file, message, rule, line: 1 });
 
 test("a known finding passes on another line", () => {
-  assert.deepEqual(compare(shrink([finding("a.js")]), [{ ...finding("a.js"), line: 80 }]), { added: [], fixed: 0 });
+  assert.deepEqual(compare(tally([finding("a.js")]), [{ ...finding("a.js"), line: 80 }]), { added: [], fixed: 0 });
 });
 
 test("a finding is new with another message, rule or count", () => {
-  const baseline = shrink([finding("a.js")]);
+  const baseline = tally([finding("a.js")]);
   for (const other of [finding("a.js", "Another"), finding("a.js", "Possibly null", "TS2304"), finding("a.js"), finding("b.js")]) {
     assert.ok(compare(baseline, [finding("a.js"), other]).added.length, JSON.stringify(other));
   }
 });
 
 test("a finding may move to another file with its code", () => {
-  assert.deepEqual(compare(shrink([finding("a.js")]), [finding("b.js")]).added, []);
+  assert.deepEqual(compare(tally([finding("a.js")]), [finding("b.js")]).added, []);
 });
 
 test("a fixed finding is counted", () => {
-  assert.equal(compare(shrink([finding("a.js"), finding("a.js")]), [finding("a.js")]).fixed, 1);
+  assert.equal(compare(tally([finding("a.js"), finding("a.js")]), [finding("a.js")]).fixed, 1);
 });
 
 test("the mistakes behind past fixes are reported", () => {

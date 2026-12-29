@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 import shutil
 import tempfile
 import unittest
@@ -12,7 +11,6 @@ from unittest.mock import patch
 import _support  # noqa: F401
 
 from trazo import manifest, new, variants
-from trazo.project import Project
 
 LEGACY_PATHS = {
     ".trazo/trazo": "scripts/trazo",
@@ -79,7 +77,3 @@ class LegacyPaperTest(unittest.TestCase):
 
     def read(self, path: str) -> str:
         return (self.paper / path).read_text(encoding="utf-8")
-
-    def paths(self) -> dict:
-        with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
-            return Project.load(self.paper).config["paths"]

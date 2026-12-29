@@ -103,7 +103,7 @@ class SaveFaults(PaperServer):
                     theirs = path.read_bytes().rstrip() + b"\n\n"
                     published = []
 
-                    def write(path: Path = path, theirs: bytes = theirs, published: list[bool] = published) -> None:
+                    def write() -> None:
                         published.append(b"Saved in the page" in path.read_bytes())
                         path.write_bytes(theirs)
                     with Disk(step, write):

@@ -28,7 +28,7 @@ class Block:
     def text(self) -> str:
         prefix = {"figure": "fig", "math": "eq"}.get(self.kind, "tbl")
         label = f"{{#{prefix}:{self.label}}}" if self.label else ""
-        body = f"{self.name}v{self.version}"
+        body = self.body()
         if self.kind == "figure":
             return f"![{self.caption}]({body}.png){label}"
         if self.kind == "math":
