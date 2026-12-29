@@ -153,7 +153,96 @@ class EditsTests(unittest.TestCase):
     def test_correcting_a_word_of_an_added_paragraph_keeps_it_apart_from_the_reviewed_one(self):
         now = "Risk fell.\n\nThe agent added this.\n"
         merged = merge(now, "Risk fell.\n", now.replace("agent", "author"))
-        self.assertEqual(merged.split(), ["Risk", "fell.", "author"])
+        self.assertEqual(merged, "Risk fell.\n\nauthor\n")
+
+    def test_merge_keeps_reviewed_words_pending_edits_and_spacing_exact(self):
+        cases = (
+            ("repeated_word_and_author_deletion",
+             "The **risk and risk ratio** fell fast.\n",
+             "The **risk** fell fast.\n",
+             "The **risk ratio** fell.\n",
+             "The **risk** fell.\n"),
+            ("author_joins_paragraphs_past_pending_insertion",
+             "The new rate rose.\n\nIt fell.\n",
+             "The rate rose.\n\nIt fell.\n",
+             "The new rate rose.\nIt fell.\n",
+             "The rate rose.\nIt fell.\n"),
+            ("author_deletes_paragraph_after_pending_deletion",
+             "First.\n\nLast.\n",
+             "First.\n\nMiddle.\n\nLast.\n",
+             "First.\n",
+             "First.\n\nMiddle.\n"),
+            ("author_rewrites_inside_pending_math_insertion",
+             "We used $x y z$ here.\n",
+             "We used $x$ here.\n",
+             "We used $x w z$ here.\n",
+             "We used $x w$ here.\n"),
+            ("author_wraps_lines_beside_a_pending_replacement",
+             "We counted every case twice.\nPatients with diabetes were followed\nfor three years at two hospitals.\n",
+             "We counted every case twice.\nThe trial closed early in Spain.\n",
+             "We counted every\ncase twice. Patients with diabetes were\nfollowed for three years at two hospitals.\n",
+             "We counted every\ncase twice.\nThe trial closed early in Spain.\n"),
+            ("crlf_preserved_when_author_joins_paragraphs",
+             "The new rate rose.\r\n\r\nIt fell.\r\n",
+             "The rate rose.\r\n\r\nIt fell.\r\n",
+             "The new rate rose.\r\nIt fell.\r\n",
+             "The rate rose.\r\nIt fell.\r\n"),
+        )
+        for name, now, reviewed, saved, expected in cases:
+            with self.subTest(case=name):
+                self.assertEqual(merge(now, reviewed, saved), expected)
+
+    def test_merge_keeps_adjacent_whole_blocks_separate(self):
+        cases = (
+            ("B1_author_deletes_list_item_next_to_pending_add",
+             "- one two\n- three four\n- five six\n",
+             "- one two\n- five six\n",
+             "- one two\n- three four\n",
+             "- one two\n"),
+            ("B2_author_deletes_list_item_after_pending_delete",
+             "- one two\n- three four\n",
+             "- zero nine\n- one two\n- three four\n",
+             "- three four\n",
+             "- zero nine\n- three four\n"),
+            ("B3_common_word_in_deleted_paragraph_beside_pending_delete",
+             "| a | b |\n\nThe model was in use.\n\n> It was a score.\n",
+             "| a | b |\n\nGroup with one the was group.\n\nThe model was in use.\n\n> It was a score.\n",
+             "| a | b |\n\n> It was a score.\n",
+             "| a | b |\n\nGroup with one the was group.\n\n> It was a score.\n"),
+            ("B4_author_deletes_paragraph_after_pending_added_quote",
+             "- rows of it\n\n> score of with was.\n\nof in we.\n",
+             "- rows of it\n\nof in we.\n",
+             "- rows of it\n\n> score of with was.\n",
+             "- rows of it\n"),
+        )
+        for name, now, reviewed, saved, expected in cases:
+            with self.subTest(case=name):
+                self.assertEqual(merge(now, reviewed, saved), expected)
+
+    def test_merge_keeps_pending_edits_across_multi_cut_splits_and_joins(self):
+        cases = (
+            ("split_two_cuts_with_short_middle_piece",
+             "First one.\n\nwas w1 pending w3 with with the score and w9 risk w11 to w13 for a to.\n\nLast one.\n",
+             "First one.\n\nwas w1 risk w3 with with the score and w9 risk w11 to w13 for a to.\n\nLast one.\n",
+             "First one.\n\nwas w1 pending w3\n\nwith with\n\nthe score and w9 risk w11 to w13 for a to.\n\nLast one.\n",
+             "First one.\n\nwas w1 risk w3\n\nwith with\n\nthe score and w9 risk w11 to w13 for a to.\n\nLast one.\n"),
+            ("split_two_cuts_near_repeated_pending_deletion",
+             "First one.\n\nw0 of w2 w3 for w5 w6 w7 w8 score w11 and patients score w15 w16.\n\nLast one.\n",
+             "First one.\n\nw0 of w2 w3 for w5 w6 w7 w8 score score w11 and patients score w15 w16.\n\nLast one.\n",
+             "First one.\n\nw0 of w2 w3 for w5\n\nw6 w7 w8 score\n\nw11 and patients score w15 w16.\n\nLast one.\n",
+             "First one.\n\nw0 of w2 w3 for w5\n\nw6 w7 w8 score score\n\nw11 and patients score w15 w16.\n\nLast one.\n"),
+            ("join_three_cuts_with_pending_replacement",
+             "First one.\n\ngroup risk\n\nw2 a pending risk\n\nthe w7\n\nw8 w9 risk w11.\n\nLast one.\n",
+             "First one.\n\ngroup risk\n\nw2 a risk risk\n\nthe w7\n\nw8 w9 risk w11.\n\nLast one.\n",
+             "First one.\n\ngroup risk w2 a pending risk the w7 w8 w9 risk w11.\n\nLast one.\n",
+             "First one.\n\ngroup risk w2 a risk risk the w7 w8 w9 risk w11.\n\nLast one.\n"),
+        )
+        for name, now, reviewed, saved, expected in cases:
+            with self.subTest(case=name):
+                self.assertEqual(merge(now, reviewed, saved), expected)
+
+    def test_a_save_that_moves_and_changes_added_lines_is_merged(self):
+        self.assertIn("risk", merge("n62 w7 w89\n\nto\n\n n27", "", "n27\n\nrisk w89\n\nto "))
 
     def test_the_same_edit_in_two_files_has_two_ids(self):
         [a], [b] = edit_diff.edits("x y\n", "x z\n", "a.md"), edit_diff.edits("x y\n", "x z\n", "b.md")

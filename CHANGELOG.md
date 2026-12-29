@@ -36,8 +36,8 @@ A paper now carries much shorter agent instructions.
 - A sentence typed before a paragraph and followed by Enter no longer shows
   twice after the next build, and a build that lands after breaking one
   paragraph and joining two others no longer hides one of them.
-- Correcting a word in a paragraph you had just added no longer glues it to
-  the next word.
+- Writing next to a pending edit no longer accepts part of it, removes reviewed
+  words or joins two paragraphs when you accept or reject it later.
 - A line that starts with `#` inside a paragraph shows as written, without
   `{.pv-head …}` after it.
 - Pending edits no longer break lettered, example and task lists, HTML and
