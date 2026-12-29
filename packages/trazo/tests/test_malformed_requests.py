@@ -6,6 +6,7 @@ import re
 import unittest
 from collections.abc import Iterator
 from typing import Any
+from unittest.mock import patch
 
 from _paper_server import SOURCE, PaperServer
 
@@ -39,8 +40,9 @@ REQUESTS: list[tuple[str, dict[str, Any]]] = [
     ("/__diagrams/comments", {"op": "add", "diagram": "example", "comment": "x", "target": "a", "point": [1, 2]}),
     ("/__diagrams/file/example", {"diagram": {"nodes": [{"id": "a", "text": "x"}], "edges": [{"from": "a", "to": "b"}],
                                               "canvas": {"width_mm": 10}}, "base_sha256": "x", "autosave": True, "client": "c"}),
+    ("/__build-docx", {"doc": "manuscript", "authors": True}),
+    ("/__cancel-docx", {}),
 ]
-STARTS_A_BUILD = {"/__build-docx", "/__cancel-docx"}
 WRONG = (None, 7, -1, 1.5, True, "", "../../x", "\0", [], [None], ["x", 1], {}, {"a": 1})
 
 
@@ -60,11 +62,11 @@ class MalformedRequests(PaperServer):
     def test_every_route_has_a_request_here(self) -> None:
         named = {*re.findall(r'"(/__[a-z/-]+)"', inspect.getsource(preview.post_route) + inspect.getsource(review.post_route)),
                  *table_editor.POST}
-        self.assertEqual(named - {path for path, _ in REQUESTS} - STARTS_A_BUILD, set())
+        self.assertEqual(named - {path for path, _ in REQUESTS}, set())
 
     def test_no_malformed_request_is_a_server_error(self) -> None:
         for path, request in REQUESTS:
-            with self.paper():
+            with self.paper(), patch.object(preview.DOCX_JOB, "start", return_value=True):
                 for body in spoiled(request):
                     if body is None:  # without a body, call() sends a GET
                         continue

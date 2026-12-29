@@ -22,7 +22,7 @@ def start_docx_build(request):
     if not isinstance(request, dict):
         raise CommentError("request body must be a JSON object")
     name = request.get("doc", next(iter(preview.DOCS)))
-    if name not in preview.DOCS:
+    if not isinstance(name, str) or name not in preview.DOCS:
         raise CommentError(f"unknown document: {name}")
     command = preview.PROJECT.document_build(name)
     if command is None:
