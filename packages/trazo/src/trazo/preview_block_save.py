@@ -33,7 +33,8 @@ from typing import Any
 
 from . import pandoc_run
 from .counts import VOID
-from .edit_diff import Lines, merge
+from .edit_diff import Lines
+from .edit_merge import merge
 from .local_server import Conflict, RequestError
 from .preview_block_patch import BREAK, CHIP_FIRST, is_chip, lead_escaped, patch
 from .preview_blocks import ITEM, PROTECTED, QUOTE, SOURCES, Block, atoms, atoms_in, blank, blocks_of, editable, escaped

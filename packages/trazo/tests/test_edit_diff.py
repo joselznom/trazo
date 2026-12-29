@@ -8,6 +8,7 @@ import unittest
 import _support  # noqa: F401  (points trazo at the test project before it is imported)
 
 from trazo import edit_diff
+from trazo.edit_merge import merge
 
 BASE = """# Results
 
@@ -84,7 +85,7 @@ class EditsTests(unittest.TestCase):
         self.assertEqual(edit_diff.reject("First\nSecond\n", found), "First")
         found = edit_diff.edits("First\nSecond\n", "First")
         self.assertEqual(edit_diff.reject("First", found), "First\nSecond\n")
-        self.assertEqual(edit_diff.merge("First\nSecond\n", "First", "First\nThird\n").count("First"), 1)
+        self.assertEqual(merge("First\nSecond\n", "First", "First\nThird\n").count("First"), 1)
 
     def test_a_very_long_changed_run_still_gives_exact_edits(self):
         base = "".join(f"line {i} of the text\n" for i in range(1500))
@@ -97,18 +98,18 @@ class EditsTests(unittest.TestCase):
         # The author's save (before -> after) goes into the baseline; the
         # pending edits it did not touch stay pending.
         after = CURRENT.replace("first item", "first good item")
-        merged = edit_diff.merge(CURRENT, BASE, after)
+        merged = merge(CURRENT, BASE, after)
         self.assertEqual(merged, BASE.replace("first item", "first good item"))
         self.assertEqual(len(edit_diff.edits(merged, after)), len(edit_diff.edits(BASE, CURRENT)))
         rewritten = CURRENT.replace("rose steadily", "climbed")
-        merged = edit_diff.merge(CURRENT, BASE, rewritten)
+        merged = merge(CURRENT, BASE, rewritten)
         self.assertIn("The score climbed over", merged)
         self.assertNotIn("climbed", " ".join(e.new for e in edit_diff.edits(merged, rewritten)))
 
 
     def test_an_authors_change_next_to_a_pending_edit_leaves_it_pending(self):
-        self.assertEqual(edit_diff.merge("Score rose.\n", "Score fell.\n", "Score rose!\n"), "Score fell!\n")
-        self.assertEqual(edit_diff.merge("Score rose.\n", "Score fell.\n", "Score rose, indeed.\n"),
+        self.assertEqual(merge("Score rose.\n", "Score fell.\n", "Score rose!\n"), "Score fell!\n")
+        self.assertEqual(merge("Score rose.\n", "Score fell.\n", "Score rose, indeed.\n"),
                          "Score fell, indeed.\n")
 
     def test_an_authors_change_in_a_very_long_paragraph_leaves_the_edits_around_it_pending(self):
@@ -116,7 +117,7 @@ class EditsTests(unittest.TestCase):
         changed = lambda *pairs: " ".join(dict(pairs).get(i, w) for i, w in enumerate(words)) + "\n"
         base, current = changed(), changed((800, "new"), (2400, "final"))
         saved = changed((800, "new"), (1600, "kept"), (2400, "final"))
-        merged = edit_diff.merge(current, base, saved)
+        merged = merge(current, base, saved)
         self.assertIn("kept", merged)
         pending = " ".join(e.new for e in edit_diff.edits(merged, saved))
         self.assertIn("new", pending)
@@ -125,32 +126,33 @@ class EditsTests(unittest.TestCase):
     def test_an_authors_correction_in_a_pending_insertion_takes_only_that_correction(self):
         new = "One first text.\n\nTwo second text.\n"
         fixed = new.replace("first", "1st")
-        merged = edit_diff.merge(new, "", fixed)
+        merged = merge(new, "", fixed)
         self.assertIn("1st", merged)
         self.assertNotIn("Two", merged)
         self.assertEqual("".join(e.new for e in edit_diff.edits(merged, fixed)).count("Two second text."), 1)
 
     def test_deleting_a_word_of_a_pending_insertion_leaves_the_rest_pending(self):
         reviewed, saved = "The fox.\n", "The brown fox.\n"
-        merged = edit_diff.merge("The quick brown fox.\n", reviewed, saved)
+        merged = merge("The quick brown fox.\n", reviewed, saved)
         self.assertEqual([(e.old, e.new.strip()) for e in edit_diff.edits(merged, saved)], [("", "brown")])
         reviewed = "The **risk** fell.\n"
-        self.assertEqual(edit_diff.merge("The **risk score estimate** fell.\n", reviewed, "The **risk estimate** fell.\n"), reviewed)
+        self.assertEqual(merge("The **risk score estimate** fell.\n", reviewed, "The **risk estimate** fell.\n"), reviewed)
+        self.assertEqual(merge("The **risk and risk ratio** fell.\n", reviewed, "The **risk ratio** fell.\n"), reviewed)
 
     def test_an_authors_change_to_a_pending_word_keeps_the_space_before_it(self):
-        merged = edit_diff.merge("The quick brown fox jumps.", "The brown fox jumps.", "The quickly brown fox jumps.")
+        merged = merge("The quick brown fox jumps.", "The brown fox jumps.", "The quickly brown fox jumps.")
         self.assertEqual(merged, "The quickly brown fox jumps.")
         self.assertEqual(edit_diff.edits(merged, "The quickly brown fox jumps."), [])
-        merged = edit_diff.merge("The brown quick fox.", "The brown fox.", "The brown quickly fox.")
+        merged = merge("The brown quick fox.", "The brown fox.", "The brown quickly fox.")
         self.assertEqual(merged, "The brown quickly fox.")
 
     def test_editing_a_word_the_agent_changed_accepts_the_agents_change(self):
-        merged = edit_diff.merge("The red fox.\n", "The brown fox.\n", "The redder fox.\n")
+        merged = merge("The red fox.\n", "The brown fox.\n", "The redder fox.\n")
         self.assertEqual(merged, "The redder fox.\n")
 
     def test_correcting_a_word_of_an_added_paragraph_keeps_it_apart_from_the_reviewed_one(self):
         now = "Risk fell.\n\nThe agent added this.\n"
-        merged = edit_diff.merge(now, "Risk fell.\n", now.replace("agent", "author"))
+        merged = merge(now, "Risk fell.\n", now.replace("agent", "author"))
         self.assertEqual(merged.split(), ["Risk", "fell.", "author"])
 
     def test_the_same_edit_in_two_files_has_two_ids(self):
@@ -213,7 +215,7 @@ class MarksTests(unittest.TestCase):
                 self.assertNotIn("[ ]", html(text))
 
     def test_raw_content_is_not_marked_up_to_where_it_closes(self):
-        for opens, closes in (("<pre>", "</pre>"), ("\\begin{center}", "\\end {center}"), ("\\begin {center}", "\\end{center}")):
+        for opens, closes in (("<pre>", "</pre>"), ("<pre>\n</pre-formatted>", "</pre>"), ("\\begin{center}", "\\end {center}"), ("\\begin {center}", "\\end{center}")):
             with self.subTest(opens=opens):
                 old = f"{opens}\none\n\ntwo\n\nthree\n{closes}\n\nAfter it.\n"
                 new = old.replace("two", "2").replace("After", "Since")
@@ -230,6 +232,8 @@ class MarksTests(unittest.TestCase):
     def test_a_word_deleted_in_a_caption_is_marked(self):
         _, text = self.marked("![Flow old](a.png){#fig:f}\n", "![Flow](a.png){#fig:f}\n")
         self.assertIn("pv-edit-del", text)
+        self.assertIn("<figure", html(text))
+        _, text = self.marked("![Flow](a.png) ![Other](b.png){#fig:f}\n", "![Flow](a.png){#fig:f}\n")
         self.assertIn("<figure", html(text))
 
     def test_a_word_deleted_after_a_citation_keeps_the_citation(self):

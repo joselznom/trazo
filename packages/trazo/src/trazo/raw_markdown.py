@@ -2,6 +2,8 @@
 
 import re
 
+from .preview_edits import closing
+
 # Citations: a span may hold one whole, never cut one or sit inside its brackets.
 CITATION = re.compile(r"\[[^\[\]]*@[^\[\]]*\]|@[\w:.#$%&+?<>~/-]*\w(?: \[[^\[\]]*\](?![(\[{]))?")
 # One capital, a period and one space are prose to Pandoc: `E. coli`, and not `II. Next`.
@@ -13,12 +15,12 @@ NO_BLOCK_MARK = re.compile(rf"!\[|<[A-Za-z!/?]|\\begin[ \t]*\{{|:::|Table:|:\s|\
 SETEXT = re.compile(r"[ \t]*(?:=+|-+)[ \t\r]*")
 # A figure alone in its paragraph, which text beside it would make an image in a line.
 FIGURE = re.compile(r"!\[.*[)\]}][ \t\r]*")
-EDGE = re.compile(r"<(/?)(pre|script|style|textarea)\b[ \t]*>?|\\(begin|end)[ \t]*(\{[^{}\n]*\})", re.I)
+EDGE = re.compile(r"<(/?)(pre|script|style|textarea)(?![\w-])[ \t]*>?|\\(begin|end)[ \t]*(\{[^{}\n]*\})", re.I)
 
 
 def beside_figure(line: str, at: int) -> bool:
-    """Whether `at` is just before or after a figure that is all `line` has."""
-    return bool(FIGURE.fullmatch(line)) and (at <= 0 or not line[at:].strip())
+    """Whether `at` is outside the caption of a figure that is all `line` has."""
+    return bool(FIGURE.fullmatch(line)) and not 0 < at <= (closing(line, 1, "[", "]") or 0)
 
 
 def raw_spans(text: str) -> list[tuple[int, int]]:

@@ -11,6 +11,7 @@ import _support  # noqa: F401
 from _random_prose import sentence
 
 from trazo import edit_diff
+from trazo.edit_merge import merge
 
 SEEDS = range(400)
 
@@ -89,10 +90,10 @@ class EditInvariants(unittest.TestCase):
         def check(prose, base, current):
             after = prose.changed(current)
             reviewed, now, saved = map(prose.text, (base, current, after))
-            merged = edit_diff.merge(now, reviewed, saved)
+            merged = merge(now, reviewed, saved)
             self.assertLessEqual(set(merged.split()), set(reviewed.split()) | set(saved.split()))
-            self.assertEqual(edit_diff.merge(reviewed, reviewed, saved), saved)
-            self.assertEqual(edit_diff.merge(now, now, saved), saved)
+            self.assertEqual(merge(reviewed, reviewed, saved), saved)
+            self.assertEqual(merge(now, now, saved), saved)
         self.each_paper(check)
 
     def test_deleting_a_word_of_a_pending_insertion_accepts_no_other_word(self):
@@ -102,11 +103,23 @@ class EditInvariants(unittest.TestCase):
             words = set(re.findall(r"new\d+|more\d+", " ".join(e.new for e in pending)))
             for word in (w for e in pending if not e.old for w in re.findall(r"new\d+|more\d+", e.new)):
                 saved = re.sub(rf"\b{word}\b ?", "", now)
-                merged = edit_diff.merge(now, reviewed, saved)
+                merged = merge(now, reviewed, saved)
                 left = edit_diff.edits(merged, saved)
                 self.assertEqual(squeezed(merged), squeezed(reviewed))
                 self.assertLessEqual(words - {word}, set(re.findall(r"\w+", " ".join(e.new for e in left))), (word, saved))
         self.each_paper(check)
+
+
+    def test_deleting_part_of_a_pending_insertion_keeps_the_reviewed_text_exact(self):
+        words = ("risk", "**ratio**", "and", "of", "the", "fell", "[@a]", "3.5")  # few, so they repeat
+        for seed in range(4000):
+            rng = random.Random(seed)
+            start, added, end = (rng.choices(words, k=rng.randint(2, 5)) for _ in range(3))
+            at = rng.randrange(len(added))
+            left = added[:at] + added[rng.randint(at + 1, len(added)):]
+            reviewed, now, saved = (" ".join(start + inside + end) + ".\n" for inside in ([], added, left))
+            with self.subTest(seed=seed):
+                self.assertEqual(merge(now, reviewed, saved), reviewed)
 
 
 if __name__ == "__main__":
