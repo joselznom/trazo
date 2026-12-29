@@ -16,6 +16,7 @@ import _support
 from trazo import diagram, preview, table
 from trazo.local_server import LocalServer
 
+GET = object()
 SOURCE = "manuscript/main/01_introduction.md"
 
 
@@ -32,11 +33,11 @@ class PaperServer(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=5)
 
-    def call(self, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
+    def call(self, path: str, body: Any = GET) -> tuple[int, Any]:
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
         try:
-            conn.request("POST" if body is not None else "GET", path,
-                         json.dumps(body) if body is not None else None,
+            conn.request("GET" if body is GET else "POST", path,
+                         None if body is GET else json.dumps(body),
                          {"Content-Type": "application/json"})
             response = conn.getresponse()
             return response.status, json.loads(response.read())

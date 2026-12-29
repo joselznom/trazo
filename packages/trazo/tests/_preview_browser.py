@@ -262,7 +262,9 @@ class PreviewBrowserTestCase(unittest.TestCase):
     def assert_no_uncaught_errors(self):
         try:
             errors = self.evaluate("location.protocol === 'http:' ? sessionStorage.getItem('trazoUncaught') : null")
-        except (BrowserError, AssertionError):
+        except BrowserError as exc:
+            if "navigated or closed" not in str(exc):
+                raise
             return
         unexpected = [error for error in json.loads(errors or "[]")
                       if self.expected_page_error is None or self.expected_page_error not in error["message"]]

@@ -302,8 +302,8 @@ def drive(args: argparse.Namespace) -> None:
                 run.note(f"no failure screenshot: {shot_error}")
         try:
             errors = page.errors()
-        except Exception:  # noqa: BLE001
-            errors = ["(page unreachable)"]
+        except Exception as exc:  # noqa: BLE001
+            errors = [f"(page unreachable: {exc})"]
         if errors:
             run.note(f"page errors: {errors}")
             (evidence / "page-errors.json").write_text(json.dumps(errors, indent=2))

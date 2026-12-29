@@ -67,8 +67,6 @@ class MalformedRequests(PaperServer):
         for path, request in REQUESTS:
             with self.paper(), patch.object(preview.DOCX_JOB, "start", return_value=True):
                 for body in spoiled(request):
-                    if body is None:
-                        continue
                     status, result = self.call(path, body)
                     if status >= 500:
                         with self.subTest(path=path, body=json.dumps(body)):

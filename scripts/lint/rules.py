@@ -33,7 +33,7 @@ RULES = {
 WAITS = {"wait", "communicate", "join", "acquire"}
 RUNNERS = {"run", "call", "check_call", "check_output"}
 DEADLINE = re.compile(r"deadline|timeout|monotonic|until|expires|limit|stop|closed|attempt|range|tries", re.I)
-CHECKED = (SOURCE, ".agents/")
+SHIPPED = (SOURCE, ".agents/")
 SCRATCH = {"TemporaryDirectory", "scratch_folder", "mkdtemp"}
 SHARED = re.compile(r"(?:time\.(?:sleep|time|monotonic)|os\.(?:replace|kill|fsync)|threading\.\w+)")
 
@@ -123,23 +123,23 @@ def _plain_git(call: ast.Call) -> bool:
 
 
 def broken(tree: ast.Module, path: str) -> Iterator[tuple[int, str]]:
-    checked, scratch = path.startswith(CHECKED), _scratch_calls(tree)
+    shipped, scratch = path.startswith(SHIPPED), _scratch_calls(tree)
     in_source, in_tests = path.startswith(SOURCE), "/tests/" in path or Path(path).name.startswith("test_")
     for node in ast.walk(tree):
         if isinstance(node, ast.While):
             sleeps = [c for c in _calls(node) if _name(c.func) == "sleep"]
-            if checked and sleeps and not DEADLINE.search(ast.unparse(node)):
+            if shipped and sleeps and not DEADLINE.search(ast.unparse(node)):
                 yield node.lineno, "unbounded-poll"
         elif isinstance(node, ast.Try) and _misses_decode_errors(node):
             yield node.handlers[0].lineno, "undecodable"
         elif isinstance(node, ast.Call):
-            if checked and _unbounded(node):
+            if shipped and _unbounded(node):
                 yield node.lineno, "unbounded-wait"
             if in_source and node not in scratch and _writes(node):
                 yield node.lineno, "raw-write"
             if in_tests and _patched(node):
                 yield node.lineno, "patched-process"
-            if checked and _plain_git(node):
+            if shipped and _plain_git(node):
                 yield node.lineno, "git-environment"
 
 
