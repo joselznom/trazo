@@ -8,9 +8,11 @@ from itertools import pairwise
 WORD_RE = re.compile(r"\\(?:[A-Za-z]+|\S)|[\w\u0300-\u036f]+(?:['’][\w\u0300-\u036f]+)*|\*+|~+|`+|\$+|[^\w\s]")
 LINE_RE = re.compile(r"[^\r\n]*\S[^\r\n]*")
 
-_BRACKETS = {"(": ")", "[": "]", "{": "}", "\\(": "\\)", "\\[": "\\]", "\\{": "\\}"}
-_CLOSING = frozenset([*_BRACKETS.values(), *",.;:!?%"])
-_PAIRED = frozenset("*~`$\"")
+_BRACKETS = {"(": ")", "[": "]", "{": "}", "\\(": "\\)", "\\[": "\\]", "\\{": "\\}", "“": "”", "«": "»"}
+_PAIRS = {**_BRACKETS, "‘": "’"}
+PUNCTUATION = frozenset(",.;:!?")
+_CLOSING = frozenset([*_BRACKETS.values(), *PUNCTUATION, "%"])
+_SAME_MARK = frozenset("*~`$\"'")
 _LONGEST_SPAN = 40
 
 Range = tuple[int, int]
@@ -18,10 +20,6 @@ Range = tuple[int, int]
 
 def is_word(token: str) -> bool:
     return token[0].isalnum() or token[0] == "_" or (token[0] == "\\" and token[1:].isalpha())
-
-
-def is_pair_mark(token: str) -> bool:
-    return token[0] in _PAIRED or token in _BRACKETS or token in _BRACKETS.values()
 
 
 def split_tokens(text: str, pattern: re.Pattern[str]) -> tuple[list[str], list[str]]:
@@ -53,15 +51,22 @@ def partners(words: list[str], seps: list[str]) -> dict[int, int]:
         if mark[0] in "`$" and _is_verbatim(words, seps, (i, end)):
             out[i], out[end] = end, i
             i = end
-        elif mark in _BRACKETS or mark in _BRACKETS.values() or mark[0] in "*~\"":
-            start = next((k for k in reversed(opened) if _BRACKETS.get(words[k], words[k]) == mark), None)
-            if start is not None and (mark in _CLOSING or not seps[i]):
+        elif mark in _PAIRS or mark in _PAIRS.values() or mark[0] in "*~\"'":
+            start = next((k for k in reversed(opened) if _PAIRS.get(words[k], words[k]) == mark), None)
+            if start is not None and (mark in _CLOSING or not _starts(words, seps, i)):
                 out[start], out[i] = i, start
                 opened.remove(start)
-            elif mark in _BRACKETS or (mark not in _CLOSING and not seps[i + 1]):
+            elif mark in _PAIRS or (mark not in _PAIRS.values() and not seps[i + 1] and (mark != "'" or _starts(words, seps, i))):
                 opened.append(i)
         i += 1
     return out
+
+
+def _starts(words: list[str], seps: list[str], at: int) -> bool:
+    """Whether the item starts a word: after a space, or after marks that open there."""
+    while at > 0 and not seps[at] and words[at - 1][0] in _SAME_MARK:
+        at -= 1
+    return at == 0 or bool(seps[at]) or words[at - 1] in _PAIRS
 
 
 def _is_verbatim(words: list[str], seps: list[str], span: Range) -> bool:
@@ -72,7 +77,7 @@ def _is_verbatim(words: list[str], seps: list[str], span: Range) -> bool:
         return start < end
     if seps[start + 1] or seps[end] or (end + 1 < len(words) and not seps[end + 1] and words[end + 1][0].isdigit()):
         return False
-    return not words[start + 1][0].isdigit() or is_word(words[end - 1]) or words[end - 1] in _CLOSING
+    return not words[start + 1][0].isdigit() or not _starts(words, seps, end)
 
 
 def closed(pairs: dict[int, int], span: Range) -> bool:
@@ -105,24 +110,24 @@ def pieces(words: list[str], seps: list[str], pairs: dict[int, int]) -> list[Ran
     return out
 
 
-def _atoms(words: list[str], pairs: dict[int, int]) -> list[Range]:
+def _atoms(words: list[str], seps: list[str], pairs: dict[int, int]) -> list[Range]:
     """The formulas, code, links and citations: what is one thing whatever its spaces."""
     out: list[Range] = []
     for start, end in pairs.items():
         if start > end:
             continue
-        if words[start][0] in "`$" or words[start] in ("\\(", "\\[") or (words[start] == "[" and "@" in words[start:end]):
+        if words[start][0] in "`$" or words[start] in ("\\(", "\\[") or (words[start] == "[" and "@" in words[start:end] and "[" not in words[start + 1 : end]):
             out.append((start, end + 1))
-        elif words[end : end + 2] == ["]", "("] and end + 1 in pairs:
+        elif words[end : end + 2] == ["]", "("] and not seps[end + 1] and end + 1 in pairs:
             out.append((start, pairs[end + 1] + 1))
     return out
 
 
 def units(words: list[str], seps: list[str]) -> list[tuple[Range, bool]]:
     """What an author writes as one, and whether it is several words of text: each pair of marks with its text,
-    and each run without the marks of a longer pair."""
+    and each run, cut at the marks of a longer pair."""
     pairs = partners(words, seps)
-    atoms = _atoms(words, pairs)
+    atoms = _atoms(words, seps, pairs)
     tight = list(seps)
     inside: set[int] = set()
     for start, end in atoms:
@@ -130,14 +135,32 @@ def units(words: list[str], seps: list[str]) -> list[tuple[Range, bool]]:
         inside.update(range(start + 1, end - 1))
     spans = [*atoms, *((start, end + 1) for start, end in pairs.items() if start < end and start not in inside)]
     for start, end in runs(words, tight):
-        if not closed(pairs, (start, end)):
-            while start < end and not start <= pairs.get(start, start) < end:
-                start += 1
-            while start < end and (words[end - 1] in _CLOSING or not start <= pairs.get(end - 1, end - 1) < end):
-                end -= 1
-        if start < end and closed(pairs, (start, end)):
-            spans.append((start, end))
+        cuts = [k for k in range(start, end) if not start <= pairs.get(k, k) < end]
+        for left, right in pairwise([start - 1, *cuts, end]):
+            while cuts and left + 1 < right and words[right - 1] in PUNCTUATION:
+                right -= 1
+            if left + 1 < right:
+                spans.append((left + 1, right))
     return [((start, end), any(tight[start + 1 : end])) for start, end in spans]
+
+
+def without_punctuation(words: list[str]) -> tuple[str, ...]:
+    end = len(words)
+    while end > 1 and words[end - 1] in PUNCTUATION:
+        end -= 1
+    return tuple(words[:end])
+
+
+def shape(words: list[str], pairs: dict[int, int], span: Range) -> list[str]:
+    """The marks around the text of a piece, without those inside them."""
+    out: list[str] = []
+    at = span[0]
+    while at < span[1]:
+        end = pairs.get(at, at)
+        if end > at:
+            out.append(words[at])
+        at = max(at, end) + 1
+    return out
 
 
 def ends_text(words: list[str], seps: list[str], pairs: dict[int, int]) -> list[bool]:
@@ -152,5 +175,11 @@ def ends_text(words: list[str], seps: list[str], pairs: dict[int, int]) -> list[
     return out[::-1]
 
 
-def opens(mark: str, ends: bool) -> bool:
-    return mark in _BRACKETS or (not ends and (mark[0] in _PAIRED or mark == "'"))
+def joins_left(words: list[str], seps: list[str], pairs: dict[int, int]) -> list[bool]:
+    """For each item, whether it goes right after the text before it: a closing mark, or a sign written so."""
+    ends = ends_text(words, seps, pairs)
+    return [
+        not is_word(mark) and mark not in _BRACKETS and pairs.get(i, i) <= i
+        and (mark in _CLOSING or i in pairs or (i > 0 and not seps[i] and ends[i - 1]))
+        for i, mark in enumerate(words)
+    ]

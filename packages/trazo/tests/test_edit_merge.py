@@ -3,6 +3,7 @@
 import random
 import time
 import unittest
+from itertools import product
 
 import _support  # noqa: F401
 
@@ -14,6 +15,12 @@ MARKDOWN = ("%s",) * 9 + (
     "**x%s %s**", "(x%s %s)", "“%s”", "%s’", "%s+", "**%s++**", "95%s°", "$$ x%s $$", "-$5%s", "($5%s)", "$5%s-$6%s", "**$5%s**",
     "**$%s$**", '"**%s**"', "[@x; @%s]", "[x %s](https://doi.org/10.1/%s)", "`x %s`", "\\(x %s\\)", "l'%s",
 )
+WORDS = (
+    "#", "#%", "-#", "+#", "$#", "~#", "<#", "p<#", "n=#", "a#+", "#°", "a#’", "a#'s", "`a#`", "**a#**", "*a#*", "$a#$", "$\\alpha_#$",
+    "$x + a#$", "$# + x\\%$", "[@a#]", "[a#](u.md)", "[a#](https://doi.org/10.1/#)", "(a#)", "“a#”", "‘a#’", "'a#'", '"a#"', "x^#^", "H~2~a#",
+    "a#/b#", "a#-b#", "a#—b#", "exp(-#)", "$a#^*$", "f(a#)", "\\(a# + x\\)", "`x a#`", "($#)", "**#%**",
+)
+MARKS = ("()", ("**", "**"), ("*", "*"), '""', "“”", "‘’", "''", ("~~", "~~"), "[]", "«»")
 SHOWN = {  # who has the old words, the agent's and the author's: before, ours, theirs, expected
     "agent adds": ("old agent", "old", "old agent", "old"),
     "agent deletes": ("", "old", "", "old"),
@@ -69,6 +76,30 @@ class MergeTests(unittest.TestCase):
             before, ours, theirs, expected = paper(seed)
             with self.subTest(seed=seed, before=before, ours=ours, theirs=theirs):
                 self.assertEqual(merge(before, ours, theirs), expected)
+
+    def test_every_kind_of_word_in_every_kind_of_mark(self):
+        for at, ((left, right), kind) in enumerate(product(MARKS, WORDS)):
+            ambiguous = right[0] in "*~’" and right[0] in kind
+            if ambiguous:
+                continue
+            other = WORDS[at * 7 % len(WORDS)]
+            old, agent, new, author = (word.replace("#", str(number)) for word, number in ((kind, 11), (other, 22), (other, 33), (kind, 44)))
+            span = lambda *words: f"{left}{' '.join(words)}{right}"
+            self.check({
+                "one word of a pending span": (f"See [1] {span('a', old, 'b')}. End.\n", "See End.\n",
+                                               f"See [1] {span('a', author, 'b')}. End.\n", f"See {author} End.\n"),
+                "first word of a pending span": (f"See {span(old, 'a', 'b')}. End.\n", "See End.\n",
+                                                 f"See {span(author, 'a', 'b')}. End.\n", f"See {author} End.\n"),
+                "beside a pending replacement": (f"See {span(agent, 'a')} end.\n", f"See {span(old, 'a')} end.\n",
+                                                 f"See {span(agent, 'b')} end.\n", f"See {span(old, 'b')} end.\n"),
+                "in a span with a pending replacement": (f"See {span(agent, 'a', old)} end.\n", f"See {span(new, 'a', old)} end.\n",
+                                                         f"See {span(agent, 'a', author)} end.\n", f"See {span(new, 'a', author)} end.\n"),
+                "marks added to a pending word": (f"See {old} end.\n", "See end.\n", f"See {span(old)} end.\n", f"See {span(old)} end.\n"),
+                "marks the agent added": (f"See {span(old, 'a')} b c.\n", f"See {old} a b c.\n", f"See {span(old, 'a')} b d.\n", f"See {old} a b d.\n"),
+                "a word put in place of a pending one": (f"See {old}, end.\n", "See, end.\n", f"See {agent}, end.\n", f"See {agent}, end.\n"),
+                "deleted beside a pending word": (f"See {agent} {old}. End.\n", f"See {old}. End.\n", f"See {agent}. End.\n", "See. End.\n"),
+                "added beside a pending word": (f"See {old}. End.\n", "See. End.\n", f"See {old} {author}. End.\n", f"See {author}. End.\n"),
+            })
 
     def test_correcting_one_word_of_a_replacement_leaves_a_whole_sentence(self):
         self.check({

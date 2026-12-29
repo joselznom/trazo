@@ -8,7 +8,7 @@ from difflib import SequenceMatcher
 from itertools import pairwise
 from math import prod
 
-from .edit_tokens import WORD_RE, closed, is_pair_mark, is_word, partners, pieces
+from .edit_tokens import PUNCTUATION, WORD_RE, closed, is_word, partners, pieces, shape, without_punctuation
 
 _DP3_LIMIT = 20_000
 _LINE_DP3_LIMIT = 4_096
@@ -188,28 +188,29 @@ def _context(wa: list[str], sa: list[str], i: int, wb: list[str], sb: list[str],
     return score
 
 
-def _worth(piece: list[str], other: list[str], shut: bool) -> int:
+def _worth(piece: list[str], other: list[str], alike: bool) -> int:
     """What a match between two pieces is worth: all of them no more than one word if few words are the same,
     and nothing between two different things, like a citation and a link."""
     words, other_words = (Counter(filter(is_word, tokens)) for tokens in (piece, other))
     if words == other_words or (words & other_words).total() * 4 > words.total() + other_words.total():
         return _PIECE
-    marks, other_marks = ([token for token in tokens if is_pair_mark(token) or token == "@"] for tokens in (piece, other))
-    if shut and marks and other_marks and marks != other_marks:
-        return 0
-    return max(1, _PIECE // max(len(piece), len(other)))
+    return max(1, _PIECE // max(len(piece), len(other))) if alike else 0
 
 
 def _word_scores(base: list[str], sb: list[str], other: list[str], so: list[str]) -> list[list[int]]:
     scores = [[0] * len(other) for _ in base]
     pairs, other_pairs = partners(base, sb), partners(other, so)
-    whole = [(span, closed(pairs, span)) for span in pieces(base, sb, pairs)]
-    other_whole = [(span, closed(other_pairs, span)) for span in pieces(other, so, other_pairs)]
-    for (a0, a1), a_shut in whole:
-        for (b0, b1), b_shut in other_whole:
+    whole = [(span, shape(base, pairs, span) if closed(pairs, span) else []) for span in pieces(base, sb, pairs)]
+    other_whole = [(span, shape(other, other_pairs, span) if closed(other_pairs, span) else []) for span in pieces(other, so, other_pairs)]
+    texts, other_texts = ([without_punctuation(words[x:y]) for (x, y), _ in spans] for words, spans in ((base, whole), (other, other_whole)))
+    counts, other_counts = Counter(texts), Counter(other_texts)
+    unchanged = {text for text, count in counts.items() if other_counts[text] == count}
+    for ((a0, a1), marks), text in zip(whole, texts):
+        for ((b0, b1), other_marks), other_text in zip(other_whole, other_texts):
             if set(base[a0:a1]).isdisjoint(other[b0:b1]):
                 continue
-            if not (worth := _worth(base[a0:a1], other[b0:b1], a_shut and b_shut)):
+            apart = text != other_text and (text in unchanged or other_text in unchanged)
+            if not (worth := _worth(base[a0:a1], other[b0:b1], not marks or not other_marks or marks == other_marks)):
                 continue
             shared = any(is_word(word) for word in {*base[a0:a1]} & {*other[b0:b1]})
             same = _SAME_PIECE * (base[a0:a1] == other[b0:b1])
@@ -217,7 +218,7 @@ def _word_scores(base: list[str], sb: list[str], other: list[str], so: list[str]
                 value = 3 * worth if is_word(base[i]) else worth
                 for j in range(b0, b1):
                     alike = shared or ((i - a0 == j - b0 or a1 - i == b1 - j) and (i in pairs) == (j in other_pairs))
-                    if base[i] == other[j] and alike:
+                    if base[i] == other[j] and alike and not (apart and base[i] not in PUNCTUATION):
                         scores[i][j] = value * _MATCH_UNIT + _context(base, sb, i, other, so, j) + same
     return scores
 

@@ -16,7 +16,7 @@ from .edit_align import (
     line_bag,
     line_words,
 )
-from .edit_tokens import LINE_RE, WORD_RE, Range, ends_text, is_word, opens, partners, split_tokens, units
+from .edit_tokens import LINE_RE, WORD_RE, Range, ends_text, is_word, joins_left, partners, split_tokens, units
 
 Tokens = tuple[list[str], list[str]]
 
@@ -222,11 +222,14 @@ def _merge_inline(before: str, ours: str, theirs: str) -> str:
         _Span(wb[i], (i, i + 1), (j, j + 1), (bt_map[i], bt_map[i] + 1)) for i, j in bo if i in bt_map
     ]
     spans += _unmatched(len(wb), wo, wt, [(i, i + 1, j, j + 1) for i, j in bo], [(i, i + 1, k, k + 1) for i, k in bt], inline=True)
-    ends_ours, ends_theirs = ends_text(wo, so, partners(wo, so)), ends_text(wt, st, partners(wt, st))
+    marks_ours, marks_theirs = (
+        list(zip(ends_text(words, seps, pairs), joins_left(words, seps, pairs)))
+        for words, seps, pairs in ((wo, so, partners(wo, so)), (wt, st, partners(wt, st)))
+    )
 
     def with_marks(span: _Span) -> _Span:
-        ends = ends_ours[span.o[0]] if span.o else span.t is None or ends_theirs[span.t[0]]
-        return replace(span, ends_text=ends, joins_left=not is_word(span.text) and not opens(span.text, ends))
+        ends, joins = marks_ours[span.o[0]] if span.o else marks_theirs[span.t[0]] if span.t else (True, False)
+        return replace(span, ends_text=ends, joins_left=joins)
 
     return _join_spans(list(map(with_marks, spans)), sb, so, st, inline=True)
 
