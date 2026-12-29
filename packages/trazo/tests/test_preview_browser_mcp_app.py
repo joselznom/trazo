@@ -234,6 +234,19 @@ class McpAppViewTests(McpAppViewTestCase):
         self.assertTrue(self.frame("w.Trazo.reload()"))
         self.wait_frame("w?.samePage === undefined && d?.querySelector('.pv-bs-label')")
 
+    def test_a_request_the_host_could_not_make_is_made_again(self):
+        self.host(sandbox=False)
+        self.wait_frame(READY)
+        self.evaluate("""(() => {
+          const real = window.fetch;
+          window.refused = window.answered = 0;
+          window.fetch = (...args) => window.refused < 3
+            ? (window.refused++, Promise.reject(new TypeError('Failed to fetch')))
+            : real(...args).finally(() => window.answered++);
+        })()""")
+        self.wait_for("window.refused === 3 && window.answered > 0")
+        self.assertTrue(self.frame(READY))
+
     def test_the_diagram_editor_has_its_figure_fonts(self):
         tokens = json.loads((Path(_support.ROOT) / ".trazo" / "style" / "tokens.json").read_text())
         family = tokens["fonts"]["family"]
