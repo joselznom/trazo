@@ -4,24 +4,32 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Iterator
 from difflib import SequenceMatcher
+from itertools import pairwise
+from math import prod
 
-WORD_RE = re.compile(r"\\[^\s]|\w+|[*~`$]+|[^\w\s]")
+WORD_RE = re.compile(r"\\(?:[A-Za-z]+|\S)|[\w\u0300-\u036f]+(?:['’]\w+)*|[*~`$]+|[^\w\s]")
 LINE_RE = re.compile(r"[^\r\n]*\S[^\r\n]*")
 
 _DP3_LIMIT = 20_000
 _LINE_DP3_LIMIT = 4_096
 _LINE_DP2_LIMIT = 2_500
+_LINE_BAND = 8
 _REGION_WORDS = 3_000
 _ANCHOR_RUN = 3
 _TRIPLE_UNIT = 1 << 20
 _MATCH_UNIT = 1 << 40
+_SAME_PIECE = 32
+_PIECE = 64
+_PAIRS = frozenset("()[]{}*~`$")
 _LINE_EXACT = 1 << 30
 _LINE_TRIPLE_EXACT = 1 << 22
 _LINE_TRIPLE_FUZZY = 1 << 10
 
 Pairs = list[tuple[int, int]]
 Bag = tuple[int, Counter[str]]
+Range = tuple[int, int]
 Group = tuple[int, int, int, int]
 
 
@@ -196,19 +204,46 @@ def _context(wa: list[str], sa: list[str], i: int, wb: list[str], sb: list[str],
     return score
 
 
+def chunks(words: list[str], seps: list[str]) -> list[Range]:
+    """The runs of items with no space between them."""
+    cuts = [0, *(k for k in range(1, len(words)) if seps[k]), len(words)]
+    return list(pairwise(cuts)) if words else []
+
+
+def closed(tokens: list[str]) -> bool:
+    """Whether every mark that opens in these tokens also closes in them."""
+    text = "".join(tokens)
+    return all(tokens.count(mark) % 2 == 0 for mark in tokens if mark[0] in "*~`$\"") and all(
+        text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")
+    )
+
+
+def _unlike(a: list[str], b: list[str]) -> bool:
+    """Whether two pieces, like a citation and a link, have in common only some of their marks."""
+    marks, other_marks = ([token for token in piece if not is_word(token)] for piece in (a, b))
+    return marks != other_marks and closed(a) and closed(b) and not any(is_word(token) for token in {*a} & {*b})
+
+
 def _word_scores(base: list[str], sb: list[str], other: list[str], so: list[str]) -> list[list[int]]:
-    return [
-        [
-            ((3 if is_word(w) else 1) * _MATCH_UNIT + _context(base, sb, i, other, so, j))
-            if w == ow
-            else 0
-            for j, ow in enumerate(other)
-        ]
-        for i, w in enumerate(base)
-    ]
+    """What each match is worth. The matches of two pieces with other words are worth no more than one word."""
+    in_base, in_other = (
+        [(words[a:b], list(filter(is_word, words[a:b]))) for a, b in chunks(words, seps) for _ in range(a, b)]
+        for words, seps in ((base, sb), (other, so))
+    )
+
+    def score(i: int, j: int) -> int:
+        (piece, words), (other_piece, other_words) = in_base[i], in_other[j]
+        value = (3 if is_word(base[i]) else 1) * _PIECE
+        if words != other_words:
+            if base[i][0] in _PAIRS and _unlike(piece, other_piece):
+                return 0
+            value //= max(len(piece), len(other_piece))
+        return value * _MATCH_UNIT + _context(base, sb, i, other, so, j) + _SAME_PIECE * (piece == other_piece)
+
+    return [[score(i, j) if word == other_word else 0 for j, other_word in enumerate(other)] for i, word in enumerate(base)]
 
 
-def align_words_fast(a: list[str], b: list[str]) -> Pairs:
+def align_fast(a: list[str], b: list[str]) -> Pairs:
     n, m = len(a), len(b)
     pre = suf = 0
     while pre < n and pre < m and a[pre] == b[pre]:
@@ -233,12 +268,45 @@ def _align_3d_words(
 ) -> tuple[Pairs, Pairs]:
     nb, no, nt = len(wb), len(wo), len(wt)
     pre, suf = trim_three(wb, wo, wt)
+    while pre and not sb[pre]:
+        pre -= 1
+    while suf and not sb[nb - suf]:
+        suf -= 1
     mb, msb = wb[pre : nb - suf], sb[pre : nb - suf + 1]
     mo, mso = wo[pre : no - suf], so[pre : no - suf + 1]
     mt, mst = wt[pre : nt - suf], st[pre : nt - suf + 1]
     tb_row = [_TRIPLE_UNIT if is_word(w) else 2 for w in mb]
     mid_bo, mid_bt = dp_3d(_word_scores(mb, msb, mo, mso), _word_scores(mb, msb, mt, mst), tb_row)
     return _wrap(nb, no, nt, pre, suf, mid_bo, mid_bt)
+
+
+def _regions(b: list[str], o: list[str], t: list[str]) -> Iterator[tuple[slice, slice, slice]]:
+    """Cut the three texts at the items they share: found once in each, or in a run."""
+    once = [{item for item, count in Counter(items).items() if count == 1} for items in (b, o, t)]
+    unique = once[0] & once[1] & once[2]
+    runs: list[list[tuple[int, int, int]]] = []
+    in_theirs = dict(align_fast(b, t))
+    for i, j in align_fast(b, o):
+        if (k := in_theirs.get(i)) is None:
+            continue
+        if runs and runs[-1][-1] == (i - 1, j - 1, k - 1):
+            runs[-1].append((i, j, k))
+        else:
+            runs.append([(i, j, k)])
+    bi = oi = ti = 0
+    for i, j, k in (at for run in runs for at in run if len(run) >= _ANCHOR_RUN or b[at[0]] in unique):
+        yield slice(bi, i), slice(oi, j), slice(ti, k)
+        yield slice(i, i + 1), slice(j, j + 1), slice(k, k + 1)
+        bi, oi, ti = i + 1, j + 1, k + 1
+    yield slice(bi, len(b)), slice(oi, len(o)), slice(ti, len(t))
+
+
+def _cells(*sizes: int) -> int:
+    return prod(size + 1 for size in sizes)
+
+
+def _shifted(pairs: Pairs, i: int, j: int) -> Pairs:
+    return [(i + x, j + y) for x, y in pairs]
 
 
 def align_three_words(
@@ -250,44 +318,24 @@ def align_three_words(
     st: list[str],
 ) -> tuple[Pairs, Pairs]:
     """Align word tokens of `before` against `ours` and `theirs`."""
-    nb, no, nt = len(wb), len(wo), len(wt)
-    pre, suf = trim_three(wb, wo, wt)
-    if (nb - pre - suf + 1) * (no - pre - suf + 1) * (nt - pre - suf + 1) <= _DP3_LIMIT:
+    texts = ((wb, sb), (wo, so), (wt, st))
+    same = sum(trim_three(wb, wo, wt))
+    if _cells(len(wb) - same, len(wo) - same, len(wt) - same) <= _DP3_LIMIT:
         return _align_3d_words(wb, sb, wo, so, wt, st)
-    bo_map = dict(align_words_fast(wb, wo))
-    bt_map = dict(align_words_fast(wb, wt))
-    triples = [(i, bo_map[i], bt_map[i]) for i in range(nb) if i in bo_map and i in bt_map]
-    anchors: list[tuple[int, int, int, int]] = []
-    idx = 0
-    while idx < len(triples):
-        start = idx
-        while idx + 1 < len(triples) and all(triples[idx + 1][d] == triples[idx][d] + 1 for d in range(3)):
-            idx += 1
-        if idx - start + 1 >= _ANCHOR_RUN:
-            anchors.append((*triples[start], idx - start + 1))
-        idx += 1
-    f_bo: Pairs = []
-    f_bt: Pairs = []
-    bi = oi = ti = 0
-    for ai, aj, ak, length in [*anchors, (nb, no, nt, 0)]:
-        if (ai - bi + 1) * (aj - oi + 1) * (ak - ti + 1) <= _DP3_LIMIT:
-            w_bo, w_bt = _align_3d_words(
-                wb[bi:ai],
-                sb[bi : ai + 1],
-                wo[oi:aj],
-                so[oi : aj + 1],
-                wt[ti:ak],
-                st[ti : ak + 1],
-            )
-            f_bo.extend((bi + x, oi + y) for x, y in w_bo)
-            f_bt.extend((bi + x, ti + z) for x, z in w_bt)
+    cuts = [[a for a, _ in chunks(*text)] + [len(text[0])] for text in texts]
+    b, o, t = (["".join(words[x:y]) for x, y in pairwise(cut)] for (words, _), cut in zip(texts, cuts))
+    bo: Pairs = []
+    bt: Pairs = []
+    for region in _regions(b, o, t):
+        (b0, b1), (o0, o1), (t0, t1) = ((cut[part.start], cut[part.stop]) for cut, part in zip(cuts, region))
+        mb, mo, mt = wb[b0:b1], wo[o0:o1], wt[t0:t1]
+        if _cells(len(mb), len(mo), len(mt)) <= _DP3_LIMIT:
+            mid_bo, mid_bt = _align_3d_words(mb, sb[b0 : b1 + 1], mo, so[o0 : o1 + 1], mt, st[t0 : t1 + 1])
         else:
-            f_bo.extend((i, j) for i in range(bi, ai) if i in bo_map and oi <= (j := bo_map[i]) < aj)
-            f_bt.extend((i, k) for i in range(bi, ai) if i in bt_map and ti <= (k := bt_map[i]) < ak)
-        f_bo.extend((ai + off, aj + off) for off in range(length))
-        f_bt.extend((ai + off, ak + off) for off in range(length))
-        bi, oi, ti = ai + length, aj + length, ak + length
-    return f_bo, f_bt
+            mid_bo, mid_bt = align_fast(mb, mo), align_fast(mb, mt)
+        bo += _shifted(mid_bo, b0, o0)
+        bt += _shifted(mid_bt, b0, t0)
+    return bo, bt
 
 
 def line_words(line: str) -> list[str]:
@@ -308,7 +356,7 @@ def line_score(la: str, ba: Bag, lb: str, bb: Bag) -> int:
     if not common:
         return 0
     dice = (2 * common) / (na + nb)
-    if dice < 0.5 and not (low >= 2 and common == low):
+    if dice < 0.4 and not (low >= 2 and common == low):
         return 0
     return int(dice * 1000) << 12
 
@@ -322,15 +370,12 @@ def _align_lines_fast(la: list[str], ba: list[Bag], lb: list[str], bb: list[Bag]
         na, nb = i2 - i1, j2 - j1
         if not na or not nb:
             continue
-        if na == nb and na * nb > _LINE_DP2_LIMIT:
-            out.extend(
-                (i1 + k, j1 + k)
-                for k in range(na)
-                if line_score(la[i1 + k], ba[i1 + k], lb[j1 + k], bb[j1 + k])
-            )
-        elif na * nb <= _LINE_DP2_LIMIT:
-            scores = [[line_score(la[i], ba[i], lb[j], bb[j]) for j in range(j1, j2)] for i in range(i1, i2)]
-            out.extend((i1 + x, j1 + y) for x, y in dp_2d(scores))
+        near = max(_LINE_BAND, _LINE_DP2_LIMIT // max(na, nb))
+        scores = [
+            [line_score(la[i1 + x], ba[i1 + x], lb[j1 + y], bb[j1 + y]) if abs(x * nb // na - y) <= near else 0 for y in range(nb)]
+            for x in range(na)
+        ]
+        out.extend((i1 + x, j1 + y) for x, y in dp_2d(scores))
     return out
 
 
@@ -343,17 +388,18 @@ def align_lines(
     bt_b: list[Bag],
 ) -> tuple[Pairs, Pairs]:
     """Align content lines of `before` against `ours` and `theirs`."""
-    nb, no, nt = len(lb), len(lo), len(lt)
-    pre, suf = trim_three(lb, lo, lt)
-    if (nb - pre - suf + 1) * (no - pre - suf + 1) * (nt - pre - suf + 1) <= _LINE_DP3_LIMIT:
-        mb, mbb = lb[pre : nb - suf], bb[pre : nb - suf]
-        mo, mbo = lo[pre : no - suf], bo_b[pre : no - suf]
-        mt, mbt = lt[pre : nt - suf], bt_b[pre : nt - suf]
-        sc_o = [[line_score(mb[i], mbb[i], mo[j], mbo[j]) for j in range(len(mo))] for i in range(len(mb))]
-        sc_t = [[line_score(mb[i], mbb[i], mt[k], mbt[k]) for k in range(len(mt))] for i in range(len(mb))]
-        mid_bo, mid_bt = dp_3d(sc_o, sc_t, [_LINE_TRIPLE_FUZZY] * len(mb), _LINE_EXACT, _LINE_TRIPLE_EXACT)
-        return _wrap(nb, no, nt, pre, suf, mid_bo, mid_bt)
-    return _align_lines_fast(lb, bb, lo, bo_b), _align_lines_fast(lb, bb, lt, bt_b)
+    bo: Pairs = []
+    bt: Pairs = []
+    for b, o, t in _regions(lb, lo, lt):
+        before, ours, theirs = list(zip(lb[b], bb[b])), list(zip(lo[o], bo_b[o])), list(zip(lt[t], bt_b[t]))
+        if _cells(len(before), len(ours), len(theirs)) <= _LINE_DP3_LIMIT:
+            sc_o, sc_t = ([[line_score(*line, *other) for other in others] for line in before] for others in (ours, theirs))
+            mid_bo, mid_bt = dp_3d(sc_o, sc_t, [_LINE_TRIPLE_FUZZY] * len(before), _LINE_EXACT, _LINE_TRIPLE_EXACT)
+        else:
+            mid_bo, mid_bt = _align_lines_fast(lb[b], bb[b], lo[o], bo_b[o]), _align_lines_fast(lb[b], bb[b], lt[t], bt_b[t])
+        bo += _shifted(mid_bo, b.start, o.start)
+        bt += _shifted(mid_bt, b.start, t.start)
+    return bo, bt
 
 
 def _group_region(
@@ -375,7 +421,7 @@ def _group_region(
     a_hit: Counter[int] = Counter()
     b_hit: Counter[int] = Counter()
     pending_edges: set[tuple[int, int]] = set()
-    for p, q in align_words_fast([word for word, _ in a_words], [word for word, _ in b_words]):
+    for p, q in align_fast([word for word, _ in a_words], [word for word, _ in b_words]):
         (word, i), (_, k) = a_words[p], b_words[q]
         hits[(i, k)] += 1
         a_hit[i] += 1
@@ -390,11 +436,9 @@ def _group_region(
         and b_hit[k] * 2 >= len(wb_list[k])
         and (count >= 2 or count * 2 >= min(len(wa_list[i]), len(wb_list[k])))
     }
-    if a1 - a0 == 1 and b1 - b0 == 1 and hits.get((a0, b0), 0) >= 2:
-        if hits[(a0, b0)] * 3 >= max(len(wa_list[a0]), len(wb_list[b0])):
-            edges.add((a0, b0))
     edges.update((i, k) for i, k in pair_set if a0 <= i < a1 and b0 <= k < b1)
-    edges.update(pending_edges)
+    paired = {k: i for i, k in pair_set}
+    edges.update((i, k) for i, k in pending_edges if a_hit[i] >= 2 or paired.get(k, i) == i)
     merged: list[Group] = []
     for i, k in sorted(edges):
         group = (i, i + 1, k, k + 1)
@@ -402,7 +446,18 @@ def _group_region(
             a, a_end, b, b_end = merged.pop()
             group = (min(a, group[0]), max(a_end, group[1]), min(b, group[2]), max(b_end, group[3]))
         merged.append(group)
-    return merged
+    out: list[Group] = []
+    pa, pb = a0, b0
+    for group in [*merged, (a1, a1, b1, b1)]:
+        if group[0] - pa == group[2] - pb:
+            out += [
+                (i, i + 1, k, k + 1)
+                for i, k in zip(range(pa, group[0]), range(pb, group[2]))
+                if hits[(i, k)] * 3 >= max(1, min(len(wa_list[i]), len(wb_list[k])))
+            ]
+        out.append(group)
+        pa, pb = group[1], group[3]
+    return out[:-1]
 
 
 def group_lines(

@@ -330,6 +330,8 @@ class MarksTests(unittest.TestCase):
             text = "Before.\n\n![Flow](a.png)\n\nAfter.\n"
             gone = edit_diff.Edit("x", 0, 0, at, at, "gone", "", 1)
             self.assertIn("<figure", html(edit_diff.marked(text, [gone])))
+        _, text = self.marked("> A.\n> Gone.\n> ![B](b.png)\n", "> A.\n>\n> ![B](b.png)\n")
+        self.assertIn("<figure", html(text))
 
     def test_a_word_deleted_after_a_citation_keeps_the_citation(self):
         _, text = self.marked("Seen [@first] often, twice.\n", "Seen [@first], twice.\n")

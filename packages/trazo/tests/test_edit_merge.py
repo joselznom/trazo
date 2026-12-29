@@ -1,0 +1,140 @@
+"""An author's save next to pending edits: each case has one right reviewed text, compared exactly."""
+
+import random
+import unittest
+
+import _support  # noqa: F401
+
+from trazo.edit_merge import merge
+
+MARKDOWN = ("%s",) * 9 + (
+    "**%s**", "(%s)", "`%s`", "$\\alpha_%s$", "\\beta%s", "[@%s]", '"%s"', "%s,", "well-%s", "3.%s",
+    "%s%%", "*%s*", "[%s](u.md)", "%s's", "%s;", "$x + %s$", "***%s***", "~~%s~~", "H~2~%s",
+)
+SHOWN = {  # who has the old words, the agent's and the author's: before, ours, theirs, expected
+    "agent adds": ("old agent", "old", "old agent", "old"),
+    "agent deletes": ("", "old", "", "old"),
+    "agent replaces": ("agent", "old", "agent", "old"),
+    "author adds": ("old", "old", "old author", "old author"),
+    "author deletes": ("old", "old", "", ""),
+    "author replaces": ("old", "old", "author", "author"),
+    "author replaces the agent's addition": ("old agent", "old", "old author", "old author"),
+    "author replaces the agent's replacement": ("agent", "old", "author", "author"),
+}
+
+
+def paper(seed: int) -> list[str]:
+    """Before, ours, theirs and the expected text, with an edit at most every third word."""
+    rng = random.Random(seed)
+    made = 0
+
+    def words(tag: str, count: int) -> list[str]:
+        nonlocal made
+        made += count
+        return [rng.choice(MARKDOWN) % f"{tag}{made - k}" for k in range(count)]
+
+    texts: list[list[str]] = [[], [], [], []]
+    for _ in range(rng.randint(1, 6)):
+        prefix, since = rng.choice(("", "", "- ", "  - ", "> ", "## ")), 0
+        lines: list[list[str]] = [[], [], [], []]
+        for at in range(rng.randint(2, 14)):
+            old, since = words("w", 1), since + 1
+            shown = ("old",) * 4
+            if at and since > 2 and rng.random() < 0.12:
+                shown, since = SHOWN[rng.choice(list(SHOWN))], 0
+            by = {"old": old, "agent": words("agent", rng.randint(1, 3)), "author": words("author", rng.randint(1, 3))}
+            for line, names in zip(lines, shown):
+                line += [word for name in names.split() for word in by[name]]
+        for text, line in zip(texts, lines):
+            text.append(prefix + " ".join(line))
+    return ["\n\n".join(text) + "\n" for text in texts]
+
+
+class MergeTests(unittest.TestCase):
+    def check(self, cases: dict[str, tuple[str, str, str, str]]) -> None:
+        for name, (before, ours, theirs, expected) in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(merge(before, ours, theirs), expected)
+
+    def test_markdown_around_edits_is_kept_exactly(self):
+        for seed in range(600):
+            before, ours, theirs, expected = paper(seed)
+            with self.subTest(seed=seed, before=before, ours=ours, theirs=theirs):
+                self.assertEqual(merge(before, ours, theirs), expected)
+
+    def test_correcting_one_word_of_a_replacement_leaves_a_whole_sentence(self):
+        self.check({
+            "short": ("The dog ran.\n", "The cat sat.\n", "The dog jumped.\n", "The dog jumped.\n"),
+            "long": ("Subjects got active therapy twelve weeks.\n", "Patients received placebo for six months.\n",
+                     "Subjects got active therapy eleven weeks.\n", "Subjects got active therapy eleven weeks.\n"),
+        })
+
+    def test_the_space_after_a_closing_mark_is_kept(self):
+        self.check({
+            "citation": ("As shown [@a], indeed today.\n", "As shown [@a] today.\n",
+                         "As shown [@a], indeed yesterday.\n", "As shown [@a] yesterday.\n"),
+            "bold": ("It is **bold**, very text.\n", "It is **bold** text.\n",
+                     "It is **bold**, very prose.\n", "It is **bold** prose.\n"),
+            "bold the agent deleted": ("We saw.\n", "We saw **old**.\n", "We saw new.\n", "We saw **old** new.\n"),
+            "an opening bracket has none": ("See (the new foo).\n", "See (the foo).\n", "See (a new foo).\n", "See (a foo).\n"),
+        })
+
+    def test_a_latex_command_and_an_accented_letter_stay_whole(self):
+        self.check({
+            "command": ("We saw \\alpha here.\n", "We saw \\beta here.\n", "We saw \\approx here.\n", "We saw \\approx here.\n"),
+            "accent": ("Visit cafe\u0301 now.\n", "Visit now.\n", "Visit cafe\u0300 now.\n", "Visit cafe\u0300 now.\n"),
+        })
+
+    def test_one_word_in_common_does_not_join_two_paragraphs(self):
+        self.check({
+            "The": ("First.\n\nThe cat sat.\n\nDog ran.\n\nLast.\n", "First.\n\nCat sat.\n\nDog ran.\n\nLast.\n",
+                    "First.\n\nThe dog jumped.\n\nLast.\n", "First.\n\nThe dog jumped.\n\nLast.\n"),
+            "a rare word": ("The drug worked.\n\nWe tested aspirin.\n", "The drug worked.\n",
+                            "The drug used aspirin.\n", "The drug used aspirin.\n"),
+        })
+
+    def test_an_edit_in_a_short_line_that_changed_a_lot_stays_in_that_line(self):
+        self.check({
+            "list item": ("Intro.\n\n- alpha beta gamma delta\n\nEnd.\n", "Intro.\n\n- alpha\n\nEnd.\n",
+                          "Intro.\n\n- alpha beta gamma delta eps\n\nEnd.\n", "Intro.\n\n- alpha eps\n\nEnd.\n"),
+            "beside another": ("A new.\n\nOne extra two three four.\n\nEnd.\n", "A old.\n\nOne two five six.\n\nEnd.\n",
+                               "A new.\n\nOne extra seven three four.\n\nEnd.\n", "A old.\n\nOne seven five six.\n\nEnd.\n"),
+        })
+
+    def test_the_authors_change_of_spacing_beside_a_pending_edit_is_kept(self):
+        self.check({
+            "indentation": ("    new foo\n", "    foo\n", "  new foo\n", "  foo\n"),
+            "hard line break": ("First line new\nSecond line.\n", "First line old\nSecond line.\n",
+                                "First line new  \nSecond line.\n", "First line old  \nSecond line.\n"),
+            "last line ending": ("Line 1.\n\nLine 2.", "Line 1.", "Line 1.\n\nLine 2.\n", "Line 1.\n"),
+            "paragraph split": ("Line one.\nLine two.\n", "Line one.\nGone.\nLine two.\n",
+                                "Line one.\n\nLine two.\n", "Line one.\nGone.\n\nLine two.\n"),
+            "paragraphs joined": ("First.\n\nSecond.\n", "First.\n\nGone.\n\nSecond.\n", "First.\nSecond.\n", "First.\nGone.\nSecond.\n"),
+        })
+
+    def test_a_paper_the_agent_changed_everywhere_keeps_every_paragraph_the_author_left(self):
+        ours = [f"old{i} " + " ".join(f"w{i}x{k}" for k in range(60)) for i in range(50)]
+        before = [text.replace("old", "agent", 1) for text in ours] + ["The agent added this."]
+        for name, change in (("rewritten", lambda _: "The author wrote this."), ("one word", lambda text: text.replace("w25x30", "author"))):
+            theirs, expected = list(before), list(ours)
+            theirs[25], expected[25] = change(before[25]), change(ours[25])
+            with self.subTest(case=name):
+                merged = merge(*("\n\n".join(paragraphs) for paragraphs in (before, ours, theirs)))
+                self.assertEqual(merged.split("\n\n"), expected)
+
+    def test_edits_far_apart_do_not_lose_a_repeated_line(self):
+        between = "\n\n" + "\n\n".join(f"Paragraph {i} is the same." for i in range(18)) + "\n\n"
+        self.assertEqual(
+            merge(f"Intro.\n\n- same\n- agent B\n- agent C\n- same\n- keep D{between}Tail.\n",
+                  f"Intro.\n\n- same\n- keep D{between}Tail.\n",
+                  f"Intro.\n\n- same\n- agent B\n- agent C\n- author E{between}Tail edited.\n"),
+            f"Intro.\n\n- same\n- author E{between}Tail edited.\n")
+
+    def test_a_long_changed_paragraph_does_not_lose_a_repeated_word(self):
+        rest = lambda tag: " ".join(f"{tag}{i} w{i}" for i in range(16)) + ".\n"
+        self.assertEqual(merge("Intro risk mid risk end. " + rest("agent"), "Intro risk end. " + rest("old"), "Intro mid risk end. " + rest("agent")),
+                         "Intro risk end. " + rest("old"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -215,7 +215,7 @@ class Lines:
 
     def _beside_figure(self, i: int, at: int) -> bool:
         """Whether a mark at `at`, in line i, would join the paragraph of a lone figure."""
-        joined = (i,) if self.lines[i].strip() else range(max(0, i - 1), min(len(self.lines), i + 2))
+        joined = (i,) if self.lines[i][len(_prefix(self.lines[i], STRUCTURE)):].strip() else range(max(0, i - 1), min(len(self.lines), i + 2))
         starts = {n: len(_prefix(self.lines[n], STRUCTURE)) for n in joined}
         return any(beside_figure(self.lines[n][start:], at - self.starts[n] - start) for n, start in starts.items())
 
