@@ -63,7 +63,7 @@ jobs:
             . scripts/ci-versions.sh
             mkdir -p "$tools"
             curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/pandoc.zip" "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-windows-x86_64.zip"
-            unzip -q -j "$RUNNER_TEMP/pandoc.zip" '*/pandoc.exe' -d "$tools"
+            7z e -y -o"$tools" "$RUNNER_TEMP/pandoc.zip" -r pandoc.exe > /dev/null
             curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/crossref.7z" "https://github.com/lierdakil/pandoc-crossref/releases/download/${CROSSREF_VERSION}/pandoc-crossref-Windows-X64.7z"
             7z e -y -o"$tools" "$RUNNER_TEMP/crossref.7z" pandoc-crossref.exe > /dev/null
           fi
