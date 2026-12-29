@@ -1,5 +1,3 @@
-"""[paths] reference_doc: a Word style document the paper names must exist."""
-
 import os
 import shutil
 import subprocess
@@ -26,7 +24,7 @@ class Build(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
         shutil.copytree(_support.FIXTURE, self.root, dirs_exist_ok=True)
-        shutil.rmtree(self.root / "figures/diagrams")  # exporting needs Chrome
+        shutil.rmtree(self.root / "figures/diagrams")
         self.word = self.root / "output/manuscript.docx"
 
     def build(self, config=""):
@@ -37,7 +35,7 @@ class Build(unittest.TestCase):
 
     def test_a_missing_file_fails_the_build_until_it_is_there(self):
         config = '[paths]\nreference_doc = "templates/journal.docx"\n'
-        plain = self.build()  # the fixture has no default style document either
+        plain = self.build()
         self.assertEqual(plain.returncode, 0, plain.stderr)
         before = self.word.read_bytes()
 

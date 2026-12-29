@@ -19,7 +19,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Both apps install the plugin from main, so it moves only to a release commit.
   base:
     if: github.base_ref == 'main'
     runs-on: ubuntu-latest

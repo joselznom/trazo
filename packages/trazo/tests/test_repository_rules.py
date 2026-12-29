@@ -1,5 +1,3 @@
-"""Rules of this repository that used to be prose in AGENTS.md: each failure says what to do."""
-
 import ast
 import hashlib
 import re
@@ -12,7 +10,7 @@ from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
 
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support  # noqa: F401
 
 import trazo
 from trazo import agents, cli, project
@@ -99,8 +97,6 @@ class ContractTests(unittest.TestCase):
 
 
 class InstructionTests(unittest.TestCase):
-    """What a document says exists, exists, and the text an agent always reads stays small."""
-
     BUDGET = {"AGENTS.md": 1000, "CLAUDE.md": 100, "template/AGENTS.md": 1000, "template/CLAUDE.md": 100}
 
     def test_always_loaded_text_stays_small(self):

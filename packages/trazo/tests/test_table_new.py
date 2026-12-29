@@ -1,8 +1,5 @@
-"""`trazo table new`: a spec made from table data."""
-
 import unittest
 
-import _support  # noqa: F401  (sets TRAZO_ROOT first)
 from test_table import SPECS, Restore, run, spec
 
 from trazo import table

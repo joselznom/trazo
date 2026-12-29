@@ -20,8 +20,6 @@ REPO = Path(__file__).resolve().parent.parent
 TIERS = ("low", "medium", "high")
 SRC = "packages/trazo/src/trazo/"
 
-# A name ending in / is a folder. A file pattern wins over a folder, a longer folder over a
-# shorter one, and a path nothing names is medium.
 HIGH = {
     "the Word build": (
         *(SRC + name for name in ("build_graph.py", "builds.py", "pandoc_*.py", "uv_sync.py", "crossref.py",
@@ -56,7 +54,6 @@ def matches(pattern: str, path: str) -> bool:
 
 
 def classify(path: str) -> tuple[str, str]:
-    """(tier, area) of one repository path."""
     found = [rule for rule in RULES if matches(rule[0], path)]
     if not found:
         return "medium", "everything else"
@@ -70,7 +67,6 @@ def git(*args: str) -> list[str]:
 
 
 def changed_files(base: str | None = None) -> list[str]:
-    """Files changed since the merge base with `base`, uncommitted and untracked ones included."""
     for ref in (base,) if base else ("origin/develop", "develop"):
         merged = subprocess.run(["git", "merge-base", "HEAD", ref], cwd=REPO, capture_output=True, text=True)
         if merged.returncode == 0:

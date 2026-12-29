@@ -1,5 +1,3 @@
-"""The preview's port and who may share it."""
-
 from ..context import Context
 from ..registry import scenario
 from ..sandbox import busy_port

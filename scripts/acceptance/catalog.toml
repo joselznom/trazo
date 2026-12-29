@@ -12,7 +12,6 @@
 #           can break them).
 #   checkout  false for a scenario that never touches the plugin (true by default)
 
-# What no scenario covers. The owner checks it in the desktop apps before a release; agents do not.
 owner_checks = [
     "In a paper, type / in ChatGPT: the skill selector shows trazo's commands beside the paper's own skills.",
     "With 8765 busy, the agent opens the URL preview_start returned (n1-port-busy covers the tool).",

@@ -22,12 +22,10 @@ ACCEPTANCE_FILTER = $(if $(CHANGED_FROM),--changed-from $(CHANGED_FROM)) $(ACCEP
 
 test: test-package test-template
 
-# The checks this change needs, chosen by the files it touches (the table in scripts/check.py).
 CHECK ?=
 check:
 	@python3 scripts/check.py $(CHECK)
 
-# The lowest risk tier this change may have (the tables in scripts/risk.py).
 risk:
 	@python3 scripts/risk.py
 

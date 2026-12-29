@@ -20,7 +20,7 @@ from risk import REPO, SRC, changed_files, matches
 PACKAGE = ("packages/trazo/", "plugin/", "hooks/", ".claude-plugin/", ".codex-plugin/", ".codex-mcp.json", "template/",
            "copier.yml", "scripts/", "Makefile", ".githooks/", ".github/", "*.md")
 TEMPLATE = ("template/", "copier.yml", SRC, "scripts/", "packages/trazo/pyproject.toml", "Makefile")
-CHECKS = (  # (make target, the paths that need it; () = every change)
+CHECKS = (
     ("lint", ()),
     ("typecheck-strict", ()),
     ("test-package", PACKAGE),

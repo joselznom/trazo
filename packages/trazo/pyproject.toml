@@ -36,7 +36,6 @@ ignore = ["E501", "E731", "ANN401"]
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "pytest".msg = "tests use unittest: trazo has no test dependency"
 
-# Modules written before annotations were required. The list only shrinks.
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ANN"]
 "src/trazo/abbreviations.py" = ["ANN"]

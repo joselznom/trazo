@@ -1,5 +1,3 @@
-"""What the server leaves behind when the app dies."""
-
 import json
 import sys
 from pathlib import Path

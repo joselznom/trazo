@@ -147,9 +147,6 @@ class MissingReferenceDoc(ValueError):
 
 
 def reference_doc_flags(project: Project) -> list[str]:
-    """Pandoc's flag for [paths] reference_doc. Only the default path may be
-    absent (Pandoc's own Word styles then): a file the paper names must exist,
-    or the Word file would silently lose the journal's styles."""
     path = project.relative("reference_doc")
     if project.path("reference_doc").is_file():
         return [f"--reference-doc={path}"]

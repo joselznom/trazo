@@ -281,7 +281,6 @@ class Page:
 
 
 def journey_help() -> str:
-    """The module's docstring and the methods a journey can call."""
     lines = [str(__doc__)]
     for name, owner in (("page", Page), ("run", Run)):
         for method, function in inspect.getmembers(owner, inspect.isfunction):
