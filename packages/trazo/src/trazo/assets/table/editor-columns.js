@@ -47,7 +47,7 @@
       const sel = E.sel, path = E.leafPath(sel.id), at = E.colAt(path);
       if (!at) return [ctx("Column", sel.id, "Not in the spec any more.")];
       const col = at.col, parent = at.parent, base = `columns.${path}`;
-      const head = E.st.model.header.flat().find((c) => c.id === sel.id);
+      const head = E.st.model && E.st.model.header.flat().find((c) => c.id === sel.id);
       const out = [ctx("Column", (parent && parent.header ? parent.header + " › " : "") + E.plain(head ? head.text_html : col.header),
         E.advanced ? h("span", null, h("code", { text: sel.id }), " · field ", h("code", { text: col.field })) : null)];
       out.push(h("div", { class: "te-sec" },

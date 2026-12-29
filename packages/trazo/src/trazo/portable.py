@@ -35,6 +35,10 @@ def address_in_use(exc: OSError) -> bool:
     return exc.errno == errno.EADDRINUSE or getattr(exc, "winerror", None) == 10048
 
 
+def renames_over_open_files() -> bool:
+    return os.name != "nt"
+
+
 def replace(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:
     """os.replace. Windows refuses it while another process has `target`
     open (a reader of the same state file), so there it retries for a second."""

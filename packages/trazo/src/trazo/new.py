@@ -38,7 +38,7 @@ def write_files(folder: Path, files: dict[str, bytes], executable: list[str], di
     for path, data in files.items():
         target = folder / path
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        target.write_bytes(data)  # allow raw-write: a paper that did not exist before
         if path in executable:
             make_executable(target)
 

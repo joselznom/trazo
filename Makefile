@@ -18,7 +18,7 @@ CHANGED_FROM ?=
 ACCEPTANCE_ARGS ?=
 ACCEPTANCE_FILTER = $(if $(CHANGED_FROM),--changed-from $(CHANGED_FROM)) $(ACCEPTANCE_ARGS)
 
-.PHONY: check risk hooks lint typecheck typecheck-strict test test-package test-template test-update test-linux test-acceptance test-fuzz fuzz acceptance acceptance-auto template-agents template-diagrams template-reference template-variants clean help
+.PHONY: check risk hooks lint lint-python lint-shell lint-js typecheck typecheck-baseline js-baseline test-lint test test-package test-template test-update test-linux test-acceptance test-fuzz fuzz acceptance acceptance-auto template-agents template-diagrams template-reference template-variants clean help
 
 test: test-package test-template
 
@@ -29,17 +29,42 @@ check:
 risk:
 	@python3 scripts/risk.py
 
-lint:
-	cd "$(TRAZO_DIR)" && uv run --quiet ruff check
-	cd "$(TRAZO_DIR)" && uv run --quiet ruff check --config pyproject.toml --extend-ignore ANN "$(CURDIR)/scripts/acceptance" "$(CURDIR)/scripts/fuzz"
+RUFF := cd "$(TRAZO_DIR)" && uv run --quiet ruff check
+LINT_TOOL := uv run --quiet --project "$(TRAZO_DIR)" --group lint
+SHELL_SCRIPTS = $(shell git grep -lE '^.!/.*sh$$' -- ':!packages/trazo/src/trazo/assets/template')
+JS_CHECKS := scripts/lint/js
 
-# mypy on trazo; reports only. typecheck-strict (run by CI) fails on errors in the modules of
-# the strict override in pyproject.toml.
+lint: lint-python typecheck lint-shell lint-js
+
+lint-python:
+	$(RUFF)
+	$(RUFF) --config pyproject.toml --extend-ignore ANN "$(CURDIR)/scripts"
+	$(RUFF) --config pyproject.toml --extend-ignore ANN --config 'builtins=["check","page","run"]' "$(CURDIR)/.agents"
+	$(TRAZO_PYTHON) scripts/lint/rules.py
+
 typecheck:
-	cd "$(TRAZO_DIR)" && uv run --quiet mypy
+	$(TRAZO_PYTHON) scripts/lint/python_types.py
 
-typecheck-strict:
-	$(TRAZO_PYTHON) scripts/typecheck-strict.py
+typecheck-baseline:
+	$(TRAZO_PYTHON) scripts/lint/python_types.py --update
+
+lint-shell:
+	$(LINT_TOOL) shellcheck --severity=warning $(SHELL_SCRIPTS)
+	$(LINT_TOOL) actionlint
+
+$(JS_CHECKS)/node_modules/.package-lock.json: $(JS_CHECKS)/package-lock.json
+	cd $(JS_CHECKS) && npm ci --no-audit --no-fund --ignore-scripts
+	touch $@
+
+lint-js: $(JS_CHECKS)/node_modules/.package-lock.json
+	node $(JS_CHECKS)/check.mjs
+
+js-baseline: $(JS_CHECKS)/node_modules/.package-lock.json
+	node $(JS_CHECKS)/check.mjs --update
+
+test-lint: $(JS_CHECKS)/node_modules/.package-lock.json
+	$(TRAZO_PYTHON) -m unittest discover -s scripts/lint
+	node --test $(JS_CHECKS)/check.test.mjs
 
 # The package's unit tests, one process per test module (scripts/test-package.py chooses how
 # many at a time; JOBS=N for another number). The same tests as one
@@ -166,9 +191,10 @@ help:
 	@echo "make check           every check this change needs, by the files it touches (CHECK=--list, CHECK=--quick)"
 	@echo "make risk            the lowest risk tier this change may have"
 	@echo "make hooks           test every pushed commit first (.githooks/pre-push)"
-	@echo "make lint            ruff check on trazo, scripts/acceptance and scripts/fuzz"
-	@echo "make typecheck       mypy on trazo (reports only)"
-	@echo "make typecheck-strict  fail on mypy errors in the strict modules (CI runs it)"
+	@echo "make lint            ruff, trazo's own rules, mypy, shellcheck, actionlint and the browser scripts"
+	@echo "make lint-js         only the browser scripts (needs Node); also lint-python, lint-shell, typecheck"
+	@echo "make typecheck-baseline, js-baseline  drop findings you fixed from the mypy and browser script baselines"
+	@echo "make test-lint       tests of the lint rules and baselines"
 	@echo "make test-package    trazo unit tests, a process per module (JOBS=N at a time, SHARD=I/N one part)"
 	@echo "make test-template   render the template (with and without the example), verify builds"
 	@echo "make test-update     update a v0.6.0 trazo new paper to HEAD, verify; trazo update between tags"

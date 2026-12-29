@@ -165,7 +165,8 @@ class ChangeTests(unittest.TestCase):
         self.assertEqual(unused, [], "scripts/risk.py or scripts/check.py names files that are gone")
 
     def test_a_change_gets_the_checks_it_needs(self):
-        self.assertEqual(check.needed([]), ["lint", "typecheck-strict"])
+        self.assertEqual(check.needed([]), ["lint"])
+        self.assertIn("test-lint", check.needed(["scripts/lint/rules.py"]))
         self.assertIn("test-update", check.needed(["template/AGENTS.md"]))
         self.assertNotIn("test-update", check.needed(["packages/trazo/src/trazo/counts.py"]))
         self.assertIn("test-package", check.needed(["brand/png/trazo-icon-ink-1024.png"]))

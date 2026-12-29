@@ -49,7 +49,7 @@ def launch(root: Path, operation: str, output: Path, fault: str = "none", site: 
     return {"returncode": proc.returncode, "supervisor_timeout": timed_out,
             "injection_hit": output.with_suffix(".sites.hit").exists(),
             "seconds": time.perf_counter() - started,
-            "result": json.loads(output.read_text()) if output.exists() else None,
+            "result": json.loads(output.read_text(encoding="utf-8")) if output.exists() else None,
             "log": str(output.with_suffix(".log"))}
 
 

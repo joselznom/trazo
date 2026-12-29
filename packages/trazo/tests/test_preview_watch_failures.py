@@ -143,7 +143,7 @@ class WatcherBackoffTests(unittest.TestCase):
                     patch.object(preview, "regenerate_tables", side_effect=regenerate), \
                     patch.dict(preview.STATE, clear=True), \
                     patch.dict(preview.WATCHER, {"synced": 0.0, "rebuild": set(), "outputs": []}), \
-                    patch.object(preview_watch.time, "monotonic", return_value=1000.0), \
+                    patch.object(preview_watch, "time", Mock(wraps=time, monotonic=Mock(return_value=1000.0))), \
                     contextlib.redirect_stdout(io.StringIO()):  # the clock stands still: no backoff ends
                 preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
             self.assertEqual(len(runs), 1, "the outputs of the failed run were taken as a new change")
@@ -165,7 +165,7 @@ class WatcherBackoffTests(unittest.TestCase):
         with patch.object(preview, "build", side_effect=build), \
                 patch.dict(preview.STATE, {name: {} for name in preview.DOCS}), \
                 patch.dict(preview.WATCHER, {"synced": 0.0, "rebuild": {"manuscript", "supplementary"}, "outputs": []}), \
-                patch.object(preview_watch.time, "monotonic", side_effect=itertools.count(1000, 100)), \
+                patch.object(preview_watch, "time", Mock(wraps=time, monotonic=Mock(side_effect=itertools.count(1000, 100)))), \
                 contextlib.redirect_stdout(io.StringIO()):  # the clock jumps: every retry is due
             preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
         self.assertEqual(built, ["manuscript", "supplementary"] + ["manuscript"] * 3,

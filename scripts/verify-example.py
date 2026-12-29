@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Check the template example's content after the project's generic verify."""
 
-from pathlib import Path
 import subprocess
 import sys
 import zipfile
+from pathlib import Path
 from xml.etree import ElementTree as ET
 
 

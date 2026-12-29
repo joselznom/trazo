@@ -113,6 +113,12 @@
     }, { once: true });
   }
   spy();
+  new ResizeObserver(() => {
+    if (view === "figures") applyFigsZoom();
+    else if (zoom === "fit") applyZoom();
+  }).observe(scroller);
+  mqNarrow.addEventListener("change", () => { followWidth(); syncRight(); });
+  followWidth();
   setTab(tab);
   started = true;
   if (view === "doc") requestAnimationFrame(restoreCaret);  // focus needs the page drawn

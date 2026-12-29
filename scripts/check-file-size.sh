@@ -49,7 +49,7 @@ skipped_by_name() {
 skipped_by_attr() {
   local attrs
   attrs="$(git check-attr linguist-generated linguist-vendored size-limit -- "$1")"
-  printf '%s\n' "$attrs" | grep -Eq ': linguist-(generated|vendored): (set|true)$|: size-limit: unset$'
+  grep -Eq ': linguist-(generated|vendored): (set|true)$|: size-limit: unset$' <<<"$attrs"
 }
 
 size_at() {  # size_at <rev or empty for index> <path>; 0 when the path does not exist there

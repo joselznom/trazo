@@ -79,7 +79,7 @@ def table_captions(text, identifier):
     plain = markdown_context(text)
     for match in re.finditer(r"(?m)^ {0,3}(?:Table:|:)\s+([^\n]*(?:\n(?!\s*\n)[^\n]+)*)", plain):
         paragraph = match[1]
-        attrs = re.search(r"\{([^{}]*)\}[ \t]*$", paragraph)
+        attrs = re.search(r"\{([^{}]*)\}[ \t\r]*$", paragraph)
         if not attrs or not re.search(r"(?:^|\s)#" + re.escape(identifier) + r"(?:\s|$)", attrs[1]):
             continue
         start = match.start(1)

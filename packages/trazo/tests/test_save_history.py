@@ -1,10 +1,8 @@
 """A failed editor save must preserve the last text and its usable undo history."""
 
 import errno
-import http.client
 import json
 import os
-import threading
 import unittest
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -14,10 +12,10 @@ from typing import Any
 from unittest.mock import patch
 
 import _support  # selects the disposable paper before importing trazo
+from _paper_server import PaperServer
 from test_table import Restore
 
 from trazo import diagram, preview, review_history, source_publish, table
-from trazo.local_server import LocalServer
 from trazo.review_history import History
 
 
@@ -34,30 +32,7 @@ def preserve(*paths: Path) -> Iterator[None]:
                 path.write_bytes(data)
 
 
-class SaveHistoryTests(Restore):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
-        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=5)
-
-    def call(self, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
-        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
-        try:
-            conn.request("POST" if body is not None else "GET", path,
-                         json.dumps(body) if body is not None else None,
-                         {"Content-Type": "application/json"})
-            response = conn.getresponse()
-            return response.status, json.loads(response.read())
-        finally:
-            conn.close()
-
+class SaveHistoryTests(PaperServer, Restore):
     @contextmanager
     def refuse_replace(self, destination: Path, error: int) -> Iterator[None]:
         """The system refuses to publish `destination`: its rename, or the atomic
@@ -74,21 +49,8 @@ class SaveHistoryTests(Restore):
                 raise OSError(error, os.strerror(error), str(target))
             exchange(source, target)
 
-        with patch("os.replace", side_effect=refuse), patch.object(source_publish, "exchange", refuse_exchange):
+        with patch("os.replace", side_effect=refuse), patch.object(source_publish, "exchange", refuse_exchange):  # allow patched-process: other targets pass through
             yield
-
-    def edit(self, kind: str, text: str) -> tuple[str, dict[str, Any]]:
-        """The endpoint and body of an editor save that sets `text` in the fixture's
-        "results" table (its spec, or the shared spec) or "example" diagram."""
-        if kind == "diagram":
-            _, state = self.call("/__diagrams/file/example")
-            state["diagram"]["nodes"][0]["text"] = text
-            return "/__diagrams/file/example", {"diagram": state["diagram"], "base_sha256": state["sha256"]}
-        _, state = self.call("/__table?label=results")
-        return "/__table" + ("/shared" if kind == "shared" else ""), {
-            "label": "results", "ops": [{"op": "set", "value": text,
-                                         "path": "maps.method.forest" if kind == "shared" else "title"}],
-            "base_sha256": state["shared"]["sha256"] if kind == "shared" else state["sha256"]}
 
     def test_history_failure_does_not_publish_table_or_diagram_text(self) -> None:
         for kind in ("table", "shared", "diagram"):

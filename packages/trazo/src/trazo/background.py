@@ -83,7 +83,7 @@ class CommandJob:
         except processes.Timeout:
             with self.lock:
                 self.reason = self.reason or "timeout"
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             lines.append(f"could not run {command[0]}: {exc}")
         with self.lock:
             reason, self.proc = self.reason, None

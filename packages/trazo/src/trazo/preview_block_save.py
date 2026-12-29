@@ -33,7 +33,8 @@ from typing import Any
 
 from . import pandoc_run
 from .counts import VOID
-from .edit_diff import Lines, merge
+from .edit_diff import Lines
+from .edit_merge import merge
 from .local_server import Conflict, RequestError
 from .preview_block_patch import BREAK, CHIP_FIRST, is_chip, lead_escaped, patch
 from .preview_blocks import ITEM, PROTECTED, QUOTE, SOURCES, Block, atoms, atoms_in, blank, blocks_of, editable, escaped
@@ -131,6 +132,8 @@ def _squashed(request: dict[str, Any], key: str) -> str:
 
 
 def _find(text: str, key: Any, sha256: str) -> tuple[Block, Lines]:
+    if not isinstance(key, str):
+        raise RequestError("h must be a paragraph's key")
     lines = Lines(text)
     for block in editable(text, lines):
         if block.key == key:

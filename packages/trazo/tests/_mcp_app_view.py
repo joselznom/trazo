@@ -50,7 +50,9 @@ window.addEventListener('message', async (e) => {
     send({method: 'ui/notifications/tool-input', params: {arguments: {project: PROJECT}}});
     send({method: 'ui/notifications/tool-result', params: {content: [], structuredContent: {project: PROJECT, view: 'first', url: location.origin}}});
   }
-  else if (m.method === 'tools/call') reply({content: [], structuredContent: await forward(m.params.arguments), isError: false});
+  else if (m.method === 'tools/call') reply(await forward(m.params.arguments).then(
+    (structuredContent) => ({content: [], structuredContent, isError: false}),
+    (error) => ({content: [{type: 'text', text: String(error)}], isError: true})));
   else if (m.method === 'ui/download-file') { window.downloads.push(m.params); reply(window.downloadResult || {}); }
   else if (m.method === 'ui/request-display-mode') reply({mode: MODES.includes(m.params.mode) ? m.params.mode : 'inline'});
   else if (m.id !== undefined) reply({});

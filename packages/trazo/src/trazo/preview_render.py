@@ -155,7 +155,7 @@ def render(name, out_dir, *, for_counts=False):
                     from .abbreviations import annotate, document_text, entries
                     found = entries(document_text(preview.PROJECT, name))
                     if found:
-                        partial.write_text(annotate(partial.read_text(encoding="utf-8"), found), encoding="utf-8")
+                        partial.write_text(annotate(partial.read_text(encoding="utf-8"), found), encoding="utf-8")  # allow raw-write: a partial page, renamed when whole
                     content = partial.read_text(encoding="utf-8")
                     if re.search(r'class="[^"]*\bpk-form-only\b', content):
                         from .counts import ROWS, document_counts
@@ -166,7 +166,7 @@ def render(name, out_dir, *, for_counts=False):
                         else:
                             snapshot = json.dumps({key: word[key] for key, _, _ in ROWS})
                             content = content.replace('</body>', '<script type="application/json" id="pk-word-counts">' + snapshot + '</script></body>')
-                            partial.write_text(content, encoding="utf-8")
+                            partial.write_text(content, encoding="utf-8")  # allow raw-write: a partial page, renamed when whole
                 if not error:
                     os.replace(partial, page)
                     if seen:

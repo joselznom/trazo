@@ -22,7 +22,12 @@
   const closeDrawer = () => { if (S.narrow && S.drawer) { S.drawer = null; applyLayout(); } };
   for (const b of $$("[data-side]", bar)) b.addEventListener("click", () => toggleSide(b.dataset.side));
   scrim.addEventListener("click", closeDrawer);
-  mqNarrow.addEventListener("change", (e) => { S.narrow = e.matches; S.drawer = null; applyLayout(); syncRight(); });
+  function followWidth() {
+    if (S.narrow === mqNarrow.matches) return;
+    S.narrow = mqNarrow.matches;
+    S.drawer = null;
+    applyLayout();
+  }
 
   function initResizer(handle, side) {
     const limit = () => {
@@ -254,10 +259,6 @@
     typeMenu.open = false;
     $("summary", typeMenu).focus();
   });
-  new ResizeObserver(() => {
-    if (view === "figures") applyFigsZoom();
-    else if (zoom === "fit") applyZoom();
-  }).observe(scroller);
   // Show a place in the page (leaving the Figures & Tables view first).
   function goToEl(el, flashEl) {
     setView("doc", true);

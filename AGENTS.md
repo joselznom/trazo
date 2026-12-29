@@ -4,7 +4,7 @@ trazo: the tools in `packages/trazo/` and the paper template in `template/`.
 
 ## Done means green
 
-`make check` runs the checks a change needs, chosen by the files it touches. Report its output before claiming a change works. Fix what a check or a hook reports; never bypass one (`--no-verify`).
+`make check` runs the checks a change needs, chosen by the files it touches. Report its output before claiming a change works. Fix what a check or a hook reports; never bypass one (`--no-verify`), loosen a lint rule or add to a baseline in `scripts/lint/`.
 
 ## Branches
 

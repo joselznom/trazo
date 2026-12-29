@@ -23,6 +23,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from runs import get, load, owner_problem, paper_env, trazo
+
 from trazo.browser import BrowserError, Chrome
 
 MODIFIERS = {"alt": 1, "ctrl": 2, "meta": 4, "shift": 8}
@@ -71,7 +72,7 @@ class Run:
 
     def diff(self) -> str:
         text = subprocess.run(["git", "-C", str(self.paper), "diff"], capture_output=True, text=True,
-                              env=paper_env(), check=True).stdout
+                              env=paper_env(), check=True, timeout=60).stdout
         (self.evidence / "paper.diff").write_text(text, encoding="utf-8")
         self.note(f"paper.diff: {text.count(chr(10))} lines")
         return text
@@ -271,7 +272,7 @@ class Page:
             self.run.note(f"no ffmpeg: frames kept in {self.frame_dir}")
             return None
         done = subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(listing),
-                               "-vf", "fps=10,format=yuv420p", str(target)], capture_output=True, text=True)
+                               "-vf", "fps=10,format=yuv420p", str(target)], capture_output=True, text=True, timeout=300)
         if done.returncode:
             self.run.note(f"ffmpeg failed, frames kept: {done.stderr.strip()[:300]}")
             return None
@@ -312,17 +313,17 @@ def drive(args: argparse.Namespace) -> None:
         try:
             exec(compile(journey.read_text(), str(journey), "exec"),
                  {"page": page, "run": run, "check": check, "__name__": "__journey__"})
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             outcome = f"FAIL: {exc}"
             run.log.write(traceback.format_exc())
             try:
                 page.shot("failure")
-            except Exception as shot_error:
+            except Exception as shot_error:  # noqa: BLE001
                 run.note(f"no failure screenshot: {shot_error}")
         try:
             errors = page.errors()
-        except Exception:
-            errors = ["(page unreachable)"]
+        except Exception as exc:  # noqa: BLE001
+            errors = [f"(page unreachable: {exc})"]
         if errors:
             run.note(f"page errors: {errors}")
             (evidence / "page-errors.json").write_text(json.dumps(errors, indent=2))

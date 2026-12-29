@@ -42,6 +42,7 @@ from runs import (
     serving,
     trazo,
 )
+
 from trazo.portable import kill_group
 
 READY_TIMEOUT = 120
@@ -54,7 +55,7 @@ def launch(args: argparse.Namespace) -> None:
     log = folder / "setup.log"
     port = free_port()
     commit = subprocess.run(["git", "-C", str(ROOT), "describe", "--always", "--dirty"], capture_output=True,
-                            text=True, env=paper_env()).stdout.strip()
+                            text=True, env=paper_env(), timeout=60).stdout.strip()
     record = {"id": run_id, "pid": None, "port": port, "url": f"http://127.0.0.1:{port}/",
               "paper": str(paper), "kind": args.kind, "example": not args.no_example, "checkout": str(ROOT),
               "commit": commit, "started": datetime.now(UTC).isoformat(timespec="seconds")}
@@ -68,7 +69,7 @@ def launch(args: argparse.Namespace) -> None:
         sys.exit(f"verify: `trazo build --prepare=inputs` failed; see {log}; run `stop --run {run_id}`")
     git = ["git", "-C", str(paper), "-c", "user.name=verify", "-c", "user.email=verify@localhost"]
     for step in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "paper as created"]):
-        if subprocess.run([*git, *step], env=paper_env()).returncode:
+        if subprocess.run([*git, *step], env=paper_env(), timeout=60).returncode:
             sys.exit(f"verify: `git {step[0]}` in the paper failed; run `stop --run {run_id}`")
     with (folder / "serve.log").open("w") as out:
         server = subprocess.Popen([sys.executable, "-m", "trazo", "preview", "serve", "--port", str(port)],

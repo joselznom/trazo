@@ -85,7 +85,7 @@ def expand_includes(paths: list[Path]) -> list[Path]:
         found.append(path)
         try:
             text = path.read_text(encoding="utf-8")
-        except OSError:
+        except (OSError, ValueError):
             continue
         for _, target in include_lines(text):
             if target is not None:

@@ -30,7 +30,7 @@ def render_spec_tables() -> bool:
         error = "; ".join(f"{t.label}: " + "; ".join(i["message"] for i in t.errors) for t in failed)
     except Busy:  # not the tables' fault: the watcher retries
         raise
-    except Exception as exc:  # a broken spec must not stop the watcher or look like success
+    except Exception as exc:  # noqa: BLE001
         error = f"{type(exc).__name__}: {exc}"
     if error:
         with preview.LOCK:
@@ -52,7 +52,7 @@ def regenerate_tables():
             try:
                 build_graph.Builder(log=log).tables()
                 error = ""
-            except Exception as exc:  # the generator's own error, or a broken spec
+            except Exception as exc:  # noqa: BLE001
                 error = f"tables: {exc}"
         else:
             command = preview.PROJECT.command("tables")
@@ -128,7 +128,7 @@ def build_all(names):
     for name in names:
         try:
             preview.build(name)
-        except Exception as exc:  # as the renderer's errors: synced must not hide it
+        except Exception as exc:  # noqa: BLE001
             with preview.LOCK:  # the page keeps its last good version
                 preview.STATE[name].update(ok=False, error=f"{type(exc).__name__}: {exc}",
                                            built=time.strftime("%H:%M:%S"))
@@ -221,7 +221,7 @@ def build_and_watch(stop_event):
         preview_edit_review.check_outputs()
         if failed:
             raise PageFailed(failed)
-    except Exception as exc:  # watch() retries it
+    except Exception as exc:  # noqa: BLE001
         failure = report_failure(exc)
     preview.watch(stop_event=stop_event, previous=before, numbers=numbers, failure=failure)
 
@@ -366,7 +366,7 @@ def watch(interval=0.5, stop_event=None, previous=None, numbers=None, failure=""
             waiting = busy
             if not busy:  # the pages show the sources read at `checked`: a page holds no reload for them
                 synced(checked)
-        except Exception as exc:  # keep watching; every page says why it is old
+        except Exception as exc:  # noqa: BLE001
             # Nothing of this pass is lost: table work that failed stays pending, and
             # the retry rebuilds the pages that failed (every page after a watcher failure).
             if not isinstance(exc, PageFailed):  # after one, every page asked for was built

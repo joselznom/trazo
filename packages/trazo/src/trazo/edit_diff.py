@@ -16,8 +16,7 @@ emphasis, brackets and code). Otherwise the block the edit is in gets an
 empty `[]{.pv-blk}` at its start, or, where no span is safe (tables, code,
 figures alone in their paragraph), the edit is not marked.
 
-`merge(before, ours, theirs)` applies the changes from `before` to `theirs`
-to `ours`; where both changed the same words, `theirs` wins.
+trazo.edit_merge merges an author's save into the reviewed text.
 """
 
 from __future__ import annotations
@@ -32,24 +31,20 @@ from itertools import accumulate
 from .expand import INCLUDE_PREFIX, INLINE_CODE, PLACEHOLDER, UNMARKABLE, markable_lines
 from .preview_edits import markdown_context
 from .preview_locate import HEADING
+from .raw_markdown import CITATION, MARKER, NO_BLOCK_MARK, RULE, SETEXT, beside_figure, raw_spans
 
 # Words, spaces and single punctuation marks, so an edit next to Markdown
 # syntax ("here." to "here, edited.") leaves the syntax out of the edit.
 TOKEN = re.compile(r"\s+|\w+|[^\w\s]")
-# Citations: a span may hold one whole, never cut one or sit inside its brackets.
-CITATION = re.compile(r"\[[^\[\]]*@[^\[\]]*\]|@[\w:.#$%&+?<>~/-]*\w")
 BLANK_LINE = re.compile(r"\n[ \t\r]*\n")
 # A line that starts a block: a span may not begin a line with one.
-BLOCK_START = re.compile(r"[ \t]*(?:[-*+]\s|\d+[.)]\s|#|>|\||:|`{3}|~{3}|\$\$|!\[|<|\[\^|Table:|$)")
+BLOCK_START = re.compile(rf"[ \t]*(?:{MARKER}\s|\[[ xX]\]\s|#|>|\||:|`{{3}}|~{{3}}|\$\$|!\[|<|\[\^|Table:|$)")
 # Where a block's text starts after a list, quote or heading marker.
 BLOCK_PREFIX = re.compile(r"[ \t]{0,3}(?:(?:[-*+]|\d+[.)])[ \t]+|>[ \t]?|#{1,6}[ \t]+)*")
 DEFINITION = re.compile(r" {0,3}[:~][ \t]")
 FENCED_DIV = re.compile(r" {0,3}:{3,}")
 # The markers a line's block starts with: a span may not cover any of them.
-STRUCTURE = re.compile(r"[ \t]*(?:(?:[-*+]|\d+[.)]|[:~])[ \t]+|>[ \t]?)*")
-# Blocks that get no mark: figures alone in their paragraph, fenced divs,
-# table captions, footnote definitions and definition-list markers.
-NO_BLOCK_MARK = re.compile(r"!\[|:::|Table:|:\s|\[\^|\$\$")
+STRUCTURE = re.compile(rf"[ \t]*(?:(?:{MARKER}|[:~]|\[[ xX]\])[ \t]+|>[ \t]?)*")
 # Characters that open and close inline Markdown in pairs.
 PAIRED = "*~^`$"
 GAP_WORDS = 1     # edits this many words apart (or fewer) are one edit
@@ -155,61 +150,6 @@ def reject(current: str, chosen: list[Edit]) -> str:
     return current
 
 
-def _kept(before: str, start: int, end: int, removed: list[tuple[int, int, str, bool]]) -> str:
-    """before[start:end] without the parts `removed` deletes."""
-    out, at = [], start
-    for b0, b1, _, _ in sorted(removed):
-        if b1 <= at or b0 >= end:
-            continue
-        out.append(before[at:max(at, b0)])
-        gone = before[max(at, b0):min(b1, end)]
-        if _word_spacing(gone):
-            out.append(gone)
-        at = max(at, b1)
-    out.append(before[at:end] if at < end else "")
-    return "".join(out)
-
-
-def _word_spacing(text: str) -> bool:
-    return not text.strip() and "\n" not in text
-
-
-def merge(before: str, ours: str, theirs: str) -> str:
-    """`ours` with the changes from `before` to `theirs`. Where both changed
-    the same words, `theirs` wins; where `ours` only lacks text (a pending
-    insertion) and `theirs` changed part of it, only that part is taken."""
-    # Exact: wider changes would overlap, and `theirs` would take what it did not touch.
-    mine = [(b0, b1, ours[c0:c1], False) for b0, b1, c0, c1 in changes(before, ours, exact=True)]
-    other = [(b0, b1, theirs[c0:c1], True) for b0, b1, c0, c1 in changes(before, theirs, exact=True)]
-    if not other:
-        return ours
-    pieces, at = [], 0
-    hunks = sorted(mine + other, key=lambda h: (h[0], h[1]))
-    i = 0
-    while i < len(hunks):
-        start, end, group = hunks[i][0], hunks[i][1], [hunks[i]]
-        i += 1
-        # Overlapping changes, or two insertions at one place, go together;
-        # changes that only touch stay apart.
-        while i < len(hunks) and (hunks[i][0] < end or hunks[i][0] == hunks[i][1] == group[-1][0] == group[-1][1]):
-            end = max(end, hunks[i][1])
-            group.append(hunks[i])
-            i += 1
-        theirs_part = [h for h in group if h[3]]
-        removed = [h for h in group if not h[3]]
-        side = theirs_part or group
-        texts, cursor = [], start
-        for b0, b1, text, _ in sorted(side, key=lambda h: (h[0], h[1])):
-            gap = _kept(before, cursor, b0, removed) if theirs_part and not any(h[2] for h in removed) else before[cursor:b0]
-            texts.append(gap + text)
-            cursor = b1
-        tail = _kept(before, cursor, end, removed) if theirs_part and not any(h[2] for h in removed) else before[cursor:end]
-        pieces.append(before[at:start] + "".join(texts) + tail)
-        at = end
-    pieces.append(before[at:])
-    return "".join(pieces)
-
-
 def _escaped(text: str) -> str:
     """Deleted text as Pandoc shows it literally, on one line."""
     return re.sub(r"([!-/:-@\[-`{-~])", r"\\\1", " ".join(text.split()))
@@ -241,11 +181,14 @@ class Lines:
         # trazo reads headings, `!include` lines and definition terms line by
         # line before Pandoc does (sections, the abstract's keywords, the
         # abbreviation list): a span there would change what it reads.
-        self.prose = markable_lines(self.lines)
-        self.markable = [ok and not HEADING.match(line) and not line.startswith(INCLUDE_PREFIX)
-                         and not FENCED_DIV.match(line) and not self._term(i)
-                         for i, (ok, line) in enumerate(zip(self.prose, self.lines))]
         context = markdown_context(text)
+        self.prose = markable_lines(self.lines)
+        for start, end in raw_spans(context):
+            first, last = self.line_of(start), self.line_of(end - 1)
+            self.prose[first:last + 1] = [False] * (last + 1 - first)
+        self.markable = [ok and not HEADING.match(line) and not line.startswith(INCLUDE_PREFIX)
+                         and not FENCED_DIV.match(line) and not RULE.fullmatch(line) and not self._term(i)
+                         for i, (ok, line) in enumerate(zip(self.prose, self.lines))]
         self.hidden = [a != b for a, b in zip(context, text)]  # code and comments
         self.blocked: list[list[tuple[int, int, bool]]] = [[] for _ in self.lines]  # (start, end, may be inside a span)
         for i, line in enumerate(self.lines):
@@ -257,7 +200,9 @@ class Lines:
                     self.blocked[i].append((self.starts[i] + m.start(), self.starts[i] + m.end(), inner))
 
     def _term(self, i: int) -> bool:
-        """Whether line i is a definition list's term."""
+        """Whether line i is a definition list's term or an underlined heading."""
+        if self.lines[i].strip() and SETEXT.fullmatch("".join(self.lines[i + 1:i + 2])):
+            return True
         if not self.lines[i].strip() or DEFINITION.match(self.lines[i]):
             return False
         following = self.lines[i + 1:i + 3]
@@ -268,6 +213,12 @@ class Lines:
     def line_of(self, offset: int) -> int:
         return min(bisect_right(self.starts, offset), len(self.lines)) - 1
 
+    def _beside_figure(self, i: int, at: int) -> bool:
+        """Whether a mark at `at`, in line i, would join the paragraph of a lone figure."""
+        joined = (i,) if self.lines[i][len(_prefix(self.lines[i], STRUCTURE)):].strip() else range(max(0, i - 1), min(len(self.lines), i + 2))
+        starts = {n: len(_prefix(self.lines[n], STRUCTURE)) for n in joined}
+        return any(beside_figure(self.lines[n][start:], at - self.starts[n] - start) for n, start in starts.items())
+
     def inline(self, c0: int, c1: int) -> bool:
         """Whether a span may cover text[c0:c1] (or sit at c0 when empty)."""
         first, last = self.line_of(c0), self.line_of(max(c0, c1 - 1))
@@ -276,6 +227,12 @@ class Lines:
                 return False
         segment = self.text[c0:c1]
         if BLANK_LINE.search(segment) or not _balanced(segment) or segment.endswith("\n"):
+            return False
+        # After a bracket, the span's own would make a reference link of the two.
+        if self.text[c0 - 1:c0] == "]":
+            return False
+        prefix = self.starts[first] + len(_prefix(self.lines[first], STRUCTURE))
+        if not segment and self._beside_figure(first, c0):
             return False
         # After a backslash, the span's own bracket would be the character it escapes.
         for edge in (c0, c1):
@@ -289,7 +246,7 @@ class Lines:
         # Whole lines: a span ending on a marker would cut it off from what makes it one.
         if any(BLOCK_START.match(self.lines[i]) for i in range(first + 1, last + 1)):
             return False
-        if c0 < self.starts[first] + len(_prefix(self.lines[first], STRUCTURE)):
+        if c0 < prefix:
             return False
         if not self.text[self.starts[first]:c0].strip() and segment.strip() and BLOCK_START.match(segment):
             return False
@@ -325,7 +282,7 @@ class Lines:
         if NO_BLOCK_MARK.match(line, at) or not line[at:].strip():
             return None
         position = self.starts[i] + at
-        if any(start < position < end for start, end, _ in self.blocked[i]):
+        if self.hidden[position] or any(start < position < end for start, end, _ in self.blocked[i]):
             return None
         return position
 

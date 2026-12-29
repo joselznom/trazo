@@ -30,6 +30,29 @@ A paper now carries much shorter agent instructions.
 - A build or a Word download stops and names the file when the
   `reference_doc` set in `trazo.toml` does not exist. Before, the Word file
   came out without the journal's styles and nothing said so.
+- Cmd+Z pressed while Backspace was still joining two paragraphs no longer
+  takes back an earlier save behind the page, which left the page and the
+  file with different text.
+- A sentence typed before a paragraph and followed by Enter no longer shows
+  twice after the next build, and a build that lands after breaking one
+  paragraph and joining two others no longer hides one of them.
+- Writing next to a pending edit no longer accepts part of it, removes reviewed
+  words or joins two paragraphs when you accept or reject it later.
+- A line that starts with `#` inside a paragraph shows as written, without
+  `{.pv-head …}` after it.
+- Pending edits no longer break lettered, example and task lists, HTML and
+  TeX blocks or a citation next to a deleted word.
+- An included file with damaged text shows its error in the preview instead
+  of stopping the build.
+- The table editor no longer raises an error after an undo that finds the
+  table changed by another program.
+- The preview inside ChatGPT no longer raises an error as it opens.
+- Resizing the window while the preview loads no longer stops it from
+  starting.
+- The caption of a table written in Markdown can be edited in a file with
+  Windows line endings.
+- On Windows, a save no longer loses what another program writes to the same
+  file at that moment: the text is kept beside the paper's other conflict copies.
 
 ### Removed
 

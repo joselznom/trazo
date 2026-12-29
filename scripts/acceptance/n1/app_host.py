@@ -21,7 +21,7 @@ REPLY_TIMEOUT = 60
 
 def main(plugin: str, paper: str, state_file: str) -> None:
     server = subprocess.Popen(["/bin/sh", f"{plugin}/plugin/mcp.sh"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                              stderr=open(f"{state_file}.stderr", "w"), text=True)
+                              stderr=open(f"{state_file}.stderr", "w", encoding="utf-8"), text=True)
     next_id = 0
 
     def send(method: str, params: dict, notification: bool = False) -> int:
@@ -47,7 +47,7 @@ def main(plugin: str, paper: str, state_file: str) -> None:
     send("notifications/initialized", {}, notification=True)
     started = answer(send("tools/call", {"name": "preview_start", "arguments": {"project": paper}}))
     scratch = Path(f"{state_file}.tmp")
-    scratch.write_text(json.dumps({"server": server.pid, "preview": started["structuredContent"]}))
+    scratch.write_text(json.dumps({"server": server.pid, "preview": started["structuredContent"]}), encoding="utf-8")
     scratch.rename(state_file)  # complete when it exists
     send("tools/call", {"name": "build", "arguments": {"project": paper}})
     time.sleep(600)

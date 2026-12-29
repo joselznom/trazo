@@ -267,12 +267,12 @@ class FilesystemTypes(unittest.TestCase):
                          "devfs" if sys.platform == "darwin" else "0x9fa0")  # PROC_SUPER_MAGIC
         with tempfile.TemporaryDirectory(dir=_support.ROOT) as folder:
             a, b = Path(folder, "a"), Path(folder, "b")
-            a.write_text("a")
-            b.write_text("b")
+            a.write_text("a", encoding="utf-8")
+            b.write_text("b", encoding="utf-8")
             if portable.filesystem_type(folder) not in portable.EXCHANGE_FILESYSTEMS:
                 self.skipTest(f"{portable.filesystem_type(folder)!r} has no atomic exchange")
             portable.exchange(a, b)
-            self.assertEqual((a.read_text(), b.read_text()), ("b", "a"))
+            self.assertEqual((a.read_text(encoding="utf-8"), b.read_text(encoding="utf-8")), ("b", "a"))
 
 
 if __name__ == "__main__":

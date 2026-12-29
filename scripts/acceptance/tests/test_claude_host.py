@@ -185,7 +185,7 @@ class RedactionTests(unittest.TestCase):
     def fake_run(self, stdout, code=0):
         def run(argv, **options):
             if "--debug-file" in argv:
-                Path(argv[argv.index("--debug-file") + 1]).write_text(f"[DEBUG] env CLAUDE_CODE_OAUTH_TOKEN={TOKEN}\n")
+                Path(argv[argv.index("--debug-file") + 1]).write_text(f"[DEBUG] env CLAUDE_CODE_OAUTH_TOKEN={TOKEN}\n", encoding="utf-8")
             return subprocess.CompletedProcess(argv, code, stdout, f"stderr {TOKEN}")
         return run
 

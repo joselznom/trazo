@@ -246,7 +246,8 @@
 
   page.addEventListener("input", (e) => { if (writing && !(e.inputType || "").startsWith("history")) redoSteps = []; });
   document.addEventListener("keydown", (e) => {
-    if (!writing || writing.joining || e.altKey || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+    if (!writing || e.altKey || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+    if (writing.joining) { e.preventDefault(); e.stopPropagation(); return; }
     const take = () => (e.shiftKey ? redoStep() : undoStep());
     if (waiting) {  // after the actions still waiting, as it was pressed after them
       e.preventDefault();

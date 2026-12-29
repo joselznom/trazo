@@ -42,7 +42,10 @@ JOBS = max(1, (os.cpu_count() or 1) // 2 - 1)
 # Approximate CI seconds for the heaviest modules so --shard I/N balances shards by runtime
 # rather than alphabetically; unlisted modules fall back to a heuristic from their test count.
 MODULE_WEIGHTS: dict[str, float] = {
+    "test_preview_browser_write_session.py": 45.0,
     "test_preview_browser_diagram_export.py": 35.1,
+    "test_marks_invariants.py": 20.0,
+    "test_save_faults.py": 16.0,
     "test_preview_browser_paragraphs.py": 28.0,
     "test_preview_browser_write_undo.py": 28.0,
     "test_preview_deadlines.py": 25.0,

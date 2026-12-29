@@ -34,19 +34,19 @@
 
   // Where `old` and `fresh` (block keys) differ, block by block where it can
   // (byBlock), as [oldStart, oldEnd, newStart, newEnd) runs.
-  function changedRuns(old, fresh) {
+  function changedRuns(old, fresh, unbroken) {
     let start = 0, oldEnd = old.length, newEnd = fresh.length;
     while (start < oldEnd && start < newEnd && old[start] === fresh[start]) start++;
     while (oldEnd > start && newEnd > start && old[oldEnd - 1] === fresh[newEnd - 1]) { oldEnd--; newEnd--; }
     return unmatched(old.slice(start, oldEnd), fresh.slice(start, newEnd), (x, y) => x === y, [start, start])
-      .flatMap((run) => byBlock(run, old, fresh));
+      .flatMap((run) => byBlock(run, old, fresh, unbroken));
   }
 
   // A run split where its blocks are the same block of Markdown (the same
   // data-h: a number or a value changed in it), and one to one where the rest
   // has as many blocks on each side, so a block held for the author holds no other.
   const idOf = (key) => (key.match(/\bdata-h="([^"]+)"/) || [])[1] || null;
-  function byBlock([oldStart, oldEnd, newStart, newEnd], old, fresh) {
+  function byBlock([oldStart, oldEnd, newStart, newEnd], old, fresh, unbroken) {
     const gaps = unmatched(old.slice(oldStart, oldEnd).map(idOf), fresh.slice(newStart, newEnd).map(idOf),
       (x, y) => x !== null && x === y, [oldStart, newStart]);
     const out = [];
@@ -54,7 +54,7 @@
     for (const gap of [...gaps, [oldEnd, oldEnd, newEnd, newEnd]]) {
       for (; i < gap[0]; i++, j++) out.push([i, i + 1, j, j + 1]);  // the same block, changed
       const size = gap[1] - gap[0];
-      if (size === gap[3] - gap[2]) for (let k = 0; k < size; k++) out.push([gap[0] + k, gap[0] + k + 1, gap[2] + k, gap[2] + k + 1]);
+      if (size === gap[3] - gap[2] && unbroken(gap[0], gap[1])) for (let k = 0; k < size; k++) out.push([gap[0] + k, gap[0] + k + 1, gap[2] + k, gap[2] + k + 1]);
       else out.push(gap);
       i = gap[1]; j = gap[3];
     }
@@ -78,6 +78,20 @@
     return JSON.parse(text.slice(at, text.lastIndexOf(";")));
   }
 
+  function unbrokenBlocks(old) {
+    const known = new Set(old.map((r) => outerOf(r.el)));
+    const written = (el) => !!el && el.matches(".pv-can-write") && !known.has(el);
+    return (start, end) => old.slice(start, end).every((r) => r.el.isConnected
+      && !written(outerOf(r.el).previousElementSibling) && !written(outerOf(r.el).nextElementSibling));
+  }
+
+  function keyWithCurrentMarks({ el, key }) {
+    const marks = $$("[data-h]", el);
+    if (el.dataset.h !== undefined) marks.unshift(el);
+    let i = 0;
+    return key.replace(/\bdata-h="[^"]*"/g, () => `data-h="${marks[i++]?.dataset.h ?? ""}"`);
+  }
+
   // The changes from what the page shows to `next`, per group; null when they go beyond blocks.
   function planUpdate(next) {
     next.getElementById("pk-shell-ready")?.remove();  // after the viewer's scripts: never in the page
@@ -91,7 +105,7 @@
     const groups = fresh.groups.map((els, g) => {
       const old = shownBlocks.groups[g], keys = els.map(Model.blockKey);
       return { container: g ? shownBlocks.sections[g - 1] : page, old, els, keys,
-        runs: changedRuns(old.map((r) => r.key), keys) };
+        runs: changedRuns(old.map(keyWithCurrentMarks), keys, unbrokenBlocks(old)) };
     });
     return { fresh, groups };
   }

@@ -8,6 +8,8 @@ import unittest
 import _support  # noqa: F401  (points trazo at the test project before it is imported)
 
 from trazo import edit_diff
+from trazo.edit_blocks import take_blocks
+from trazo.edit_merge import merge
 
 BASE = """# Results
 
@@ -84,7 +86,7 @@ class EditsTests(unittest.TestCase):
         self.assertEqual(edit_diff.reject("First\nSecond\n", found), "First")
         found = edit_diff.edits("First\nSecond\n", "First")
         self.assertEqual(edit_diff.reject("First", found), "First\nSecond\n")
-        self.assertEqual(edit_diff.merge("First\nSecond\n", "First", "First\nThird\n").count("First"), 1)
+        self.assertEqual(merge("First\nSecond\n", "First", "First\nThird\n").count("First"), 1)
 
     def test_a_very_long_changed_run_still_gives_exact_edits(self):
         base = "".join(f"line {i} of the text\n" for i in range(1500))
@@ -97,18 +99,18 @@ class EditsTests(unittest.TestCase):
         # The author's save (before -> after) goes into the baseline; the
         # pending edits it did not touch stay pending.
         after = CURRENT.replace("first item", "first good item")
-        merged = edit_diff.merge(CURRENT, BASE, after)
+        merged = merge(CURRENT, BASE, after)
         self.assertEqual(merged, BASE.replace("first item", "first good item"))
         self.assertEqual(len(edit_diff.edits(merged, after)), len(edit_diff.edits(BASE, CURRENT)))
         rewritten = CURRENT.replace("rose steadily", "climbed")
-        merged = edit_diff.merge(CURRENT, BASE, rewritten)
+        merged = merge(CURRENT, BASE, rewritten)
         self.assertIn("The score climbed over", merged)
         self.assertNotIn("climbed", " ".join(e.new for e in edit_diff.edits(merged, rewritten)))
 
 
     def test_an_authors_change_next_to_a_pending_edit_leaves_it_pending(self):
-        self.assertEqual(edit_diff.merge("Score rose.\n", "Score fell.\n", "Score rose!\n"), "Score fell!\n")
-        self.assertEqual(edit_diff.merge("Score rose.\n", "Score fell.\n", "Score rose, indeed.\n"),
+        self.assertEqual(merge("Score rose.\n", "Score fell.\n", "Score rose!\n"), "Score fell!\n")
+        self.assertEqual(merge("Score rose.\n", "Score fell.\n", "Score rose, indeed.\n"),
                          "Score fell, indeed.\n")
 
     def test_an_authors_change_in_a_very_long_paragraph_leaves_the_edits_around_it_pending(self):
@@ -116,7 +118,7 @@ class EditsTests(unittest.TestCase):
         changed = lambda *pairs: " ".join(dict(pairs).get(i, w) for i, w in enumerate(words)) + "\n"
         base, current = changed(), changed((800, "new"), (2400, "final"))
         saved = changed((800, "new"), (1600, "kept"), (2400, "final"))
-        merged = edit_diff.merge(current, base, saved)
+        merged = merge(current, base, saved)
         self.assertIn("kept", merged)
         pending = " ".join(e.new for e in edit_diff.edits(merged, saved))
         self.assertIn("new", pending)
@@ -125,21 +127,123 @@ class EditsTests(unittest.TestCase):
     def test_an_authors_correction_in_a_pending_insertion_takes_only_that_correction(self):
         new = "One first text.\n\nTwo second text.\n"
         fixed = new.replace("first", "1st")
-        merged = edit_diff.merge(new, "", fixed)
+        merged = merge(new, "", fixed)
         self.assertIn("1st", merged)
         self.assertNotIn("Two", merged)
         self.assertEqual("".join(e.new for e in edit_diff.edits(merged, fixed)).count("Two second text."), 1)
 
+    def test_deleting_a_word_of_a_pending_insertion_leaves_the_rest_pending(self):
+        reviewed, saved = "The fox.\n", "The brown fox.\n"
+        merged = merge("The quick brown fox.\n", reviewed, saved)
+        self.assertEqual([(e.old, e.new.strip()) for e in edit_diff.edits(merged, saved)], [("", "brown")])
+        reviewed = "The **risk** fell.\n"
+        self.assertEqual(merge("The **risk score estimate** fell.\n", reviewed, "The **risk estimate** fell.\n"), reviewed)
+        self.assertEqual(merge("The **risk and risk ratio** fell.\n", reviewed, "The **risk ratio** fell.\n"), reviewed)
+
     def test_an_authors_change_to_a_pending_word_keeps_the_space_before_it(self):
-        merged = edit_diff.merge("The quick brown fox jumps.", "The brown fox jumps.", "The quickly brown fox jumps.")
+        merged = merge("The quick brown fox jumps.", "The brown fox jumps.", "The quickly brown fox jumps.")
         self.assertEqual(merged, "The quickly brown fox jumps.")
         self.assertEqual(edit_diff.edits(merged, "The quickly brown fox jumps."), [])
-        merged = edit_diff.merge("The brown quick fox.", "The brown fox.", "The brown quickly fox.")
+        merged = merge("The brown quick fox.", "The brown fox.", "The brown quickly fox.")
         self.assertEqual(merged, "The brown quickly fox.")
 
     def test_editing_a_word_the_agent_changed_accepts_the_agents_change(self):
-        merged = edit_diff.merge("The red fox.\n", "The brown fox.\n", "The redder fox.\n")
+        merged = merge("The red fox.\n", "The brown fox.\n", "The redder fox.\n")
         self.assertEqual(merged, "The redder fox.\n")
+
+    def test_correcting_a_word_of_an_added_paragraph_keeps_it_apart_from_the_reviewed_one(self):
+        now = "Risk fell.\n\nThe agent added this.\n"
+        merged = merge(now, "Risk fell.\n", now.replace("agent", "author"))
+        self.assertEqual(merged, "Risk fell.\n\nauthor\n")
+
+    def test_merge_keeps_reviewed_words_pending_edits_and_spacing_exact(self):
+        cases = (
+            ("repeated_word_and_author_deletion",
+             "The **risk and risk ratio** fell fast.\n",
+             "The **risk** fell fast.\n",
+             "The **risk ratio** fell.\n",
+             "The **risk** fell.\n"),
+            ("author_joins_paragraphs_past_pending_insertion",
+             "The new rate rose.\n\nIt fell.\n",
+             "The rate rose.\n\nIt fell.\n",
+             "The new rate rose.\nIt fell.\n",
+             "The rate rose.\nIt fell.\n"),
+            ("author_deletes_paragraph_after_pending_deletion",
+             "First.\n\nLast.\n",
+             "First.\n\nMiddle.\n\nLast.\n",
+             "First.\n",
+             "First.\n\nMiddle.\n"),
+            ("author_rewrites_inside_pending_math_insertion",
+             "We used $x y z$ here.\n",
+             "We used $x$ here.\n",
+             "We used $x w z$ here.\n",
+             "We used $x w$ here.\n"),
+            ("author_wraps_lines_beside_a_pending_replacement",
+             "We counted every case twice.\nPatients with diabetes were followed\nfor three years at two hospitals.\n",
+             "We counted every case twice.\nThe trial closed early in Spain.\n",
+             "We counted every\ncase twice. Patients with diabetes were\nfollowed for three years at two hospitals.\n",
+             "We counted every\ncase twice.\nThe trial closed early in Spain.\n"),
+            ("crlf_preserved_when_author_joins_paragraphs",
+             "The new rate rose.\r\n\r\nIt fell.\r\n",
+             "The rate rose.\r\n\r\nIt fell.\r\n",
+             "The new rate rose.\r\nIt fell.\r\n",
+             "The rate rose.\r\nIt fell.\r\n"),
+        )
+        for name, now, reviewed, saved, expected in cases:
+            with self.subTest(case=name):
+                self.assertEqual(merge(now, reviewed, saved), expected)
+
+    def test_merge_keeps_adjacent_whole_blocks_separate(self):
+        cases = (
+            ("B1_author_deletes_list_item_next_to_pending_add",
+             "- one two\n- three four\n- five six\n",
+             "- one two\n- five six\n",
+             "- one two\n- three four\n",
+             "- one two\n"),
+            ("B2_author_deletes_list_item_after_pending_delete",
+             "- one two\n- three four\n",
+             "- zero nine\n- one two\n- three four\n",
+             "- three four\n",
+             "- zero nine\n- three four\n"),
+            ("B3_common_word_in_deleted_paragraph_beside_pending_delete",
+             "| a | b |\n\nThe model was in use.\n\n> It was a score.\n",
+             "| a | b |\n\nGroup with one the was group.\n\nThe model was in use.\n\n> It was a score.\n",
+             "| a | b |\n\n> It was a score.\n",
+             "| a | b |\n\nGroup with one the was group.\n\n> It was a score.\n"),
+            ("B4_author_deletes_paragraph_after_pending_added_quote",
+             "- rows of it\n\n> score of with was.\n\nof in we.\n",
+             "- rows of it\n\nof in we.\n",
+             "- rows of it\n\n> score of with was.\n",
+             "- rows of it\n"),
+        )
+        for name, now, reviewed, saved, expected in cases:
+            with self.subTest(case=name):
+                self.assertEqual(merge(now, reviewed, saved), expected)
+
+    def test_merge_keeps_pending_edits_across_multi_cut_splits_and_joins(self):
+        cases = (
+            ("split_two_cuts_with_short_middle_piece",
+             "First one.\n\nwas w1 pending w3 with with the score and w9 risk w11 to w13 for a to.\n\nLast one.\n",
+             "First one.\n\nwas w1 risk w3 with with the score and w9 risk w11 to w13 for a to.\n\nLast one.\n",
+             "First one.\n\nwas w1 pending w3\n\nwith with\n\nthe score and w9 risk w11 to w13 for a to.\n\nLast one.\n",
+             "First one.\n\nwas w1 risk w3\n\nwith with\n\nthe score and w9 risk w11 to w13 for a to.\n\nLast one.\n"),
+            ("split_two_cuts_near_repeated_pending_deletion",
+             "First one.\n\nw0 of w2 w3 for w5 w6 w7 w8 score w11 and patients score w15 w16.\n\nLast one.\n",
+             "First one.\n\nw0 of w2 w3 for w5 w6 w7 w8 score score w11 and patients score w15 w16.\n\nLast one.\n",
+             "First one.\n\nw0 of w2 w3 for w5\n\nw6 w7 w8 score\n\nw11 and patients score w15 w16.\n\nLast one.\n",
+             "First one.\n\nw0 of w2 w3 for w5\n\nw6 w7 w8 score score\n\nw11 and patients score w15 w16.\n\nLast one.\n"),
+            ("join_three_cuts_with_pending_replacement",
+             "First one.\n\ngroup risk\n\nw2 a pending risk\n\nthe w7\n\nw8 w9 risk w11.\n\nLast one.\n",
+             "First one.\n\ngroup risk\n\nw2 a risk risk\n\nthe w7\n\nw8 w9 risk w11.\n\nLast one.\n",
+             "First one.\n\ngroup risk w2 a pending risk the w7 w8 w9 risk w11.\n\nLast one.\n",
+             "First one.\n\ngroup risk w2 a risk risk the w7 w8 w9 risk w11.\n\nLast one.\n"),
+        )
+        for name, now, reviewed, saved, expected in cases:
+            with self.subTest(case=name):
+                self.assertEqual(merge(now, reviewed, saved), expected)
+
+    def test_a_save_that_moves_and_changes_added_lines_is_merged(self):
+        self.assertIn("risk", merge("n62 w7 w89\n\nto\n\n n27", "", "n27\n\nrisk w89\n\nto "))
 
     def test_the_same_edit_in_two_files_has_two_ids(self):
         [a], [b] = edit_diff.edits("x y\n", "x z\n", "a.md"), edit_diff.edits("x y\n", "x z\n", "b.md")
@@ -192,6 +296,47 @@ class MarksTests(unittest.TestCase):
     def test_an_edit_that_ends_on_a_list_marker_keeps_the_list(self):
         found, text = self.marked("1. Old Two\n", "1. New words:\n   - Two\n")
         self.assertIn("<ul>", html(text))
+
+    def test_an_added_item_of_any_list_stays_an_item(self):
+        for item in ("a. First", "(@) First", "(@foo-bar) First", "@foo. First", "#. First", "(iv) First", "- [ ] First"):
+            with self.subTest(item=item):
+                _, text = self.marked("Intro.\n", f"Intro.\n\n{item}\n")
+                self.assertIn("<li>", html(text))
+                self.assertNotIn("[ ]", html(text))
+
+    def test_raw_content_is_not_marked_up_to_where_it_closes(self):
+        for opens, closes in (("<pre>", "</pre>"), ("<pre>\n</pre-formatted>", "</pre>"), ("\\begin{center}", "\\end {center}"), ("\\begin {center}", "\\end{center}")):
+            with self.subTest(opens=opens):
+                old = f"{opens}\none\n\ntwo\n\nthree\n{closes}\n\nAfter it.\n"
+                new = old.replace("two", "2").replace("After", "Since")
+                _, text = self.marked(old, new)
+                self.assertTrue(text.startswith(new.split("Since")[0]), text)
+                self.assertIn("[Since]{.pv-edit-ins", text)
+
+    def test_a_deletion_beside_a_figure_or_a_rule_keeps_it(self):
+        for block, tag in (("![Flow](a.png)", "<figure"), ("![Flow](a(1).png){#fig:f}", "<figure"), ("![Flow][a]", "<figure"), ("---", "<hr")):
+            with self.subTest(block=block):
+                _, text = self.marked(f"Intro.\n\nGone {block}\n\n[a]: a.png\n", f"Intro.\n\n{block}\n\n[a]: a.png\n")
+                self.assertIn(tag, html(text))
+
+    def test_a_word_deleted_in_a_caption_is_marked(self):
+        _, text = self.marked("![Flow old](a.png){#fig:f}\n", "![Flow](a.png){#fig:f}\n")
+        self.assertIn("pv-edit-del", text)
+        self.assertIn("<figure", html(text))
+        base, current = "![Flow](a.png) ![Other](b.png){#fig:f}\n", "![Flow](a.png){#fig:f}\n"
+        for reviewed in (base, take_blocks(base, current)):
+            self.assertIn("<figure", html(self.marked(reviewed, current)[1]))
+        for at in (len("Before.\n"), len("Before.\n\n![Flow](a.png)\n")):
+            text = "Before.\n\n![Flow](a.png)\n\nAfter.\n"
+            gone = edit_diff.Edit("x", 0, 0, at, at, "gone", "", 1)
+            self.assertIn("<figure", html(edit_diff.marked(text, [gone])))
+        _, text = self.marked("> Text.\n> Gone.\n> ![B](b.png)\n", "> Text.\n>\n> ![B](b.png)\n")
+        self.assertIn("<figure", html(text))
+
+    def test_a_word_deleted_after_a_citation_keeps_the_citation(self):
+        _, text = self.marked("Seen [@first] often, twice.\n", "Seen [@first], twice.\n")
+        self.assertIn('data-cites="first"', html(text))
+        self.assertNotIn("][", text)
 
     def test_an_edit_across_the_end_of_a_bold_keeps_it(self):
         found, text = self.marked("**Abc.** one\n", "**Abc!** two\n")

@@ -7,7 +7,6 @@ values, tables and figures from `trazo build --prepare=inputs`, which the
 preview and the checks run; trazo decides what is fresh. The counts below
 come from trazo's `[build] ...` lines."""
 
-from pathlib import Path
 import base64
 import json
 import os
@@ -18,6 +17,7 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 
 
 def check_layout(project: Path) -> None:

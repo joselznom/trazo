@@ -29,8 +29,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "packages/trazo/src"))
 
-from trazo import variants  # noqa: E402
 from template_snapshot import COPIER, snapshot  # noqa: E402
+
+from trazo import variants  # noqa: E402
 
 MAX_BLOB = 256 * 1024  # the repository's limit for a tracked file
 # Where the template comes from, the URL copier.yml's header copies from.

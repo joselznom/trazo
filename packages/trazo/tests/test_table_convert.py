@@ -183,7 +183,7 @@ Table: Grid. {#tbl:outcomes}
         write_doc(TABLE)
         found = table_convert.plan("manuscript", "tbl:outcomes")
         write_doc(TABLE + "\nMore.\n")
-        with self.assertRaises(Exception):
+        with self.assertRaises(table_editor.RequestError):
             table_editor.publish(found["label"], found["spec"], found["source"], found["text"])
         self.assertFalse((SPECS / "outcomes.json").exists())
 

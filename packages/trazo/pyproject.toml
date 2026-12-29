@@ -22,22 +22,29 @@ dev = [
     "mypy>=2.4.0",
     "ruff>=0.17.1",
 ]
+lint = [
+    "actionlint-py>=1.7,<2",
+    "shellcheck-py>=0.10,<1",
+]
 
 [tool.ruff]
 target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "TRY002", "PGH004", "TID251", "ANN"]
+select = ["E", "F", "I", "UP", "B", "BLE001", "S110", "S112", "PLE", "PLW1509", "PLW1514", "RUF006", "TRY002", "PGH004", "TID251", "ANN"]
+preview = true
+explicit-preview-rules = true
 # E501: long lines wait for `ruff format`, which waits for the large files to be split.
 # E731: the code names short lambdas on purpose (many already carry `noqa: E731`).
-ignore = ["E501", "E731", "ANN401"]
+ignore = ["E501", "E731", "B007", "B905", "ANN401"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "pytest".msg = "tests use unittest: trazo has no test dependency"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["ANN"]
+"**/tests/**" = ["B023"]
 "src/trazo/abbreviations.py" = ["ANN"]
 "src/trazo/build_graph.py" = ["ANN"]
 "src/trazo/builds.py" = ["ANN"]
@@ -82,10 +89,9 @@ ignore = ["E501", "E731", "ANN401"]
 "src/trazo/workspace.py" = ["ANN"]
 
 [tool.mypy]
-# `make typecheck` reports every module and blocks nothing. A module that comes back clean
-# joins the strict override below, and CI's `make typecheck-strict` fails on its errors.
 files = ["src"]
 python_version = "3.12"
+platform = "linux"  # the same errors on every machine
 check_untyped_defs = true
 warn_unused_ignores = true
 warn_redundant_casts = true

@@ -213,7 +213,7 @@ class Server:
                 result = self.tools[name](args)
         except ToolError as exc:
             reply = {"content": [{"type": "text", "text": str(exc)}], "isError": True}
-        except Exception as exc:  # never let a tool take the server down
+        except Exception as exc:  # noqa: BLE001
             reply = {"content": [{"type": "text", "text": f"{name} failed: {exc!r}"}], "isError": True}
         else:
             text = (mcp_app.summary(name, result) if name in mcp_app.APP_TOOL_NAMES
@@ -282,7 +282,7 @@ class Server:
                     continue
                 try:
                     self.handle(message)
-                except Exception as exc:  # a bad message must not stop the server
+                except Exception as exc:  # noqa: BLE001
                     if request_id(message) is not None and "method" in message:
                         self.error(request_id(message), -32603, f"Internal error: {exc!r}")
                     else:
@@ -307,7 +307,7 @@ def main(argv=None):
         raise SystemExit(0)
     signal.signal(signal.SIGTERM, stop)
     stdin = open(sys.stdin.fileno(), encoding="utf-8", errors="replace", closefd=False)
-    stdout = open(sys.stdout.fileno(), "w", encoding="utf-8", newline="\n", closefd=False)
+    stdout = open(sys.stdout.fileno(), "w", encoding="utf-8", newline="\n", closefd=False)  # allow raw-write: standard output
     sys.stdout = sys.stderr  # a stray print must not break the protocol
     Server(stdin, stdout).run()
     return 0

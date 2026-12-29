@@ -43,7 +43,7 @@ def review_lock() -> Iterator[None]:
     Not reentrant: never take it twice in the same thread.
     """
     REVIEW_DIR.mkdir(parents=True, exist_ok=True)
-    with _THREAD_LOCK, open(LOCK_PATH, "a+") as handle:
+    with _THREAD_LOCK, open(LOCK_PATH, "a+", encoding="utf-8") as handle:
         lock(handle)
         try:
             yield

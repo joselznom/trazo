@@ -1,0 +1,3 @@
+# `CDPATH= cd` is how a script unsets CDPATH for one command.
+disable=SC1007
+disable=SC2125

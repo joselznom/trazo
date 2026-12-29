@@ -34,7 +34,7 @@ HIGH = {
     "setup": tuple(SRC + name for name in ("tool_setup.py", "doctor.py", "machine.py", "dependencies.py", "browser.py")),
     "release and the quality gate": (
         "Makefile", ".githooks/", ".github/", ".gitattributes", "scripts/check-file-size.sh", "scripts/ci-*.sh",
-        "scripts/risk.py", "scripts/check.py", "packages/trazo/pyproject.toml", "packages/trazo/uv.lock",
+        "scripts/lint/", "scripts/risk.py", "scripts/check.py", "packages/trazo/pyproject.toml", "packages/trazo/uv.lock",
         SRC + "__init__.py"),
 }
 LOW = {

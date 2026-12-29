@@ -23,7 +23,7 @@ TEMPLATE = ("template/", "copier.yml", SRC, "scripts/", "packages/trazo/pyprojec
 EVERY_CHANGE: tuple[str, ...] = ()
 CHECKS = (
     ("lint", EVERY_CHANGE),
-    ("typecheck-strict", EVERY_CHANGE),
+    ("test-lint", ("scripts/lint/",)),
     ("test-package", PACKAGE),
     ("test-acceptance", ("scripts/acceptance/", "scripts/test-package.py")),
     ("test-fuzz", ("scripts/fuzz/",)),

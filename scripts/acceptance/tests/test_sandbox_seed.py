@@ -207,7 +207,7 @@ class SeedBuildTests(unittest.TestCase):
         def builder():
             try:
                 made.append(self.build(cache))
-            except Exception as exc:  # reported below, not lost in the thread
+            except Exception as exc:  # noqa: BLE001
                 errors.append(exc)
         first = threading.Thread(target=builder)
         first.start()

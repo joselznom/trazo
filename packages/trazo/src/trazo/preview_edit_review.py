@@ -42,6 +42,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from . import edit_blocks, edit_diff, preview_blocks
+from .edit_merge import merge
 from .local_server import Conflict, RequestError
 from .review_storage import StoreError, review_lock, write_json
 from .source_publish import publish
@@ -282,7 +283,7 @@ def undo_accept(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def _unaccepted(now: str, before: str, after: str) -> str:
-    return before if now == after else edit_diff.merge(after, before, now)
+    return before if now == after else merge(after, before, now)
 
 
 def absorb(name: str, before: str, after: str) -> None:
@@ -294,7 +295,7 @@ def absorb(name: str, before: str, after: str) -> None:
     if store is None:
         return  # the first baseline is taken from the files as they are
     reviewed = store["files"].get(name, "")
-    merged = edit_diff.merge(before, reviewed, after)
+    merged = merge(before, reviewed, after)
     if merged == reviewed:
         return  # the marks stay what any build of the file shows
     store["files"][name] = merged

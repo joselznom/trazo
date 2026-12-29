@@ -114,5 +114,6 @@ jobs:
           for _ in $(seq 120); do built && break; sleep 1; done
           cat "$RUNNER_TEMP/preview.log" "$RUNNER_TEMP/status.json"
           built
-          curl -fsSL http://127.0.0.1:8765/ | grep -q Introduction
+          curl -fsSL http://127.0.0.1:8765/ > "$RUNNER_TEMP/page.html"
+          grep -q Introduction "$RUNNER_TEMP/page.html"
           kill "$server"

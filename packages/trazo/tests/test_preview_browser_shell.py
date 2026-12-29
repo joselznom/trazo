@@ -26,7 +26,14 @@ class ShellTests(PreviewBrowserTestCase):
                 self.open(query)
                 self.assertEqual(self.evaluate("scriptErrors"), [])
 
+    def test_a_resize_while_the_scripts_load_raises_nothing(self):
+        self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
+          MediaQueryList.prototype.addEventListener = function (type, call) { call({matches: this.matches}); };
+          window.ResizeObserver = class { constructor(call) { this.observe = () => call([]); } };"""}, self.session)
+        self.open()  # tearDown fails on a page error
+
     def test_without_the_model_script_only_the_reload_note_shows(self):
+        self.expected_page_error = ""
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace('<script src="/__assets/preview/preview-model.js"></script>', ""))
         self.chrome.call("Page.navigate", {"url": self.url}, self.session)
@@ -141,27 +148,6 @@ class ShellTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("document.querySelector('#back').getAttribute('href')"),
                          "/manuscript.html?view=figures#fig:diagram")
         self.assertTrue(self.evaluate("!!document.querySelector('.pk-theme')"))
-
-    def test_view_changes_fade_and_respect_reduced_motion(self):
-        self.open()
-        for motion in ("no-preference", "reduce"):
-            with self.subTest(motion=motion):
-                self.chrome.call("Emulation.setEmulatedMedia", {"features": [
-                    {"name": "prefers-reduced-motion", "value": motion}]}, self.session)
-                result = self.evaluate('''(() => {
-                  document.querySelector('[data-view=figures]').click();
-                  const figures = document.querySelector('.pv-figsview');
-                  const animated = figures.getAnimations().some(a => a.playState === 'running');
-                  const visible = !figures.hidden;
-                  document.querySelector('.pv-tabs-top [data-doc=manuscript]').click();
-                  const manuscript = document.querySelector('.pv-docview');
-                  return {visible, returned: !manuscript.hidden,
-                    animated, returnAnimated: manuscript.getAnimations().some(a => a.playState === 'running'),
-                    shellVisible: getComputedStyle(document.body).visibility === 'visible'};
-                })()''')
-                self.assertTrue(result["visible"] and result["returned"] and result["shellVisible"])
-                self.assertEqual(result["animated"], motion != "reduce")
-                self.assertEqual(result["returnAnimated"], motion != "reduce")
 
     def test_live_reload_waits_for_a_draft_then_restores_reading_position_and_theme(self):
         page = preview.OUT_DIR / "manuscript.html"

@@ -272,7 +272,7 @@ class Chrome:
                         self.proc.wait(timeout=_CLOSE_TIMEOUT)
                     except subprocess.TimeoutExpired:
                         self.proc.kill()
-                        self.proc.wait()  # Reap before deleting the profile or returning.
+                        self.proc.wait()  # allow unbounded-wait: killed, and it must end before its profile is deleted
         finally:
             self._stderr_stop.set()
             if self._stderr_thread is not None and self._stderr_thread.ident is not None:
@@ -297,7 +297,7 @@ class Chrome:
         reaped and its profile removed all the same, and a failure is printed."""
         try:
             self.close()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             print(f"[chrome] closing headless Chrome failed: {exc!r}", flush=True)
 
     def __enter__(self) -> Chrome:
