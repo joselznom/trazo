@@ -53,11 +53,16 @@ def matches(pattern: str, path: str) -> bool:
     return path.startswith(pattern) if pattern.endswith("/") else fnmatch.fnmatchcase(path, pattern)
 
 
+def specificity(pattern: str) -> tuple[bool, int]:
+    names_a_file = not pattern.endswith("/")
+    return names_a_file, len(pattern)
+
+
 def classify(path: str) -> tuple[str, str]:
     found = [rule for rule in RULES if matches(rule[0], path)]
     if not found:
         return "medium", "everything else"
-    _, tier, area = max(found, key=lambda rule: (not rule[0].endswith("/"), len(rule[0])))
+    _, tier, area = max(found, key=lambda rule: specificity(rule[0]))
     return tier, area
 
 

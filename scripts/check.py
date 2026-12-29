@@ -20,9 +20,10 @@ from risk import REPO, SRC, changed_files, matches
 PACKAGE = ("packages/trazo/", "plugin/", "hooks/", ".claude-plugin/", ".codex-plugin/", ".codex-mcp.json", "template/",
            "copier.yml", "scripts/", "Makefile", ".githooks/", ".github/", "*.md")
 TEMPLATE = ("template/", "copier.yml", SRC, "scripts/", "packages/trazo/pyproject.toml", "Makefile")
+EVERY_CHANGE: tuple[str, ...] = ()
 CHECKS = (
-    ("lint", ()),
-    ("typecheck-strict", ()),
+    ("lint", EVERY_CHANGE),
+    ("typecheck-strict", EVERY_CHANGE),
     ("test-package", PACKAGE),
     ("test-acceptance", ("scripts/acceptance/", "scripts/test-package.py")),
     ("test-fuzz", ("scripts/fuzz/",)),
@@ -35,7 +36,7 @@ CHECKS = (
 
 def needed(changed: list[str]) -> list[str]:
     return [target for target, paths in CHECKS
-            if not paths or any(matches(pattern, path) for path in changed for pattern in paths)]
+            if paths == EVERY_CHANGE or any(matches(pattern, path) for path in changed for pattern in paths)]
 
 
 def run(target: str) -> tuple[str, float, str | None]:
