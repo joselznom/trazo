@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Run the acceptance scenarios (see scripts/acceptance/README.md).
+"""Run the acceptance scenarios: the plugin installs, updates and works, without the desktop apps.
+
+Level n1 drives the plugin offline; n2 drives the real claude and codex CLIs with their logins. A
+scenario is a row of catalog.toml and an @scenario function in n1/ or n2/, which gets a context.Context.
 
     uv run --quiet --project packages/trazo python scripts/acceptance/run.py --list
     ... run.py --level n1 [--scenario 'n1-port*'] [--changed-from main] [--online] [--keep] [--no-cache]
@@ -67,9 +70,10 @@ def git_state() -> tuple[str, bool]:
 
 
 def listing(entries: list[registry.Entry]) -> str:
-    rows = [f"{e.id:34} {'automated' if e.id in registry.IMPLEMENTATIONS else 'not automated':14} {e.source:34} {e.title}"
+    rows = [f"{e.id:34} {'automated' if e.id in registry.IMPLEMENTATIONS else 'not automated':14} {e.title}"
             for e in entries]
-    return "\n".join(rows + [f"{len(entries)} scenarios, {sum(e.id in registry.IMPLEMENTATIONS for e in entries)} automated"])
+    return "\n".join(rows + [f"{len(entries)} scenarios, {sum(e.id in registry.IMPLEMENTATIONS for e in entries)} automated", "",
+                             "By hand, by the owner, before a release:", *(f"- {c}" for c in registry.owner_checks())])
 
 
 def blocked(needs: tuple[str, ...], args: argparse.Namespace, seed: seeds.Seed | None) -> str:

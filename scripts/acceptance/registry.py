@@ -32,7 +32,6 @@ class Entry:
     id: str
     level: str
     title: str
-    source: str
     areas: tuple[str, ...]
     # Runs the checkout's real plugin, so its fingerprint also covers the whole checkout (resultcache.py).
     uses_checkout: bool = False
@@ -74,7 +73,7 @@ def load_catalog(path: Path = CATALOG) -> list[Entry]:
             id_, level = row["id"], row["level"]
             uses_checkout = row.get("checkout", True)
             extra = tuple(row.get("areas", ()))
-            entry = Entry(id_, level, row["title"], row["source"],
+            entry = Entry(id_, level, row["title"],
                           tuple(dict.fromkeys((checkout_areas if uses_checkout else ()) + extra)), bool(uses_checkout))
         except KeyError as exc:
             raise CatalogError(f"{path.name}: {row.get('id', row)} lacks {exc}") from exc
@@ -87,6 +86,10 @@ def load_catalog(path: Path = CATALOG) -> list[Entry]:
         seen.add(entry.id)
         entries.append(entry)
     return entries
+
+
+def owner_checks() -> list[str]:
+    return list(tomllib.loads(CATALOG.read_text(encoding="utf-8"))["owner_checks"])
 
 
 def discover(entries: list[Entry]) -> None:

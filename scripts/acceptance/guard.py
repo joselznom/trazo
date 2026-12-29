@@ -16,7 +16,7 @@ from pathlib import Path
 # Variables that must point into the sandbox when they are set (HOME always).
 SANDBOX_VARS = ("HOME", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "TRAZO_DATA_DIR", "TMPDIR")
 # Under the real HOME: the trazo data folder, both CLIs' state, Claude Code's
-# per-project logs (docs/plugin.md reads them).
+# per-project logs (n2-mcp-connection-time reads them).
 PROTECTED = ("Library/Application Support/trazo", "Library/Caches/claude-cli-nodejs", ".codex", ".claude.json")
 
 

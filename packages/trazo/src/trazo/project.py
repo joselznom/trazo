@@ -95,8 +95,8 @@ Tables: table_specs holds <label>.json (the presentation of one table) and
 the optional _shared.json (formats and maps used by several tables);
 table_data holds <name>.json, written by the project's own generator;
 `trazo table render` writes <table_output>/md/<label>.md.
-reference_doc is the optional Word style document for independent exports;
-if absent, Pandoc's default Word styles are used.
+reference_doc is the Word style document; one set here must exist. Without
+the default one, Pandoc's Word styles are used.
 
 Figure paths: figures is the public image root, diagrams holds JSON sources,
 diagram_output the SVG/PDF/PNG exports, figure_tokens the scientific style,

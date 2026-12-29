@@ -118,7 +118,7 @@ class AgentTests(unittest.TestCase):
         skills = agents.canonical_skills(agents.PROJECT)
         self.assertEqual(skills["comments"], self.own / "comments")
         self.assertEqual(skills["local-only"], self.own / "local-only")
-        self.assertEqual(skills["diagram-authoring"], SKILLS_DIR / "diagram-authoring")
+        self.assertEqual(skills["journal-submission"], SKILLS_DIR / "journal-submission")
 
     def test_sync_then_check(self):
         with contextlib.redirect_stdout(io.StringIO()):

@@ -1,5 +1,3 @@
-"""The preview's port and who may share it (docs/plugin.md checks 2 and 10)."""
-
 from ..context import Context
 from ..registry import scenario
 from ..sandbox import busy_port

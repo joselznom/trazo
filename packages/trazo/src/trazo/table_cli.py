@@ -16,6 +16,7 @@ from typing import Any
 from . import table as _table
 from . import table_hand
 from .build_lock import exclusive
+from .project import PROJECT
 from .review_storage import StoreError, write_atomic
 from .table import (
     COMMENTS,
@@ -114,6 +115,13 @@ def cmd_new(label: str, data_name: str | None) -> None:
         return
     if not NAME_RE.match(data_name):
         raise TableError(f"invalid data name {data_name!r}")
+    if not data_path(data_name).is_file():
+        from .preview_watch import own_tables_stage
+        missing = f"table data not found: {rel(data_path(data_name))}; write it from"
+        if own_tables_stage(PROJECT):
+            raise TableError(f"{missing} your tables step, then: .trazo/trazo run tables")
+        generator = PROJECT.relative("table_generator")
+        raise TableError(f"{missing} {generator}, then: uv run python {generator}")
     data, _ = read_json(data_path(data_name), "table data")
     problems = Checker().data(data, data_name)
     if problems:

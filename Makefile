@@ -10,7 +10,7 @@ REFERENCE_DOCX := $(CURDIR)/template/.trazo/templates/reference_universal.docx
 # Run trazo from this checkout inside the template folder.
 TEMPLATE_TRAZO := TRAZO_ROOT="$(CURDIR)/template" uv run --quiet --project "$(TRAZO_DIR)" trazo
 TRAZO_PYTHON := uv run --quiet --project "$(TRAZO_DIR)" python
-# The acceptance harness (scripts/acceptance/README.md). CHANGED_FROM=<ref> limits a run to the
+# The acceptance harness (scripts/acceptance/run.py). CHANGED_FROM=<ref> limits a run to the
 # scenarios whose catalog `areas` match files changed since <ref>; ACCEPTANCE_ARGS adds run.py
 # options (--online makes the data seed the first time, --scenario 'n1-port*', --keep).
 ACCEPTANCE := $(TRAZO_PYTHON) scripts/acceptance/run.py
@@ -18,9 +18,16 @@ CHANGED_FROM ?=
 ACCEPTANCE_ARGS ?=
 ACCEPTANCE_FILTER = $(if $(CHANGED_FROM),--changed-from $(CHANGED_FROM)) $(ACCEPTANCE_ARGS)
 
-.PHONY: hooks lint lint-python lint-shell lint-js typecheck typecheck-baseline js-baseline test-lint test test-package test-template test-update test-linux test-acceptance test-fuzz fuzz acceptance acceptance-auto template-agents template-diagrams template-reference template-variants clean help
+.PHONY: check risk hooks lint lint-python lint-shell lint-js typecheck typecheck-baseline js-baseline test-lint test test-package test-template test-update test-linux test-acceptance test-fuzz fuzz acceptance acceptance-auto template-agents template-diagrams template-reference template-variants clean help
 
 test: test-package test-template
+
+CHECK ?=
+check:
+	@python3 scripts/check.py $(CHECK)
+
+risk:
+	@python3 scripts/risk.py
 
 RUFF := cd "$(TRAZO_DIR)" && uv run --quiet ruff check
 LINT_TOOL := uv run --quiet --project "$(TRAZO_DIR)" --group lint
@@ -31,8 +38,8 @@ lint: lint-python typecheck lint-shell lint-js
 
 lint-python:
 	$(RUFF)
-	$(RUFF) --config pyproject.toml "$(CURDIR)/scripts"
-	$(RUFF) --config pyproject.toml --config 'builtins=["check","page","run"]' "$(CURDIR)/.agents"
+	$(RUFF) --config pyproject.toml --extend-ignore ANN "$(CURDIR)/scripts"
+	$(RUFF) --config pyproject.toml --extend-ignore ANN --config 'builtins=["check","page","run"]' "$(CURDIR)/.agents"
 	$(TRAZO_PYTHON) scripts/lint/rules.py
 
 typecheck:
@@ -127,7 +134,7 @@ test-update:
 
 # Unit tests of the acceptance harness itself (they run no scenario and call no model).
 test-acceptance:
-	$(TRAZO_PYTHON) -m unittest discover -s scripts/acceptance/tests
+	$(TRAZO_PYTHON) scripts/test-package.py scripts/acceptance
 
 test-fuzz:
 	$(TRAZO_PYTHON) -m unittest discover -s scripts/fuzz
@@ -140,7 +147,7 @@ fuzz:
 	$(TRAZO_PYTHON) scripts/fuzz/run.py --time "$(FUZZ_TIME)" $(if $(FUZZ_TARGET),--suite "$(FUZZ_TARGET)") $(FUZZ_ARGS)
 
 # Acceptance levels n1 (the plugin driven like the apps do, offline) and n2 (the real claude and
-# codex CLIs in throwaway config; reads the owner's login, see scripts/acceptance/README.md).
+# codex CLIs in throwaway config; reads the owner's login, see scripts/acceptance/hosts/).
 # The report path and its summary line are the evidence for a PR.
 acceptance:
 	$(ACCEPTANCE) --level n1 --level n2 $(ACCEPTANCE_FILTER)
@@ -181,6 +188,8 @@ clean:
 	rm -rf .build
 
 help:
+	@echo "make check           every check this change needs, by the files it touches (CHECK=--list, CHECK=--quick)"
+	@echo "make risk            the lowest risk tier this change may have"
 	@echo "make hooks           test every pushed commit first (.githooks/pre-push)"
 	@echo "make lint            ruff, trazo's own rules, mypy, shellcheck, actionlint and the browser scripts"
 	@echo "make lint-js         only the browser scripts (needs Node); also lint-python, lint-shell, typecheck"

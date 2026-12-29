@@ -3,7 +3,7 @@ failed wait, so a CI failure names the request that failed and whether it reache
 server. It changes no wait, timeout or assertion.
 
 On Windows a page load now and then loses one of its scripts: the request fails inside
-Chrome and never reaches a handler (docs/measurement-boundaries.md). The pathnames of
+Chrome and never reaches a handler. The pathnames of
 finished requests cannot show that, so this records each side's timeline:
 - the server: every accepted connection, its request line, status, bytes sent, the
   time it took and any error (including the ConnectionErrors LocalServer hides);

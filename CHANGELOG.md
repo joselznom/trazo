@@ -18,8 +18,18 @@ Internal changes (tests, CI, refactoring) stay out.
 
 ## Unreleased
 
+A paper now carries much shorter agent instructions.
+
+### Changed
+
+- `trazo table new LABEL --data NAME` says which command writes the data when
+  it does not exist yet.
+
 ### Fixed
 
+- A build or a Word download stops and names the file when the
+  `reference_doc` set in `trazo.toml` does not exist. Before, the Word file
+  came out without the journal's styles and nothing said so.
 - Cmd+Z pressed while Backspace was still joining two paragraphs no longer
   takes back an earlier save behind the page, which left the page and the
   file with different text.
@@ -39,6 +49,22 @@ Internal changes (tests, CI, refactoring) stay out.
 - The preview inside ChatGPT no longer raises an error as it opens.
 - Resizing the window while the preview loads no longer stops it from
   starting.
+
+### Removed
+
+- The `add-reference`, `paper-values`, `paper-table-generation` and
+  `diagram-authoring` skills, and most of the paper's `AGENTS.md`. Agents did
+  those jobs equally well without them. Ask for a reference, a number, a table
+  or a diagram in your own words, as before.
+
+### Upgrade notes
+
+- `trazo update` removes the four skill copies. To keep one, copy its folder
+  from `.claude/skills/` to `.trazo/skills/` before you update.
+- If you edited `AGENTS.md`, the update writes the new one as `AGENTS.md.new`:
+  keep the rules you added and delete the rest.
+- If a build now stops at `paths.reference_doc`, correct the path in
+  `trazo.toml`, or delete the line to use trazo's own Word styles.
 
 ## v1.3.0 (2026-12-04)
 

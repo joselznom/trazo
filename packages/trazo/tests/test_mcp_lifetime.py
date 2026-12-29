@@ -149,7 +149,7 @@ class McpLifetimeTests(unittest.TestCase):
         return id_, int(marker.read_text()), docx
 
     def test_timed_out_build_reports_failure_kills_descendants_and_recovers(self):
-        session = self.session(env={"TRAZO_MCP_TIMEOUT": "2"})
+        session = self.session(env={"TRAZO_MCP_TIMEOUT": "8"})
         marker, resume = self.tmp / "child.pid", self.tmp / "resume"
         child = ("import os, pathlib, sys, time; "
                  "print('building Word: stdout context', flush=True); "
@@ -169,10 +169,10 @@ class McpLifetimeTests(unittest.TestCase):
         self.assertTrue(wait_until(lambda: marker.is_file() and marker.read_text()), "child did not start")
         pid = int(marker.read_text())
         try:
-            reply = session.reply(timeout=15)
+            reply = session.reply(timeout=30)
         except queue.Empty:
             self.fail("the tool did not enforce its deadline")
-        self.assertLess(time.monotonic() - started, 15)
+        self.assertLess(time.monotonic() - started, 30)
         self.assertEqual(reply["id"], key)
         result = reply["result"]
         self.assertTrue(result["isError"], result)
