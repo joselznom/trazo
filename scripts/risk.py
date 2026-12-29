@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The lowest risk tier a change may have, from the files it touches.
 
-    python3 scripts/risk.py [--base REF] [PATH...]
+    python3 scripts/risk.py [--base REF]
 
-Without PATH, the files changed since the merge base with REF (origin/develop, else develop),
+The files are those changed since the merge base with REF (origin/develop, else develop),
 uncommitted and untracked ones included. A person or an agent may raise the tier (a public
 signature, a contract or a dependency change is high), never lower it. Low: read the evidence.
 Medium: read the diff. High: read the diff and take the quiz."""
@@ -82,9 +82,8 @@ def changed_files(base: str | None = None) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base", help="branch or commit to compare with")
-    parser.add_argument("paths", nargs="*", metavar="PATH")
     args = parser.parse_args()
-    rows = [(*classify(path), path) for path in args.paths or changed_files(args.base)]
+    rows = [(*classify(path), path) for path in changed_files(args.base)]
     if not rows:
         print("no changed files")
         return 0

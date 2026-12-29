@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import inspect
 import json
 import os
 import shutil
@@ -277,6 +278,18 @@ class Page:
         shutil.rmtree(self.frame_dir)
         self.run.note(f"video {target.name}")
         return target
+
+
+def journey_help() -> str:
+    """The module's docstring and the methods a journey can call."""
+    lines = [str(__doc__)]
+    for name, owner in (("page", Page), ("run", Run)):
+        for method, function in inspect.getmembers(owner, inspect.isfunction):
+            if not method.startswith("_"):
+                signature = inspect.signature(function)
+                own = [p.replace(annotation=p.empty) for key, p in signature.parameters.items() if key != "self"]
+                lines.append(f"    {name}.{method}{signature.replace(parameters=own, return_annotation=signature.empty)}")
+    return "\n".join(lines)
 
 
 def drive(args: argparse.Namespace) -> None:

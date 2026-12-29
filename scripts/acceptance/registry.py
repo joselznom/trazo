@@ -88,9 +88,9 @@ def load_catalog(path: Path = CATALOG) -> list[Entry]:
     return entries
 
 
-def owner_checks(path: Path = CATALOG) -> list[str]:
+def owner_checks() -> list[str]:
     """What the owner checks by hand in the desktop apps before a release."""
-    return list(tomllib.loads(path.read_text(encoding="utf-8"))["owner_checks"])
+    return list(tomllib.loads(CATALOG.read_text(encoding="utf-8"))["owner_checks"])
 
 
 def discover(entries: list[Entry]) -> None:

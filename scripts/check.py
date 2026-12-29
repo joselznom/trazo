@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from risk import REPO, SRC, changed_files, matches
 
 PACKAGE = ("packages/trazo/", "plugin/", "hooks/", ".claude-plugin/", ".codex-plugin/", ".codex-mcp.json", "template/",
-           "copier.yml", "scripts/", "Makefile", ".githooks/", ".github/", "AGENTS.md", "*.md")
+           "copier.yml", "scripts/", "Makefile", ".githooks/", ".github/", "*.md")
 TEMPLATE = ("template/", "copier.yml", SRC, "scripts/", "packages/trazo/pyproject.toml", "Makefile")
 CHECKS = (  # (make target, the paths that need it; () = every change)
     ("lint", ()),
@@ -54,7 +54,7 @@ def main() -> int:
     if args.list:
         print("\n".join(targets))
         return 0
-    fast = [target for target in targets if target in ("lint", "typecheck-strict")]
+    fast = needed([])
     for group in (fast, [target for target in targets if target not in fast]):
         failed = False
         with ThreadPoolExecutor(max(len(group), 1)) as pool:

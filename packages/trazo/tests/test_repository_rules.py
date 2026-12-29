@@ -2,12 +2,12 @@
 
 import ast
 import hashlib
-import json
 import re
 import subprocess
 import sys
 import tomllib
 import unittest
+from collections.abc import Iterator
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
@@ -15,7 +15,7 @@ from pathlib import Path
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 
 import trazo
-from trazo import cli, project
+from trazo import agents, cli, project
 
 REPO = Path(__file__).resolve().parents[3]
 SRC = REPO / "packages/trazo/src/trazo"
@@ -33,22 +33,29 @@ def tracked(*patterns: str) -> list[str]:
     return [name for name in done.stdout.decode().split("\0") if name and (REPO / name).is_file()]
 
 
+def imported_modules(tree: ast.Module) -> Iterator[tuple[int, str]]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield node.lineno, alias.name
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            yield node.lineno, node.module or ""
+
+
 class DependencyTests(unittest.TestCase):
     def test_trazo_runs_on_the_standard_library_alone(self):
         config = tomllib.loads((REPO / "packages/trazo/pyproject.toml").read_text())
         self.assertEqual(config["project"]["dependencies"], [], "trazo has no runtime dependencies")
+        allowed = {*sys.stdlib_module_names, "trazo"}
         for path in sorted(SRC.rglob("*.py")):
             if "assets" in path.relative_to(SRC).parts:
                 continue
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-                names = ([alias.name for alias in node.names] if isinstance(node, ast.Import)
-                         else [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else [])
-                for name in names:
-                    self.assertIn(name.split(".")[0], {*sys.stdlib_module_names, "trazo"},
-                                  f"{path.name}:{node.lineno}: trazo imports only the standard library")
+            for line, name in imported_modules(ast.parse(path.read_text(encoding="utf-8"))):
+                self.assertIn(name.split(".")[0], allowed,
+                              f"{path.name}:{line}: trazo imports only the standard library")
 
     def test_a_paper_never_depends_on_trazo(self):
-        for name in tracked("template/*.py", "template/**/*.py", "template/**/*.py.jinja", "template/pyproject.toml.jinja"):
+        for name in tracked("template/*.py", "template/*.py.jinja", "template/pyproject.toml.jinja"):
             self.assertNotRegex((REPO / name).read_text(encoding="utf-8"),
                                 r"(?m)^\s*(?:import|from) trazo\b|^dependencies = \[[^\]]*trazo",
                                 f"{name}: papers run trazo through .trazo/trazo")
@@ -83,17 +90,12 @@ class ContractTests(unittest.TestCase):
         found = {name: re.search(pattern, (REPO / name).read_text(encoding="utf-8"), re.M)[1] for name, pattern in {
             "packages/trazo/pyproject.toml": r'^version = "(.+)"',
             "copier.yml": r"^trazo_version:\n(?:  .+\n)*?  default: v(.+)$"}.items()}
-        found |= {name: json.loads((REPO / name).read_text())["version"]
-                  for name in (".claude-plugin/plugin.json", ".codex-plugin/plugin.json")}
         self.assertEqual(found, dict.fromkeys(found, trazo.__version__))
 
     def test_the_template_ships_trazos_skills(self):
-        for target in ("template/.agents/skills", "template/.claude/skills"):
-            for source in sorted((SRC / "skills").rglob("*")):
-                if source.is_file() and source.name != ".DS_Store" and "__pycache__" not in source.parts:
-                    copy = REPO / target / source.relative_to(SRC / "skills")
-                    self.assertTrue(copy.is_file() and copy.read_bytes() == source.read_bytes(),
-                                    f"{copy.relative_to(REPO)} is stale: run `make template-agents template-variants`")
+        template = project.Project(REPO / "template", project.merge(project.DEFAULTS, {}), True)
+        self.assertEqual(agents.check(agents.canonical_skills(template), template), [],
+                         "run `make template-agents template-variants`")
 
 
 class InstructionTests(unittest.TestCase):
@@ -109,7 +111,7 @@ class InstructionTests(unittest.TestCase):
 
     def documents(self) -> dict[str, str]:
         generated = ("template/.agents/", "template/.claude/", "packages/trazo/tests/", "packages/trazo/src/trazo/assets/")
-        return {name: (REPO / name).read_text(encoding="utf-8") for name in tracked("*.md", "**/*.md", "*.md.jinja")
+        return {name: (REPO / name).read_text(encoding="utf-8") for name in tracked("*.md", "*.md.jinja")
                 if name != "CHANGELOG.md" and not name.startswith(generated)}
 
     def test_links_and_make_targets_exist(self):

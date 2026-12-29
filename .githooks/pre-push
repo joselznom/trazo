@@ -2,11 +2,12 @@
 # Test the tip of each pushed branch or tag before it leaves this machine:
 # make test-package, test-acceptance, test-template and test-update run in a clean checkout of
 # it, so uncommitted changes do not count. Only this hook runs the acceptance
-# scenarios below; GitHub Actions repeats the tests.
+# scenarios below and test-acceptance; GitHub Actions repeats the others.
 # A commit that passed is remembered, so pushing it again (a tag, another
 # branch) is instant. `make hooks` turns this on, and keeps the connection to
 # GitHub alive while it runs.
 set -eu
+release_tag='^v[0-9]+\.[0-9]+\.[0-9]+$'
 zero=0000000000000000000000000000000000000000
 tested="$(git rev-parse --path-format=absolute --git-common-dir)/trazo-tested"
 mkdir -p "$tested"
@@ -17,7 +18,7 @@ tags=""     # "<tag>:<commit>" for each pushed vX.Y.Z tag
 while read -r local_ref local_sha remote_ref remote_sha; do
     [ "$local_sha" = "$zero" ] && continue   # a deleted branch or tag
     commit=$(git rev-parse "$local_sha^{commit}" 2>/dev/null) || continue
-    if [ "$remote_ref" = refs/heads/main ] && ! git tag --points-at "$commit" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+    if [ "$remote_ref" = refs/heads/main ] && ! git tag --points-at "$commit" | grep -Eq "$release_tag"; then
         echo "pre-push: main takes only a tagged release commit, since both apps install the plugin from it;" \
             "open a pull request against develop" >&2
         exit 1
@@ -26,7 +27,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     case "$local_ref" in
         refs/tags/v*)
             tag=${local_ref#refs/tags/}
-            if printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then tags="$tags $tag:$commit"; fi ;;
+            if printf '%s\n' "$tag" | grep -Eq "$release_tag"; then tags="$tags $tag:$commit"; fi ;;
     esac
     [ -e "$tested/$commit" ] && continue
     case " $commits " in *" $commit "*) ;; *) commits="$commits $commit" ;; esac
