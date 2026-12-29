@@ -10,6 +10,7 @@ import json
 import re
 import unittest
 from collections.abc import Iterator
+from itertools import product
 from typing import Any
 from unittest.mock import patch
 
@@ -53,9 +54,9 @@ def spoiled(value: Any) -> Iterator[Any]:
 class Requests:
     """One method per request: it leaves the paper ready for it and returns it."""
 
-    def __init__(self, test: PaperServer) -> None:
-        self.test = test
-        (_support.ROOT / SOURCE).write_text(PAPER, encoding="utf-8")
+    def __init__(self, test: PaperServer, newline: str) -> None:
+        self.test, self.newline = test, newline
+        (_support.ROOT / SOURCE).write_text(PAPER, encoding="utf-8", newline=newline)
 
     def get(self, path: str) -> Any:
         return self.test.call(path)[1]
@@ -109,7 +110,7 @@ class Requests:
 
     def edits(self, op: str) -> Request:
         self.get("/__edits?doc=manuscript")
-        (_support.ROOT / SOURCE).write_text(PAPER.replace("many", "several"), encoding="utf-8")
+        (_support.ROOT / SOURCE).write_text(PAPER.replace("many", "several"), encoding="utf-8", newline=self.newline)
         pending = self.get("/__edits?doc=manuscript")["edits"]
         return "/__edits", {"op": op, "doc": "manuscript", "edits": [{"file": SOURCE, "id": pending[0]["id"]}]}
 
@@ -210,16 +211,16 @@ NAMES = [name for name, member in vars(Requests).items()
 
 class MalformedRequests(PaperServer):
     @contextlib.contextmanager
-    def ready(self, name: str) -> Iterator[tuple[Requests, Request]]:
+    def ready(self, name: str, newline: str = "\n") -> Iterator[tuple[Requests, Request]]:
         with self.paper(), patch.object(preview.DOCX_JOB, "start", return_value=True), \
              patch.object(preview.DOCX_JOB, "stop", return_value=True):
-            requests = Requests(self)
+            requests = Requests(self, newline)
             yield requests, getattr(requests, name)()
 
     def test_every_route_has_a_request_that_saves(self) -> None:
         paths = set()
-        for name in NAMES:
-            with self.subTest(request=name), self.ready(name) as (requests, request):
+        for name, newline in product(NAMES, ("\n", "\r\n")):
+            with self.subTest(request=name, newline=newline), self.ready(name, newline) as (requests, request):
                 requests.saved(request)
                 paths.add(re.sub(r"^/__diagrams/.*", "", request[0]))
         named = {*re.findall(r'"(/__[a-z/-]+)"', inspect.getsource(preview.post_route) + inspect.getsource(review.post_route)),
