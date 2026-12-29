@@ -11,6 +11,7 @@ by time with the sources, images and settings it is built from.
 from pathlib import Path
 
 from .build_graph import Builder, BuildError
+from .pandoc_run import MissingReferenceDoc
 from .project import CONFIG_NAME, Project
 from .submission_check import IMAGE, includes, prose, read, relative
 
@@ -35,7 +36,7 @@ class WordFiles(Builder):
             return f"Older than {relative(newer)}" if newer and newer.stat().st_mtime_ns > built else ""
         try:
             self.pandoc_docx(name)
-        except BuildError:
+        except (BuildError, MissingReferenceDoc):
             return "Changed since the last build"
         return ""
 

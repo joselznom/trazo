@@ -336,8 +336,8 @@ def export(doc, kind, identifier, fmt, exclude=(), references=True, indexes=()):
     else:
         # -o -: Pandoc on Windows takes its stdout pipe for a terminal and refuses to write docx there.
         flags = ["--from=json", "--to=" + ("markdown" if fmt == "md" else fmt), "--resource-path=.", "-o", "-"]
-        if fmt == "docx" and PROJECT.path("reference_doc").is_file():
-            flags.append(f"--reference-doc={PROJECT.path('reference_doc')}")
+        if fmt == "docx":
+            flags += pandoc_run.reference_doc_flags(PROJECT)
         data = pandoc(json.dumps(ast).encode(), *flags)
         if fmt == "docx" and kind == "section":
             data = docx_indexes.apply(data, indexes)

@@ -25,6 +25,12 @@ A paper now carries much shorter agent instructions.
 - `trazo table new LABEL --data NAME` says which command writes the data when
   it does not exist yet.
 
+### Fixed
+
+- A build or a Word download stops and names the file when the
+  `reference_doc` set in `trazo.toml` does not exist. Before, the Word file
+  came out without the journal's styles and nothing said so.
+
 ### Removed
 
 - The `add-reference`, `paper-values`, `paper-table-generation` and
@@ -38,6 +44,8 @@ A paper now carries much shorter agent instructions.
   from `.claude/skills/` to `.trazo/skills/` before you update.
 - If you edited `AGENTS.md`, the update writes the new one as `AGENTS.md.new`:
   keep the rules you added and delete the rest.
+- If a build now stops at `paths.reference_doc`, correct the path in
+  `trazo.toml`, or delete the line to use trazo's own Word styles.
 
 ## v1.3.0 (2026-12-04)
 

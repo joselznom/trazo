@@ -459,10 +459,9 @@ class Builder:
         cross-references where they name `--filter pandoc-crossref`."""
         paths = self.project.relative
         flags = [f"--metadata-file={paths('metadata')}", "--standalone",
-                 f"--bibliography={paths('bibliography')}", f"--csl={paths('csl')}"]
-        if self.project.path("reference_doc").is_file():
-            flags.append(f"--reference-doc={paths('reference_doc')}")
-        flags += ["--resource-path=.", "--filter", "pandoc-crossref", "--citeproc"]
+                 f"--bibliography={paths('bibliography')}", f"--csl={paths('csl')}",
+                 *pandoc_run.reference_doc_flags(self.project),
+                 "--resource-path=.", "--filter", "pandoc-crossref", "--citeproc"]
         return [self.rel(source), *flags, f"--metadata-file={self.rel(numbering)}", "-o", self.rel(output)]
 
     def pandoc(self, source: Path, numbering: Path, output: Path) -> list[str]:
