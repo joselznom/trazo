@@ -11,7 +11,8 @@ from trazo.edit_merge import merge
 MARKDOWN = ("%s",) * 9 + (
     "**%s**", "(%s)", "`%s`", "$\\alpha_%s$", "\\beta%s", "[@%s]", '"%s"', "%s,", "well-%s", "3.%s",
     "%s%", "*%s*", "[%s](u.md)", "%s's", "%s;", "$x + %s$", "***%s***", "~~%s~~", "H~2~%s",
-    "**x %s**", "(x %s)", "**$%s$**", '"**%s**"', "[@x; @%s]", "[x %s](https://doi.org/10.1/%s)", "`x %s`", "\\(x %s\\)", "l'%s",
+    "**x%s %s**", "(x%s %s)", "“%s”", "%s’", "%s+", "**%s++**", "95%s°", "$$ x%s $$", "-$5%s", "($5%s)", "$5%s-$6%s", "**$5%s**",
+    "**$%s$**", '"**%s**"', "[@x; @%s]", "[x %s](https://doi.org/10.1/%s)", "`x %s`", "\\(x %s\\)", "l'%s",
 )
 SHOWN = {  # who has the old words, the agent's and the author's: before, ours, theirs, expected
     "agent adds": ("old agent", "old", "old agent", "old"),
@@ -22,6 +23,7 @@ SHOWN = {  # who has the old words, the agent's and the author's: before, ours, 
     "author replaces": ("old", "old", "author", "author"),
     "author replaces the agent's addition": ("old agent", "old", "old author", "old author"),
     "author replaces the agent's replacement": ("agent", "old", "author", "author"),
+    "author corrects one word of the agent's addition": ("old span", "old", "old corrected", "old author"),
 }
 
 
@@ -45,6 +47,10 @@ def paper(seed: int) -> list[str]:
             if at and since > 2 and rng.random() < 0.12:
                 shown, since = SHOWN[rng.choice(list(SHOWN))], 0
             by = {"old": old, "agent": words("agent", rng.randint(1, 3)), "author": words("author", rng.randint(1, 3))}
+            if "span" in shown[0]:
+                by["author"], (left, right) = [f"author{made}"], rng.choice(("()", ("**", "**"), ("*", "*"), '""', "“”", ("~~", "~~")))
+                first, last = (" ".join(f"{side}{made}x{k}" for k in range(rng.randint(1, 5))) for side in ("first", "last"))
+                by["span"], by["corrected"] = ([f"{left}{first} {word} {last}{right}"] for word in (f"wrong{made}", by["author"][0]))
             for line, names in zip(lines, shown):
                 line += [word for name in names.split() for word in by[name]]
         for text, line in zip(texts, lines):
@@ -98,7 +104,34 @@ class MergeTests(unittest.TestCase):
             "TeX brackets": ("See \\(new x\\).\n", "See \\(x\\).\n", "See \\(new y\\).\n", "See \\(y\\).\n"),
         })
 
+    def test_marks_changed_around_a_pending_word_come_with_the_word(self):
+        self.check({
+            "bold to italics": ("See **foo** here.\n", "See here.\n", "See *foo* here.\n", "See *foo* here.\n"),
+            "to a formula": ("See x here.\n", "See here.\n", "See $x$ here.\n", "See $x$ here.\n"),
+            "one price of two": ("Cost ($5, $10) today.\n", "Cost today.\n", "Cost ($6, $10) today.\n", "Cost $6 today.\n"),
+        })
+
+    def test_deleting_a_word_of_a_replacement_leaves_the_replacement_pending(self):
+        self.check({"sentence": ("Subjects got active therapy.\n", "Patients received placebo.\n", "Subjects got therapy.\n", "Patients received placebo.\n")})
+
+    def test_a_wrapped_line_that_starts_with_bold_or_a_year_is_not_a_list_item(self):
+        paper = "Intro.\n\n{}\n\nEnd.\n".format
+        self.check({
+            start: (paper(f"Subjects got therapy for\n{start} weeks."), paper("Patients received placebo for\nsix months."),
+                    paper(f"Subjects got therapy for\n{start} days."), paper(f"Patients received placebo for\n{start} days."))
+            for start in ("**twelve**", "-5", "2024.")
+        })
+
     def test_the_space_after_a_closing_mark_is_kept(self):
+        self.check({
+            f"{word} before a pending deletion": (f"We saw {word}, very high.\n", f"We saw {word} high.\n",
+                                                  f"We saw {word}, very low.\n", f"We saw {word} low.\n")
+            for word in ("“yes”", "patients’", "CD4+", "**C++**", "95°", "$$ x $$", "` x `")
+        })
+        self.check({
+            f"{word} the agent deleted": ("We saw.\n", f"We saw {word}.\n", "We saw new.\n", f"We saw {word} new.\n")
+            for word in ("“yes”", "patients’", "CD4+", "**C++**", "95°", "$$ x $$")
+        })
         self.check({
             "citation": ("As shown [@a], indeed today.\n", "As shown [@a] today.\n",
                          "As shown [@a], indeed yesterday.\n", "As shown [@a] yesterday.\n"),
@@ -164,6 +197,14 @@ class MergeTests(unittest.TestCase):
         merged = merge(before, before.replace("w78", "old"), before.replace("w79", "author"))
         self.assertEqual(merged, before.replace("w78", "old").replace("w79", "author"))
         self.assertLess(time.perf_counter() - started, 1)
+
+    def test_a_line_with_many_marks_that_never_close_is_merged_in_time(self):
+        for mark in ("$", "($", "**", "["):
+            before = " ".join(f"{mark}{i}" for i in range(500))
+            started = time.perf_counter()
+            with self.subTest(mark=mark):
+                self.assertEqual(merge(f"{before} agent", f"{before} old", f"{before} author"), f"{before} author")
+                self.assertLess(time.perf_counter() - started, 1)
 
     def test_edits_far_apart_do_not_lose_a_repeated_line(self):
         between = "\n\n" + "\n\n".join(f"Paragraph {i} is the same." for i in range(18)) + "\n\n"

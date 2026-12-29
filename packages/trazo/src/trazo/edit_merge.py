@@ -16,11 +16,11 @@ from .edit_align import (
     line_bag,
     line_words,
 )
-from .edit_tokens import LINE_RE, WORD_RE, Range, closed, ends_text, is_word, opens, pieces, split_tokens
+from .edit_tokens import LINE_RE, WORD_RE, Range, ends_text, is_word, opens, partners, split_tokens, units
 
 Tokens = tuple[list[str], list[str]]
 
-_LIST_OR_TABLE = re.compile(r"\s*(?:[-+*|>#:]|\d+[.)])")
+_LIST_OR_TABLE = re.compile(r"\s*(?:[-+*:](?:\s|$)|(?:\d{1,3}|#)[.)]\s|#{1,6}\s|:::|[|>])")
 
 
 @dataclass(frozen=True)
@@ -188,20 +188,22 @@ def _pick_line_sep(seps: list[str]) -> str:
 
 def _without_marks_of_new_words(bt: Pairs, reviewed: set[int], before: Tokens, theirs: Tokens) -> Pairs:
     """`bt` without the marks and letters of a pending word that the author's word replaced and still has."""
-    wb, (wt, st) = before[0], theirs
     added = {
-        i for a, b in pieces(*before) if not any(k in reviewed and is_word(wb[k]) for k in range(a, b)) for i in range(a, b)
+        i for (a, b), _ in units(*before)
+        if not any(k in reviewed and is_word(before[0][k]) for k in range(a, b)) for i in range(a, b)
     } - reviewed
     from_before = {k: i for i, k in bt}
-    out: Pairs = []
-    for start, end in pieces(wt, st):
-        kept = [(from_before[k], k) for k in range(start, end) if k in from_before]
-        words = [k for k in range(start, end) if is_word(wt[k])]
-        authored = any(k not in from_before for k in words) and not any(from_before.get(k) in reviewed for k in words)
-        if authored and closed(wt, st, (start, end)):
-            kept = [(i, k) for i, k in kept if i not in added]
-        out += kept
-    return out
+    pairs = partners(*theirs)
+    authored: set[int] = set()
+    for (start, end), prose in units(*theirs):
+        words = [k for k in range(start, end) if is_word(theirs[0][k])]
+        if any(from_before.get(k) in reviewed for k in words):
+            continue
+        new = [k for k in words if k not in from_before]
+        marked = pairs.get(start) == end - 1 and start not in from_before and end - 1 not in from_before
+        if marked or (new and (len(new) == len(words) or not prose)):
+            authored.update(range(start, end))
+    return [(i, k) for i, k in bt if k not in authored or i not in added]
 
 
 def _merge_inline(before: str, ours: str, theirs: str) -> str:
@@ -220,7 +222,7 @@ def _merge_inline(before: str, ours: str, theirs: str) -> str:
         _Span(wb[i], (i, i + 1), (j, j + 1), (bt_map[i], bt_map[i] + 1)) for i, j in bo if i in bt_map
     ]
     spans += _unmatched(len(wb), wo, wt, [(i, i + 1, j, j + 1) for i, j in bo], [(i, i + 1, k, k + 1) for i, k in bt], inline=True)
-    ends_ours, ends_theirs = ends_text(wo, so), ends_text(wt, st)
+    ends_ours, ends_theirs = ends_text(wo, so, partners(wo, so)), ends_text(wt, st, partners(wt, st))
 
     def with_marks(span: _Span) -> _Span:
         ends = ends_ours[span.o[0]] if span.o else span.t is None or ends_theirs[span.t[0]]

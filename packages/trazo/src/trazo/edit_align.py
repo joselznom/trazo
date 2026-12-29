@@ -8,7 +8,7 @@ from difflib import SequenceMatcher
 from itertools import pairwise
 from math import prod
 
-from .edit_tokens import WORD_RE, closed, is_pair_mark, is_word, pieces
+from .edit_tokens import WORD_RE, closed, is_pair_mark, is_word, partners, pieces
 
 _DP3_LIMIT = 20_000
 _LINE_DP3_LIMIT = 4_096
@@ -202,7 +202,9 @@ def _worth(piece: list[str], other: list[str], shut: bool) -> int:
 
 def _word_scores(base: list[str], sb: list[str], other: list[str], so: list[str]) -> list[list[int]]:
     scores = [[0] * len(other) for _ in base]
-    whole, other_whole = ([(span, closed(words, seps, span)) for span in pieces(words, seps)] for words, seps in ((base, sb), (other, so)))
+    pairs, other_pairs = partners(base, sb), partners(other, so)
+    whole = [(span, closed(pairs, span)) for span in pieces(base, sb, pairs)]
+    other_whole = [(span, closed(other_pairs, span)) for span in pieces(other, so, other_pairs)]
     for (a0, a1), a_shut in whole:
         for (b0, b1), b_shut in other_whole:
             if set(base[a0:a1]).isdisjoint(other[b0:b1]):
@@ -214,7 +216,8 @@ def _word_scores(base: list[str], sb: list[str], other: list[str], so: list[str]
             for i in range(a0, a1):
                 value = 3 * worth if is_word(base[i]) else worth
                 for j in range(b0, b1):
-                    if base[i] == other[j] and (shared or i - a0 == j - b0 or a1 - i == b1 - j):
+                    alike = shared or ((i - a0 == j - b0 or a1 - i == b1 - j) and (i in pairs) == (j in other_pairs))
+                    if base[i] == other[j] and alike:
                         scores[i][j] = value * _MATCH_UNIT + _context(base, sb, i, other, so, j) + same
     return scores
 
@@ -237,7 +240,7 @@ def align_fast(a: list[str], b: list[str]) -> Pairs:
 def _same_ends(wb: list[str], sb: list[str], wo: list[str], wt: list[str]) -> tuple[int, int]:
     """How many items at the start and the end are the same in the three texts, in whole pieces."""
     pre, suf = trim_three(wb, wo, wt)
-    starts = [*(start for start, _ in pieces(wb, sb)), len(wb)]
+    starts = [*(start for start, _ in pieces(wb, sb, partners(wb, sb))), len(wb)]
     return max(start for start in starts if start <= pre or start == 0), len(wb) - min(start for start in starts if start >= len(wb) - suf)
 
 
@@ -297,7 +300,7 @@ def align_three_words(
     same = sum(_same_ends(wb, sb, wo, wt))
     if _cells(len(wb) - same, len(wo) - same, len(wt) - same) <= _DP3_LIMIT:
         return _align_3d_words(wb, sb, wo, so, wt, st)
-    cuts = [[a for a, _ in pieces(*text)] + [len(text[0])] for text in texts]
+    cuts = [[a for a, _ in pieces(*text, partners(*text))] + [len(text[0])] for text in texts]
     b, o, t = (["".join(words[x:y]) for x, y in pairwise(cut)] for (words, _), cut in zip(texts, cuts))
     bo: Pairs = []
     bt: Pairs = []
