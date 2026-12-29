@@ -229,12 +229,13 @@ class MalformedRequests(PaperServer):
     def test_no_malformed_request_is_a_server_error(self) -> None:
         for name in NAMES:
             with self.ready(name) as (_, (_, request)):
-                left = list(spoiled(request))
+                left = len(list(spoiled(request)))
             while left:
-                with self.ready(name) as (_, (path, _)):
-                    status = 0
+                with self.ready(name) as (_, (path, request)):
+                    bodies, status = list(spoiled(request)), 0
                     while left and status != 200:  # one that was accepted may have changed the paper
-                        body = left.pop()
+                        left -= 1
+                        body = bodies[left]
                         status, result = self.call(path, body)
                         with self.subTest(request=name, body=json.dumps(body)):
                             self.assertLess(status, 500, result)
