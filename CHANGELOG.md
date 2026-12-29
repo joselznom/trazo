@@ -49,6 +49,10 @@ A paper now carries much shorter agent instructions.
 - The preview inside ChatGPT no longer raises an error as it opens.
 - Resizing the window while the preview loads no longer stops it from
   starting.
+- The caption of a table written in Markdown can be edited in a file with
+  Windows line endings.
+- On Windows, a save no longer loses what another program writes to the same
+  file at that moment: the text is kept beside the paper's other conflict copies.
 
 ### Removed
 

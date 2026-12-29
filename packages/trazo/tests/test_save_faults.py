@@ -17,7 +17,7 @@ from unittest.mock import patch
 import _support
 from _paper_server import SOURCE, PaperServer
 
-from trazo import diagram, preview, source_publish, table
+from trazo import diagram, portable, preview, source_publish, table
 
 STEPS = ((os, "replace"), (os, "fsync"), (tempfile, "mkstemp"), (source_publish, "exchange"), (source_publish, "sync"))
 DAMAGED = (b"", b"{", b"\xff\xfe", b"null", b"3", b'"text"', b"{}", b"[]", b"[1]", b'[{"kind": 1}]', b'{"files": 1}')
@@ -104,6 +104,18 @@ class SaveFaults(PaperServer):
                     self.assertIn(b"Saved after it", path.read_bytes())
 
     def test_text_another_program_writes_at_any_step_is_never_lost(self) -> None:
+        self.write_at_every_step()
+
+    def test_nor_on_a_disk_that_cannot_swap_two_files(self) -> None:
+        with patch.object(portable, "filesystem_type", return_value="exfat"):
+            self.write_at_every_step()
+
+    def test_nor_where_an_open_file_cannot_be_replaced(self) -> None:
+        with patch.object(portable, "filesystem_type", return_value="exfat"), \
+             patch.object(source_publish, "renames_over_open_files", return_value=False):
+            self.write_at_every_step()
+
+    def write_at_every_step(self) -> None:
         for kind in ("table", "shared", "diagram", "source"):
             path = self.target(kind)
             for step in self.steps(kind):

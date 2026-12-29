@@ -14,6 +14,8 @@ before the new text is published. publish() keeps that change:
 - Elsewhere (exact=False) the file is compared just before os.replace, and an
   in-place write that lands between that check and the rename is read back
   through a descriptor and kept; an atomic replacement in that instant is lost.
+  Windows does not rename over an open file, so there the write is read back
+  through a second name (a hard link); a disk without hard links loses it.
 
 conflicts/ and displaced/ (in the review folder) hold a folder per source file,
 named by its repository path. trazo never deletes a conflict copy. The undo
@@ -23,6 +25,7 @@ the current file or a version the history holds. Callers hold review_lock.
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import glob
 import hashlib
@@ -35,7 +38,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
-from .portable import ExchangeUnsupported, exchange, replace, sync, sync_file, sync_folder
+from .portable import ExchangeUnsupported, exchange, renames_over_open_files, replace, sync, sync_file, sync_folder
 from .review_storage import ORPHAN_SECONDS, REVIEW_DIR, ROOT, write_atomic
 
 CONFLICTS_DIR = REVIEW_DIR / "conflicts"
@@ -172,19 +175,37 @@ def _replace_checked(path: Path, tmp: Path, data: bytes, expected: bytes, name: 
     with handle:
         if handle.read() != expected:
             return Publication(False, False, [_keep(tmp, name, "not-saved")])
-        if os.name == "nt":  # Windows refuses to rename over an open file
+        if not renames_over_open_files():
             handle.close()
+            return _replace_linked(path, tmp, expected, name)
         try:
             replace(tmp, path)
         except BaseException:
             tmp.unlink(missing_ok=True)
             raise
-        if handle.closed:
-            return Publication(True, False)
         handle.seek(0)
         late = handle.read()
     if late != expected:
         return Publication(True, False, [_keep_bytes(late, name, "other-program")])
+    return Publication(True, False)
+
+
+def _replace_linked(path: Path, tmp: Path, expected: bytes, name: str) -> Publication:
+    """The rename of _replace_checked, with a second name for the replaced file instead of a descriptor.
+    If a program holds that file open, it stays for sweep()."""
+    replaced = path.with_name(f"{path.name}.{uuid4().hex[:8]}.swap")
+    try:
+        with contextlib.suppress(OSError):
+            os.link(path, replaced)
+        replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        replaced.unlink(missing_ok=True)
+        raise
+    with contextlib.suppress(OSError):
+        if replaced.read_bytes() != expected:
+            return Publication(True, False, [_keep(replaced, name, "other-program")])
+        replaced.unlink()
     return Publication(True, False)
 
 
