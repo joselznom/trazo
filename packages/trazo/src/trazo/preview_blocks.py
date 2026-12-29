@@ -52,7 +52,6 @@ SETEXT = re.compile(r"[ \t]*(?:=+|-+)[ \t\r]*")
 COMMENT_LINE = re.compile(r"[ \t]*<!--.*-->[ \t\r]*")
 # An HTML tag at the start of a line, after any mix of quote marks, list markers and task boxes.
 RAW_TAG = re.compile(rf"(?:[ \t>]|(?:{MARKER}|\[[ xX]\])[ \t])*<[A-Za-z!/?]")
-# These open raw content anywhere in a line.
 RAW_INSIDE = re.compile(r"\\(?:begin|end)\{|<(?:pre|script|style|textarea)\b", re.I)
 # Groups: the marker, the text, closing marks, the attributes. Other braces at the
 # end of a heading are text, or belong to the span before them.

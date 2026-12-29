@@ -115,7 +115,7 @@ class PreviewBrowserTestCase(unittest.TestCase):
             window.__trazoTestErrors.push(error);
             if (error.resource || error.message?.startsWith('ResizeObserver loop')) return;
             const uncaught = JSON.parse(sessionStorage.getItem('trazoUncaught') ?? '[]');
-            sessionStorage.setItem('trazoUncaught', JSON.stringify([...uncaught, error]));  // a reload keeps it
+            sessionStorage.setItem('trazoUncaught', JSON.stringify([...uncaught, error]));
           };
           addEventListener('error', e => note({
             kind: 'error', message: e.message, file: e.filename, line: e.lineno,
@@ -257,12 +257,12 @@ class PreviewBrowserTestCase(unittest.TestCase):
             except BrowserError:
                 type(self)._restart_chrome()
 
-    expected_page_error = None  # a test sets the message of the error it provokes
+    expected_page_error = None
 
     def assert_no_uncaught_errors(self):
         try:
             errors = self.evaluate("location.protocol === 'http:' ? sessionStorage.getItem('trazoUncaught') : null")
-        except (BrowserError, AssertionError):  # the test closed the tab, or left it navigating
+        except (BrowserError, AssertionError):
             return
         unexpected = [error for error in json.loads(errors or "[]")
                       if self.expected_page_error is None or self.expected_page_error not in error["message"]]

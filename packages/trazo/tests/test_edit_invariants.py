@@ -7,7 +7,7 @@ import random
 import re
 import unittest
 
-import _support  # noqa: F401  (points trazo at the test project before it is imported)
+import _support  # noqa: F401
 from _random_prose import sentence
 
 from trazo import edit_diff

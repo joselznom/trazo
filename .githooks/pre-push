@@ -32,7 +32,7 @@ for commit in $commits; do
     git worktree add --quiet --detach "$dir" "$commit"
     echo "pre-push: testing $(git log -1 --format='%h %s' "$commit")"
     # Git exports GIT_DIR and friends to hooks; the tests make repositories of their own.
-    # shellcheck disable=SC2046 # one name per word
+    # shellcheck disable=SC2046
     if (unset $(git rev-parse --local-env-vars); cd "$dir" && make test-package test-template test-update) >"$dir.log" 2>&1; then
         touch "$tested/$commit"
         echo "pre-push: passed"
@@ -56,7 +56,7 @@ acceptance() {  # <commit> <label> <make args...>
     dir=$(mktemp -d "${TMPDIR:-/tmp}/trazo-pre-push.XXXXXX")
     git worktree add --quiet --detach "$dir" "$commit"
     echo "pre-push: acceptance ($label) for $(git log -1 --format='%h %s' "$commit")"
-    # shellcheck disable=SC2046 # one name per word
+    # shellcheck disable=SC2046
     if (unset $(git rev-parse --local-env-vars); cd "$dir" && make acceptance-auto "$@") >"$dir.log" 2>&1; then
         grep -E '^[0-9]+ passed|^Nothing to run|^No scenario' "$dir.log" | sed 's/^/pre-push: /'
         sed -n '/^Not proven/,$p' "$dir.log" | sed 's/^/pre-push: /' >&2

@@ -7,7 +7,6 @@ import rules
 
 SOURCE = f"{rules.SOURCE}x.py"
 TESTS = "packages/trazo/tests/test_x.py"
-# rule: (file, the mistake, its repair)
 CASES = [
     ("unbounded-wait", SOURCE, "process.wait()", "process.wait(timeout=5)"),
     ("unbounded-wait", SOURCE, "subprocess.run(['pandoc'])", "subprocess.run(['pandoc'], timeout=60)"),

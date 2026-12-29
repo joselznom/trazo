@@ -32,7 +32,6 @@ jobs:
           enable-cache: true
           cache-dependency-glob: packages/trazo/uv.lock
       - run: make lint
-      # Each runs even when the one before failed, so one run shows every failure.
       - name: Tests of the lint checks
         if: ${{ !cancelled() }}
         run: make test-lint
@@ -134,7 +133,6 @@ jobs:
         if: startsWith(matrix.suite, 'package')
         env:
           SUITE: ${{ matrix.suite }}
-        # From a folder with a space and an accent, as many authors' are.
         run: |
           cp -R . "$RUNNER_TEMP/a folder é"
           cd "$RUNNER_TEMP/a folder é"

@@ -45,7 +45,6 @@
   // A run split where its blocks are the same block of Markdown (the same
   // data-h: a number or a value changed in it), and one to one where the rest
   // has as many blocks on each side, so a block held for the author holds no other.
-  // Writing that broke or joined paragraphs there moved the places: that rest is one run.
   const idOf = (key) => (key.match(/\bdata-h="([^"]+)"/) || [])[1] || null;
   function byBlock([oldStart, oldEnd, newStart, newEnd], old, fresh, asBuilt) {
     const gaps = unmatched(old.slice(oldStart, oldEnd).map(idOf), fresh.slice(newStart, newEnd).map(idOf),
@@ -79,7 +78,6 @@
     return JSON.parse(text.slice(at, text.lastIndexOf(";")));
   }
 
-  // Whether the page still has the group's blocks from `start` to `end`, with no paragraph written among them.
   function blocksAsBuilt(old) {
     const known = new Set(old.map((r) => outerOf(r.el)));
     const written = (el) => !!el && el.matches(".pv-can-write") && !known.has(el);
@@ -87,8 +85,6 @@
       && !written(outerOf(r.el).previousElementSibling) && !written(outerOf(r.el).nextElementSibling));
   }
 
-  // A block's key as built, with the marks its paragraphs have now: a save gives a paragraph
-  // on the page the key of its new text, and a break leaves it only a part of what it was.
   function keyNow({ el, key }) {
     const marks = $$("[data-h]", el);
     if (el.dataset.h !== undefined) marks.unshift(el);

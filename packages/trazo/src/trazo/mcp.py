@@ -213,7 +213,7 @@ class Server:
                 result = self.tools[name](args)
         except ToolError as exc:
             reply = {"content": [{"type": "text", "text": str(exc)}], "isError": True}
-        except Exception as exc:  # never let a tool take the server down  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
             reply = {"content": [{"type": "text", "text": f"{name} failed: {exc!r}"}], "isError": True}
         else:
             text = (mcp_app.summary(name, result) if name in mcp_app.APP_TOOL_NAMES
@@ -282,7 +282,7 @@ class Server:
                     continue
                 try:
                     self.handle(message)
-                except Exception as exc:  # a bad message must not stop the server  # noqa: BLE001
+                except Exception as exc:  # noqa: BLE001
                     if request_id(message) is not None and "method" in message:
                         self.error(request_id(message), -32603, f"Internal error: {exc!r}")
                     else:

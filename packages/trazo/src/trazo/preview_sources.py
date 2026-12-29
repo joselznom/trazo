@@ -299,7 +299,7 @@ def locate_source(request):
         source = read_source(path)[1]
     try:
         values = Values(load_entries(check_inputs=False))
-    except Exception:  # values are only a matching aid  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         values = {}
     result = {"file": file, **preview_locate.locate(
         source, text, values, lambda t: read_include_from(t, path))}

@@ -1,5 +1,3 @@
-// The known findings as {rule: {message: {file: count}}}, without line numbers, so editing
-// a file does not move them. A finding may move between files; a message's total may not grow.
 export function tally(found) {
   const known = {};
   for (const { file, rule, message } of found) {

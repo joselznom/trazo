@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from itertools import zip_longest
 from typing import Any
 
-import _support  # noqa: F401  (points trazo at the test project before it is imported)
+import _support  # noqa: F401
 
 from trazo import edit_diff, preview_blocks
 

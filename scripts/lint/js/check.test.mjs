@@ -1,4 +1,3 @@
-// The browser check blocks what is new, forgets what is fixed, and sees the mistakes it was written for.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

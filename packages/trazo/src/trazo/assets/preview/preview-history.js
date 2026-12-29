@@ -247,7 +247,6 @@
   page.addEventListener("input", (e) => { if (writing && !(e.inputType || "").startsWith("history")) redoSteps = []; });
   document.addEventListener("keydown", (e) => {
     if (!writing || e.altKey || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
-    // Held as any key is: outside the text, Cmd+Z would take back the save before this one.
     if (writing.joining) { e.preventDefault(); e.stopPropagation(); return; }
     const take = () => (e.shiftKey ? redoStep() : undoStep());
     if (waiting) {  // after the actions still waiting, as it was pressed after them

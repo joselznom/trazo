@@ -1,8 +1,5 @@
-// Each page's scripts share one global scope: checked together, never with another page's.
 export const PAGES = [["app"], ["app/app.js", "table"], ["app/app.js", "diagram"], ["app/app.js", "preview"], ["mcp-app"]];
 
-// Errors that name a value that is missing or not what the code thinks. Left out: property
-// access on `Element` (TS2339 and kin), which is noise until the DOM lookups have types.
 export const TYPE_ERRORS = new Set([
   2304, 2552, 2551, 18004, // a name nothing declares, or a misspelt one
   2531, 2532, 2533, 18047, 18048, 18049, 2721, 2722, 2723, // may be null or undefined

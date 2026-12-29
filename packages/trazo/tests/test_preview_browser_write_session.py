@@ -15,7 +15,6 @@ from trazo import preview
 
 SEEDS, LENGTH = 10, 8
 ACTIONS = ("type", "type", "enter", "join", "bold", "undo", "redo", "move", "build", "theirs")
-# What each paragraph says, without its number and the struck words of a pending edit.
 SHOWN = """[...document.querySelectorAll('.pv-page p.pv-can-write')].map(p => {
   const copy = p.cloneNode(true);
   copy.querySelectorAll('.pv-edit-del, .pv-para').forEach(gone => gone.remove());
@@ -32,11 +31,11 @@ class WriteSessionTests(UndoCase):
     def session_of(self, rng: random.Random) -> None:
         self.close_page()
         self._open_tab()
-        for kept in (preview.EDITS_PATH, preview.FILE_HISTORY_PATH):  # nothing of the session before
+        for kept in (preview.EDITS_PATH, preview.FILE_HISTORY_PATH):
             kept.unlink(missing_ok=True)
         words = [f"start{n}" for n in range(4)]
         text = "\n\n".join(f"The {sentence(rng, word)}." for word in words) + "\n"
-        text = text.replace("`code`", "code")  # a paragraph cannot start with it, so a break there is refused
+        text = text.replace("`code`", "code")
         self.build(text)
         did: list[str] = []
         with patch.object(preview, "change_block", self.slowly(rng, preview.change_block)):
@@ -67,12 +66,12 @@ class WriteSessionTests(UndoCase):
         shown = [word for word in words if self.evaluate(f"document.querySelector('.pv-page').textContent.includes({word!r})")]
         word = rng.choice(shown)
         if action == "move":
-            self.leave()  # an empty paragraph goes then, and moves the text below it
+            self.leave()
             self.settled()
             self.go_to(word)
             return f"move {word}"
         if action == "type":
-            self.wait_for("writing && !writing.joining")  # no key is taken meanwhile
+            self.wait_for("writing && !writing.joining")
             self.type(f" {new}")
             words.append(new)
         elif action == "enter":
@@ -87,7 +86,7 @@ class WriteSessionTests(UndoCase):
         elif action == "build":
             self.settled()
             self.built_again(self.source())
-        elif action == "theirs":  # another program adds a paragraph, and the watcher builds it
+        elif action == "theirs":
             self.settled()
             self.built_again(f"{self.source()}\nThe {new} added elsewhere.\n")
             words.append(new)

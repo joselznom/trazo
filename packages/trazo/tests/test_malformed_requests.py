@@ -13,7 +13,6 @@ from _paper_server import SOURCE, PaperServer
 from trazo import preview, review, table_editor
 
 COMMENT = {"op": "add", "doc": "manuscript", "comment": "Note", "para": "Introduction ¶1", "kind": "comment"}
-# A request of each route and operation, valid or close to it: each field is spoiled in turn.
 REQUESTS: list[tuple[str, dict[str, Any]]] = [
     ("/__comments", COMMENT),
     *(("/__comments", {"op": op, "id": "c1", "ids": ["c1"], "comment": "x", "text": "x", "by": "agent", "status": "open",
@@ -68,7 +67,7 @@ class MalformedRequests(PaperServer):
         for path, request in REQUESTS:
             with self.paper(), patch.object(preview.DOCX_JOB, "start", return_value=True):
                 for body in spoiled(request):
-                    if body is None:  # without a body, call() sends a GET
+                    if body is None:
                         continue
                     status, result = self.call(path, body)
                     if status >= 500:

@@ -83,7 +83,7 @@ class WritingInPlaceTests(UndoCase):
         self.key("Backspace", 8)
         self.wait_for("!saves && writing && !writing.joining")
         self.assertEqual(self.source(), "One here.\n\nTwo here.\n\nThree here. Four here.\n")
-        version = self.built_again(self.source())  # as many paragraphs as before, and not the same ones
+        version = self.built_again(self.source())
         self.wait_for(f"loaded?.manuscript === {version}")
         self.assertEqual(self.paragraphs()[1:], ["One here.", "Two here.", "Three here. Four here."])
 

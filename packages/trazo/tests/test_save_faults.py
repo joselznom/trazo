@@ -21,7 +21,7 @@ from trazo import diagram, preview, source_publish, table
 
 STEPS = ((os, "replace"), (os, "fsync"), (tempfile, "mkstemp"), (source_publish, "exchange"), (source_publish, "sync"))
 DAMAGED = (b"", b"{", b"\xff\xfe", b"null", b"3", b'"text"', b"{}", b"[]", b"[1]", b'[{"kind": 1}]', b'{"files": 1}')
-CONFUSED = ("TypeError", "KeyError", "AttributeError", "IndexError", "UnicodeDecodeError")  # not an answer to an author
+CONFUSED = ("TypeError", "KeyError", "AttributeError", "IndexError", "UnicodeDecodeError")
 
 
 class Disk:
@@ -111,7 +111,7 @@ class SaveFaults(PaperServer):
                     self.assertIn(status, (200, 409), result)
                     everywhere = [p.read_bytes() for p in _support.ROOT.rglob("*") if p.is_file()]
                     self.assertIn(theirs, everywhere, "the other program's text is gone")
-                    if published == [False]:  # else they wrote over the finished save, as any program may
+                    if published == [False]:
                         self.assertTrue(any(b"Saved in the page" in data for data in everywhere), "the saved text is gone")
 
     def test_a_damaged_review_file_is_set_aside_or_named_in_the_answer(self) -> None:
@@ -132,7 +132,7 @@ class SaveFaults(PaperServer):
     def attempt(self, kind: str) -> tuple[int, Any]:
         try:
             return self.call(*self.request(kind, "Saved beside a damaged file"))
-        except KeyError:  # the editor's page answered with an error in place of the text
+        except KeyError:
             return self.call({"table": "/__table?label=results", "source": f"/__source?file={SOURCE}"}.get(kind, "/__comments"))
 
 

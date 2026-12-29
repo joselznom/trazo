@@ -22,8 +22,6 @@ ACCEPTANCE_FILTER = $(if $(CHANGED_FROM),--changed-from $(CHANGED_FROM)) $(ACCEP
 
 test: test-package test-template
 
-# Everything that reads the code without running it. The checks with a baseline (mypy and the
-# browser scripts) fail on a finding the baseline does not have; the baselines only shrink.
 RUFF := cd "$(TRAZO_DIR)" && uv run --quiet ruff check
 LINT_TOOL := uv run --quiet --project "$(TRAZO_DIR)" --group lint
 SHELL_SCRIPTS = $(shell git grep -lE '^.!/.*sh$$' -- ':!packages/trazo/src/trazo/assets/template')
@@ -57,7 +55,6 @@ lint-js: $(JS_CHECKS)/node_modules/.package-lock.json
 js-baseline: $(JS_CHECKS)/node_modules/.package-lock.json
 	node $(JS_CHECKS)/check.mjs --update
 
-# Tests of the lint rules and baselines themselves.
 test-lint: $(JS_CHECKS)/node_modules/.package-lock.json
 	$(TRAZO_PYTHON) -m unittest discover -s scripts/lint
 	node --test $(JS_CHECKS)/check.test.mjs

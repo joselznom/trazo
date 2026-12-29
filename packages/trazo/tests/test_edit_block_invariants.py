@@ -6,7 +6,7 @@ The seeds are fixed, so a failure repeats; it prints the texts that broke the ru
 import random
 import unittest
 
-import _support  # noqa: F401  (points trazo at the test project before it is imported)
+import _support  # noqa: F401
 from _random_prose import sentence
 
 from trazo import edit_diff

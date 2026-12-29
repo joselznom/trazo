@@ -30,7 +30,6 @@ def strict_modules() -> set[str]:
              for name in ([override["module"]] if isinstance(override["module"], str) else override["module"])]
     files = {name: name.removeprefix("trazo").lstrip(".").replace(".", "/") for name in names}
     found = {name: f"{file}.py" if file else "__init__.py" for name, file in files.items()}
-    # A misspelt or removed module would silently leave the gate.
     if missing := sorted(name for name, file in found.items() if not (TRAZO / "src/trazo" / file).is_file()):
         raise SystemExit(f"strict override lists modules with no source file: {', '.join(missing)}")
     return set(found.values())

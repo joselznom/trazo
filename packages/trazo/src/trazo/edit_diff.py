@@ -50,8 +50,6 @@ DEFINITION = re.compile(r" {0,3}[:~][ \t]")
 FENCED_DIV = re.compile(r" {0,3}:{3,}")
 # The markers a line's block starts with: a span may not cover any of them.
 STRUCTURE = re.compile(rf"[ \t]*(?:(?:{MARKER}|[:~]|\[[ xX]\])[ \t]+|>[ \t]?)*")
-# Blocks that get no mark: raw HTML, figures alone in their paragraph, fenced divs,
-# table captions, footnote definitions, rules and markers BLOCK_PREFIX does not skip.
 NO_BLOCK_MARK = re.compile(rf"!\[|<[A-Za-z!/?]|\\begin\{{|:::|Table:|:\s|\[\^|\$\$|(?:{MARKER}|\[[ xX]\])\s|(?:[-*_][ \t]*){{3,}}\r?$")
 # Characters that open and close inline Markdown in pairs.
 PAIRED = "*~^`$"

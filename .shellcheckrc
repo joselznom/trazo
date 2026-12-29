@@ -1,4 +1,3 @@
 # `CDPATH= cd` is how a script unsets CDPATH for one command.
 disable=SC1007
-# template/.trazo/trazo keeps a pattern in a variable and expands it later.
 disable=SC2125

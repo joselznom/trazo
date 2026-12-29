@@ -33,7 +33,7 @@ RULES = {
 WAITS = {"wait", "communicate", "join", "acquire"}
 RUNNERS = {"run", "call", "check_call", "check_output"}
 DEADLINE = re.compile(r"deadline|timeout|monotonic|until|expires|limit|stop|closed|attempt|range|tries", re.I)
-CHECKED = (SOURCE, ".agents/")  # what users and agents run; tests and scripts have a runner with a limit
+CHECKED = (SOURCE, ".agents/")
 SCRATCH = {"TemporaryDirectory", "scratch_folder", "mkdtemp"}
 SHARED = re.compile(r"(?:time\.(?:sleep|time|monotonic)|os\.(?:replace|kill|fsync)|threading\.\w+)")
 

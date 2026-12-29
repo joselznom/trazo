@@ -27,7 +27,7 @@ def lookup(values, name):
     """A value's text ("key" or "key|format"; expand.Values formats on demand), else " "."""
     try:
         return values[name]
-    except Exception:  # unknown key or a format that does not fit  # noqa: BLE001
+    except Exception:  # noqa: BLE001
         return " "
 
 
