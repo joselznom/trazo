@@ -49,6 +49,14 @@ class Disk:
         return run
 
 
+def content(path: Path) -> Any:
+    """What a file says: its bytes, or its comments without the id and times each save gives them."""
+    data = path.read_bytes() if path.exists() else b""
+    if path != preview.COMMENTS_PATH or not data:
+        return data
+    return [{key: value for key, value in comment.items() if key not in ("id", "created", "updated")} for comment in json.loads(data)]
+
+
 def refuse() -> None:
     raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
 
@@ -76,20 +84,21 @@ class SaveFaults(PaperServer):
     def test_a_full_disk_at_any_step_leaves_the_old_or_the_new_text_and_the_next_save_works(self) -> None:
         for kind in ("table", "shared", "diagram", "source", "comment"):
             path = self.target(kind)
+            with self.paper():
+                self.assertEqual(self.call(*self.request(kind, "Refused by the disk"))[0], 200)
+                saved = content(path)
             for step in self.steps(kind):
                 with self.subTest(kind=kind, step=step), self.paper():
-                    before = path.read_bytes() if path.exists() else b""
+                    before = content(path)
                     request = self.request(kind, "Refused by the disk")
-                    with Disk(step, refuse):
+                    with Disk(step, refuse) as disk:
                         status, result = self.call(*request)
-                    after = path.read_bytes() if path.exists() else b""
-                    self.assertTrue(after == before or b"Refused by the disk" in after, "the file holds neither version")
+                    self.assertGreaterEqual(disk.count, step, "the disk was not reached")
+                    self.assertIn(content(path), (before, saved), "the file holds neither version")
                     if status == 200:
-                        self.assertIn(b"Refused by the disk", after, "a save that failed was reported as done")
+                        self.assertEqual(content(path), saved, "a save that failed was reported as done")
                     else:
                         self.assertTrue(result["error"])
-                    if after:
-                        after.decode("utf-8")
                     status, result = self.call(*self.request(kind, "Saved after it"))
                     self.assertEqual(status, 200, result)
                     self.assertIn(b"Saved after it", path.read_bytes())
