@@ -101,6 +101,14 @@ class MergeTests(unittest.TestCase):
                 "added beside a pending word": (f"See {old}. End.\n", "See. End.\n", f"See {old} {author}. End.\n", f"See {author}. End.\n"),
             })
 
+    def test_a_word_in_bold_is_still_the_word_when_the_line_repeats_it(self):
+        before, ours = "Results show **risk** fell while risk rose.\n", "Results show risk fell.\n"
+        self.check({
+            "replaced beside it": (before, ours, before.replace("fell", "dropped"), "Results show risk dropped.\n"),
+            "deleted beside it": (before, ours, before.replace(" fell", ""), "Results show risk.\n"),
+            "bold by the author": (ours, "Results show risk dropped.\n", before, "Results show **risk** dropped while risk rose.\n"),
+        })
+
     def test_correcting_one_word_of_a_replacement_leaves_a_whole_sentence(self):
         self.check({
             "short": ("The dog ran.\n", "The cat sat.\n", "The dog jumped.\n", "The dog jumped.\n"),

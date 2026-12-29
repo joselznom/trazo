@@ -209,7 +209,8 @@ def _word_scores(base: list[str], sb: list[str], other: list[str], so: list[str]
         for ((b0, b1), other_marks), other_text in zip(other_whole, other_texts):
             if set(base[a0:a1]).isdisjoint(other[b0:b1]):
                 continue
-            apart = text != other_text and (text in unchanged or other_text in unchanged)
+            same_words = Counter(filter(is_word, text)) == Counter(filter(is_word, other_text))
+            apart = bool(marks and other_marks) and not same_words and (text in unchanged or other_text in unchanged)
             if not (worth := _worth(base[a0:a1], other[b0:b1], not marks or not other_marks or marks == other_marks)):
                 continue
             shared = any(is_word(word) for word in {*base[a0:a1]} & {*other[b0:b1]})
