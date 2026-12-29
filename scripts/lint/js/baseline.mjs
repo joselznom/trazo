@@ -12,11 +12,10 @@ const total = (files = {}) => Object.values(files).reduce((a, b) => a + b, 0);
 
 export function compare(baseline, found) {
   const now = tally(found);
-  const added = found.filter((f) => {
-    const before = baseline[f.rule]?.[f.message];
-    return total(now[f.rule][f.message]) > total(before) && now[f.rule][f.message][f.file] > (before?.[f.file] ?? 0);
-  });
+  const before = ({ rule, message }) => baseline[rule]?.[message];
+  const added = found.filter((f) => now[f.rule][f.message][f.file] > (before(f)?.[f.file] ?? 0));
+  const grown = added.filter((f) => total(now[f.rule][f.message]) > total(before(f)));
   const fixed = Object.entries(baseline).flatMap(([rule, messages]) => Object.entries(messages)
     .map(([message, files]) => Math.max(0, total(files) - total(now[rule]?.[message])))).reduce((a, b) => a + b, 0);
-  return { added, fixed };
+  return { added, grown, fixed };
 }

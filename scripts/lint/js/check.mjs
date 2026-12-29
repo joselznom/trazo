@@ -1,7 +1,7 @@
 // Type-checks and lints trazo's browser scripts, page by page, against baseline.json.
 //
 //   node check.mjs            fail on a finding the baseline does not have, or no longer needs
-//   node check.mjs --update   drop fixed findings from the baseline; it never adds one
+//   node check.mjs --update   drop fixed findings from the baseline and follow moved ones; it never adds one
 //   node check.mjs --json     print the findings of the assets folder in $TRAZO_ASSETS
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -23,8 +23,9 @@ const OPTIONS = {
 function program(folders) {
   const files = folders.flatMap((entry) => {
     const at = path.join(ASSETS, entry);
-    if (!existsSync(at)) return [];
-    return entry.endsWith(".js") ? [at] : readdirSync(at).filter((f) => f.endsWith(".js")).map((f) => path.join(at, f));
+    const scripts = entry.endsWith(".js") ? [at].filter(existsSync) : readdirSync(at).filter((f) => f.endsWith(".js")).map((f) => path.join(at, f));
+    if (!scripts.length) throw new Error(`no scripts in ${at}: PAGES in config.mjs is out of date`);
+    return scripts;
   });
   return { files, program: ts.createProgram([path.join(HERE, "globals.d.ts"), ...files], OPTIONS) };
 }
@@ -52,7 +53,6 @@ async function findings() {
   const seen = new Map();
   await Promise.all(PAGES.map(async (folders) => {
     const { files, program: built } = program(folders);
-    if (!files.length) return;
     for (const f of [...typeFindings(built), ...await lintFindings(built, files)]) {
       const file = path.relative(ASSETS, f.file).replaceAll("\\", "/");
       seen.set(`${file}:${f.line}:${f.rule}:${f.message}`, { ...f, file });
@@ -66,13 +66,14 @@ if (process.argv.includes("--json")) {
   console.log(JSON.stringify(found));
 } else {
   const baseline = JSON.parse(readFileSync(BASELINE, "utf8"));
-  const { added, fixed } = compare(baseline, found);
-  if (process.argv.includes("--update") && !added.length) {
+  const { added, grown, fixed } = compare(baseline, found);
+  if (process.argv.includes("--update") && !grown.length) {
     writeFileSync(BASELINE, `${JSON.stringify(tally(found), null, 1)}\n`);
     console.log(`baseline: ${found.length} known findings`);
   } else {
     for (const f of added) console.log(`${f.file}:${f.line}: ${f.rule}: ${f.message}`);
-    if (added.length) console.log("\nFix these: baseline.json only shrinks.");
+    if (grown.length) console.log("\nFix these: baseline.json only shrinks.");
+    else if (added.length) console.log("\nThe baseline has these in another file. Fix them, or run `make js-baseline` if you only moved the code.");
     else if (fixed) console.log(`${fixed} known findings are gone: run \`make js-baseline\` and commit scripts/lint/js/baseline.json.`);
     else console.log(`browser scripts: nothing new (${found.length} known findings)`);
     process.exitCode = added.length || fixed ? 1 : 0;

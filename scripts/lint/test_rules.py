@@ -17,6 +17,8 @@ CASES = [
     ("raw-write", SOURCE, "open(path, 'w')", "open(path, 'r')"),
     ("raw-write", SOURCE, "def build():\n    path.write_bytes(data)",
      "def build():\n    with TemporaryDirectory() as folder:\n        Path(folder, 'x').write_bytes(data)"),
+    ("raw-write", SOURCE, "with TemporaryDirectory() as folder:\n    build(folder)\npath.write_text(text)",
+     "with TemporaryDirectory() as folder:\n    Path(folder, 'x').write_text(text)"),
     ("undecodable", SOURCE, "try:\n    path.read_text()\nexcept OSError:\n    pass",
      "try:\n    path.read_text()\nexcept (OSError, ValueError):\n    pass"),
     ("undecodable", SOURCE, "try:\n    json.loads(path.read_bytes())\nexcept json.JSONDecodeError:\n    pass",

@@ -71,7 +71,8 @@ mypy and the check of the browser scripts started with known findings, listed
 in `scripts/lint/python_types.json` and `scripts/lint/js/baseline.json`. A new
 finding fails `make lint`; fix the code instead of adding it. When you fix a
 known one, run `make typecheck-baseline` or `make js-baseline` and commit the
-shorter list: neither command can add a finding.
+shorter list: neither command can add a finding. `make js-baseline` also follows
+a known finding whose code you moved to another file.
 
 trazo's own rules are in `scripts/lint/rules.py`. A line that breaks one on
 purpose ends in `# allow <rule>: <reason>`. A new rule needs a case in

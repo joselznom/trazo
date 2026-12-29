@@ -34,7 +34,7 @@ WAITS = {"wait", "communicate", "join", "acquire"}
 RUNNERS = {"run", "call", "check_call", "check_output"}
 DEADLINE = re.compile(r"deadline|timeout|monotonic|until|expires|limit|stop|closed|attempt|range|tries", re.I)
 SHIPPED = (SOURCE, ".agents/")
-SCRATCH = {"TemporaryDirectory", "scratch_folder", "mkdtemp"}
+SCRATCH = {"TemporaryDirectory", "scratch_folder"}
 SHARED = re.compile(r"(?:time\.(?:sleep|time|monotonic)|os\.(?:replace|kill|fsync)|threading\.\w+)")
 
 
@@ -102,9 +102,10 @@ def _decodes(call: ast.Call) -> bool:
 
 
 def _scratch_calls(tree: ast.Module) -> set[ast.Call]:
-    """The calls of functions that make a temporary folder: what they write there is thrown away."""
-    functions = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)]
-    return {c for f in functions if any(_name(c.func) in SCRATCH for c in _calls(f)) for c in _calls(f)}
+    """The calls inside the `with` of a temporary folder: what they write there is thrown away."""
+    blocks = [n for n in ast.walk(tree) if isinstance(n, ast.With)]
+    return {c for block in blocks if any(_name(c.func) in SCRATCH for item in block.items for c in _calls(item))
+            for part in (*block.items, *block.body) for c in _calls(part)}
 
 
 def _patched(call: ast.Call) -> bool:
