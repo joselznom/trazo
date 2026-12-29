@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Iterator
 from difflib import SequenceMatcher
 from itertools import pairwise
 from math import prod
 
-WORD_RE = re.compile(r"\\(?:[A-Za-z]+|\S)|[\w\u0300-\u036f]+(?:['’]\w+)*|[*~`$]+|[^\w\s]")
-LINE_RE = re.compile(r"[^\r\n]*\S[^\r\n]*")
+from .edit_tokens import WORD_RE, closed, is_pair_mark, is_word, pieces
 
 _DP3_LIMIT = 20_000
 _LINE_DP3_LIMIT = 4_096
@@ -22,31 +20,17 @@ _TRIPLE_UNIT = 1 << 20
 _MATCH_UNIT = 1 << 40
 _SAME_PIECE = 32
 _PIECE = 64
-_PAIRS = frozenset("()[]{}*~`$")
 _LINE_EXACT = 1 << 30
 _LINE_TRIPLE_EXACT = 1 << 22
 _LINE_TRIPLE_FUZZY = 1 << 10
 
 Pairs = list[tuple[int, int]]
 Bag = tuple[int, Counter[str]]
-Range = tuple[int, int]
 Group = tuple[int, int, int, int]
 
 
-def is_word(token: str) -> bool:
-    return token[0].isalnum() or token[0] in "_\\"
-
-
-def split_tokens(text: str, pattern: re.Pattern[str]) -> tuple[list[str], list[str]]:
-    items: list[str] = []
-    seps: list[str] = []
-    at = 0
-    for match in pattern.finditer(text):
-        seps.append(text[at : match.start()])
-        items.append(match.group(0))
-        at = match.end()
-    seps.append(text[at:])
-    return items, seps
+def _cells(*sizes: int) -> int:
+    return prod(size + 1 for size in sizes)
 
 
 def trim_three(a: list[str], b: list[str], c: list[str]) -> tuple[int, int]:
@@ -204,43 +188,35 @@ def _context(wa: list[str], sa: list[str], i: int, wb: list[str], sb: list[str],
     return score
 
 
-def chunks(words: list[str], seps: list[str]) -> list[Range]:
-    """The runs of items with no space between them."""
-    cuts = [0, *(k for k in range(1, len(words)) if seps[k]), len(words)]
-    return list(pairwise(cuts)) if words else []
-
-
-def closed(tokens: list[str]) -> bool:
-    """Whether every mark that opens in these tokens also closes in them."""
-    text = "".join(tokens)
-    return all(tokens.count(mark) % 2 == 0 for mark in tokens if mark[0] in "*~`$\"") and all(
-        text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")
-    )
-
-
-def _unlike(a: list[str], b: list[str]) -> bool:
-    """Whether two pieces, like a citation and a link, have in common only some of their marks."""
-    marks, other_marks = ([token for token in piece if not is_word(token)] for piece in (a, b))
-    return marks != other_marks and closed(a) and closed(b) and not any(is_word(token) for token in {*a} & {*b})
+def _worth(piece: list[str], other: list[str], shut: bool) -> int:
+    """What a match between two pieces is worth: all of them no more than one word if few words are the same,
+    and nothing between two different things, like a citation and a link."""
+    words, other_words = (Counter(filter(is_word, tokens)) for tokens in (piece, other))
+    if words == other_words or (words & other_words).total() * 4 > words.total() + other_words.total():
+        return _PIECE
+    marks, other_marks = ([token for token in tokens if is_pair_mark(token) or token == "@"] for tokens in (piece, other))
+    if shut and marks and other_marks and marks != other_marks:
+        return 0
+    return max(1, _PIECE // max(len(piece), len(other)))
 
 
 def _word_scores(base: list[str], sb: list[str], other: list[str], so: list[str]) -> list[list[int]]:
-    """What each match is worth. The matches of two pieces with other words are worth no more than one word."""
-    in_base, in_other = (
-        [(words[a:b], list(filter(is_word, words[a:b]))) for a, b in chunks(words, seps) for _ in range(a, b)]
-        for words, seps in ((base, sb), (other, so))
-    )
-
-    def score(i: int, j: int) -> int:
-        (piece, words), (other_piece, other_words) = in_base[i], in_other[j]
-        value = (3 if is_word(base[i]) else 1) * _PIECE
-        if words != other_words:
-            if base[i][0] in _PAIRS and _unlike(piece, other_piece):
-                return 0
-            value //= max(len(piece), len(other_piece))
-        return value * _MATCH_UNIT + _context(base, sb, i, other, so, j) + _SAME_PIECE * (piece == other_piece)
-
-    return [[score(i, j) if word == other_word else 0 for j, other_word in enumerate(other)] for i, word in enumerate(base)]
+    scores = [[0] * len(other) for _ in base]
+    whole, other_whole = ([(span, closed(words, seps, span)) for span in pieces(words, seps)] for words, seps in ((base, sb), (other, so)))
+    for (a0, a1), a_shut in whole:
+        for (b0, b1), b_shut in other_whole:
+            if set(base[a0:a1]).isdisjoint(other[b0:b1]):
+                continue
+            if not (worth := _worth(base[a0:a1], other[b0:b1], a_shut and b_shut)):
+                continue
+            shared = any(is_word(word) for word in {*base[a0:a1]} & {*other[b0:b1]})
+            same = _SAME_PIECE * (base[a0:a1] == other[b0:b1])
+            for i in range(a0, a1):
+                value = 3 * worth if is_word(base[i]) else worth
+                for j in range(b0, b1):
+                    if base[i] == other[j] and (shared or i - a0 == j - b0 or a1 - i == b1 - j):
+                        scores[i][j] = value * _MATCH_UNIT + _context(base, sb, i, other, so, j) + same
+    return scores
 
 
 def align_fast(a: list[str], b: list[str]) -> Pairs:
@@ -258,6 +234,13 @@ def align_fast(a: list[str], b: list[str]) -> Pairs:
     return out
 
 
+def _same_ends(wb: list[str], sb: list[str], wo: list[str], wt: list[str]) -> tuple[int, int]:
+    """How many items at the start and the end are the same in the three texts, in whole pieces."""
+    pre, suf = trim_three(wb, wo, wt)
+    starts = [*(start for start, _ in pieces(wb, sb)), len(wb)]
+    return max(start for start in starts if start <= pre or start == 0), len(wb) - min(start for start in starts if start >= len(wb) - suf)
+
+
 def _align_3d_words(
     wb: list[str],
     sb: list[str],
@@ -267,11 +250,7 @@ def _align_3d_words(
     st: list[str],
 ) -> tuple[Pairs, Pairs]:
     nb, no, nt = len(wb), len(wo), len(wt)
-    pre, suf = trim_three(wb, wo, wt)
-    while pre and not sb[pre]:
-        pre -= 1
-    while suf and not sb[nb - suf]:
-        suf -= 1
+    pre, suf = _same_ends(wb, sb, wo, wt)
     mb, msb = wb[pre : nb - suf], sb[pre : nb - suf + 1]
     mo, mso = wo[pre : no - suf], so[pre : no - suf + 1]
     mt, mst = wt[pre : nt - suf], st[pre : nt - suf + 1]
@@ -301,10 +280,6 @@ def _regions(b: list[str], o: list[str], t: list[str]) -> Iterator[tuple[slice, 
     yield slice(bi, len(b)), slice(oi, len(o)), slice(ti, len(t))
 
 
-def _cells(*sizes: int) -> int:
-    return prod(size + 1 for size in sizes)
-
-
 def _shifted(pairs: Pairs, i: int, j: int) -> Pairs:
     return [(i + x, j + y) for x, y in pairs]
 
@@ -319,10 +294,10 @@ def align_three_words(
 ) -> tuple[Pairs, Pairs]:
     """Align word tokens of `before` against `ours` and `theirs`."""
     texts = ((wb, sb), (wo, so), (wt, st))
-    same = sum(trim_three(wb, wo, wt))
+    same = sum(_same_ends(wb, sb, wo, wt))
     if _cells(len(wb) - same, len(wo) - same, len(wt) - same) <= _DP3_LIMIT:
         return _align_3d_words(wb, sb, wo, so, wt, st)
-    cuts = [[a for a, _ in chunks(*text)] + [len(text[0])] for text in texts]
+    cuts = [[a for a, _ in pieces(*text)] + [len(text[0])] for text in texts]
     b, o, t = (["".join(words[x:y]) for x, y in pairwise(cut)] for (words, _), cut in zip(texts, cuts))
     bo: Pairs = []
     bt: Pairs = []
@@ -361,6 +336,20 @@ def line_score(la: str, ba: Bag, lb: str, bb: Bag) -> int:
     return int(dice * 1000) << 12
 
 
+def _with_a_rare_word(a: list[Bag], b: list[Bag]) -> set[tuple[int, int]]:
+    found: tuple[dict[str, list[int]], dict[str, list[int]]] = ({}, {})
+    for lines, bags in zip(found, (a, b)):
+        for at, (_, words) in enumerate(bags):
+            for word in words:
+                lines.setdefault(word, []).append(at)
+    return {
+        (x, y)
+        for word in found[0].keys() & found[1].keys()
+        if len(found[0][word]) == len(found[1][word]) == 1
+        for x, y in zip(found[0][word], found[1][word])
+    }
+
+
 def _align_lines_fast(la: list[str], ba: list[Bag], lb: list[str], bb: list[Bag]) -> Pairs:
     out: Pairs = []
     for tag, i1, i2, j1, j2 in SequenceMatcher(None, la, lb, autojunk=False).get_opcodes():
@@ -371,10 +360,10 @@ def _align_lines_fast(la: list[str], ba: list[Bag], lb: list[str], bb: list[Bag]
         if not na or not nb:
             continue
         near = max(_LINE_BAND, _LINE_DP2_LIMIT // max(na, nb))
-        scores = [
-            [line_score(la[i1 + x], ba[i1 + x], lb[j1 + y], bb[j1 + y]) if abs(x * nb // na - y) <= near else 0 for y in range(nb)]
-            for x in range(na)
-        ]
+        scores = [[0] * nb for _ in range(na)]
+        beside = {(x, y) for x in range(na) for y in range(max(0, x * nb // na - near), min(nb, x * nb // na + near + 1))}
+        for x, y in beside | _with_a_rare_word(ba[i1:i2], bb[j1:j2]):
+            scores[x][y] = line_score(la[i1 + x], ba[i1 + x], lb[j1 + y], bb[j1 + y])
         out.extend((i1 + x, j1 + y) for x, y in dp_2d(scores))
     return out
 

@@ -1,6 +1,7 @@
 """An author's save next to pending edits: each case has one right reviewed text, compared exactly."""
 
 import random
+import time
 import unittest
 
 import _support  # noqa: F401
@@ -9,7 +10,8 @@ from trazo.edit_merge import merge
 
 MARKDOWN = ("%s",) * 9 + (
     "**%s**", "(%s)", "`%s`", "$\\alpha_%s$", "\\beta%s", "[@%s]", '"%s"', "%s,", "well-%s", "3.%s",
-    "%s%%", "*%s*", "[%s](u.md)", "%s's", "%s;", "$x + %s$", "***%s***", "~~%s~~", "H~2~%s",
+    "%s%", "*%s*", "[%s](u.md)", "%s's", "%s;", "$x + %s$", "***%s***", "~~%s~~", "H~2~%s",
+    "**x %s**", "(x %s)", "**$%s$**", '"**%s**"', "[@x; @%s]", "[x %s](https://doi.org/10.1/%s)", "`x %s`", "\\(x %s\\)", "l'%s",
 )
 SHOWN = {  # who has the old words, the agent's and the author's: before, ours, theirs, expected
     "agent adds": ("old agent", "old", "old agent", "old"),
@@ -31,7 +33,7 @@ def paper(seed: int) -> list[str]:
     def words(tag: str, count: int) -> list[str]:
         nonlocal made
         made += count
-        return [rng.choice(MARKDOWN) % f"{tag}{made - k}" for k in range(count)]
+        return [rng.choice(MARKDOWN).replace("%s", f"{tag}{made - k}") for k in range(count)]
 
     texts: list[list[str]] = [[], [], [], []]
     for _ in range(rng.randint(1, 6)):
@@ -69,6 +71,33 @@ class MergeTests(unittest.TestCase):
                      "Subjects got active therapy eleven weeks.\n", "Subjects got active therapy eleven weeks.\n"),
         })
 
+    def test_correcting_a_paragraph_the_agent_wrote_in_place_of_another_accepts_it(self):
+        paper = "Intro.\n\n{}\n\nEnd.\n".format
+        self.check({
+            name: (paper(before), paper("Patients received placebo for six months."), paper(theirs), paper(theirs))
+            for name, before, theirs in (
+                ("word replaced", "Subjects got active therapy twelve weeks.", "Subjects got active therapy eleven weeks."),
+                ("word added", "Subjects got active therapy.", "Subjects got no active therapy."),
+            )
+        })
+        self.check({"word added in a line": ("The dog ran.\n", "The cat sat.\n", "The dog quickly ran.\n", "The dog quickly ran.\n")})
+
+    def test_a_mark_stays_with_the_words_it_belongs_to(self):
+        for left, right in ("**", "**"), ("$", "$"), ("(", ")"), ('"', '"'), ("`", "`"), ("[@", "]"):
+            x, y = f"{left}x a{right}", f"{left}x b{right}"
+            self.check({
+                f"{left} beside another": (f"See {x} {y}.\n", f"See {y}.\n", f"See {left}z{right} {y}.\n", f"See {left}z{right} {y}.\n"),
+                f"{left} in added brackets": (f"We saw ({x}).\n", f"We saw {x}.\n", f"We found ({x}).\n", f"We found {x}.\n"),
+                f"{left} deleted": ("We saw it.\n", f"We saw {left}it{right}.\n", "We saw all it.\n", f"We saw all {left}it{right}.\n"),
+            })
+        self.check({
+            "nested": ("See **$x$** here.\n", "See here.\n", "See **$y$** here.\n", "See **$y$** here.\n"),
+            "prices": ("Intro. It cost $5 in May and $10 in June.\n", "Intro.\n",
+                       "Intro. It cost $5 in April and $10 in June.\n", "Intro. April\n"),
+            "last mark": ("See (new).\n", "See (old)\n", "See (new)!\n", "See (old)!\n"),
+            "TeX brackets": ("See \\(new x\\).\n", "See \\(x\\).\n", "See \\(new y\\).\n", "See \\(y\\).\n"),
+        })
+
     def test_the_space_after_a_closing_mark_is_kept(self):
         self.check({
             "citation": ("As shown [@a], indeed today.\n", "As shown [@a] today.\n",
@@ -83,6 +112,7 @@ class MergeTests(unittest.TestCase):
         self.check({
             "command": ("We saw \\alpha here.\n", "We saw \\beta here.\n", "We saw \\approx here.\n", "We saw \\approx here.\n"),
             "accent": ("Visit cafe\u0301 now.\n", "Visit now.\n", "Visit cafe\u0300 now.\n", "Visit cafe\u0300 now.\n"),
+            "accent after an apostrophe": ("See l'e\u0301tude.\n", "See.\n", "See l'e\u0300tude.\n", "See l'e\u0300tude.\n"),
         })
 
     def test_one_word_in_common_does_not_join_two_paragraphs(self):
@@ -121,6 +151,19 @@ class MergeTests(unittest.TestCase):
             with self.subTest(case=name):
                 merged = merge(*("\n\n".join(paragraphs) for paragraphs in (before, ours, theirs)))
                 self.assertEqual(merged.split("\n\n"), expected)
+
+    def test_a_long_paper_with_many_lines_added_at_its_start_keeps_the_authors_word(self):
+        ours = [f"old{i} " + " ".join(f"w{i}x{k}" for k in range(15)) for i in range(300)]
+        before = [f"New line {i}." for i in range(12)] + [text.replace("old", "agent", 1) for text in ours]
+        theirs, expected = ("\n\n".join(text).replace("w5x7", "author") for text in (before, ours))
+        self.assertEqual(merge("\n\n".join(before), "\n\n".join(ours), theirs), expected)
+
+    def test_a_long_line_without_spaces_is_merged_in_time(self):
+        before = "\uff0c".join(f"w{i}" for i in range(80))
+        started = time.perf_counter()
+        merged = merge(before, before.replace("w78", "old"), before.replace("w79", "author"))
+        self.assertEqual(merged, before.replace("w78", "old").replace("w79", "author"))
+        self.assertLess(time.perf_counter() - started, 1)
 
     def test_edits_far_apart_do_not_lose_a_repeated_line(self):
         between = "\n\n" + "\n\n".join(f"Paragraph {i} is the same." for i in range(18)) + "\n\n"
