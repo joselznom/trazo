@@ -97,7 +97,7 @@ for a single-image figure with a vector source;
 tables export as DOCX or Markdown. Captions, original object numbers and
 citation numbers are kept.
 Exports use the complete Markdown pipeline before selecting the object.
-`[paths] reference_doc` sets an optional Word style document and
+`[paths] reference_doc` sets the Word style document, which must exist, and
 `[commands] pandoc` sets the HTML preview and export executable. Both old
 and new Pandoc math options are supported automatically. SVG captions use
 standard SVG foreign content for styled text and equations; view them in a

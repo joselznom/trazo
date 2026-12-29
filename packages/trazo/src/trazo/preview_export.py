@@ -24,7 +24,7 @@ from .expand import expand_files
 from .local_server import NotFound, RequestError
 from .numbering import metadata_file
 from .pandoc_options import mathml_flag
-from .project import PROJECT
+from .project import PROJECT, ConfigError, Project
 from .resources import local_file
 
 MIMES = {"docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -336,8 +336,11 @@ def export(doc, kind, identifier, fmt, exclude=(), references=True, indexes=()):
     else:
         # -o -: Pandoc on Windows takes its stdout pipe for a terminal and refuses to write docx there.
         flags = ["--from=json", "--to=" + ("markdown" if fmt == "md" else fmt), "--resource-path=.", "-o", "-"]
-        if fmt == "docx" and PROJECT.path("reference_doc").is_file():
-            flags.append(f"--reference-doc={PROJECT.path('reference_doc')}")
+        if fmt == "docx":
+            try:
+                flags += pandoc_run.reference_doc_flags(Project.load(PROJECT.root))
+            except ConfigError as exc:
+                raise RequestError(str(exc)) from exc
         data = pandoc(json.dumps(ast).encode(), *flags)
         if fmt == "docx" and kind == "section":
             data = docx_indexes.apply(data, indexes)

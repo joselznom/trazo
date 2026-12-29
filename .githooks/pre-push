@@ -1,12 +1,13 @@
 #!/bin/sh
 # Test the tip of each pushed branch or tag before it leaves this machine:
-# make test-package, test-template and test-update run in a clean checkout of
+# make test-package, test-acceptance, test-template and test-update run in a clean checkout of
 # it, so uncommitted changes do not count. Only this hook runs the acceptance
-# scenarios below; GitHub Actions repeats the tests.
+# scenarios below and test-acceptance; GitHub Actions repeats the others.
 # A commit that passed is remembered, so pushing it again (a tag, another
 # branch) is instant. `make hooks` turns this on, and keeps the connection to
 # GitHub alive while it runs.
 set -eu
+release_tag='^v[0-9]+\.[0-9]+\.[0-9]+$'
 zero=0000000000000000000000000000000000000000
 tested="$(git rev-parse --path-format=absolute --git-common-dir)/trazo-tested"
 mkdir -p "$tested"
@@ -17,11 +18,16 @@ tags=""     # "<tag>:<commit>" for each pushed vX.Y.Z tag
 while read -r local_ref local_sha remote_ref remote_sha; do
     [ "$local_sha" = "$zero" ] && continue   # a deleted branch or tag
     commit=$(git rev-parse "$local_sha^{commit}" 2>/dev/null) || continue
+    if [ "$remote_ref" = refs/heads/main ] && ! git tag --points-at "$commit" | grep -Eq "$release_tag"; then
+        echo "pre-push: main takes only a tagged release commit, since both apps install the plugin from it;" \
+            "open a pull request against develop" >&2
+        exit 1
+    fi
     case " $pushed " in *" $commit "*) ;; *) pushed="$pushed $commit" ;; esac
     case "$local_ref" in
         refs/tags/v*)
             tag=${local_ref#refs/tags/}
-            if printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then tags="$tags $tag:$commit"; fi ;;
+            if printf '%s\n' "$tag" | grep -Eq "$release_tag"; then tags="$tags $tag:$commit"; fi ;;
     esac
     [ -e "$tested/$commit" ] && continue
     case " $commits " in *" $commit "*) ;; *) commits="$commits $commit" ;; esac
@@ -32,7 +38,7 @@ for commit in $commits; do
     git worktree add --quiet --detach "$dir" "$commit"
     echo "pre-push: testing $(git log -1 --format='%h %s' "$commit")"
     # Git exports GIT_DIR and friends to hooks; the tests make repositories of their own.
-    if (unset $(git rev-parse --local-env-vars); cd "$dir" && make test-package test-template test-update) >"$dir.log" 2>&1; then
+    if (unset $(git rev-parse --local-env-vars); cd "$dir" && make test-package test-acceptance test-template test-update) >"$dir.log" 2>&1; then
         touch "$tested/$commit"
         echo "pre-push: passed"
         status=0
@@ -47,7 +53,7 @@ for commit in $commits; do
 done
 
 # Acceptance. The cache of passes and the data seed are shared with every worktree (see
-# scripts/acceptance/README.md), so a tip that already passed costs a second. A failure cancels the
+# scripts/acceptance/auto.py), so a tip that already passed costs a second. A failure cancels the
 # push. A skipped scenario (no login, usage limit) is listed and the push goes on; a release tag
 # cancels on it, since its run needs n1 and n2 since the previous release to pass.
 acceptance() {  # <commit> <label> <make args...>

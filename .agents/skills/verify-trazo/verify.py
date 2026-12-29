@@ -9,7 +9,8 @@ Run it through the wrapper next to it, from the checkout root, so it uses the ch
     .agents/skills/verify-trazo/verify list                                     runs and whether they are up
 
 Runs live in .build/verify/<id>/ (run.json, serve.log, evidence/); the paper in
-<system temp>/trazo-verify/<id>/paper. A command without --run uses the newest run.
+<system temp>/trazo-verify/<id>/paper. A command without --run uses the newest run. Stop every run you
+launch; other previews on this computer may be the owner's.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from journey import drive
+from journey import drive, journey_help
 from runs import (
     PAPERS,
     ROOT,
@@ -168,7 +169,8 @@ def list_runs(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, epilog=journey_help(),
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     start = commands.add_parser("launch")
     start.add_argument("--kind", choices=("article", "report"), default="article")

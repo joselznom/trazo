@@ -1,7 +1,16 @@
+"""What a journey can use: `page` (the tab, class Page), `run` (the paper, class Run) and `check(condition, message)`.
+
+Act as an author does, with the mouse, the keyboard and the menus; read `/__status` and files only to
+observe. Take a shot of the action and one of the result, check the file on disk (`run.diff()`), and
+look again after a reload. The editors need their own `ready` expression in `page.goto`. `page.type`
+fires no key events: use `page.key` for Enter, Esc and shortcuts. Journeys change the paper, so launch
+a new one for a clean start."""
+
 from __future__ import annotations
 
 import argparse
 import base64
+import inspect
 import json
 import os
 import shutil
@@ -269,6 +278,17 @@ class Page:
         shutil.rmtree(self.frame_dir)
         self.run.note(f"video {target.name}")
         return target
+
+
+def journey_help() -> str:
+    lines = [str(__doc__)]
+    for name, owner in (("page", Page), ("run", Run)):
+        for method, function in inspect.getmembers(owner, inspect.isfunction):
+            if not method.startswith("_"):
+                signature = inspect.signature(function)
+                own = [p.replace(annotation=p.empty) for key, p in signature.parameters.items() if key != "self"]
+                lines.append(f"    {name}.{method}{signature.replace(parameters=own, return_annotation=signature.empty)}")
+    return "\n".join(lines)
 
 
 def drive(args: argparse.Namespace) -> None:

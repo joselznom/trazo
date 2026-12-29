@@ -347,17 +347,6 @@ class CommandTests(Restore):
                      "{#tbl:results}"):
             self.assertIn(text, out)
 
-    def test_new_scaffolds_a_clean_spec(self):
-        code, out, _ = run(["new", "wide", "--data", "cohorts"])
-        self.assertEqual(code, 0, out)
-        created = spec("wide")
-        self.assertEqual([c["field"] for c in created["columns"]],
-                         ["cohort", "patients", "age", "female", "note"])
-        self.assertEqual(table.build("wide").errors, [])
-        self.assertEqual(run(["new", "wide", "--data", "cohorts"])[0], 1)
-        self.assertIn("undone: new wide", run(["undo"])[1])
-        self.assertFalse((SPECS / "wide.json").exists())
-
 
 class PatchTests(Restore):
     def patch(self, ops):

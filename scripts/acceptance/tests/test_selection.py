@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 def entry(id_, *areas, level="n1"):
-    return Entry(id_, level, "title", "new", tuple(areas))
+    return Entry(id_, level, "title", tuple(areas))
 
 
 class GlobTests(unittest.TestCase):
@@ -74,7 +74,7 @@ class CatalogAreasTests(unittest.TestCase):
     def test_a_missing_area_list_is_an_error(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "catalog.toml"
-            path.write_text('[[scenario]]\nid = "n1-x"\nlevel = "n1"\ntitle = "t"\nsource = "new"\n')
+            path.write_text('[[scenario]]\nid = "n1-x"\nlevel = "n1"\ntitle = "t"\n')
             with self.assertRaisesRegex(registry.CatalogError, "areas"):
                 registry.load_catalog(path)
 
@@ -130,17 +130,10 @@ class ChangedFilesTests(unittest.TestCase):
 
 
 class CatalogTests(unittest.TestCase):
-    def test_the_catalog_names_only_checks_that_exist(self):
-        entries = registry.load_catalog()
-        text = (REPO / "docs/plugin.md").read_text()
-        section = text.split("## Checks by hand", 1)[1]
-        bullets = re.split(r"^- ", section, flags=re.M)[1:]
-        numbers = {int(n) for e in entries for n in re.findall(r"check (\d+)$", e.source)}
-        self.assertEqual(numbers, set(range(1, len(bullets) + 1)), "every published check needs a scenario")
-        for found in entries:
-            match = re.fullmatch(r"docs/plugin.md check (\d+)", found.source)
-            if match:
-                self.assertIn(f"`{found.id}`", bullets[int(match[1]) - 1], found.source)
+    def test_owner_checks_name_only_scenarios_that_exist(self):
+        ids = {entry.id for entry in registry.load_catalog()}
+        for check in registry.owner_checks():
+            self.assertLessEqual(set(re.findall(r"\bn[12]-[a-z-]+[a-z]", check)), ids, check)
 
     def test_the_viewer_assets_select_the_preview_scenarios(self):
         entries = registry.load_catalog()
@@ -160,11 +153,11 @@ class CatalogTests(unittest.TestCase):
     def test_a_bad_entry_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "catalog.toml"
-            for body in ('[[scenario]]\nid="n1-a"\nlevel="n9"\ntitle="t"\nsource="new"\nareas=["a"]\n',
-                         '[[scenario]]\nid="n2-a"\nlevel="n1"\ntitle="t"\nsource="new"\nareas=["a"]\n',
-                         '[[scenario]]\nid="n1-a"\nlevel="n1"\ntitle="t"\nsource="new"\nareas=[]\n',
-                         '[[scenario]]\nid="n1-a"\nlevel="n1"\ntitle="t"\nareas=["a"]\n',
-                         '[[scenario]]\nid="n1-a"\nlevel="n1"\ntitle="t"\nsource="new"\nareas=["a"]\n' * 2):
+            for body in ('[[scenario]]\nid="n1-a"\nlevel="n9"\ntitle="t"\nareas=["a"]\n',
+                         '[[scenario]]\nid="n2-a"\nlevel="n1"\ntitle="t"\nareas=["a"]\n',
+                         '[[scenario]]\nid="n1-a"\nlevel="n1"\ntitle="t"\nareas=[]\n',
+                         '[[scenario]]\nid="n1-a"\nlevel="n1"\nareas=["a"]\n',
+                         '[[scenario]]\nid="n1-a"\nlevel="n1"\ntitle="t"\nareas=["a"]\n' * 2):
                 path.write_text(body)
                 with self.assertRaises(registry.CatalogError, msg=body):
                     registry.load_catalog(path)

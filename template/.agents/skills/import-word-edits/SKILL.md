@@ -34,14 +34,14 @@ sources while preserving trazo's generated syntax.
    or pasting raw Pandoc output (`\[…\]`, grid tables, `media/…`), and
    protect generated syntax:
    - `{{v:key}}`: never replace with a typed number; flag changed or frozen
-     numbers and route data updates to `paper-values`.
+     numbers and route data updates to `analysis/build_values.py`.
    - Citations `[@key]`: delete only when the removed span carries
-     `(#ref-KEY)`; list newly typed citations for `add-reference`.
+     `(#ref-KEY)`; list newly typed citations, to add from their DOI.
    - Cross-references (`[@fig:]`, `[@tbl:]`, `[@sec:]`, `[@eq:]`) and
      `[...]{.caption-title}`: keep labels and caption syntax intact.
    - `!include tables/output/md/...`: edit titles, headers or notes via
-     `paper-table-generation` (`table patch`), computed cells in the
-     generator, and hand tables via `cell` ops.
+     `.trazo/trazo table patch`, computed cells in the generator, and hand
+     tables via `cell` ops.
    - `metadata.yaml`, `manuscript/declarations/` (keep `decl-*` ids) and
      `05-abbreviations.md`: edit in their own files. Ignore Word-only
      artifacts (citation renumbering, grouped `[3-5]`, journal layout,

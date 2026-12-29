@@ -38,7 +38,7 @@ HARNESS_SKIP = re.compile(r"scripts/acceptance/(tests/.*|.*\.md)")
 # owner's real CLI logins). Only these: skills, template/, the package's assets and its README (the
 # package build reads it) stay in the checkout hash, and so does any file we are unsure about.
 CHECKOUT_SKIP = re.compile(
-    r"docs/.*|(README|CHANGELOG|AGENTS|CLAUDE|CODING_STANDARDS|REVIEW)\.md"
+    r"docs/.*|(README|CHANGELOG|AGENTS|CLAUDE|CONTRIBUTING)\.md"
     r"|scripts/acceptance/.*\.md")
 
 

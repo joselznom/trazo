@@ -28,7 +28,7 @@ from pathlib import Path, PurePath
 
 from . import crossref, processes
 from .process_pipes import decode  # noqa: F401  (callers that run Pandoc with bytes decode its messages with it)
-from .project import PROJECT
+from .project import CONFIG_NAME, DEFAULTS, PROJECT, Project
 
 # Seconds one Pandoc run may take: hundreds of times the slowest measured Word
 # build. TRAZO_PANDOC_TIMEOUT sets another for a document that needs longer.
@@ -140,6 +140,19 @@ def version(command: list[str], cwd) -> str:
     except OSError:
         return ""
     return (result.stdout.splitlines() or [""])[0]
+
+
+class MissingReferenceDoc(ValueError):
+    """The Word style document trazo.toml names does not exist."""
+
+
+def reference_doc_flags(project: Project) -> list[str]:
+    path = project.relative("reference_doc")
+    if project.path("reference_doc").is_file():
+        return [f"--reference-doc={path}"]
+    if path == DEFAULTS["paths"]["reference_doc"]:
+        return []
+    raise MissingReferenceDoc(f"{CONFIG_NAME}: paths.reference_doc: {path} does not exist")
 
 
 def run(args: list[str], *, input: bytes | str | None = None, text: bool = False,

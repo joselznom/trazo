@@ -60,6 +60,11 @@ Then open the live preview:
 and go to <http://127.0.0.1:8765>. Leave it running while you work; it
 updates when a file changes. Stop it with Ctrl+C in Terminal.
 
+This project starts with an example paper that uses every feature: read it
+in the preview and in `manuscript/main/` to see how each one is written.
+For your real paper, create a new project and answer No to "Example paper",
+so it starts with empty sections and no example files.
+
 ## How you work
 
 1. Write in `manuscript/main/` (one file per section) and
@@ -169,8 +174,8 @@ submission folder: documents are registered when the preview starts.
 References live in `bibliography/references.bib` (BibTeX). Add them in one
 of two ways:
 
-- Ask the agent: "add the reference for DOI 10.1000/xyz" (the
-  `add-reference` skill fetches it from the DOI, never from memory).
+- Ask the agent: "add the reference for DOI 10.1000/xyz". It
+  fetches the entry from the DOI, never from memory.
 - From Zotero, with the Better BibTeX plugin: export the collection as
   Better BibTeX to `bibliography/references.bib`, with "Keep updated" on.
 
@@ -209,8 +214,8 @@ A script computes the table's numbers from the data
 (`tables/specs/<label>.json`) sets the columns, headers, decimals and bold
 cells. Insert the table with `!include tables/output/md/<label>.md` and
 cite it as `[@tbl:label]`. In the preview, **Edit table** changes headers,
-formats and layout with the mouse. Ask the agent to create a table (the
-`paper-table-generation` skill); details are in `tables/README.md`.
+formats and layout with the mouse. Ask the agent to create a table; details
+are in `tables/README.md`.
 
 ## Numbers
 
@@ -218,8 +223,7 @@ Numbers in the text (sample size, means, percentages) are written as
 `{{v:key}}` and computed by `analysis/build_values.py` into
 `data/values.json`. When the data change, the next build (or
 `.trazo/trazo build --prepare=inputs`) updates every number in the text,
-so none are copied by hand. Ask the agent to add one (the `paper-values`
-skill).
+so none are copied by hand. Ask the agent to add one.
 
 ## Working with the agent
 
@@ -227,18 +231,15 @@ Open this folder in Claude Code (run `claude` in Terminal from here, or
 choose the folder in the desktop app) or in Codex. The agent reads
 `AGENTS.md` (the project rules) and the skills in `.claude/skills/` and
 `.agents/skills/`. Ask in your own words; it picks the right skill (and
-`/comments` is also available directly).
+`/comments` is also available directly). References, values, tables and
+diagrams need no skill: ask for them the same way.
 
 | Skill | Ask for example |
 |---|---|
 | `journal-submission` | "Prepare this article for the journal's instructions" |
 | `comments` | "Answer my comments in the preview" |
 | `import-word-edits` | "Apply my coauthor's edits from reviewed.docx" |
-| `add-reference` | "Add the reference for DOI 10.1000/xyz" |
 | `paper-figure-generation` | "Plot the score by visit from data/raw/scores.csv" |
-| `diagram-authoring` | "Draw a flow diagram of patient selection" |
-| `paper-table-generation` | "Make a table of patient characteristics" |
-| `paper-values` | "Compute the sample size from the data and use it in the text" |
 | `reviewer-response` | "Draft the response to the reviewers' comments" |
 | `audit-ai-writing` | "Check the Introduction for phrases that sound AI-written" |
 

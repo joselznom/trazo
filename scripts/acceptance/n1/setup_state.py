@@ -1,5 +1,5 @@
 """The hook and setup_status against an install of the same, an older and a newer
-trazo than the plugin (docs/plugin.md checks 6 to 8)."""
+trazo than the plugin."""
 
 from ..context import Context
 from ..drive import run_hook
