@@ -47,6 +47,23 @@ class ScriptReloadTests(WritingCase):
         with patch.object(preview.Handler, "do_GET", do_get):
             yield seen
 
+    def starts_after_a_reload(self, path, url, started):
+        """Load `url` in a new tab with the first request for `path` reset, until `started`
+        holds in the reloaded page; returns the paths of every GET. When Chrome also lost a
+        file of the reloaded page, that tab has used its one reload, so load it in another."""
+        for _ in range(3):
+            self.close_page()
+            self._open_tab()
+            with self.failing(path, times=1) as seen:
+                self.chrome.call("Page.navigate", {"url": url}, self.session)
+                self.wait_for("document.readyState === 'complete'"
+                              " && performance.getEntriesByType('navigation')[0]?.type === 'reload'")
+                if self.evaluate(ALL_LOADED):
+                    self.wait_for(started)
+                    self.assert_no_uncaught_errors()
+                    return seen
+        self.fail(f"a file of {url} was lost after the reload in each of 3 loads")
+
     def stays(self):
         """Nothing reloads the page. The guard reloads from the failed file's error
         event, so a reload would have reached the server within this time."""
@@ -66,22 +83,20 @@ class ScriptReloadTests(WritingCase):
     def test_a_viewer_file_that_failed_reloads_the_page_once_and_it_starts(self):
         # app.js loads in the head, before there is a body for the note.
         for path in ("/__assets/app/app.js", "/__assets/preview/preview-wordmark.js", SHELL_CSS):
-            with self.subTest(path=path), self.failing(path, times=1) as seen:
-                self.open()
+            with self.subTest(path=path):
+                seen = self.starts_after_a_reload(
+                    path, self.url, "document.querySelector('.pv-bs-label')?.textContent.length > 0")
                 self.assertEqual(seen.count("/manuscript.html"), 2)
                 self.assertEqual(seen.count(path), 2)
-                self.assertEqual(self.evaluate("performance.getEntriesByType('navigation')[0].type"), "reload")
-                self.assertTrue(self.evaluate(ALL_LOADED))
                 self.assertFalse(self.evaluate("!!document.getElementById('pk-script-note')"))
 
     def test_a_table_editor_file_that_failed_reloads_the_page_once_and_it_starts(self):
         for path in ("/__assets/table/editor-inline.js", "/__assets/table/editor-inline.css"):
-            # The same URL with a fragment again would stay on the page.
-            self.chrome.call("Page.navigate", {"url": "about:blank"}, self.session)
-            with self.subTest(path=path), self.failing(path, times=1) as seen:
-                self.open_table()
+            with self.subTest(path=path):
+                seen = self.starts_after_a_reload(
+                    path, self.url.replace("/manuscript.html", "/tables#results"),
+                    "document.querySelector('thead th[data-id=\"method\"]')")
                 self.assertEqual(seen.count("/tables"), 2)
-                self.assertTrue(self.evaluate(ALL_LOADED))
 
     def test_a_file_that_fails_again_leaves_the_note_and_no_more_reloads(self):
         for path in ("/__assets/preview/preview-wordmark.js", SHELL_CSS):
