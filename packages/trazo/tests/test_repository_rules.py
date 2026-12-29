@@ -168,6 +168,7 @@ class ChangeTests(unittest.TestCase):
         self.assertEqual(check.needed([]), ["lint", "typecheck-strict"])
         self.assertIn("test-update", check.needed(["template/AGENTS.md"]))
         self.assertNotIn("test-update", check.needed(["packages/trazo/src/trazo/counts.py"]))
+        self.assertIn("test-package", check.needed(["brand/png/trazo-icon-ink-1024.png"]))
         self.assertIn("test-acceptance", check.needed(["scripts/acceptance/run.py"]))
 
 

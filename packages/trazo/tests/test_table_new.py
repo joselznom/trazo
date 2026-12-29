@@ -1,8 +1,10 @@
 import unittest
+from unittest.mock import patch
 
 from test_table import SPECS, Restore, run, spec
 
 from trazo import table
+from trazo.project import PROJECT
 
 
 class NewTests(Restore):
@@ -18,9 +20,17 @@ class NewTests(Restore):
         self.assertFalse((SPECS / "wide.json").exists())
 
     def test_new_without_data_names_the_command_that_writes_it(self):
-        code, _, err = run(["new", "wide", "--data", "missing"])
+        with patch.dict(PROJECT.config["commands"], {"tables": []}):
+            code, _, err = run(["new", "wide", "--data", "missing"])
         self.assertEqual(code, 1)
         self.assertIn("uv run python tables/scripts/generate_tables.py", err)
+
+    def test_new_without_data_names_the_papers_own_tables_command(self):
+        with patch.dict(PROJECT.config["commands"], {"tables": ["Rscript", "analysis/tables.R"]}):
+            code, _, err = run(["new", "wide", "--data", "missing"])
+        self.assertEqual(code, 1)
+        self.assertIn(".trazo/trazo run tables", err)
+        self.assertNotIn("generate_tables.py", err)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from risk import REPO, SRC, changed_files, matches
 
 PACKAGE = ("packages/trazo/", "plugin/", "hooks/", ".claude-plugin/", ".codex-plugin/", ".codex-mcp.json", "template/",
-           "copier.yml", "scripts/", "Makefile", ".githooks/", ".github/", "*.md")
+           "brand/", "copier.yml", "scripts/", "Makefile", ".githooks/", ".github/", "*.md")
 TEMPLATE = ("template/", "copier.yml", SRC, "scripts/", "packages/trazo/pyproject.toml", "Makefile")
 EVERY_CHANGE: tuple[str, ...] = ()
 CHECKS = (

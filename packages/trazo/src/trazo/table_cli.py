@@ -116,9 +116,12 @@ def cmd_new(label: str, data_name: str | None) -> None:
     if not NAME_RE.match(data_name):
         raise TableError(f"invalid data name {data_name!r}")
     if not data_path(data_name).is_file():
-        raise TableError(f"table data not found: {rel(data_path(data_name))}; write it from "
-                         f"{PROJECT.relative('table_generator')}, then: "
-                         f"uv run python {PROJECT.relative('table_generator')}")
+        from .preview_watch import own_tables_stage
+        missing = f"table data not found: {rel(data_path(data_name))}; write it from"
+        if own_tables_stage(PROJECT):
+            raise TableError(f"{missing} your tables step, then: .trazo/trazo run tables")
+        generator = PROJECT.relative("table_generator")
+        raise TableError(f"{missing} {generator}, then: uv run python {generator}")
     data, _ = read_json(data_path(data_name), "table data")
     problems = Checker().data(data, data_name)
     if problems:

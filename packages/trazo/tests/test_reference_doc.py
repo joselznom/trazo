@@ -12,7 +12,7 @@ import _support
 from _submission_project import COUNTS, SubmissionProject
 
 from trazo import preview_export, submission_check
-from trazo.project import DEFAULTS, PACKAGE_DIR, PROJECT
+from trazo.project import CONFIG_NAME, DEFAULTS, PACKAGE_DIR
 
 MISSING = "paths.reference_doc: templates/journal.docx does not exist"
 NEEDS_CHROME = "figures/diagrams"
@@ -67,11 +67,17 @@ class PreviewExport(unittest.TestCase):
         path = _support.ROOT / "manuscript/main/99_reference_doc.md"
         self.addCleanup(path.unlink, missing_ok=True)
         path.write_text("# Styled\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nTable: **Title**. Legend. {#tbl:styled}\n")
-        with patch.dict(PROJECT.config["paths"], {"reference_doc": "templates/journal.docx"}):
-            with self.assertRaisesRegex(ValueError, MISSING):
-                preview_export.export("manuscript", "table", "tbl:styled", "docx")
-            data, _, _ = preview_export.export("manuscript", "table", "tbl:styled", "md")
+        preview_export.export("manuscript", "table", "tbl:styled", "docx")
+        settings = _support.ROOT / CONFIG_NAME
+        self.addCleanup(settings.write_bytes, settings.read_bytes())
+        settings.write_text('[paths]\nreference_doc = "templates/journal.docx"\n')
+        with self.assertRaisesRegex(ValueError, MISSING):
+            preview_export.export("manuscript", "table", "tbl:styled", "docx")
+        data, _, _ = preview_export.export("manuscript", "table", "tbl:styled", "md")
         self.assertIn(b"Legend", data)
+        settings.write_text("[paths\n")
+        with self.assertRaisesRegex(preview_export.RequestError, "cannot read"):
+            preview_export.export("manuscript", "table", "tbl:styled", "docx")
 
 
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
