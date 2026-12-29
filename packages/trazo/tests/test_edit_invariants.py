@@ -95,5 +95,17 @@ class EditInvariants(unittest.TestCase):
             self.assertEqual(edit_diff.merge(now, now, saved), saved)
         self.each_paper(check)
 
+    def test_deleting_a_word_of_a_pending_insertion_accepts_no_other_word(self):
+        def check(prose, base, current):
+            reviewed, now = prose.text(base), prose.text(current)
+            pending = edit_diff.edits(reviewed, now)
+            words = set(re.findall(r"new\d+|more\d+", " ".join(e.new for e in pending)))
+            for word in (w for e in pending if not e.old for w in re.findall(r"new\d+|more\d+", e.new)):
+                saved = re.sub(rf"\b{word}\b ?", "", now)
+                left = edit_diff.edits(edit_diff.merge(now, reviewed, saved), saved)
+                self.assertLessEqual(words - {word}, set(re.findall(r"\w+", " ".join(e.new for e in left))), (word, saved))
+        self.each_paper(check)
+
+
 if __name__ == "__main__":
     unittest.main()

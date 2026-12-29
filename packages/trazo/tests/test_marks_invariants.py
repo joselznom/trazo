@@ -20,11 +20,12 @@ SEEDS = range(40)
 PARAGRAPHS = 40
 HEADING_ATTRIBUTES = ("data-file", "data-h", "data-auto")
 READER = ("pandoc", "--from=markdown", "--to=json")
-ITEMS = ("- ", "* ", "+ ", "1. ", "2) ", "(3) ", "#. ", "a. ", "A.  ", "iv. ", "II. ", "A.\t", "(@) ", "(@eq) ", "> ", "- [ ] ", "- [x] ", "E. ")
+ITEMS = ("- ", "* ", "+ ", "1. ", "2) ", "(3) ", "#. ", "a. ", "A.  ", "iv. ", "II. ", "A.\t", "(@) ", "(@eq) ", "(@foo-bar) ", "@eq. ", "> ", "- [ ] ", "- [x] ", "E. ")
 MARKERS = ("# ", "## ", ":   ", "| ", "    ", "  ", "	", *ITEMS, *ITEMS)
 STARTS = ("<div>\n- a\n</div>", "<!-- a note -->", "<!-- a\n- note -->", "<?php x ?>", "\\begin{equation}\nx = 1\n\\end{equation}",
-          "\\begin{tabular}{l}\n- a\n1. b\n\\end{tabular}", "$$ x = 1 $$", "< 5", "<br>", "| a | b |", "|---|---|",
+          "\\begin{tabular}{l}\n- a\n1. b\n\\end{tabular}", "$$ x = 1 $$", "< 5", "<br>", "* * *", "---", "| a | b |", "|---|---|",
           "Table: Counts", "::: {.box}\na\n:::", "[^n]: Note", "![Flow](a.png)",
+          "<pre>\nraw one\n\n# raw two\n\nraw three\n</pre>", "\\begin{center}\nraw one\n\nraw two\n\nraw three\n\\end{center}",
           "<pre>\n  - raw one\n  + raw two</pre>", "Words <pre>\n  - raw\n  </pre>", "<5% of samples were lost.",
           "The model is:\n  \\begin{equation}\n  y\n  + a\n  \\end{equation}",
           "\\begin{equation}\n  \\begin{aligned}\n  x\n  \\end{aligned}\n  + z\n  \\end{equation}")
@@ -49,10 +50,10 @@ def paragraph(rng: random.Random) -> str:
 
 
 def edited(rng: random.Random, paragraphs: list[str]) -> list[str]:
-    """New paragraphs, and words changed in those with no raw content, code or table."""
+    """New paragraphs, and words changed in the others."""
     out = []
     for text in paragraphs:
-        if rng.random() < 0.3 and not any(start in text for start in STARTS):
+        if rng.random() < 0.3:
             words = re.split(r"(?<=[ \n])", text)
             at = rng.randrange(len(words))
             word, space = words[at].rstrip(), words[at][len(words[at].rstrip()):]

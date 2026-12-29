@@ -23,8 +23,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from . import edit_diff
-from .edit_diff import MARKER
 from .expand import FENCE
+from .raw_markdown import MARKER, RULE, SETEXT
 
 # Text the alignment must not treat as prose. `atom` is what a chip stands for.
 PROTECTED = re.compile(r"""
@@ -47,8 +47,6 @@ ITEM = re.compile(rf"[ \t]*{MARKER}[ \t]+")
 # Where a block's text would start, text that only reads as it does at the start
 # of a block: line blocks, a lone attribute, definitions and raw HTML.
 NOT_TEXT = re.compile(r"\|[ \t]|\{[^}]*\}[ \t\r]*$|~[ \t]|<")
-RULE = re.compile(r"[ \t]{0,3}(?:(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})\r?")
-SETEXT = re.compile(r"[ \t]*(?:=+|-+)[ \t\r]*")
 COMMENT_LINE = re.compile(r"[ \t]*<!--.*-->[ \t\r]*")
 # An HTML tag at the start of a line, after any mix of quote marks, list markers and task boxes.
 RAW_TAG = re.compile(rf"(?:[ \t>]|(?:{MARKER}|\[[ xX]\])[ \t])*<[A-Za-z!/?]")

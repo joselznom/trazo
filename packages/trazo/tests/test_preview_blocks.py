@@ -101,6 +101,12 @@ class BlockTests(unittest.TestCase):
             self.assertEqual(self.blocks(text), [], text)
         self.assertEqual(self.blocks("\\begin{equation}\ny\n\\end{equation}\n\nNext item.\n"), ["Next item."])
 
+    def test_raw_content_runs_to_where_it_closes(self):
+        text = "<pre>\none\n\n# two\n\nthree\n</pre>\n\nNext.\n"
+        self.assertEqual(self.blocks(text), ["Next."])
+        self.assertEqual(preview_blocks.headings_of(text), [])
+        self.assertEqual(self.blocks("<pre>\n\nIt never closes.\n"), ["It never closes."])
+
     def test_a_list_goes_on_after_raw_content(self):
         text = "- First item.\n\n  \\begin{equation}\n  y\n  \\end{equation}\n\n  Words here.\n- Second item.\n"
         self.assertEqual(self.blocks(text), ["First item.", "Words here.", "Second item."])

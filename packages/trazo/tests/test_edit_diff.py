@@ -130,6 +130,11 @@ class EditsTests(unittest.TestCase):
         self.assertNotIn("Two", merged)
         self.assertEqual("".join(e.new for e in edit_diff.edits(merged, fixed)).count("Two second text."), 1)
 
+    def test_deleting_a_word_of_a_pending_insertion_leaves_the_rest_pending(self):
+        reviewed, saved = "The fox.\n", "The brown fox.\n"
+        merged = edit_diff.merge("The quick brown fox.\n", reviewed, saved)
+        self.assertEqual([(e.old, e.new.strip()) for e in edit_diff.edits(merged, saved)], [("", "brown")])
+
     def test_an_authors_change_to_a_pending_word_keeps_the_space_before_it(self):
         merged = edit_diff.merge("The quick brown fox jumps.", "The brown fox jumps.", "The quickly brown fox jumps.")
         self.assertEqual(merged, "The quickly brown fox jumps.")
@@ -199,11 +204,26 @@ class MarksTests(unittest.TestCase):
         self.assertIn("<ul>", html(text))
 
     def test_an_added_item_of_any_list_stays_an_item(self):
-        for item in ("a. First", "(@) First", "#. First", "(iv) First", "- [ ] First"):
+        for item in ("a. First", "(@) First", "(@foo-bar) First", "@foo. First", "#. First", "(iv) First", "- [ ] First"):
             with self.subTest(item=item):
                 _, text = self.marked("Intro.\n", f"Intro.\n\n{item}\n")
                 self.assertIn("<li>", html(text))
                 self.assertNotIn("[ ]", html(text))
+
+    def test_raw_content_is_not_marked_up_to_where_it_closes(self):
+        for opens, closes in (("<pre>", "</pre>"), ("\\begin{center}", "\\end{center}")):
+            with self.subTest(opens=opens):
+                old = f"{opens}\none\n\ntwo\n\nthree\n{closes}\n\nAfter it.\n"
+                new = old.replace("two", "2").replace("After", "Since")
+                _, text = self.marked(old, new)
+                self.assertTrue(text.startswith(new.split("Since")[0]), text)
+                self.assertIn("[Since]{.pv-edit-ins", text)
+
+    def test_a_deletion_beside_a_figure_or_a_rule_keeps_it(self):
+        for block, tag in (("![Flow](a.png)", "<figure"), ("---", "<hr")):
+            with self.subTest(block=block):
+                _, text = self.marked(f"Intro.\n\nGone {block}\n", f"Intro.\n\n{block}\n")
+                self.assertIn(tag, html(text))
 
     def test_a_word_deleted_after_a_citation_keeps_the_citation(self):
         _, text = self.marked("Seen [@first] often, twice.\n", "Seen [@first], twice.\n")
