@@ -182,12 +182,12 @@ jobs:
                   break
               time.sleep(1)
           else:
-              print((paper / ".build" / "preview.log").read_text(encoding="utf-8", errors="replace"))
+              print((paper / ".trazo" / "build" / "preview.log").read_text(encoding="utf-8", errors="replace"))
               raise AssertionError(status)
           page = get("/manuscript.html")  # "/" redirects here
           assert "Introduction" in page, page[:2000]
           print(call(6, "preview_stop", project=str(paper)))
-          assert not (paper / ".build" / "preview.json").exists()
+          assert not (paper / ".trazo" / "build" / "preview.json").exists()
           server.stdin.close()
           assert server.wait(timeout=60) == 0
           EOF
