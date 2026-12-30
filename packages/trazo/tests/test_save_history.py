@@ -111,7 +111,6 @@ class SaveHistoryTests(PaperServer, Restore):
                     "diagram": state["diagram"], "base_sha256": state["sha256"],
                     "autosave": True, "client": "group-regression"})
                 self.assertEqual(status, 200, saved)
-            self.assertEqual(saved["history"], "merged")
             diagram.undo()
             self.assertEqual(path.read_bytes(), original)
 

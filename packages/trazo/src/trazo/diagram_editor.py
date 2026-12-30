@@ -12,7 +12,7 @@ GET  /diagrams                      the editor (trazo's assets/diagram/editor.ht
                                     the diagram name is the URL hash, /diagrams#NAME)
 GET  /__diagrams/tokens             .trazo/style/tokens.json
 GET  /__diagrams/values             {values: {key: text}, error} from data/values.json
-GET  /__diagrams/list               [{name, file, sha256, mtime_ns, bytes}]
+GET  /__diagrams/list               [{name, file, sha256, mtime_ns}]
 GET  /__diagrams/file/NAME          {name, file, text, sha256, mtime_ns,
                                     diagram (null if not JSON), parse_error}
 POST /__diagrams/file/NAME          save {diagram, base_sha256, autosave?, client?,
@@ -28,8 +28,8 @@ POST /__diagrams/export/NAME        start `trazo diagram export NAME`; one at a
                                     time, 409 while one runs
 GET  /__diagrams/export             export status {state: idle|running|ok|error,
                                     name, started, finished, exit_code, messages}
-GET  /__diagrams/embeds             figures/output/plots/*.svg [{path, bytes,
-                                    mtime_ns, width, height}] for the embed picker
+GET  /__diagrams/embeds             figures/output/plots/*.svg [{path, width,
+                                    height}] for the embed picker
 GET  /__assets/diagram/...          the editor's files; /__fonts/... (.trazo/fonts),
                                     figures/output/plots/..., figures/output/diagrams/... and
                                     image files under figures/ are read-only
@@ -120,7 +120,6 @@ def get_diagram(name: str) -> dict[str, Any]:
         dg.HISTORY.sweep(path)
     data = path.read_bytes()
     state = file_state(path)
-    state.pop("bytes")
     text = data.decode("utf-8", "replace")
     try:
         parsed: Any | None = json.loads(text)
@@ -172,8 +171,7 @@ def list_embeds() -> list[dict[str, Any]]:
         if path.is_symlink() or not dg.EMBED_RE.match(dg.rel(path)):
             continue
         width, height = svg_size(path)
-        items.append({"path": dg.rel(path), "bytes": path.stat().st_size,
-                      "mtime_ns": path.stat().st_mtime_ns, "width": width, "height": height})
+        items.append({"path": dg.rel(path), "width": width, "height": height})
     return items
 
 
