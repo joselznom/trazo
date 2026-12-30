@@ -124,8 +124,6 @@ from .local_server import CHANGES, Conflict, Download, NotFound, seconds  # noqa
 from .local_server import RequestError as CommentError
 from .preview_block_format import change_format
 from .preview_block_save import change_block
-
-# Callers and tests use the names below as preview.<name>.
 from .preview_captions import (  # noqa: F401
     change_figure_text,
     change_table_caption,

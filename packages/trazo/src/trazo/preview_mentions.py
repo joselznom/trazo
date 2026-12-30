@@ -17,14 +17,14 @@ from .local_server import RequestError
 
 NEW_CHIP_FIRST, NEW_CHIP_LAST = 0xE800, 0xEFFF
 FIELD = re.compile(r"(?:%[^\n]*+|[^}%])*?([\w-]+)\s*=\s*")
-BARE_VALUE = re.compile(r"[^\s,}%]*")
+AFTER_BARE_VALUE = re.compile(r"[\s,}%]")
 
 
 def _value(entry: str, start: int) -> tuple[str, int]:
     """The field value that starts at `start`, without its delimiters, and where it ends."""
     if not entry.startswith(("{", '"'), start):
-        bare = BARE_VALUE.match(entry, start)
-        return (bare[0], bare.end()) if bare else ("", start)
+        bare = AFTER_BARE_VALUE.split(entry[start:], maxsplit=1)[0]
+        return bare, start + len(bare)
     close, depth = "}" if entry[start] == "{" else '"', 0
     for at, ch in enumerate(entry[start:], start):
         depth += (ch == "{") - (ch == "}")

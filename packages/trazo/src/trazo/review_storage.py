@@ -117,13 +117,13 @@ def _abandoned(candidate: Path, lock_file: Path | None = None) -> bool:
     """Whether `candidate` was left by a killed writer: older than
     ORPHAN_SECONDS (a live writer took its lock right after creating it) and
     its lock free: on `lock_file` for a folder, on the file itself otherwise.
-    A folder without a lock file may be the author's."""
+    A folder without a lock file, or a file that cannot be read, may be the author's."""
     try:
         if time.time() - candidate.stat().st_mtime < ORPHAN_SECONDS:
             return False
         with open(lock_file or candidate, "rb") as handle:
             return try_lock(handle)
-    except OSError:  # missing or unreadable: not trazo's to remove
+    except OSError:
         return False
 
 

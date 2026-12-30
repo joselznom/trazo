@@ -115,17 +115,17 @@ class WordBuild(unittest.TestCase):
             left = list((root / "output").glob(".trazo-*"))
             self.assertEqual(len(left), 1)
             self.assertTrue((left[0] / "manuscript.docx").is_file())
-            backup = root / "output/.trazo-backup"  # the author's own folder
-            backup.mkdir()
-            (backup / "notes.md").write_text("")
-            for old in (left[0], backup):
+            authors_folder = root / "output/.trazo-backup"
+            authors_folder.mkdir()
+            (authors_folder / "notes.md").write_text("")
+            for old in (left[0], authors_folder):
                 age(old)
             (root / "pause").unlink()
             result = subprocess.run([sys.executable, "-m", "trazo", "build"], cwd=root, env=env(root),
                                     capture_output=True, text=True, timeout=180)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual([p for p in (root / "output").glob(".trazo-*") if p != backup], [])
-            self.assertTrue((backup / "notes.md").is_file())
+            self.assertEqual([p for p in (root / "output").glob(".trazo-*") if p != authors_folder], [])
+            self.assertTrue((authors_folder / "notes.md").is_file())
 
 
 if __name__ == "__main__":
