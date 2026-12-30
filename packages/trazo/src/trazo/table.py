@@ -68,7 +68,6 @@ Patch operations (a JSON list, applied all-or-nothing, then checked):
     {"op": "set", "path": "columns.score.mean.header", "value": "Mean"}
         segments after "columns" are column ids, then keys; other paths are
         plain keys ("title", "rows.order.site", "formats.ci", "maps.group.A");
-        a map's value may hold dots, a field with one needs the whole "maps";
         null deletes the key
     {"op": "add", "into": "columns" | "columns.<group or pivot id>", "item": {...}, "before": ID}
     {"op": "remove", "column": ID}          ID is <id> or <group>.<leaf>
@@ -1170,7 +1169,7 @@ def render_one(label: str) -> Table:
 
 
 def render_all() -> list[Table]:
-    """render_one for every spec (used after shared edits and by the preview)."""
+    """Render every table."""
     return [render_one(label) for label in all_labels()]
 
 
@@ -1190,7 +1189,9 @@ def patch(label: str, ops: Any, base_sha256: str | None = None) -> list[str]:
         if not isinstance(spec, dict):
             raise TableError(f"{rel(path)}: the top level must be a JSON object")
         summary = [apply_op(spec, op) for op in ops]
-        problems = blocking(build(label, spec))
+        table = build(label, spec)
+        table_data.check_maps(ops, [table])
+        problems = blocking(table)
         if problems:
             raise SpecInvalid("patch not applied: the result has errors", problems)
         data = dump_spec(spec)
@@ -1228,6 +1229,7 @@ def patch_shared(ops: Any, base_sha256: str | None = None,
         problems = Checker().shared(shared)
         if problems:
             raise SpecInvalid("shared patch not applied: _shared.json would be invalid", problems)
+        table_data.check_maps(ops, map(build, all_labels()))
         for name in all_labels():
             if blocking(build(name)):
                 continue

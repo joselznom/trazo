@@ -4,7 +4,7 @@ import json
 import unittest
 
 import _support  # noqa: F401  (sets TRAZO_ROOT first)
-from test_table import Restore, spec
+from test_table import Restore, spec, write_data
 
 from trazo import table
 
@@ -77,11 +77,21 @@ class LabelTests(Restore):
                                          "shared": False})
 
     def test_a_value_with_dots_is_renamed_through_its_path(self):
-        rename = [{"op": "set", "path": "maps.site.St. John", "value": "Saint John"}]
+        rename = [{"op": "set", "path": "maps.cohort.St. John", "value": "Saint John"}]
         table.patch("results", rename)
         table.patch_shared(rename)
         for path in (table.spec_path("results"), table.SHARED_PATH):
-            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["maps"]["site"], {"St. John": "Saint John"})
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["maps"]["cohort"]["St. John"], "Saint John")
+
+    def test_a_path_through_a_field_with_a_dot_is_refused(self):
+        data = json.loads(table.data_path("results").read_text(encoding="utf-8"))
+        write_data("results", [{**record, "site.name": "A"} for record in data["records"]], values=data["values"])
+        rename = [{"op": "set", "path": "maps.site.name.A", "value": "Alpha"}]
+        for patch in (lambda: table.patch("results", rename), lambda: table.patch_shared(rename)):
+            with self.assertRaisesRegex(table.TableError, "no field 'site'"):
+                patch()
+        table.patch("results", [{"op": "set", "path": "maps", "value": {"site.name": {"A": "Alpha"}}}])
+        self.assertEqual(table.build("results").mapped("site.name", "A"), "Alpha")
 
 
 if __name__ == "__main__":

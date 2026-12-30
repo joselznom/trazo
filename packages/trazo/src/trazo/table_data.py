@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from typing import Any
 
-from .table import Checker, Issue, is_composite, is_number, show
+from .table import Checker, Issue, Table, TableError, is_composite, is_number, show
 
 DATA_KEYS = {"schema_version", "generator", "inputs", "values", "records"}
 
@@ -50,3 +51,14 @@ def check(checker: Checker, data: Any, name: str) -> list[Issue]:
                 checker.error(where, f"{where}: record {i} field {field!r} is {show(value)}; "
                                      "write null for a missing value")
     return checker.issues
+
+
+def check_maps(ops: list[dict[str, Any]], tables: Iterable[Table]) -> None:
+    """Refuse maps.site.name.A when the data has no field 'site': the dot may belong to the field."""
+    paths = [str(op.get("path")).split(".", 2) for op in ops]
+    dotted = [parts for parts in paths if parts[0] == "maps" and "." in parts[-1]]
+    fields = {field for table in tables for field in table.fields} if dotted else set()
+    for parts in dotted:
+        if fields and parts[1] not in fields:
+            raise TableError(f"set {'.'.join(parts)}: the data has no field {parts[1]!r}; "
+                             "for a field with a dot in its name, set the whole 'maps' of the table")
