@@ -185,19 +185,10 @@
   }
 
   function leafIds(id, d = S.diagram) {
-    const out = [];
-    const seen = new Set();
-    const stack = [id];
-    while (stack.length) {
-      const cur = stack.pop();
-      if (seen.has(cur)) continue;
-      seen.add(cur);
+    return [...subtreeIds(id, d)].filter((cur) => {
       const found = findItem(cur, d);
-      if (!found || found.coll !== "nodes") continue;
-      if (found.item.kind === "group") stack.push(...(found.item.children || []));
-      else out.push(cur);
-    }
-    return out;
+      return found && found.coll === "nodes" && found.item.kind !== "group";
+    });
   }
 
   /* Every node id below a group (groups included), plus the id itself. */
@@ -1809,12 +1800,9 @@
       if (S.editing && S.editing.el === ed && document.activeElement !== ed) finishTextEdit(true);
     }, 0));
     ed.focus();
-    const range = document.createRange();
-    range.selectNodeContents(ed);
-    if (!selectAll) range.collapse(false);
     const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
+    sel.selectAllChildren(ed);
+    if (!selectAll) sel.collapseToEnd();
     updateUi();
   }
 
@@ -1977,12 +1965,8 @@
         if (tag === "SUB" || child.style.verticalAlign === "sub") { g.sub = true; delete g.sup; }
         if (tag === "SUP" || child.style.verticalAlign === "super") { g.sup = true; delete g.sub; }
         if (child.dataset.color) g.color = child.dataset.color;
-        if (tag === "DIV" || tag === "P") {
-          push("\n", f);
-          walk(child, g, false);
-        } else {
-          walk(child, g, false);
-        }
+        if (tag === "DIV" || tag === "P") push("\n", f);
+        walk(child, g, false);
       }
     };
     walk(ed, {}, true);
@@ -2015,9 +1999,7 @@
     if (!blocks.length) return undefined;
     if (editing.form === "string" && blocks.length === 1 && Object.keys(blocks[0]).length === 1
         && typeof blocks[0].t === "string") return blocks[0].t;
-    if (editing.form !== "blocks") {
-      for (const b of blocks) if (b.style === "node-body" && editing.form === "string") delete b.style;
-    }
+    if (editing.form === "string") for (const b of blocks) if (b.style === "node-body") delete b.style;
     return blocks;
   }
 
@@ -2085,8 +2067,7 @@
     let gid = null;
     commit("group", (d) => {
       gid = uniqueId("group", usedIds(d));
-      const order = d.nodes.map((n) => n.id);
-      const children = ids.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      const children = d.nodes.map((n) => n.id).filter((id) => ids.includes(id));
       d.nodes.push({ id: gid, kind: "group", children });
       if (owner) {
         const p = findItem(owner, d).item;
@@ -2151,22 +2132,14 @@
   function presetBoxes(name, width, height) {
     const gap = 3;
     const cell = (x, y, w, h) => [round2(x), round2(y), round2(Math.max(MIN_SIZE_MM, w)), round2(Math.max(MIN_SIZE_MM, h))];
-    if (name === "1x2") {
-      const w = (width - gap) / 2;
-      return [cell(0, 0, w, height), cell(w + gap, 0, w, height)];
-    }
-    if (name === "2x1") {
-      const h = (height - gap) / 2;
-      return [cell(0, 0, width, h), cell(0, h + gap, width, h)];
-    }
-    if (name === "2x2") {
-      const w = (width - gap) / 2;
-      const h = (height - gap) / 2;
-      return [cell(0, 0, w, h), cell(w + gap, 0, w, h), cell(0, h + gap, w, h), cell(w + gap, h + gap, w, h)];
-    }
-    const h = (height - gap) / 2;
     const w = (width - gap) / 2;
-    return [cell(0, 0, width, h), cell(0, h + gap, w, h), cell(w + gap, h + gap, w, h)];
+    const h = (height - gap) / 2;
+    return {
+      "1x2": [cell(0, 0, w, height), cell(w + gap, 0, w, height)],
+      "2x1": [cell(0, 0, width, h), cell(0, h + gap, width, h)],
+      "2x2": [cell(0, 0, w, h), cell(w + gap, 0, w, h), cell(0, h + gap, w, h), cell(w + gap, h + gap, w, h)],
+      "1+2": [cell(0, 0, width, h), cell(0, h + gap, w, h), cell(w + gap, h + gap, w, h)],
+    }[name];
   }
 
   function relabelPanels(d) {
