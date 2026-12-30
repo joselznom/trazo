@@ -76,6 +76,7 @@ from typing import Any
 
 from .browser import CHROME, CHROME_TIMEOUT, BrowserError, Chrome  # noqa: F401  # public re-exports
 from .build_lock import exclusive
+from .check_issues import Checked, Issue, format_issue, issue, report
 from .dependencies import digest as sha256_bytes
 from .dependencies import render_revision
 from .expand import PLACEHOLDER, ValuesError, load_values
@@ -127,14 +128,7 @@ RUN_KEYS = {"t", "bold", "italic", "sub", "sup", "color"}
 COLLECTIONS = ("panels", "nodes", "edges", "raw")
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml"}
 
-Issue = dict[str, Any]
-
-
-DiagramError = BrowserError  # compatibility for CLI and callers of the original transport
-
-
-def issue(level: str, code: str, element: str | None, message: str) -> Issue:
-    return {"level": level, "code": code, "id": element, "message": message}
+DiagramError = BrowserError  # one class, so `except DiagramError` also catches a failure of Chrome
 
 
 def rel(path: Path) -> str:
@@ -777,7 +771,7 @@ def lint(diagram: dict[str, Any], geometry: dict[str, Any], tokens: dict[str, An
 # ---------------------------------------------------- render pipeline
 
 
-class Rendered:
+class Rendered(Checked):
     """Result of validating and (when the schema is valid) rendering one diagram."""
 
     def __init__(self, path: Path) -> None:
@@ -788,14 +782,6 @@ class Rendered:
         self.stamp = ""
         self.revision = ""
         self.output: dict[str, Any] = {}
-
-    @property
-    def errors(self) -> list[Issue]:
-        return [i for i in self.issues if i["level"] == "error"]
-
-    @property
-    def warnings(self) -> list[Issue]:
-        return [i for i in self.issues if i["level"] == "warning"]
 
 
 def render_payload(diagram: dict[str, Any], tokens: dict[str, Any]) -> tuple[dict[str, Any], list[Issue], str]:
@@ -1135,19 +1121,6 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
 # ---------------------------------------------------- commands
 
 
-def format_issue(item: Issue) -> str:
-    where = f" [{item['id']}]" if item.get("id") else ""
-    return f"  {item['level']}: {item['code']}{where}: {item['message']}"
-
-
-def report(result: Rendered) -> None:
-    for item in result.issues:
-        print(format_issue(item))
-    status = "FAIL" if result.errors else "ok"
-    print(f"{result.name}: {status} ({len(result.errors)} error(s), "
-          f"{len(result.warnings)} warning(s))")
-
-
 def cmd_new(name: str, width: float, height: float) -> None:
     if not all(is_number(value) and value > 0 for value in (width, height)):
         raise DiagramError("canvas width and height must be positive and finite")
@@ -1188,7 +1161,7 @@ def cmd_check(names: list[str], as_json: bool, exports: bool) -> int:
         if not results:
             print(f"no diagrams in {rel(DIAGRAM_DIR)}")
         for result in results:
-            report(result)
+            report(result.name, result)
     return 1 if any(r.errors for r in results) else 0
 
 
@@ -1197,7 +1170,7 @@ def cmd_render(name: str, png: str | None, dpi: float) -> int:
     out = Path(png) if png else RENDER_DIR / f"{path.stem}.png"
     with Chrome() as chrome:
         result = process(path, chrome, png_dpi=dpi)
-    report(result)
+    report(result.name, result)
     if "png" not in result.output:
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -1217,7 +1190,7 @@ def cmd_export(names: list[str], force: bool, stale: bool = False) -> int:
     with Chrome() as chrome:
         for path in paths:
             result = process(path, chrome, pdf=True, png_dpi=DPI)
-            report(result)
+            report(result.name, result)
             if is_draft(result.diagram) and not force:
                 print(f"{result.name}: draft, not exported (manuscript figure unchanged)")
                 continue
@@ -1250,7 +1223,7 @@ def cmd_describe(name: str) -> int:
         result = process(path, chrome)
     d = result.diagram
     if not result.output:
-        report(result)
+        report(result.name, result)
         return 1
     geometry = result.output["geometry"]
     mm = lambda v: f"{v:.2f}"  # noqa: E731

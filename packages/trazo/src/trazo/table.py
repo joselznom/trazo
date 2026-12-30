@@ -100,6 +100,7 @@ from pathlib import Path
 from typing import Any
 
 from .build_lock import exclusive
+from .check_issues import Checked, Issue, issue
 from .dependencies import file_digest
 from .local_server import NotFound, RequestError
 from .project import PROJECT
@@ -139,15 +140,9 @@ DEFAULT_MISSING = "–"
 MD_SPECIAL = re.compile(r"([\\`*_{}\[\]<>|#~^$@&])")
 LIST_START = re.compile(r"^(\d+)([.)])")
 
-Issue = dict[str, Any]
-
 
 class TableError(Exception):
     """A user-facing failure; the message is printed and the exit code is 1."""
-
-
-def issue(level: str, code: str, where: str | None, message: str) -> Issue:
-    return {"level": level, "code": code, "id": where, "message": message}
 
 
 # -------------------------------------------------- values and formats
@@ -479,7 +474,7 @@ class Leaf:
         self.mark: str | None = None  # a superscript after the header (spec marks)
 
 
-class Table:
+class Table(Checked):
     """A spec checked against its data and rendered; see build()."""
 
     def __init__(self, label: str) -> None:
@@ -509,14 +504,6 @@ class Table:
         self.markdown: str | None = None
         self.issues: list[Issue] = []
         self.filled = False  # cells computed (the editor can draw the table)
-
-    @property
-    def errors(self) -> list[Issue]:
-        return [i for i in self.issues if i["level"] == "error"]
-
-    @property
-    def warnings(self) -> list[Issue]:
-        return [i for i in self.issues if i["level"] == "warning"]
 
     def error(self, where: str | None, message: str, code: str = "reference") -> None:
         self.issues.append(issue("error", code, where, message))
