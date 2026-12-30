@@ -296,6 +296,15 @@ class TableEditorTests(PreviewBrowserTestCase):
             self.wait_for(f"Array.from(document.querySelectorAll('#te-page td')).some(td => td.textContent === {json.dumps(text)})")
         self.assertEqual(json.loads(table.spec_path("results").read_text())["maps"]["cohort"]["site1"], "Site 1")
 
+    def test_two_quick_clicks_add_two_decimals(self):
+        from trazo import table
+        self.keep(table.spec_path("results"))
+        self.open_table()
+        self.evaluate("Array.from(document.querySelectorAll('#te-page td')).find(td => td.textContent === '0.812').click()")
+        self.double_click(".te-step button", "+")
+        self.wait_for("document.querySelector('.te-step span').textContent === '5'")
+        self.assertEqual(json.loads(table.spec_path("results").read_text())["formats"]["est3"], "{est:.5f}")
+
     def test_a_mark_is_added_from_the_panel_and_a_number_stays_locked(self):
         from trazo import table
         self.keep(table.spec_path("results"))

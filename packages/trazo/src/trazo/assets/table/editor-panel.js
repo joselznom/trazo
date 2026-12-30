@@ -130,18 +130,20 @@
     }
 
     // ------------------------------------------------------------ decimals and formats
+    function decimalsOf(template) {
+      const found = template && template.match(/\.(\d+)f/);
+      return found ? Number(found[1]) : null;
+    }
     // The −/+ decimals of a column's format; a shared format that something
     // else uses asks where the change applies (a local copy overrides it).
     function decimals(col) {
-      const all = E.formats(), name = col.format;
-      const m = name && all[name] !== undefined && all[name].match(/\.(\d+)f/);
-      if (!m) return [];
-      const n = Number(m[1]);
+      const all = E.formats(), name = col.format, n = name ? decimalsOf(all[name]) : null;
+      if (n === null) return [];
       const shared = !E.isLocal(name), others = shared ? formatOthers(name) : [];
-      const step = (d) => {
-        const value = all[name].replace(/\.(\d+)f/g, () => `.${Math.max(0, n + d)}f`);
-        E.save([{ op: "set", path: `formats.${name}`, value }], { shared: K.toShared(shared, others, currentScope()) });
-      };
+      const step = (d) => E.save(() => {
+        const template = E.formats()[name], places = Math.max(0, decimalsOf(template) + d);
+        return [{ op: "set", path: `formats.${name}`, value: template.replace(/\.\d+f/g, `.${places}f`) }];
+      }, { shared: K.toShared(shared, others, currentScope()) });
       return [row("Decimals", h("div", { class: "te-step", role: "group", "aria-label": "Decimals" },
         h("button", { type: "button", "aria-label": "Fewer decimals", text: "−", disabled: n === 0 ? "" : null, onclick: () => step(-1) }),
         h("span", { text: String(n) }),
