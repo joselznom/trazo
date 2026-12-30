@@ -56,6 +56,10 @@ class EditsTests(unittest.TestCase):
             with self.subTest(case=name):
                 self.assertEqual(merge(now, reviewed, saved), expected)
 
+    def test_a_new_meaning_for_an_abbreviation_is_an_edit(self):
+        found = edit_diff.edits("MRI\n:   Old meaning\n", "MRI\n:   New meaning\n")
+        self.assertEqual([(edit.old, edit.new) for edit in found], [("Old", "New")])
+
     def test_accepting_or_rejecting_every_edit_gives_the_other_text(self):
         found = edit_diff.edits(BASE, CURRENT)
         self.assertEqual([(e.old, e.new) for e in found][:3], [
@@ -351,10 +355,6 @@ class MarksTests(unittest.TestCase):
         self.assertFalse(lines.inline(3, 4))
         self.assertTrue(lines.inline(2, 4))
         self.assertFalse(lines.inline(0, 3))  # it would end on the backslash
-
-    def test_a_new_meaning_for_an_abbreviation_is_an_edit(self):
-        found = edit_diff.edits("MRI\n:   Old meaning\n", "MRI\n:   New meaning\n")
-        self.assertEqual([(edit.old, edit.new) for edit in found], [("Old", "New")])
 
     def test_a_new_file_marks_its_paragraphs_as_new(self):
         found, text = self.marked("", "# Methods\n\nWe did it.\n\nTwice.\n")

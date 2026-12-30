@@ -69,7 +69,7 @@ class DoctorTests(ToolFolderCase):
         # Fixed expected output, so a change of wording or fields is noticed.
         uv = fake_tool(self.bin, "uv", "uv 0.13.5")
         pandoc = fake_tool(self.bin, "pandoc", "pandoc 3.9.0.2")
-        written = machine.write({})["written"]
+        written = machine.write()["written"]
         python = sys.version.split()[0]
         code, out = self.run_doctor()
         self.assertEqual(code, 0, out)
