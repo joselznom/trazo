@@ -54,8 +54,7 @@ def legacy_config_paths(folder: Path) -> dict[str, Any]:
         paths = tomllib.loads(text).get("paths", {})
     except (OSError, ValueError) as exc:
         raise ValueError(f"{toml_path} does not parse ({exc}): fix it, then run the update again") from exc
-    unset = {key: "-" for key in PIN_KEYS if not isinstance(paths, dict) or key not in paths}
-    if not isinstance(paths, dict) or _with_pins(text, unset) is None:
+    if not isinstance(paths, dict) or _with_pins(text, {key: "-" for key in PIN_KEYS if key not in paths}) is None:
         raise ValueError(f"{toml_path}: the update cannot add keys to its paths; write them as a "
                          "[paths] table, then run the update again")
     return paths
