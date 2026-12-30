@@ -368,14 +368,13 @@
       out.push(h("div", { class: "te-head", style: "padding-top:4px", text: doc ? DOCS[doc] : "Not in a document" }));
       out.push(h("ul", { class: "te-tl" }, items.map((t) => {
         const n = numbers[t.label];
-        const status = { ok: "", stale: "stale", error: "error" }[t.status];
         return h("li", {
           class: t.label === label ? "on" : "", tabindex: "0", role: "link", title: `tables/specs/${t.label}.json (${t.status})`,
           onclick: () => openTable(t), onkeydown: (e) => { if (e.key === "Enter") openTable(t); },
         }, h("span", { class: "te-n", text: n ? n.num : "—" }), h("span", { class: "te-lbl", text: t.label }),
         h("span", { class: "te-end" },
           t.open_comments ? h("span", { class: "te-badge", title: "Open comments", text: String(t.open_comments) }) : null,
-          h("span", { class: `te-dot ${status}`, title: t.status === "stale" ? "Stale: run .trazo/trazo build --prepare=inputs" : t.status })),
+          h("span", { class: `te-dot ${t.status}`, title: t.status === "stale" ? "Stale: run .trazo/trazo build --prepare=inputs" : t.status })),
         h("span", { class: "te-t", text: t.title || "" }));
       })));
     }
@@ -541,8 +540,7 @@
     I.renderBar();
   }
   function targetOf(s) {
-    if (s.kind === "column") return { column: s.id };
-    if (s.kind === "group") return { column: s.id };
+    if (s.kind === "column" || s.kind === "group") return { column: s.id };
     if (s.kind === "cell") {
       const item = st.model.body.find((b) => b.row === s.row);
       return { column: s.id, row: item ? item.key : {} };
@@ -553,6 +551,7 @@
 
   // ---------------------------------------------------------------- right panel
   function renderTabs() {
+    if (tab === "data" && !E.advanced) tab = "props";
     for (const b of $$(".te-tabs button")) {
       b.classList.toggle("on", b.dataset.tab === tab);
       b.setAttribute("aria-selected", String(b.dataset.tab === tab));
@@ -585,7 +584,6 @@
     const active = document.activeElement;
     const caret = active && panel.contains(active) && active.dataset.draft
       ? { key: active.dataset.draft, at: active.selectionStart } : null;
-    if (tab === "data" && !advanced) tab = "props";
     const body = tab === "comments" ? Cm.commentsPanel() : tab === "issues" ? K.issuesPanel()
       : tab === "data" ? K.dataPanel() : P.propsPanel();
     panel.replaceChildren(...body);
@@ -596,7 +594,7 @@
   }
 
   // ---------------------------------------------------------------- toolbar
-  $("#te-hidden").addEventListener("click", async () => { showHidden = !showHidden; await loadTable(true); });
+  $("#te-hidden").addEventListener("click", async () => { await flush(); showHidden = !showHidden; await loadTable(true); });
   for (const [id, fit] of [["#te-w-page", false], ["#te-w-fit", true]]) {
     $(id).addEventListener("click", () => {
       $("#te-work").classList.toggle("fit", fit);
@@ -743,6 +741,7 @@
     document.documentElement.classList.toggle("te-advanced", on);
     $("#te-advanced").setAttribute("aria-checked", String(on));
     renderTop();
+    renderTabs();
     renderPanel();
   }
   $("#te-advanced").addEventListener("click", () => setAdvanced(!advanced));

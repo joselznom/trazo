@@ -49,6 +49,17 @@ class HandTableTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('#te-page').textContent.includes('Smith 2021')")
         self.assertEqual(self.saved(path)["body"][1]["cells"]["study"], "Smith 2021")
 
+    def test_the_data_tab_closes_on_a_table_typed_by_hand(self):
+        self.open_table()
+        self.evaluate("document.querySelector('#te-advanced').click(); document.querySelector('[data-tab=data]').click()")
+        self.open_hand()
+        self.evaluate("location.hash = 'results'")
+        self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")
+        self.evaluate("document.querySelector('[data-tab=data]').click(); location.hash = 'studies'")
+        self.wait_for("document.querySelector('td[data-row]') && document.querySelector('#te-label').textContent === 'studies'")
+        self.assertEqual(self.evaluate("document.querySelector('.te-tabs .on').dataset.tab"), "props")
+        self.assertIn("typed by hand", self.evaluate("document.querySelector('#te-panel').textContent"))
+
     def test_an_empty_cell_can_be_typed(self):
         path = self.open_hand()
         self.evaluate("""(() => {
