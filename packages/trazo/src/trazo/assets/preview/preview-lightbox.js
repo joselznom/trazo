@@ -57,7 +57,12 @@
     if (b.dataset.lb === "close") closeLb();
     else if (b.dataset.lb === "prev") stepLb(-1);
     else if (b.dataset.lb === "next") stepLb(1);
-    else if (b.dataset.lb === "go") { const it = lbItems[lbAt]; closeLb(); if (it) goToFigure(it); }
+    else if (b.dataset.lb === "go") {
+      const { doc: name, id } = lbItems[lbAt];
+      closeLb();
+      const now = figItems().find((it) => it.doc === name && it.id === id);
+      if (now) goToFigure(now);
+    }
   });
   lb.addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") stepLb(-1);
