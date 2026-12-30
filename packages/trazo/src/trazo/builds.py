@@ -8,7 +8,6 @@ import sys
 import time
 
 from . import build_graph, diagram
-from .build_graph import Builder, BuildError, parse_env
 from .build_lock import locked
 from .project import PROJECT
 
@@ -28,13 +27,16 @@ def add_build_options(parser) -> None:
 
 
 def build_command(args) -> int:
-    from . import diagram, docx_indexes
+    from . import docx_indexes
     started = time.monotonic()
     try:
-        builder = Builder(env=parse_env(args.env), force=args.force, submission=args.submission,
-                          authors=args.authors)
+        builder = build_graph.Builder(env=build_graph.parse_env(args.env), force=args.force,
+                                      submission=args.submission, authors=args.authors)
+        if args.prepare:
+            builder.prepare(args.prepare == "all")
+            return 0
         builder.build(args.doc, [key for key in docx_indexes.INDEXES if getattr(args, key)])
-    except (BuildError, diagram.DiagramError, OSError, ValueError, RuntimeError) as exc:
+    except (build_graph.BuildError, diagram.DiagramError, OSError, ValueError, RuntimeError) as exc:
         print(f"build: {exc}", file=sys.stderr)
         return 1
     print(f"[build] done in {time.monotonic() - started:.2f} s", flush=True)
@@ -47,14 +49,4 @@ def main(argv=None):
     parser.add_argument("--prepare", choices=["all", "inputs"],
                         help="all: every stage before expand; inputs: those but the diagram export")
     add_build_options(parser)
-    args = parser.parse_args(argv)
-    if not args.prepare:
-        return build_command(args)
-    try:
-        builder = build_graph.Builder(env=build_graph.parse_env(args.env), force=args.force,
-                                      submission=args.submission)
-        builder.prepare(args.prepare == "all")
-        return 0
-    except (build_graph.BuildError, diagram.DiagramError, OSError, ValueError, RuntimeError) as exc:
-        print(f"build: {exc}", file=sys.stderr)
-        return 1
+    return build_command(parser.parse_args(argv))
