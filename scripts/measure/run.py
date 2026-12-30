@@ -158,7 +158,8 @@ def main() -> int:
                     if mode == "cold":
                         session.close()
                         session = None
-                print(json.dumps(report["summary"][-1]), flush=True)
+                print(json.dumps(next(row for row in report["summary"] if (row["operation"], row["mode"]) == (op, mode))),
+                      flush=True)
             finally:
                 if session:
                     session.close()

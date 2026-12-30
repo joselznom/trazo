@@ -163,6 +163,21 @@ class BenchmarkTests(unittest.TestCase):
             run.cold_outputs(root)
             self.assertFalse((root / ".trazo/build").exists())
 
+    def test_the_console_summary_is_of_the_group_that_just_ended(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "benchmark-fixture.json").write_text("{}", encoding="utf-8")
+            session = mock.Mock(browser=None)
+            session.run.return_value = {"seconds": 1}
+            argv = ["run.py", directory, str(Path(directory, "out")), "--smoke", "--samples", "1",
+                    "--operation", "mcp_check", "--operation", "table_open"]
+            console = io.StringIO()
+            with (mock.patch.object(run, "Session", return_value=session), mock.patch.object(run, "metadata", dict),
+                  mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(console)):
+                run.main()
+            rows = [json.loads(line) for line in console.getvalue().splitlines() if line.startswith("{")]
+            self.assertEqual([(row["operation"], row["mode"]) for row in rows],
+                             [("mcp_check", "cold"), ("mcp_check", "warm"), ("table_open", "cold"), ("table_open", "warm")])
+
 
 class MetadataTests(unittest.TestCase):
     def test_the_commit_is_the_measured_checkout_s_whatever_the_current_folder(self) -> None:
