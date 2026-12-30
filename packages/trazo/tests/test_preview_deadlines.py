@@ -20,8 +20,8 @@ from unittest.mock import Mock, patch
 
 import _hang
 import _support
-from test_mcp import Session, free_port, gone, wait_until
-from test_preview_watch_failures import PreviewCase, get, status
+from test_mcp import gone, wait_until
+from test_preview_watch_failures import PreviewCase, call, status
 
 from trazo import frontmatter, preview, preview_render, preview_watch, table, table_editor
 from trazo.build_lock import Busy, build_lock
@@ -42,15 +42,6 @@ class PreviewDeadlineTests(PreviewCase):
     def pandoc(self, mode: str) -> None:
         _hang.set_command(self.root, "pandoc", _hang.command(self.pids, shutil.which("pandoc"), mode))
 
-    def start_with(self, env: dict[str, str]) -> int:
-        with patch.dict(os.environ, env):  # the MCP server and the preview it starts inherit them
-            session = Session(self.root.parent, free_port())
-        self.addCleanup(session.close)
-        start = session.tool("preview_start", project=str(self.root))
-        self.assertFalse(start["isError"], start["content"])
-        self.session = session
-        return start["structuredContent"]["port"]
-
     def test_a_hung_tables_command_is_stopped_and_shown(self) -> None:
         flag = self.root.parent / "hang-tables"
         child = "import time; time.sleep(3600)"
@@ -60,7 +51,7 @@ class PreviewDeadlineTests(PreviewCase):
                   f"    open({str(self.pids)!r}, 'a').write(f'{{os.getpid()}} {{child.pid}}\\n')\n"
                   "    time.sleep(3600)\n")
         _hang.set_command(self.root, "tables", [sys.executable, "-c", script])
-        port = self.start_with({"PREVIEW_TABLES_TIMEOUT": "2"})
+        port = self.start(self.root, {"PREVIEW_TABLES_TIMEOUT": "2"})
         self.assertTrue(wait_until(lambda: status(port)["manuscript"]["ok"]))
         flag.touch()  # from now on the command hangs
         spec = self.root / "tables/specs/results.json"
@@ -74,10 +65,10 @@ class PreviewDeadlineTests(PreviewCase):
         section.write_text(section.read_text() + "\nWrittenAfterTheHang.\n")
         spec.write_text(spec.read_text() + " ")  # the next spec change runs the command again
         self.assertTrue(wait_until(lambda: status(port)["manuscript"]["ok"]
-                                   and b"WrittenAfterTheHang" in get(port, "/manuscript.html")), status(port))
+                                   and b"WrittenAfterTheHang" in call(port, "/manuscript.html")), status(port))
 
     def test_another_build_holding_the_lock_is_waited_out_quietly(self) -> None:
-        port = self.start_with({})
+        port = self.start(self.root)
         self.assertTrue(wait_until(lambda: status(port)["manuscript"]["ok"]))
         spec = self.root / "tables/specs/results.json"
         section = self.root / "manuscript/main/01_introduction.md"
@@ -87,7 +78,7 @@ class PreviewDeadlineTests(PreviewCase):
             section.write_text(section.read_text() + "\nWrittenDuringAnotherBuild.\n")
             self.assertTrue(wait_until(lambda: "tables: waiting for another build" in log()), log())
             # The text keeps following during the other build; only the tables wait.
-            self.assertTrue(wait_until(lambda: b"WrittenDuringAnotherBuild" in get(port, "/manuscript.html")))
+            self.assertTrue(wait_until(lambda: b"WrittenDuringAnotherBuild" in call(port, "/manuscript.html")))
             self.assertFalse(wait_until(lambda: status(port)["manuscript"]["error"], timeout=4),
                              "another build's lock was shown as a failure")
             regenerated = log().count("tables: regenerated")
@@ -98,7 +89,7 @@ class PreviewDeadlineTests(PreviewCase):
 
     def test_a_hung_page_pandoc_ends_with_the_preview(self) -> None:
         self.pandoc("page")
-        self.start_with({})
+        self.start(self.root)
         self.assertTrue(wait_until(lambda: _hang.recorded(self.pids)), "the page build did not start Pandoc")
         stop = self.session.tool("preview_stop", project=str(self.root))
         self.assertFalse(stop["isError"], stop["content"])
@@ -107,7 +98,7 @@ class PreviewDeadlineTests(PreviewCase):
     @unittest.skipIf(os.name == "nt", "a command that ignores SIGTERM")
     def test_the_watcher_starts_nothing_once_the_preview_is_stopping(self) -> None:
         self.pandoc("stubborn-help+page")
-        self.start_with({})
+        self.start(self.root)
         self.assertTrue(wait_until(lambda: _hang.recorded(self.pids)), "the probe did not start")
         stop = self.session.tool("preview_stop", project=str(self.root))
         self.assertFalse(stop["isError"], stop["content"])
@@ -116,7 +107,7 @@ class PreviewDeadlineTests(PreviewCase):
 
     def test_pandoc_that_ran_out_of_time_is_retried_without_an_edit(self) -> None:
         self.pandoc("once-page")  # the first page build hangs, the next ones work
-        port = self.start_with({"TRAZO_PANDOC_TIMEOUT": "2"})
+        port = self.start(self.root, {"TRAZO_PANDOC_TIMEOUT": "2"})
         self.assertTrue(wait_until(lambda: status(port)["manuscript"]["ok"], timeout=30), status(port))
         self.assertTrue(wait_until(self.gone), "the Pandoc that ran out of time is still running")
 
