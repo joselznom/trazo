@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import signal
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from common import MCP, REPO, hardware, metadata, request  # noqa: E402
 from equivalence import normalized  # noqa: E402
 from faults import USER_FILES, clone, files, housekeeping, launch, violations  # noqa: E402
 from fixture import create  # noqa: E402
+from idle import cpu_seconds  # noqa: E402
 
 
 class CrashBoundaryTests(unittest.TestCase):
@@ -177,6 +179,13 @@ class BenchmarkTests(unittest.TestCase):
             rows = [json.loads(line) for line in console.getvalue().splitlines() if line.startswith("{")]
             self.assertEqual([(row["operation"], row["mode"]) for row in rows],
                              [("mcp_check", "cold"), ("mcp_check", "warm"), ("table_open", "cold"), ("table_open", "warm")])
+
+    def test_server_cpu_time_has_a_resolution_finer_than_a_second(self) -> None:
+        before = cpu_seconds(os.getpid())
+        until = time.process_time() + .3
+        while time.process_time() < until:
+            pass
+        self.assertAlmostEqual(cpu_seconds(os.getpid()) - before, .3, delta=.1)
 
 
 class MetadataTests(unittest.TestCase):

@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import statistics
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -14,6 +16,10 @@ import common
 
 
 def cpu_seconds(pid: int) -> float:
+    if sys.platform == "linux":  # ps prints whole seconds there
+        after_name = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rpartition(")")[2].split()
+        user, system = after_name[11:13]
+        return (int(user) + int(system)) / os.sysconf("SC_CLK_TCK")
     value = subprocess.check_output(["ps", "-p", str(pid), "-o", "time="], text=True, timeout=5).strip()
     days, value = value.split("-") if "-" in value else ("0", value)
     seconds = 0.0
@@ -77,7 +83,7 @@ def main() -> None:
             values = sorted(row[key] for row in samples)
             summary[key] = {"p50": statistics.median(values), "p95": values[math.ceil(.95 * len(values)) - 1]}
     common.dump(args.output, {"machine": machine, "samples": samples, "summary": summary,
-                              "scope": "20 warm idle windows; ps CPU excludes descendants; Chrome TaskDuration covers the page renderer main thread, not total browser or system energy."})
+                              "scope": "Warm idle windows; server CPU excludes descendants; Chrome TaskDuration covers the page renderer main thread, not total browser or system energy."})
 
 
 if __name__ == "__main__":
