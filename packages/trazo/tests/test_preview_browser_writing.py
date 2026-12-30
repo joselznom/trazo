@@ -157,7 +157,7 @@ class WritingTests(WritingCase):
         self.click_text(".pv-write-box .pv-actions button")
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-box')"))
 
-    def test_the_markdown_box_takes_no_text_while_it_is_being_saved(self):
+    def open_refused_markdown(self):
         self.build("Plain words here.\n")
         with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
             self.write_in("words")
@@ -166,24 +166,42 @@ class WritingTests(WritingCase):
             self.wait_for("document.querySelector('.pv-write-bar')")
         self.click_text(".pv-write-bar button")
         self.wait_for("document.activeElement.classList.contains('pv-write-md')")
+
+    def hold_saves(self, answer):
         self.evaluate("""(() => {
           const fetch = window.fetch;
           window.fetch = (url, options) => (String(url).startsWith("/__block")
-            ? new Promise(resolve => { window.refuse = () => resolve(new Response('{"error": "no"}', {status: 422})); })
+            ? new Promise(resolve => { window.answer = () => resolve(""" + answer + """); })
             : fetch(url, options));
         })()""")
+
+    def test_the_markdown_box_takes_no_text_while_it_is_being_saved(self):
+        self.open_refused_markdown()
+        self.hold_saves("""new Response('{"error": "no"}', {status: 422})""")
         box = "document.querySelector('.pv-write-md').value"
         before = self.evaluate(box)
         self.click_text(".pv-write-box .pv-actions button:last-child")
-        self.wait_for("window.refuse")
+        self.wait_for("window.answer")
         self.click_text(".pv-write-bar button")
         self.type("lost ")
         self.assertEqual(self.evaluate(box), before)
-        self.evaluate("window.refuse()")
+        self.evaluate("window.answer()")
         self.wait_for("saves === 0")
         self.click_text(".pv-write-bar button")
         self.type("kept ")
         self.assertIn("kept ", self.evaluate(box))
+
+    def test_no_markdown_box_opens_while_a_save_would_close_it(self):
+        self.open_refused_markdown()
+        self.hold_saves("fetch(url, options)")
+        self.click_text(".pv-write-box .pv-actions button:last-child")
+        self.wait_for("window.answer")
+        self.click_text(".pv-write-box .pv-actions button")
+        self.click_text(".pv-write-bar button")
+        self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-md')"))
+        self.evaluate("window.answer()")
+        self.wait_for("saves === 0")
+        self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-bar')"))
 
     def test_a_refused_save_stays_flagged_if_the_author_comes_and_goes(self):
         self.build("Plain words here.\n")

@@ -336,6 +336,7 @@
   // Plan B: the block's Markdown in place of its text, there until it is saved.
   function editMarkdown(ed, markdown) {
     if (ed.box) { ed.area.focus(); return; }
+    if (saves) return;  // the save on its way closes the box
     const area = ed.area = h("textarea", { class: "pv-write-md", "aria-label": "Markdown of this paragraph" });
     area.value = markdown;
     area.rows = Math.max(3, Math.ceil(markdown.length / 70));
