@@ -65,9 +65,21 @@ class TableCommentTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelector('.te-tabs [data-tab=comments]').click()")
         self.assertEqual(self.evaluate(composer), "New comment on the whole table")
         self.evaluate("document.querySelector('thead th[data-id=\"n\"]').click()")
-        self.evaluate("document.querySelector('.te-compose textarea').focus()")
+        self.evaluate("""(() => {
+          const box = window.composerBox = document.querySelector('.te-compose textarea');
+          box.focus();
+          box.value = 'one two';
+          box.setSelectionRange(4, 7);
+        })()""")
         self.assertEqual(self.evaluate(composer), "New comment on n")
         data = json.loads(spec.read_text())
+        data["title"] = "Changed by an agent."
+        spec.write_text(json.dumps(data))
+        self.wait_for("document.querySelector('.te-cap').textContent.includes('Changed by an agent.')")
+        self.assertEqual(self.evaluate("""(() => {
+          const box = document.activeElement;
+          return [box === window.composerBox, box.selectionStart, box.selectionEnd];
+        })()"""), [True, 4, 7])
         data["columns"] = [column for column in data["columns"] if column["id"] != "n"]
         spec.write_text(json.dumps(data))
         self.wait_for(f"{composer} === 'New comment on the whole table'")

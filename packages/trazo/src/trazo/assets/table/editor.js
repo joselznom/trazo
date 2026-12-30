@@ -572,7 +572,7 @@
     I.renderBar();
     const focused = document.activeElement;
     if (focused && $("#te-panel").contains(focused) && /^(INPUT|TEXTAREA)$/.test(focused.tagName)
-        && !["checkbox", "range"].includes(focused.type) && !focused.dataset.draft) return;  // keep the caret
+        && !["checkbox", "range"].includes(focused.type)) return;  // keep the caret
     renderPanel();
   }
   function renderPanel() {
