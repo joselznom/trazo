@@ -86,28 +86,25 @@ def save_diagram(name: str, request: dict[str, Any]) -> dict[str, Any]:
 def record_save(path: Path, before: bytes | None, data: bytes, autosave: bool,
                 client: str, label: str) -> str:
     """Publish an editor save with undo; return any warning."""
-    history = dg.load_history()
+    history = dg.HISTORY.load()
     now = time.time()
-    file = dg.rel(path)
+    entry = dg.HISTORY.file_entry(path, before, data,
+                                  label or f"editor {'autosave' if autosave else 'save'} {path.stem}")
     last = history[-1] if history else None
     before_sha = dg.sha256_bytes(before) if before is not None else None
     if (autosave and last is not None and last.get("kind") == "file"
-            and last.get("file") == file and last.get("source") == "editor"
+            and last.get("file") == entry["file"] and last.get("source") == "editor"
             and last.get("autosave") is True and last.get("client") == client
             and last.get("after_sha") == before_sha
             and now - float(last.get("epoch", 0)) <= COALESCE_SECONDS
             and now - float(last.get("started", 0)) <= COALESCE_SPAN):
         saves = int(last.get("saves", 1)) + 1
-        last.update(after_sha=dg.sha256_bytes(data), epoch=now, time=dg.now(), saves=saves,
+        last.update(after_sha=entry["after_sha"], epoch=now, time=entry["time"], saves=saves,
                     label=f"editor autosave {path.stem} ({saves} saves)")
         merged = True
     else:
-        history.append({
-            "time": dg.now(), "kind": "file", "file": file,
-            "label": label or f"editor {'autosave' if autosave else 'save'} {path.stem}",
-            "before": before.decode("utf-8") if before is not None else None,
-            "after_sha": dg.sha256_bytes(data), "source": "editor", "autosave": autosave,
-            "client": client, "started": now, "epoch": now, "saves": 1})
+        history.append({**entry, "source": "editor", "autosave": autosave,
+                        "client": client, "started": now, "epoch": now, "saves": 1})
         merged = False
     # `before` is what the caller read under the lock; a merged entry's "before" is older.
     return dg.HISTORY.publish(path, data, history[-1], before, replace_last=merged)

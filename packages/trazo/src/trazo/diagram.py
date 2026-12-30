@@ -83,7 +83,7 @@ from .expand import PLACEHOLDER, ValuesError, load_values
 from .project import ASSETS_DIR, PROJECT
 from .resources import local_file
 from .review_comments import CommentStore
-from .review_history import History
+from .review_history import History, rel, sha256_bytes
 from .review_storage import REVIEW_DIR, StoreError, review_lock, write_atomic
 
 ROOT = PROJECT.root
@@ -129,17 +129,6 @@ COLLECTIONS = ("panels", "nodes", "edges", "raw")
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml"}
 
 DiagramError = BrowserError  # one class, so `except DiagramError` also catches a failure of Chrome
-
-
-def rel(path: Path) -> str:
-    try:
-        return path.resolve().relative_to(ROOT).as_posix()
-    except ValueError:
-        return str(path.resolve())
-
-
-def now() -> str:
-    return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
 def diagram_path(name: str, allow_path: bool = True) -> Path:
@@ -472,8 +461,7 @@ def value_placeholders(diagram: dict[str, Any]) -> list[tuple[str, str]]:
     found: set[tuple[str, str]] = set()
     for collection in ("panels", "nodes", "edges"):
         for item in diagram.get(collection, []):
-            for text in iter_strings({k: v for k, v in item.items()
-                                      if k in ("text", "label", "title")}):
+            for text in iter_strings(item):
                 found.update(PLACEHOLDER.findall(text))
     return sorted(found)
 
@@ -912,42 +900,18 @@ def stale_exports(result: Rendered) -> list[Issue]:
 
 
 HISTORY = History(HISTORY_PATH, DiagramError)
-
-
-def load_history() -> list[dict[str, Any]]:
-    return HISTORY.load()
-
-
-def write_diagram(path: Path, data: bytes, label: str) -> None:
-    """Write a diagram atomically and record the previous text for undo."""
-    HISTORY.write_file(path, data, label)
-
-
 COMMENTS = CommentStore(
     COMMENTS_PATH, "diagram", HISTORY,
     targets=lambda request: {"diagram": request.get("diagram")})  # the editor checks targets
 
 
-def revert_comments(entry: dict[str, Any]) -> None:
-    """Undo a "comments" history entry; refuse if a comment changed since."""
-    COMMENTS.revert(entry, DiagramError)
-
-
 def undo() -> str:
     """Revert the last history entry; refuse (and drop it) if its target changed since."""
-    return HISTORY.undo(revert_comments)
-
-
-def resolve_comment(comment_id: str, reply: str) -> None:
-    COMMENTS.resolve(comment_id, reply, DiagramError)
+    return HISTORY.undo(lambda entry: COMMENTS.revert(entry, DiagramError))
 
 
 def comment_place(c: dict[str, Any]) -> str:
     return c.get("target") or ("point " + json.dumps(c.get("point")) if c.get("point") else "-")
-
-
-def print_comments(diagram: str | None, show_all: bool) -> None:
-    COMMENTS.print(diagram, show_all, comment_place)
 
 
 def find_item(diagram: dict[str, Any], element: str) -> tuple[str, dict[str, Any]]:
@@ -1094,7 +1058,7 @@ def cmd_new(name: str, width: float, height: float) -> None:
     diagram = {"schema_version": 1,
                "canvas": {"width_mm": width, "height_mm": height, "grid": 1},
                "panels": [], "nodes": [], "edges": [], "raw": []}
-    write_diagram(path, dump_diagram(diagram), f"new {name}")
+    HISTORY.write_file(path, dump_diagram(diagram), f"new {name}")
     print(f"created {rel(path)} ({width:g} x {height:g} mm)")
 
 
@@ -1327,9 +1291,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "patch":
             return cmd_patch(args.name, args.ops)
         elif args.command == "comments":
-            print_comments(args.name, args.all)
+            COMMENTS.print(args.name, args.all, comment_place)
         elif args.command == "resolve":
-            resolve_comment(args.id, args.reply)
+            COMMENTS.resolve(args.id, args.reply, DiagramError)
             print(f"[{args.id}] review: reply added")
         elif args.command == "undo":
             print(undo())
