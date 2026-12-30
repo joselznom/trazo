@@ -47,37 +47,30 @@
       if (/int|float|composite/.test(type) && !type.includes("string")) item.align = "right";
       return { item, ops };
     }
-    function insertBefore() {  // after the selected top-level column, else at the end
-      if (E.sel.kind !== "column" && E.sel.kind !== "group") return null;
-      const top = (E.sel.kind === "group" ? E.sel.path : E.leafPath(E.sel.id)).split(".")[0];
-      const i = E.spec.columns.findIndex((c) => c.id === top);
-      return i >= 0 && E.spec.columns[i + 1] ? E.spec.columns[i + 1].id : null;
-    }
-    function addColumn(field) {
+    // Add what `make` returns ({item, ops}) after the selected top-level column, else at the end.
+    function add(name, kind, make) {
       close();
       E.tab = "props";
-      const id = E.uniqueId(field, E.spec.columns.map((c) => c.id));
-      const { item, ops } = leafFor(field, id);
-      E.save([...ops, { op: "add", into: "columns", item, before: insertBefore() }]);
-      E.sel = { kind: "column", id };
+      const { sel } = E;
+      const top = sel.kind === "column" || sel.kind === "group"
+        ? (sel.kind === "group" ? sel.path : E.leafPath(sel.id)).split(".")[0] : null;
+      E.save(() => {
+        const { columns } = E.spec;
+        const id = E.uniqueId(name, columns.map((c) => c.id)), { item, ops } = make(id);
+        const next = top !== null && columns[columns.findIndex((c) => c.id === top) + 1];
+        E.sel = kind === "group" ? { kind, id, path: id } : { kind, id };
+        return [...ops, { op: "add", into: "columns", item, before: next ? next.id : null }];
+      });
     }
-    function addGroup(field) {
-      close();
-      E.tab = "props";
-      const id = E.uniqueId("group", E.spec.columns.map((c) => c.id));
+    const addColumn = (field) => add(field, "column", (id) => leafFor(field, id));
+    const addGroup = (field) => add("group", "group", (id) => {
       const { item, ops } = leafFor(field, E.uniqueId(field, []));
-      E.save([...ops, { op: "add", into: "columns", item: { id, header: "Group", columns: [item] }, before: insertBefore() }]);
-      E.sel = { kind: "group", id, path: id };
-    }
-    function addPivot(pivot, field) {
-      close();
-      E.tab = "props";
-      const id = E.uniqueId(pivot, E.spec.columns.map((c) => c.id));
+      return { item: { id, header: "Group", columns: [item] }, ops };
+    });
+    const addPivot = (pivot, field) => add(pivot, "group", (id) => {
       const { item, ops } = leafFor(field, "value");
-      item.header = "Value";
-      E.save([...ops, { op: "add", into: "columns", item: { id, pivot, columns: [item] }, before: insertBefore() }]);
-      E.sel = { kind: "group", id, path: id };
-    }
+      return { item: { id, pivot, columns: [{ ...item, header: "Value" }] }, ops };
+    });
     return { close };
   };
 })();

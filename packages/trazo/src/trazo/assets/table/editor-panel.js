@@ -8,7 +8,7 @@
   const T = (window.TableEditor = window.TableEditor || {});
   T.panel = function (E, K) {
     const { h } = E;
-    const { row, textField, selectCtl, orderList, scopeChoice, ctx } = K;
+    const { row, textField, selectCtl, orderList, moveTo, scopeChoice, ctx } = K;
     let scope = "table", scopeKey = "";  // "this table only" or "everywhere", per selection
 
     function currentScope() {
@@ -49,30 +49,34 @@
       out.push(h("div", { class: "te-sec" }, h("h4", { text: "Caption" }),
         ...K.captionRows(spec),
         values.length ? row("Values", h("div", { class: "te-chips" }, values.map(([k, v]) =>
-          h("span", { class: "te-chip", title: `Write {${k}} in the title, legend or note`, text: `{${k}} = ${typeof v === "object" ? E.show(v) : v}` })))) : null));
+          h("span", { class: "te-chip", title: `Write {${k}} in the title, legend or note`, text: `{${k}} = ${typeof v === "object" ? JSON.stringify(v) : v}` })))) : null));
       const rowsSec = h("div", { class: "te-sec" }, h("h4", { text: "Rows" }),
         h("p", { class: "te-muted te-small", text: `One row per ${keys.join(", ")}.` }),
         row("Group rows by", selectCtl([["", "nothing"], ...keys.map((k) => [k, k])], rowsSpec.block || "",
           (v) => E.save([{ op: "set", path: "rows.block", value: v || null }]), "Block rows")));
-      if (E.advanced) rowsSec.append(row("One row per", rowKeys(rowsSpec, keys)));
+      if (E.advanced) rowsSec.append(row("One row per", rowKeys(keys)));
       for (const k of keys) {
         const all = distinct(k);
         if (!all.length || all.length > 40) continue;
-        const listed = (rowsSpec.order || {})[k] || [];
-        const ordered = [...listed.filter((v) => all.includes(v)), ...all.filter((v) => !listed.includes(v))];
-        rowsSec.append(row(`Order of ${k}`, orderList(ordered.map((v) => ({ value: v, text: E.plain(mapped(k, v)), code: v })),
-          (next) => E.save([{ op: "set", path: `rows.order.${k}`, value: next.map((x) => x.value) }])), true));
+        const ordered = () => {
+          const listed = ((E.spec.rows || {}).order || {})[k] || [];
+          return [...listed.filter((v) => all.includes(v)), ...all.filter((v) => !listed.includes(v))];
+        };
+        rowsSec.append(row(`Order of ${k}`, orderList(ordered().map((v) => ({ value: v, text: E.plain(mapped(k, v)), code: v })),
+          (change) => E.save(() => [{ op: "set", path: `rows.order.${k}`, value: change(ordered()) }])), true));
       }
       for (const k of keys) {
         const all = distinct(k);
         if (all.length < 2 || all.length > 40) continue;
-        const allowed = (rowsSpec.filter || {})[k];
-        const on = (v) => !allowed || allowed.includes(v);
+        const on = (v) => {
+          const allowed = ((E.spec.rows || {}).filter || {})[k];
+          return !allowed || allowed.includes(v);
+        };
         rowsSec.append(row(`Show ${k}`, h("div", { class: "te-chips" }, all.map((v) => h("label", { class: "te-kchip" },
-          h("input", { type: "checkbox", checked: on(v) ? "" : null, "aria-label": `Show ${k} ${v}`, onchange: (e) => {
-            const next = all.filter((x) => (x === v ? e.target.checked : on(x)));
-            E.save([{ op: "set", path: `rows.filter.${k}`, value: next.length === all.length ? null : next }]);
-          } }), E.plain(mapped(k, v)))))));
+          h("input", { type: "checkbox", checked: on(v) ? "" : null, "aria-label": `Show ${k} ${v}`, onchange: ({ target: { checked } }) => E.save(() => {
+            const next = all.filter((x) => (x === v ? checked : on(x)));
+            return [{ op: "set", path: `rows.filter.${k}`, value: next.length === all.length ? null : next }];
+          }) }), E.plain(mapped(k, v)))))));
       }
       rowsSec.append(...adv(row("Missing", textField(spec.missing === undefined ? "–" : spec.missing, "missing",
         { label: "Missing value text", ids: ["missing"] }))));
@@ -83,26 +87,30 @@
         const rules = spec.highlight || [];
         out.push(h("div", { class: "te-sec" }, h("h4", { text: "Bold the best value" }),
           rules.map((rule, i) => ruleRow(rule, i, true)),
-          h("div", null, btn("+ Rule", () => { const first = numericLeaf(); if (first) saveRules([...rules, newRule(first)]); })),
+          h("div", null, btn("+ Rule", () => { const first = numericLeaf(); if (first) saveRules((now) => [...now, newRule(first)]); })),
           (spec.emphasis || []).length ? h("p", { class: "te-muted te-small", text: `${spec.emphasis.length} cell(s) bold by hand (select a cell to change).` }) : null));
       }
       return out;
     }
-    function rowKeys(rowsSpec, keys) {
+    function rowKeys(keys) {
       let dragKey = null;
+      const setKeys = (change, more) => E.save(() => [
+        { op: "set", path: "rows.keys", value: change(E.spec.rows.keys) }, ...(more ? more(E.spec.rows) : [])]);
       const chips = keys.map((k, i) => h("span", { class: "te-kchip", draggable: "true", title: "Drag to reorder",
         ondragstart: () => { dragKey = i; }, ondragover: (e) => { if (dragKey !== null) e.preventDefault(); },
         ondrop: (e) => { e.preventDefault(); if (dragKey === null || dragKey === i) return;
-          const next = keys.slice(); const [x] = next.splice(dragKey, 1); next.splice(i, 0, x); dragKey = null;
-          E.save([{ op: "set", path: "rows.keys", value: next }]); } },
+          const moved = keys[dragKey];
+          dragKey = null;
+          setKeys((now) => moveTo(now, moved, k)); } },
       k, h("span", { class: "te-muted", text: fieldType(k) }),
       keys.length > 1 ? h("button", { type: "button", "aria-label": `Remove row key ${k}`, text: "✕",
-        onclick: () => E.save([{ op: "set", path: "rows.keys", value: keys.filter((x) => x !== k) },
-          ...(rowsSpec.block === k ? [{ op: "set", path: "rows.block", value: null }] : [])]) }) : null));
+        onclick: () => setKeys((now) => now.filter((x) => x !== k), (rows) => [
+          ...(rows.block === k ? [{ op: "set", path: "rows.block", value: null }] : []),
+          ...((rows.order || {})[k] ? [{ op: "set", path: "rows.order", value: { ...rows.order, [k]: undefined } }] : [])]) }) : null));
       const candidates = fieldNames().filter((f) => !keys.includes(f) && !fieldType(f).includes("composite"));
       if (candidates.length) {
         chips.push(selectCtl([["", "+ key"], ...candidates.map((f) => [f, f])], "", (v) => {
-          if (v) E.save([{ op: "set", path: "rows.keys", value: [...keys, v] }]);
+          if (v) setKeys((now) => [...now, v]);
         }, "Add a row key"));
         chips[chips.length - 1].className = "te-kchip add";
       }
@@ -114,10 +122,19 @@
       return c ? c.id : (E.leafIds()[0] || {}).id;
     }
     const newRule = (column) => ({ column, best: "max", within: (E.spec.rows || {}).block ? "block" : "table" });
-    const saveRules = (rules) => E.save([{ op: "set", path: "highlight", value: rules.length ? rules : null }]);
+    const saveRules = (change) => E.save(() => {
+      const rules = change(E.spec.highlight || []);
+      if (!rules) { E.flash("That rule changed while the table was being saved. Try again."); return []; }
+      return [{ op: "set", path: "highlight", value: rules.length ? rules : null }];
+    });
     function ruleRow(rule, i, withColumn) {
-      const rules = E.spec.highlight || [];
-      const change = (key, value) => { const next = E.clone(rules); next[i][key] = value; saveRules(next); };
+      // New rules go at the end, so the place changes only when an earlier edit removes one.
+      const count = (E.spec.highlight || []).length;
+      const edit = (make) => saveRules((now) => {
+        const at = now.length >= count ? i : now.findIndex((r) => E.stable(r) === E.stable(rule));
+        return at < 0 ? null : now.flatMap((r, j) => (j === at ? make(r) : [r]));
+      });
+      const change = (key, value) => edit((r) => [{ ...r, [key]: value }]);
       const keys = (E.spec.rows || {}).keys || [];
       const within = [["table", "the table"], ...((E.spec.rows || {}).block ? [["block", "each block"]] : []), ...keys.map((k) => [k, `each ${k}`])];
       return h("div", { class: "te-rule", dataset: { ids: `highlight.${i}` } }, "Bold the",
@@ -126,22 +143,24 @@
         "within", selectCtl(within, rule.within || "table", (v) => change("within", v), "Within"),
         h("span", { class: "te-grow" }),
         h("button", { type: "button", class: "te-icon", style: "width:24px;height:24px", "aria-label": "Remove this rule", text: "✕",
-          onclick: () => saveRules(rules.filter((_, j) => j !== i)) }));
+          onclick: () => edit(() => []) }));
     }
 
     // ------------------------------------------------------------ decimals and formats
+    function decimalsOf(template) {
+      const found = template && template.match(/\.(\d+)f/);
+      return found ? Number(found[1]) : null;
+    }
     // The −/+ decimals of a column's format; a shared format that something
     // else uses asks where the change applies (a local copy overrides it).
     function decimals(col) {
-      const all = E.formats(), name = col.format;
-      const m = name && all[name] !== undefined && all[name].match(/\.(\d+)f/);
-      if (!m) return [];
-      const n = Number(m[1]);
+      const all = E.formats(), name = col.format, n = name ? decimalsOf(all[name]) : null;
+      if (n === null) return [];
       const shared = !E.isLocal(name), others = shared ? formatOthers(name) : [];
-      const step = (d) => {
-        const value = all[name].replace(/\.(\d+)f/g, () => `.${Math.max(0, n + d)}f`);
-        E.save([{ op: "set", path: `formats.${name}`, value }], { shared: K.toShared(shared, others, currentScope()) });
-      };
+      const step = (d) => E.save(() => {
+        const template = E.formats()[name], places = Math.max(0, decimalsOf(template) + d);
+        return [{ op: "set", path: `formats.${name}`, value: template.replace(/\.\d+f/g, `.${places}f`) }];
+      }, { shared: K.toShared(shared, others, currentScope()) });
       return [row("Decimals", h("div", { class: "te-step", role: "group", "aria-label": "Decimals" },
         h("button", { type: "button", "aria-label": "Fewer decimals", text: "−", disabled: n === 0 ? "" : null, onclick: () => step(-1) }),
         h("span", { text: String(n) }),
@@ -177,9 +196,21 @@
       const others = label.shared ? E.labelOthers(label) : [];
       const field = h("input", { class: "te-in", "aria-label": "Label" });
       field.value = label.text;
-      const commit = () => { if (field.value !== label.text) E.rename(label, field.value, others.length ? currentScope() : null); };
+      const saved = () => {
+        if (!E.st) return label.text;
+        const texts = { ...E.st.shared.maps[label.field], ...(E.spec.maps || {})[label.field] };
+        return texts[label.value] ?? label.value;
+      };
+      let saving = null;
+      const commit = async () => {
+        const text = field.value;
+        if (text === (saving ?? saved())) return;
+        saving = text;
+        await E.rename(label, text, others.length ? currentScope() : null);
+        if (saving === text) saving = null;
+      };
       field.addEventListener("change", commit);
-      field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } });
+      field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); void commit(); } });
       return [ctx(at ? "Label · from your data" : "Group label · from your data", E.plain(label.text), null),
         h("div", { class: "te-sec" }, row("Text", field),
           h("p", { class: "te-muted te-small", text: `Renames every “${E.plain(label.text)}” of this table; the data keeps “${label.value}”.` }),

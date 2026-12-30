@@ -22,7 +22,7 @@ COMMANDS = {
     "review": ("review", "list, answer, delete and undo comments across the workspace"),
     "preview": ("preview", "live HTML preview with comments, source editor and diff"),
     "diagram": ("diagram", "create, check, render and export declarative diagrams"),
-    "table": ("table", "check, render and patch tables from data and JSON specs"),
+    "table": ("table_cli", "check, render and patch tables from data and JSON specs"),
     "expand": ("expand", "expand !include lines and {{v:key}} values to stdout"),
     "citations": ("citations", "check citation keys against the bibliography"),
     "counts": ("counts", "count main-text words, figures, tables and references"),

@@ -28,6 +28,7 @@ from .table import (
     SPEC_DIR,
     Checker,
     SpecInvalid,
+    Table,
     TableError,
     all_labels,
     build,
@@ -47,6 +48,13 @@ from .table import (
 )
 
 TABLE_DOC = _table.__doc__ or ""
+
+
+def print_issues(table: Table) -> None:
+    if table.issues:
+        print("issues:")
+        for item in table.issues:
+            print(format_issue(item))
 
 
 def labels_of(names: list[str]) -> list[str]:
@@ -116,12 +124,18 @@ def cmd_new(label: str, data_name: str | None) -> None:
     for record in data["records"]:
         for field, value in record.items():
             fields.setdefault(field, []).append(value)
+    if not fields:
+        raise TableError(f"{rel(data_path(data_name))} has no records: a column needs a field to show")
     keys = ([f for f, vs in fields.items() if any(isinstance(v, str) for v in vs)]
-            or list(fields)[:1])
+            or [f for f, vs in fields.items() if not any(isinstance(v, dict) for v in vs)][:1])
     columns, formats = [], {}
+    ids: set[str] = set()
     for field, values in fields.items():
-        col: dict[str, Any] = {"id": re.sub(r"[^A-Za-z0-9_-]", "_", field), "field": field,
-                               "header": field}
+        name = re.sub(r"[^A-Za-z0-9_-]", "_", field).lstrip("_-") or "column"
+        if name in ids:
+            name = table_hand.fresh_id(f"{name}_", ids)
+        ids.add(name)
+        col: dict[str, Any] = {"id": name, "field": field, "header": field}
         sample = next((v for v in values if v is not None), None)
         if isinstance(sample, dict):
             col["format"] = field
@@ -137,6 +151,9 @@ def cmd_new(label: str, data_name: str | None) -> None:
                             "columns": columns}
     if formats:
         spec["formats"] = formats
+    problems = Checker().spec(spec)
+    if problems:
+        raise TableError(f"no table can be made from {rel(data_path(data_name))}: {problems[0]['message']}")
     HISTORY.write_file(path, dump_spec(spec), f"new {label}")
     print(f"created {rel(path)} ({len(columns)} column(s), rows by {', '.join(keys)})")
     print(f"next: trazo table describe {label}")
@@ -152,6 +169,7 @@ def cmd_describe(label: str) -> int:
         print(f"typed by hand: {len(table.rows)} row(s), leaf ids "
               + ", ".join(leaf.spec["id"] for leaf in table.all_leaves)
               + "; row ids " + ", ".join(row["key"]["row"] for row in table.rows))
+        print_issues(table)
         print(table.markdown or "", end="")
         return 0
     if not table.fields:
@@ -219,23 +237,20 @@ def cmd_describe(label: str) -> int:
               f"{rule.get('within', 'table')}")
     for i, rule in enumerate(spec.get("emphasis", [])):
         print(f"emphasis.{i}: {rule['column']} in row {show(rule['row'])}")
-    if table.issues:
-        print("issues:")
-        for item in table.issues:
-            print(format_issue(item))
+    print_issues(table)
     if table.markdown:
         print("rendered:")
         print(table.markdown, end="")
     return 0
 
 
-def cmd_patch(label: str | None, ops_file: str, shared: bool) -> int:
+def cmd_patch(label: str | None, ops_file: str) -> int:
     try:
         ops = json.loads(sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8"))
     except ValueError as exc:
         raise TableError(f"operations are not valid JSON: {exc}") from exc
     try:
-        summary = patch_shared(ops) if shared else patch(str(label), ops)
+        summary = patch_shared(ops) if label is None else patch(label, ops)
     except SpecInvalid as exc:
         for item in exc.issues:
             print(format_issue(item))
@@ -243,11 +258,10 @@ def cmd_patch(label: str | None, ops_file: str, shared: bool) -> int:
     if not summary:
         print("no change")
         return 0
-    target = rel(SHARED_PATH) if shared else rel(spec_path(str(label)))
+    target = rel(SHARED_PATH if label is None else spec_path(label))
     print(f"patched {target}: {'; '.join(summary)}")
-    print("rendered every table" if shared else f"rendered {rel(output_path(str(label)))}")
+    print("rendered every table" if label is None else f"rendered {rel(output_path(label))}")
     return 0
-
 
 
 def cmd_list(as_json: bool) -> int:
@@ -297,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--shared", action="store_true",
                    help="set formats.* and maps.* in _shared.json, then render every table")
     p = sub.add_parser("undo", help="revert the last table spec, shared or comment change")
-    p.add_argument("label", nargs="?", help="only this table's last spec change")
+    p.add_argument("label", nargs="?", help="only this table: its spec, or a shared edit made from its editor")
     p = sub.add_parser("comments", help="list open table comments")
     p.add_argument("label", nargs="?", help="only this table")
     p.add_argument("--all", action="store_true", help="every state, with threads")
@@ -324,12 +338,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "patch":
             if len(args.args) != (1 if args.shared else 2):
                 parser.error("patch needs LABEL OPS, or --shared OPS")
-            if args.shared:
-                return cmd_patch(None, args.args[0], True)
-            return cmd_patch(args.args[0], args.args[1], False)
+            return cmd_patch(None if args.shared else args.args[0], args.args[-1])
         elif args.command == "undo":
-            if args.label:
-                spec_path(args.label)
             print(undo(args.label))
         elif args.command == "comments":
             COMMENTS.print(args.label, args.all)

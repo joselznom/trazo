@@ -1,9 +1,10 @@
 """Table marks (a, *, †) and the label cells the editor renames in place."""
 
+import json
 import unittest
 
 import _support  # noqa: F401  (sets TRAZO_ROOT first)
-from test_table import Restore, spec
+from test_table import Restore, spec, write_data
 
 from trazo import table
 
@@ -74,6 +75,31 @@ class LabelTests(Restore):
         cell = table.render_model(table.build("results", data))["body"][1]["cells"][0]
         self.assertEqual(cell["label"], {"field": "cohort", "value": "site1", "text": "site1",
                                          "shared": False})
+
+    def test_a_whole_number_has_its_label_in_a_cell_as_in_a_block_row(self):
+        write_data("visits", [{"visit": n, "text": "x"} for n in (1, 2, -1)])
+        data = {"schema_version": 1, "data": "visits", "title": "Visits.", "maps": {"visit": {"1": "Baseline"}},
+                "rows": {"keys": ["visit"]}, "columns": [{"id": "visit", "field": "visit", "header": "Visit"}]}
+        self.assertEqual(table.build("visits", data).cells, [["Baseline"], ["2"], ["-1"]])
+        data.update(rows={"keys": ["visit"], "block": "visit"}, columns=[{"id": "text", "field": "text", "header": "Text"}])
+        self.assertEqual(table.body_items(table.build("visits", data))[0], ("block", "**Baseline**"))
+
+    def test_a_value_with_dots_is_renamed_through_its_path(self):
+        rename = [{"op": "set", "path": "maps.cohort.St. John", "value": "Saint John"}]
+        table.patch("results", rename)
+        table.patch_shared(rename)
+        for path in (table.spec_path("results"), table.SHARED_PATH):
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["maps"]["cohort"]["St. John"], "Saint John")
+
+    def test_a_path_through_a_field_with_a_dot_is_refused(self):
+        data = json.loads(table.data_path("results").read_text(encoding="utf-8"))
+        write_data("results", [{**record, "site.name": "A"} for record in data["records"]], values=data["values"])
+        rename = [{"op": "set", "path": "maps.site.name.A", "value": "Alpha"}]
+        for patch in (lambda: table.patch("results", rename), lambda: table.patch_shared(rename)):
+            with self.assertRaisesRegex(table.TableError, "no field 'site'"):
+                patch()
+        table.patch("results", [{"op": "set", "path": "maps", "value": {"site.name": {"A": "Alpha"}}}])
+        self.assertEqual(table.build("results").mapped("site.name", "A"), "Alpha")
 
 
 if __name__ == "__main__":

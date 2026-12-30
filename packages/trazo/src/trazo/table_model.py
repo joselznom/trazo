@@ -38,12 +38,6 @@ def label_of(table: Table, field: str, value: str) -> dict[str, Any]:
             "shared": value in mapping and value not in own}
 
 
-def group_key(leaf: Leaf) -> tuple[str, str]:
-    """(id, kind) of the spanning header above a leaf."""
-    assert leaf.group
-    return leaf.group[0], "pivot-value" if leaf.pivot else "group"
-
-
 def render_model(table: Table, hidden: bool = False) -> dict[str, Any] | None:
     """The table as the editor draws it: the spans of render_grid, with each
     cell's leaf id, row key and raw value. With hidden, hidden leaves are
@@ -77,9 +71,10 @@ def render_model(table: Table, hidden: bool = False) -> dict[str, Any] | None:
             top.append(head(leaf, 2 if groups else 1))
             continue
         if span[0] == i:
-            key, kind = group_key(leaf)
+            assert leaf.group
             top.append({"text_html": md_inline(span[2]), "colspan": span[1] - span[0],
-                        "rowspan": 1, "id": key, "kind": kind, "align": "center",
+                        "rowspan": 1, "id": leaf.group[0],
+                        "kind": "pivot-value" if leaf.pivot else "group", "align": "center",
                         "hidden": all(x.hidden for x in leaves[span[0]:span[1]])})
             if leaf.pivot and isinstance(leaf.pivot[1], str):
                 top[-1]["label"] = label_of(table, *leaf.pivot)

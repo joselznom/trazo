@@ -14,21 +14,17 @@ from unittest.mock import patch
 
 import _support
 
-from trazo import diagram, expand, preview_locate, table
+from trazo import diagram, expand, preview_locate, table, table_cli
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
 SPECS = _support.ROOT / "tables/specs"
 DATA = _support.ROOT / "tables/output/data"
 
 
-def run(argv, stdin=None):
+def run(argv, stdin=""):
     out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        if stdin is not None:
-            with patch("sys.stdin", io.StringIO(stdin)):
-                code = table.main(argv)
-        else:
-            code = table.main(argv)
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), patch("sys.stdin", io.StringIO(stdin)):
+        code = table_cli.main(argv)
     return code, out.getvalue(), err.getvalue()
 
 

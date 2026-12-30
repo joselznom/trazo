@@ -9,7 +9,6 @@
   const FORMATS = [["B", "Bold", "**"], ["I", "Italic", "*"], ["x²", "Superscript", "^"], ["x₂", "Subscript", "~"]];
   T.hand = function (E, K) {
     const { h, $ } = E;
-    const notes = T.messages(h);  // the banner, and what a reply says about other programs' writes
     const { row, ctx, icon } = K;
     const shortId = (id) => id.split(".").pop();
     const body = () => E.spec.body;
@@ -60,23 +59,37 @@
     }
 
     // ------------------------------------------------------------ rows and columns
+    let adding = null;  // the row or column that the last click is adding: {list, at, id}
+    // Add what `make` returns for the place after `at`, selected at the click, or after
+    // what an earlier click on the same place adds. Returns its id once saved.
+    async function addAfter(list, at, ids, make) {
+      const earlier = adding && adding.list === list && adding.at === at ? adding : null;
+      const mine = adding = { list, at, id: null };
+      const saved = await E.save(() => {
+        const now = ids(), i = now.indexOf(earlier && now.includes(earlier.id) ? earlier.id : at);
+        const op = make(i >= 0 && now[i + 1] ? now[i + 1] : null);
+        mine.id = op.id || op.item.id;
+        return [op];
+      });
+      if (adding === mine) adding = null;
+      return saved ? mine.id : null;
+    }
     async function addRow(block) {
-      const ids = body().map((item) => item.id), at = selectedRow();
-      const id = freshId(block ? "b" : "r", ids);
-      const before = at ? ids[ids.indexOf(at) + 1] || null : null;
-      await E.save([{ op: "row-add", id, before, ...(block ? { block: "Block" } : {}) }]);
+      const ids = () => body().map((item) => item.id);
+      const id = await addAfter("rows", selectedRow(), ids, (before) => (
+        { op: "row-add", id: freshId(block ? "b" : "r", ids()), before, ...(block ? { block: "Block" } : {}) }));
+      if (!id) return;
       if (block) { E.select({ kind: "block", id }); return; }
       const item = E.st.model && E.st.model.body.find((b) => b.key && b.key.row === id);
       if (item && item.cells.length) E.select({ kind: "cell", id: item.cells[0].id, row: item.row });
     }
-    function addColumn() {
-      const taken = E.spec.columns.flatMap((c) => (c.columns || [c]).map((x) => x.id));
-      const id = freshId("c", taken);
-      const top = E.sel.id && E.leafPath(E.sel.id).split(".")[0];
-      const i = E.spec.columns.findIndex((c) => c.id === top);
-      const before = i >= 0 && E.spec.columns[i + 1] ? E.spec.columns[i + 1].id : null;
-      E.save([{ op: "add", into: "columns", item: { id, header: `Column ${taken.length + 1}` }, before }]);
-      E.sel = { kind: "column", id };
+    async function addColumn() {
+      const top = E.sel.id ? E.leafPath(E.sel.id).split(".")[0] : null;
+      const id = await addAfter("columns", top, () => E.spec.columns.map((c) => c.id), (before) => {
+        const taken = E.spec.columns.flatMap((c) => (c.columns || [c]).map((x) => x.id));
+        return { op: "add", into: "columns", item: { id: freshId("c", taken), header: `Column ${taken.length + 1}` }, before };
+      });
+      if (id) E.select({ kind: "column", id });
     }
     function removeRow() {
       const id = selectedRow();
@@ -85,10 +98,12 @@
       E.save([{ op: "row-remove", row: id }]);
     }
     async function moveRow(step) {
-      const id = selectedRow(), ids = body().map((item) => item.id), i = ids.indexOf(id);
-      if (i < 0 || i + step < 0 || i + step >= ids.length) return;
-      const leaf = E.sel.id;
-      await E.save([{ op: "row-move", row: id, before: step < 0 ? ids[i - 1] : ids[i + 2] || null }]);
+      const id = selectedRow(), leaf = E.sel.id;
+      await E.save(() => {
+        const ids = body().map((item) => item.id), i = ids.indexOf(id);
+        if (i < 0 || !ids[i + step]) return [];
+        return [{ op: "row-move", row: id, before: (step < 0 ? ids[i - 1] : ids[i + 2]) || null }];
+      });
       // A cell is selected by its position: follow the row to its new one.
       const item = E.st.model && E.st.model.body.find((b) => b.key && b.key.row === id);
       if (item) E.select({ kind: "cell", id: leaf, row: item.row });
@@ -104,20 +119,15 @@
         if (!made || made.label !== E.label) return;
         sessionStorage.removeItem("trazo.converted");
       } catch (e) { return; }
-      const notice = $("#te-banner");
       const undo = async () => {
         const r = await E.api("/__table/convert", { op: "undo", ...made });
-        if (!r.ok) { notes.failed(r.data, "Not undone"); return; }
+        if (!r.ok) { E.failed(r.data, "Not undone"); return; }
         // The table is gone: acknowledge any warning, then go back to the text.
         if (r.data.warning) alert(`Undone: the Markdown is back in the text. ${r.data.warning}`);
         location.href = E.App.returnUrl || `/${made.doc}.html`;
       };
-      notice.className = "te-banner";
-      notice.replaceChildren(h("div", { class: "te-grow",
-        text: `This table is now editable here. Its Markdown left the text.${made.warning ? ` ${made.warning}` : ""}` }),
-        h("button", { type: "button", class: "pv-btn sm", text: "Undo", onclick: undo }),
-        h("button", { type: "button", class: "te-icon", "aria-label": "Dismiss", text: "✕", onclick: () => { notice.hidden = true; } }));
-      notice.hidden = false;
+      E.banner(`This table is now editable here. Its Markdown left the text.${made.warning ? ` ${made.warning}` : ""}`, null,
+        [h("button", { type: "button", class: "pv-btn sm", text: "Undo", onclick: undo })]);
     }
 
     // ------------------------------------------------------------ the format bar
@@ -189,8 +199,8 @@
       if (!at) { E.flash("Select the cell where the range starts"); return; }
       e.preventDefault();
       if (inCell) e.target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      await E.save([{ op: "paste", row: at.item.key.row, column: shortId(at.cell.id), rows }]);
-      E.flash(`Pasted ${rows.length} row${rows.length === 1 ? "" : "s"} · ⌘Z undoes`);
+      const saved = await E.save([{ op: "paste", row: at.item.key.row, column: shortId(at.cell.id), rows }]);
+      if (saved) E.flash(`Pasted ${rows.length} row${rows.length === 1 ? "" : "s"} · ⌘Z undoes`);
     });
 
     // ------------------------------------------------------------ New table
@@ -212,11 +222,15 @@
       const choice = (value, text) => h("label", { class: "te-opt" }, h("input", { type: "radio", name: "te-new-mode", value,
         checked: value === mode ? "" : null, onchange: () => { mode = value; area.hidden = value !== "paste"; } }), h("span", { text }));
       const close = () => overlay.remove();
+      let creating = false;
       const create = async () => {
+        if (creating) return;
         const found = docs.find((d) => d.doc === doc.value).sections[Number(section.value)];
         const rows = mode === "paste" && area.value.trim() ? range(area.value) : null;
-        const made = await E.api("/__table/new", { title: title.value, file: found.file, line: found.line, ...(rows ? { rows } : {}) });
-        if (!made.ok) { notes.failed(made.data, "The table was not created"); return; }
+        creating = true;
+        const made = await E.api("/__table/new", { title: title.value, file: found.file, line: found.line, ...(rows ? { rows } : {}) })
+          .finally(() => { creating = false; });
+        if (!made.ok) { E.failed(made.data, "The table was not created"); return; }
         close();
         await E.loadList();
         location.hash = made.data.label;

@@ -377,11 +377,11 @@ class Builder:
         self.render_tables()
 
     def table_sources(self) -> bool:
-        """Whether a table needs the generator: a spec."""
+        """Whether there is a spec."""
         return any(not p.name.startswith("_") for p in self.project.path("table_specs").glob("*.json"))
 
     def render_tables(self) -> None:
-        from . import table
+        from . import table, table_cli
         specs = self.project.path("table_specs")
         labels = table.all_labels()
         if not labels:
@@ -394,7 +394,7 @@ class Builder:
         self.did("tables: render")
 
         def render():
-            if table.main(["render", "--all"]):
+            if table_cli.main(["render", "--all"]):
                 raise BuildError("table render --all failed")
         self.guarded("tables-render", [self.rel(p) for p in outputs], render)
         self.held_still(started, "tables: render")
@@ -654,12 +654,11 @@ def run_main(argv=None) -> int:
 
 @locked
 def verify_main(argv=None) -> int:
-    """trazo verify: clean, build everything, run the checks and test each
-    Word file."""
+    """trazo verify: clean, build everything, run the checks, test the Word files."""
     parser = argparse.ArgumentParser(prog="trazo verify", description=verify_main.__doc__)
     parser.add_argument("--env", action="append", metavar="K=V", help="override a [build.env] value")
     args = parser.parse_args(argv)
-    from . import agents, citations, diagram, table
+    from . import agents, citations, diagram, table_cli
     project = PROJECT
     article = project.config["kind"] == "article"
     try:
@@ -675,7 +674,7 @@ def verify_main(argv=None) -> int:
             from .submission import check
             print()
             check()
-        checks = [("tables", lambda: table.main(["check", "--all", "--outputs"])),
+        checks = [("tables", lambda: table_cli.main(["check", "--all", "--outputs"])),
                   ("citations", lambda: citations.main([])),
                   ("agents", lambda: agents.main(["--check"])),
                   ("diagrams", lambda: diagram.main(["check", "--all", "--exports"]))]

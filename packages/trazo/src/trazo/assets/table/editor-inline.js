@@ -67,11 +67,14 @@
       const others = label.shared ? E.labelOthers(label) : [];
       if (others.length && !scope) { chooseScope(label, text, others, anchor); return; }
       const value = text.trim(), shared = K.toShared(label.shared, others, scope);
-      E.save(() => {
-        const map = { ...(((shared ? E.st.shared : E.spec).maps || {})[label.field] || {}) };
+      return E.save(() => {
+        const maps = (shared ? E.st.shared : E.spec).maps || {}, map = { ...maps[label.field] };
         // Back to the data's own text (or, here, to the shared label) when cleared.
         if (!value || (value === label.value && (shared || !label.shared))) delete map[label.value]; else map[label.value] = value;
-        return [{ op: "set", path: `maps.${label.field}`, value: Object.keys(map).length ? map : null }];
+        const next = Object.keys(map).length ? map : null;
+        // A path cannot name a field with a dot: write all the maps.
+        return [label.field.includes(".") ? { op: "set", path: "maps", value: { ...maps, [label.field]: next || undefined } }
+          : { op: "set", path: `maps.${label.field}`, value: next }];
       }, { shared });
     }
     function closePop() { const pop = $(".te-pop"); if (pop) pop.remove(); }
@@ -175,7 +178,6 @@
     }
     function renderBar() {
       const bar = $("#te-bar");
-      if (!bar) return;
       if (!E.st || !E.spec) { bar.replaceChildren(); return; }
       if (E.hand) { E.handUI.renderBar(bar); return; }
       const sel = E.sel, at = E.selectedCell();
@@ -191,6 +193,6 @@
         h("button", { type: "button", class: "pv-btn sm", text: "Ask the agent for a column", onclick: () => ask("column") }),
         h("button", { type: "button", class: "pv-btn sm", text: "Ask for a row", onclick: () => ask("row") }));
     }
-    return { ask, markRow, alignCtl, alignTools, boldCtl, rename, startEdit, target, renderBar };
+    return { ask, markRow, alignCtl, alignTools, boldCtl, rename, closePop, startEdit, target, renderBar };
   };
 })();

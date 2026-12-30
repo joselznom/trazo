@@ -2,19 +2,21 @@
 
 server.py mounts these paths; the guards, anti-framing headers and
 JSON errors are local_server's (400 bad request, 404 unknown table,
-409 conflict, 422 invalid result, 500 server error). Every change
+409 conflict, 422 invalid result, 500 server error). A change to a table
 goes through trazo.table (the same functions, validation and history as
-`trazo table patch` and `undo`), and a saved table is rendered at once, under
-the build lock: a save that waited SAVE_LOCK_WAIT seconds for another build
-of the project fails with 503 and writes nothing.
+`trazo table patch` and `undo`); `new` and `convert` write a table that is not
+in that history. A saved table is rendered at once, under the build lock: a
+save that waited SAVE_LOCK_WAIT seconds for another build of the project fails
+with 503 and writes nothing.
 
 GET  /tables                       the editor page (assets/table/editor.html;
                                    the table label is the URL hash, /tables#LABEL)
 GET  /__tables                     [{label, title, data, status (ok|stale|error),
-                                     open_comments, kind: "spec"}]
+                                     open_comments, kind: spec | hand}]
 GET  /__table?label=L[&hidden=1]   {label, file, sha256, spec, shared: {formats, maps,
-                                     sha256}, data: {file, sha256, fields: {name: {types,
-                                     values}}, values, records (first 50), count, inputs},
+                                     sha256, file}, data: {file, sha256, fields: {name:
+                                     {types, values, keys}}, values, records (first 50),
+                                     count, inputs},
                                      model, issues, format_usage, map_usage, undo}
                                    (map_usage: {field: [{label, own}]}: the other tables
                                    that show the field and the values their own maps
@@ -31,7 +33,9 @@ POST /__table/shared               {base_sha256, ops, label?, hidden?} set ops o
                                      table is rendered; 422 when a clean table would get
                                      errors. Returns the state of `label` (or {}).
 POST /__table/undo                 {label, hidden?} reverts this table's last spec (or
-                                     its shared) change; 409 when the file changed since
+                                     its shared) change; 409 when the file changed since.
+                                     Returns {undone, deleted: true} when that change
+                                     created the table
 GET  /__table/sections             {documents: [{doc, title, sections: [{file, line, title}]}]}
 POST /__table/new                  {title, file, line, rows?} a table typed by hand: writes
                                      its spec (rows: pasted cells, the first row the
@@ -46,6 +50,7 @@ POST /__table/convert              {op: check|convert|undo, doc, id} Make editab
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
@@ -96,22 +101,14 @@ def errors_to_http(run: Callable[[], Any]) -> Any:
         raise RequestError(str(exc)) from exc
 
 
-def open_comments() -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for c in tb.COMMENTS.load():
-        if c.get("status") == "open":
-            counts[c.get("table")] = counts.get(c.get("table"), 0) + 1
-    return counts
-
-
 def list_tables() -> list[dict[str, Any]]:
-    counts = open_comments()
+    counts = Counter(c.get("table") for c in tb.COMMENTS.load() if c.get("status") == "open")
     out = []
     for label in tb.all_labels():
         table = tb.build(label)
         spec = table.spec if isinstance(table.spec, dict) else {}
         out.append({"label": label, "title": spec.get("title", ""), "data": spec.get("data"),
-                    "status": tb.status_of(table), "open_comments": counts.get(label, 0),
+                    "status": tb.status_of(table), "open_comments": counts[label],
                     "kind": "hand" if table.hand else "spec"})
     return out
 
@@ -238,7 +235,10 @@ def undo_table(request: dict[str, Any]) -> dict[str, Any]:
     message = errors_to_http(lambda: tb.undo(label))
     if message == "nothing to undo":
         raise RequestError("nothing to undo")
-    return {**table_state(label, bool(request.get("hidden"))), "undone": message, **warned()}
+    undone = {"undone": message, **warned()}
+    if not tb.spec_path(label).is_file():
+        return {**undone, "deleted": True}
+    return {**table_state(label, bool(request.get("hidden"))), **undone}
 
 
 def sections() -> dict[str, Any]:

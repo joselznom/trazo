@@ -18,6 +18,28 @@
     let cdrafts = {};         // unsaved text by "<id>:<mode>" ("new" for the composer)
 
     function reset() { cedit = openDone = null; cdrafts = {}; }
+    async function load() {
+      const table = E.label;
+      if (!table || !E.st) return;
+      const r = await App.review.load("table", table)
+        .catch((error) => ({ ok: false, data: { error: error.message } }));
+      if (E.label !== table || !E.st) return;
+      if (!r.ok && E.comments.error) return;
+      E.comments = r.ok ? r.data : { ...E.comments, error: r.data.error };
+      E.renderTable();
+      E.renderTabs();
+      if (E.tab === "comments") E.renderPanel();
+    }
+    function retargetIfGone() {
+      const target = E.composeFor, model = E.st.model;
+      if (!target || !model) return;
+      const drawn = model.header.flat().some((c) => c.id === target.column)
+        && (!target.row || model.body.some((b) => b.key && E.stable(b.key) === E.stable(target.row)));
+      if (drawn) return;
+      E.composeFor = null;
+      const shown = $(".te-compose .te-to code");
+      if (shown) shown.textContent = E.targetText(null);
+    }
     // Open the composer on the selection; `text` starts a request to the agent.
     function startComment(text) {
       E.composeFor = E.targetOf(E.sel);
@@ -36,7 +58,7 @@
       const r = await App.review.change("table", { table, ...body });
       if (!r.ok) {
         E.flash(r.data.error || "Comment not saved");
-        if (E.label === table) E.loadComments();  // e.g. a refused undo removed its entry
+        if (E.label === table) void load();  // e.g. a refused undo removed its entry
         return false;
       }
       if (E.label !== table) return true;
@@ -51,6 +73,14 @@
         } } : null);
       }
       return true;
+    }
+    // One request at a time for the drafts of the table on screen.
+    let sending = null;
+    function sendOnce(body, message) {
+      const drafts = cdrafts;
+      if (sending === drafts) return false;
+      sending = drafts;
+      return commentOp(body, message).finally(() => { if (sending === drafts) sending = null; });
     }
     // The last comment change of this table (⌘Z here undoes table edits).
     const undoComment = (expect) => commentOp({ op: "undo", ...(expect ? { expect } : {}) }, "Undone");
@@ -81,25 +111,27 @@
       E.comments.undo ? h("button", { type: "button", class: "pv-btn sm ghost te-cundo", text: "↶ Undo",
         title: `Undo the last comment change: ${E.comments.undo}`, onclick: () => undoComment(E.comments.undo_id) }) : null)];
       const empty = (title, text) => out.push(h("div", { class: "te-cempty" }, h("b", { text: title }), text || null));
+      const failed = E.comments.error;
+      if (failed) empty("Comments not loaded. Trying again…", failed);
       if (cfilter === "active") {
         if (live.length) {
           out.push(h("p", { class: "te-csum", "aria-live": "polite" }, toCheck ? h("b", { text: `${toCheck} to check` }) : null,
             toCheck && waiting ? " · " : null, waiting ? `${waiting} waiting for the agent` : null));
         } else if (done.length) empty("Nothing to handle", "Every comment is resolved.");
-        else empty("No comments", "Select a header or cell and press C to add one.");
+        else if (!failed) empty("No comments", "Select a header or cell and press C to add one.");
         for (const c of live) out.push(commentCard(c));
         const send = async () => {
           const raw = ta.value;
           if (!raw.trim()) return;
-          const body = { op: "add", comment: raw };
+          const body = { op: "add", comment: raw }, drafts = cdrafts;
           if (E.composeFor) body.target = E.composeFor;
-          if (await commentOp(body, "Comment added") && cdrafts.new === raw) { delete cdrafts.new; E.renderPanel(); }
+          if (await sendOnce(body, "Comment added") && drafts === cdrafts && drafts.new === raw) { delete drafts.new; E.renderPanel(); }
         };
         const ta = draftField("new", "", "Comment for the agent…", "New comment", send);
         out.push(h("div", { class: "te-compose" }, h("div", { class: "te-to" }, "New comment on ", h("code", { text: E.targetText(E.composeFor) })),
           ta, h("div", { style: "margin-top:6px" }, h("button", { type: "button", class: "pv-btn sm primary", text: "Comment", onclick: send }))));
       } else {
-        if (!done.length) empty("No resolved comments");
+        if (!done.length && !failed) empty("No resolved comments");
         for (const c of done) out.push(commentCard(c));
       }
       return out;
@@ -122,12 +154,12 @@
         if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
       };
       const submit = async () => {
-        const raw = cdrafts[key] ?? (mode === "edit" ? c.comment : ""), value = raw.trim();
+        const drafts = cdrafts, raw = drafts[key] ?? (mode === "edit" ? c.comment : ""), value = raw.trim();
         const body = mode === "edit" ? (value && value !== c.comment ? { op: "update", id: c.id, comment: value } : null)
           : value ? { op: "reply", id: c.id, by: "author", text: value, status: "open" } : null;
-        if (body && !await commentOp(body, mode === "edit" ? "Comment edited" : "Reply sent; the comment is open for the agent again")) return;
+        if (body && !await sendOnce(body, mode === "edit" ? "Comment edited" : "Reply sent; the comment is open for the agent again")) return;
         // Text typed while the request was pending belongs to the next edit.
-        if ((cdrafts[key] ?? raw) === raw && cedit && cedit.id === c.id && cedit.mode === mode) close();
+        if (drafts === cdrafts && (drafts[key] ?? raw) === raw && cedit && cedit.id === c.id && cedit.mode === mode) close();
       };
       const acts = h("div", { class: "te-cacts" });
       const btn = (text, onclick, cls, title) => acts.append(h("button", { type: "button", class: `pv-btn sm${cls ? " " + cls : ""}`, text, title, onclick }));
@@ -182,6 +214,6 @@
       E.sel = E.leafIds().some((c) => c.id === t.column) ? { kind: "column", id: t.column } : { kind: "group", id: t.column, path: t.column.split(".")[0] };
       E.renderTable();
     }
-    return { commentsPanel, startComment, reset };
+    return { commentsPanel, startComment, reset, load, retargetIfGone };
   };
 })();

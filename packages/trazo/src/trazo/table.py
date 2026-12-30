@@ -19,7 +19,7 @@ folders are [paths] table_specs, table_data and table_output in trazo.toml.
     trazo table describe LABEL              fields, values, columns, rows, the table
     trazo table patch LABEL OPS.json        (OPS.json may be "-" for stdin)
     trazo table patch --shared OPS.json     set formats.* / maps.* in _shared.json
-    trazo table undo [LABEL]                the last change (of LABEL's spec only)
+    trazo table undo [LABEL]                the last change (or LABEL's last one)
     trazo table list [--json]               label, data, status (ok/stale/error)
     trazo table comments [LABEL] [--all]    open table comments (--all: every state)
     trazo table resolve ID "reply"          answer a comment; it moves to review
@@ -33,7 +33,7 @@ data is stale (an error) when an input's sha256 changed.
 Spec keys (unknown keys are errors):
     schema_version 1; data (name); title; legend; note (below the table;
           a blank line starts a paragraph); missing (default "–")
-    rows: keys (one row per distinct combination), order {field: [values]}
+    rows: keys (one row per distinct combination), order {key: [values]}
           (listed values first, the rest in data order), filter {field:
           [values]}, block (a key; a full-width bold row when it changes)
     columns: leaf {id, field, header, format, align left|center|right,
@@ -79,8 +79,7 @@ without errors would get some, and renders every table. `new`, `patch` and
 comment changes record history in .trazo/review/table_history.json; `undo`
 reverts the newest entry (with LABEL: the newest change of that spec, or a
 shared edit made from its editor) and refuses if the file or comment changed
-since. The preview's table editor (/tables, trazo.table_editor) uses the
-same functions.
+since.
 
 Table editor comments live in .trazo/review/table_comments.json:
 {id, table, target?, comment, status, replies, created}, target {"column":
@@ -95,7 +94,6 @@ import hashlib
 import json
 import math
 import re
-import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -107,6 +105,7 @@ from .project import PROJECT
 from .review_comments import CommentStore
 from .review_history import History, rel
 from .review_storage import REVIEW_DIR, holds_text, review_lock, set_path, write_atomic
+from .table_grid import display_width, pad
 
 ROOT = PROJECT.root
 SPEC_DIR = PROJECT.path("table_specs")
@@ -125,7 +124,6 @@ ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 SPEC_KEYS = {"schema_version", "data", "title", "legend", "note", "rows", "columns", "maps", "formats",
              "highlight", "emphasis", "marks", "missing"}
 SHARED_KEYS = {"schema_version", "formats", "maps"}
-DATA_KEYS = {"schema_version", "generator", "inputs", "values", "records"}
 ROWS_KEYS = {"keys", "order", "filter", "block"}
 LEAF_KEYS = {"id", "field", "header", "format", "align", "merge", "width", "hidden"}
 GROUP_KEYS = {"id", "header", "columns"}
@@ -138,7 +136,6 @@ ALIGNS = ("left", "center", "right")
 DEFAULT_MISSING = "–"
 # Markdown punctuation escaped in text that comes from data.
 MD_SPECIAL = re.compile(r"([\\`*_{}\[\]<>|#~^$@&])")
-LIST_START = re.compile(r"^(\d+)([.)])")
 
 
 class TableError(Exception):
@@ -185,17 +182,7 @@ def escape(text: str) -> str:
     text = MD_SPECIAL.sub(r"\\\1", " ".join(text.split()))
     if text[:1] in ("-", "+"):
         text = "\\" + text
-    return LIST_START.sub(r"\1\\\2", text)
-
-
-def display_width(text: str) -> int:
-    """Columns the text takes in a monospaced grid (wide characters count 2)."""
-    return sum(0 if unicodedata.combining(ch) else
-               2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
-
-
-def pad(text: str, width: int) -> str:
-    return text + " " * (width - display_width(text))
+    return table_hand.BLOCK_START.sub(r"\1\\\2", text)
 
 
 # -------------------------------------------------- files
@@ -420,30 +407,7 @@ class Checker:
                     self.error(where, f"{where}.row must be a non-empty object of row keys")
 
     def data(self, data: Any, name: str) -> list[Issue]:
-        where = f"data {name}"
-        if not self.keys(data, DATA_KEYS, where, ("schema_version", "records")):
-            return self.issues
-        self.version(data, where, True)
-        self.string(data, "generator", where)
-        inputs = data.get("inputs", {})
-        if not isinstance(inputs, dict) or not all(isinstance(v, str) for v in inputs.values()):
-            self.error(where, f"{where}: inputs must map paths to sha256 strings")
-        if not isinstance(data.get("values", {}), dict):
-            self.error(where, f"{where}: values must be an object")
-        records = data.get("records")
-        if not isinstance(records, list):
-            self.error(where, f"{where}: records must be a list of objects")
-            return self.issues
-        for i, record in enumerate(records):
-            if not isinstance(record, dict):
-                self.error(where, f"{where}: record {i} must be an object")
-                continue
-            for field, value in record.items():
-                if not (value is None or isinstance(value, str) or is_number(value)
-                        or is_composite(value)):
-                    self.error(where, f"{where}: record {i} field {field!r} is {show(value)}; "
-                                      "a value is a string, number, null or an object of numbers")
-        return self.issues
+        return table_data.check(self, data, name)
 
 
 # -------------------------------------------------- build
@@ -490,7 +454,6 @@ class Table(Checked):
         self.leaves: list[Leaf] = []  # visible
         self.all_leaves: list[Leaf] = []  # visible and hidden, in column order
         self.hidden_cells: dict[str, list[tuple[str, Any]]] = {}  # leaf id -> (text, raw) per row
-        self.all_ids: list[str] = []
         self.keys: list[str] = []
         self.rows: list[dict[str, Any]] = []  # {"key": {field: value}, "records": [...]}
         self.cells: list[list[str]] = []
@@ -519,6 +482,7 @@ class Table(Checked):
             if spec is None:
                 spec, self.source = read_json(self.path, "table spec")
             self.spec = spec
+            self.data_sha256 = table_data.digest(spec)
             problems = Checker().spec(spec)
             if problems:
                 self.issues += problems
@@ -534,15 +498,15 @@ class Table(Checked):
         self.maps = {f: {**shared.get("maps", {}).get(f, {}), **spec.get("maps", {}).get(f, {})}
                      for f in {*shared.get("maps", {}), *spec.get("maps", {})}}
         try:
-            self.data, source = read_json(data_path(spec["data"]), "table data")
-            self.data_sha256 = hashlib.sha256(source).hexdigest()
+            data, _ = read_json(data_path(spec["data"]), "table data")
         except TableError as exc:
             self.error("data", f"{exc}; run {TABLES_HINT}", "data")
             return False
-        problems = Checker().data(self.data, spec["data"])
+        problems = Checker().data(data, spec["data"])
         if problems:
             self.issues += problems
             return False
+        self.data = data
         for name, digest in self.data.get("inputs", {}).items():
             source = Path(name) if Path(name).is_absolute() else ROOT / name
             if not source.is_file() or file_digest(source) != digest:
@@ -566,13 +530,12 @@ class Table(Checked):
         """A data value as cell text: its map entry (Markdown) or escaped text."""
         if value is None:
             return self.spec.get("missing", DEFAULT_MISSING)
-        mapping = self.maps.get(field, {})
-        key = value if isinstance(value, str) else str(value)
-        return mapping[key] if key in mapping else escape(key)
+        key = str(value)
+        return self.maps.get(field, {}).get(key, escape(key))
 
     def cell_text(self, leaf: Leaf, value: Any, where: str) -> str:
         if value is None:
-            return self.spec.get("missing", DEFAULT_MISSING)
+            return self.mapped(leaf.field, value)
         if leaf.format:
             if leaf.format not in self.formats:
                 return "?"  # reported by expand_columns
@@ -584,7 +547,7 @@ class Table(Checked):
         if isinstance(value, str):
             return self.mapped(leaf.field, value)
         if isinstance(value, int):
-            return str(value)
+            return self.maps.get(leaf.field, {}).get(str(value), str(value))
         kind = "composite" if isinstance(value, dict) else "float"
         self.error(leaf.id, f"column {leaf.id}: {kind} values need a format "
                             f"(e.g. \"format\": \"dec2\" with formats.dec2 = \"{{value:.2f}}\")",
@@ -594,7 +557,6 @@ class Table(Checked):
     # ------------------------------------------------ columns
 
     def add_leaf(self, leaf: Leaf) -> None:
-        self.all_ids.append(leaf.id)
         self.all_leaves.append(leaf)
         if not leaf.hidden:
             self.leaves.append(leaf)
@@ -635,7 +597,8 @@ class Table(Checked):
                                        (col["id"], col["header"])))
             else:
                 self.add_leaf(Leaf(col, col["id"], col["header"]))
-        for name in sorted({i for i in self.all_ids if self.all_ids.count(i) > 1}):
+        ids = [leaf.id for leaf in self.all_leaves]
+        for name in sorted({i for i in ids if ids.count(i) > 1}):
             self.error(name, f"duplicate leaf id {name!r}")
         for leaf in self.leaves:
             self.known(leaf.field, f"column {leaf.id}")
@@ -687,19 +650,17 @@ class Table(Checked):
         order = rows_spec.get("order", {})
         for field, listed in order.items():
             if field not in self.keys:
+                self.warn("rows", f"rows.order.{field} has no effect: {field!r} is not a row key")
                 continue
-            extra = [v for v in (r["key"][field] for r in groups.values())
-                     if v not in listed]
-            extra = list(dict.fromkeys(hkey(v) for v in extra))
+            extra = dict.fromkeys(hkey(r["key"][field]) for r in groups.values() if r["key"][field] not in listed)
             if extra:
                 self.warn("rows", f"rows.order.{field} does not list {', '.join(extra)} "
                                   "(shown after the listed values, in data order)")
 
         def rank(row: dict[str, Any]) -> tuple[tuple[int, int], ...]:
             out = []
-            for k in self.keys:
+            for k, value in row["key"].items():
                 listed = order.get(k, [])
-                value = row["key"][k]
                 out.append((0, listed.index(value)) if value in listed
                            else (1, first[k][hkey(value)]))
             return tuple(out)
@@ -723,7 +684,7 @@ class Table(Checked):
                                         "them apart to rows.keys")
                 raw = matches[0].get(leaf.field) if matches else None
             else:
-                seen = list(dict.fromkeys(hkey(rec.get(leaf.field)) for rec in row["records"]))
+                seen = dict.fromkeys(hkey(rec.get(leaf.field)) for rec in row["records"])
                 if len(seen) > 1 and leaf.field not in self.keys:
                     self.error(leaf.id, f"{where}: field {leaf.field!r} differs between the "
                                         f"row's records ({', '.join(seen)}); add it to "
@@ -752,7 +713,7 @@ class Table(Checked):
         for i, leaf in enumerate(self.leaves):
             if leaf.id == column:
                 return i
-        hidden = " (it is hidden)" if column in self.all_ids else ""
+        hidden = " (it is hidden)" if column in (leaf.id for leaf in self.all_leaves) else ""
         self.error(where, f"{where}: no visible column {column!r}{hidden} "
                           f"(leaf ids: {', '.join(leaf.id for leaf in self.leaves)})")
         return None
@@ -980,7 +941,7 @@ def cell_line(widths: list[int], cells: list[tuple[int, int, str]]) -> str:
     out = "|"
     for start, end, text in cells:
         room = sum(widths[start:end]) + 3 * (end - start - 1)
-        out += " " + pad(text, room) + " |"
+        out += f" {pad(text, room)} |"
     return out
 
 
@@ -1028,11 +989,12 @@ def render_grid(table: Table) -> list[str]:
     return lines
 
 
+GENERATED = "<!-- Generated by trazo table render from "
 NOTE_OPEN = '::: {.table-note custom-style="Table Note"}'
 
 
 def render_markdown(table: Table) -> str:
-    lines = [f"<!-- Generated by trazo table render from {rel(table.path)}. Do not edit. -->",
+    lines = [f"{GENERATED}{rel(table.path)}. Do not edit. -->",
              f"Table: {table.caption} {{#tbl:{table.label}}}", ""]
     note = ["", NOTE_OPEN, "\n\n".join(table.note), ":::"] if table.note else []
     return "\n".join(lines + render_grid(table) + note) + "\n"
@@ -1080,7 +1042,7 @@ def apply_op(spec: dict[str, Any], op: dict[str, Any]) -> str:
         path = op.get("path")
         if not isinstance(path, str) or not path or "value" not in op:
             raise TableError("set needs a 'path' and a 'value' (null deletes)")
-        parts = path.split(".")
+        parts = path.split(".", 2 if path.startswith("maps.") else -1)
         if parts[0] == "columns" and len(parts) > 1:
             siblings, at, rest = columns, None, parts[1:]
             while rest and isinstance(siblings, list) and any(
@@ -1198,7 +1160,7 @@ def render_one(label: str) -> Table:
 
 
 def render_all() -> list[Table]:
-    """render_one for every spec (used after shared edits and by the preview)."""
+    """Render every table."""
     return [render_one(label) for label in all_labels()]
 
 
@@ -1207,7 +1169,6 @@ def patch(label: str, ops: Any, base_sha256: str | None = None) -> list[str]:
 
     Refuses (SpecInvalid) a result with errors other than stale data, and
     (SpecChanged) a spec whose sha256 is not base_sha256 when one is given.
-    The CLI and the editor's POST /__table both call this.
     """
     ops = as_ops(ops)
     path = spec_path(label)
@@ -1219,7 +1180,9 @@ def patch(label: str, ops: Any, base_sha256: str | None = None) -> list[str]:
         if not isinstance(spec, dict):
             raise TableError(f"{rel(path)}: the top level must be a JSON object")
         summary = [apply_op(spec, op) for op in ops]
-        problems = blocking(build(label, spec))
+        table = build(label, spec)
+        table_data.check_maps(ops, [table])
+        problems = blocking(table)
         if problems:
             raise SpecInvalid("patch not applied: the result has errors", problems)
         data = dump_spec(spec)
@@ -1249,14 +1212,15 @@ def patch_shared(ops: Any, base_sha256: str | None = None,
         for op in ops:
             path = op.get("path")
             if (op.get("op") != "set" or not isinstance(path, str) or "value" not in op
-                    or path.split(".")[0] not in ("formats", "maps") or path.count(".") < 1):
-                raise TableError("shared patches are set ops on formats.<name> or "
-                                 "maps.<field>.<value>")
-            set_path(shared, path.split("."), op["value"], path, TableError)
+                    or not (path == "maps" or path.startswith(("formats.", "maps.")))):
+                raise TableError("shared patches are set ops on formats.<name>, "
+                                 "maps.<field>.<value> or the whole maps")
+            set_path(shared, path.split(".", 2), op["value"], path, TableError)
             summary.append(f"set {path}")
         problems = Checker().shared(shared)
         if problems:
             raise SpecInvalid("shared patch not applied: _shared.json would be invalid", problems)
+        table_data.check_maps(ops, map(build, all_labels()))
         for name in all_labels():
             if blocking(build(name)):
                 continue
@@ -1276,9 +1240,10 @@ def patch_shared(ops: Any, base_sha256: str | None = None,
     return summary
 
 
+@exclusive  # a build renders the same files
 def undo(label: str | None = None) -> str:
-    """Revert the newest history entry, or the newest of one table (its spec,
-    or a shared edit made from its editor)."""
+    """Revert the newest history entry (with a label: the newest of its spec or its editor)."""
+    before = set(all_labels())
     if label is None:
         message = HISTORY.undo(lambda entry: COMMENTS.revert(entry, TableConflict))
     else:
@@ -1286,7 +1251,10 @@ def undo(label: str | None = None) -> str:
         message = HISTORY.undo(match=lambda e: e.get("kind") == "file" and (
             e.get("file") == spec or (e.get("file") == shared and e.get("table") == label)))
     if message != "nothing to undo":
-        render_all()  # cheap; keeps every output in step with its spec
+        render_all()
+        for path in map(output_path, before - set(all_labels())):
+            if path.is_file() and path.read_bytes().startswith(GENERATED.encode()):
+                path.unlink()
     return message
 
 
@@ -1366,12 +1334,6 @@ def status_of(table: Table) -> str:
     return "ok"
 
 
-# Importing here: both modules read this one's names. Callers keep table.render_model.
-from . import table_hand  # noqa: E402
+# Importing here: these modules read this one's names. Callers keep table.render_model.
+from . import table_data, table_hand  # noqa: E402
 from .table_model import md_inline, render_model  # noqa: E402, F401
-
-
-def main(argv: list[str] | None = None) -> int:
-    """`trazo table` (trazo.table_cli)."""
-    from .table_cli import main as cli_main
-    return cli_main(argv)

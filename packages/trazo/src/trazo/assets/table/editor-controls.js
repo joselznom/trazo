@@ -15,7 +15,6 @@
     // A text field saved 600 ms after typing stops (or on blur); `path` is a
     // set op path ("shared:" for _shared.json); empty text sends `empty`.
     function textField(value, path, opts) {
-      opts = opts || {};
       const el = h(opts.multiline ? "textarea" : "input", { class: "te-in" + (opts.mono ? " te-mono" : ""),
         "aria-label": opts.label, placeholder: opts.placeholder || null, dataset: { ids: (opts.ids || []).join(" ") }, spellcheck: opts.mono ? "false" : null });
       el.value = value || "";
@@ -33,7 +32,8 @@
       el.addEventListener("change", () => onChange(el.value));
       return el;
     }
-    // A list reordered by drag (and the keyboard: Alt+↑/↓), e.g. row order.
+    // A list reordered by drag (and the keyboard: Alt+↑/↓), e.g. row order;
+    // onOrder gets the change, a function from the latest list to the new one.
     function orderList(items, onOrder, extra) {
       const ul = h("ul", { class: "te-order" });
       let from = null;
@@ -42,24 +42,25 @@
           ondragstart: (e) => { from = i; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(i)); },
           ondragover: (e) => { if (from !== null && from !== i) { e.preventDefault(); li.classList.add("drop"); } },
           ondragleave: () => li.classList.remove("drop"),
-          ondrop: (e) => { e.preventDefault(); li.classList.remove("drop"); if (from !== null) move(from, i); from = null; },
+          ondrop: (e) => { e.preventDefault(); li.classList.remove("drop"); if (from !== null) { const { value } = items[from]; onOrder((now) => moveTo(now, value, it.value)); } from = null; },
           onkeydown: (e) => {
             if (!e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
             e.preventDefault();
-            const to = e.key === "ArrowUp" ? i - 1 : i + 1;
-            if (to >= 0 && to < items.length) move(i, to);
+            const step = e.key === "ArrowUp" ? -1 : 1;
+            onOrder((now) => moveTo(now, it.value, now[now.indexOf(it.value) + step]));
           } },
         h("span", { class: "te-h", "aria-hidden": "true", text: "⋮⋮" }), extra ? extra(it) : null, h("span", { text: it.text }),
         it.code !== undefined && E.advanced ? h("code", { text: it.code }) : null);
         ul.append(li);
       });
-      function move(a, b) {
-        const next = items.slice();
-        const [it] = next.splice(a, 1);
-        next.splice(b, 0, it);
-        onOrder(next);
-      }
       return ul;
+    }
+    // The list with `value` moved to the place of `target`.
+    function moveTo(list, value, target) {
+      const to = list.indexOf(target), next = list.filter((x) => x !== value);
+      if (to < 0 || next.length === list.length) return list;
+      next.splice(to, 0, value);
+      return next;
     }
     // "This table only" or "Everywhere" for a shared label or format that
     // something else uses; `others` names them. The choice lasts for the
@@ -115,6 +116,6 @@
         h("div", { class: "te-data-wrap" }, h("table", { class: "te-data" }, h("tr", null, names.map((n) => h("th", { text: n }))),
           d.records.map((r) => h("tr", null, names.map((n) => h("td", { text: compact(r[n] === undefined ? null : r[n]) }))))))];
     }
-    return { row, textField, switchCtl, selectCtl, orderList, scopeChoice, toShared, captionRows, icon, ctx, issuesPanel, dataPanel };
+    return { row, textField, switchCtl, selectCtl, orderList, moveTo, scopeChoice, toShared, captionRows, icon, ctx, issuesPanel, dataPanel };
   };
 })();

@@ -272,6 +272,60 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual(json.loads(table.SHARED_PATH.read_text())["maps"]["method"]["logistic"],
                          "Logistic regression")
 
+    def test_the_rename_question_closes_when_another_table_opens(self):
+        from trazo import table
+        copy = table.spec_path("results2")
+        self.keep(table.spec_path("results"), copy)
+        shutil.copy(table.spec_path("results"), copy)
+        self.open_table()
+        self.rename("Logistic regression", "Logistic")
+        self.wait_for("document.querySelector('.te-pop')")
+        self.evaluate("location.hash = 'results2'")
+        self.wait_for("document.querySelector('#te-save').textContent.endsWith('results2.json') && document.querySelector('td')")
+        self.assertFalse(self.evaluate("!!document.querySelector('.te-pop')"))
+
+    def open_label_field(self, text):
+        self.open_table()
+        self.evaluate(f"Array.from(document.querySelectorAll('#te-page td')).find(td => td.textContent === {json.dumps(text)}).click()")
+        self.evaluate("document.querySelector('[aria-label=Label]').focus()")
+
+    def enter_label(self, text):
+        self.evaluate(f"document.querySelector('[aria-label=Label]').value = {json.dumps(text)}")
+        self.key("Enter", 13)
+        self.wait_for_label(text)
+
+    def wait_for_label(self, text):
+        self.wait_for(f"Array.from(document.querySelectorAll('#te-page td')).some(td => td.textContent === {json.dumps(text)})")
+
+    def test_a_label_typed_back_after_a_rename_is_saved(self):
+        from trazo import table
+        self.keep(table.spec_path("results"))
+        self.open_label_field("Site 1")
+        self.enter_label("Site one")
+        self.enter_label("Site 1")
+        self.assertEqual(json.loads(table.spec_path("results").read_text())["maps"]["cohort"]["site1"], "Site 1")
+
+    def test_a_label_is_saved_again_after_another_change_put_the_old_text_back(self):
+        from trazo import table
+        spec = table.spec_path("results")
+        self.keep(spec)
+        before = spec.read_bytes()
+        self.open_label_field("Site 1")
+        self.enter_label("Site one")
+        spec.write_bytes(before)
+        self.wait_for_label("Site 1")
+        self.enter_label("Site one")
+        self.assertEqual(json.loads(spec.read_text())["maps"]["cohort"]["site1"], "Site one")
+
+    def test_two_quick_clicks_add_two_decimals(self):
+        from trazo import table
+        self.keep(table.spec_path("results"))
+        self.open_table()
+        self.evaluate("Array.from(document.querySelectorAll('#te-page td')).find(td => td.textContent === '0.812').click()")
+        self.double_click(".te-step button", "+")
+        self.wait_for("document.querySelector('.te-step span').textContent === '5'")
+        self.assertEqual(json.loads(table.spec_path("results").read_text())["formats"]["est3"], "{est:.5f}")
+
     def test_a_mark_is_added_from_the_panel_and_a_number_stays_locked(self):
         from trazo import table
         self.keep(table.spec_path("results"))

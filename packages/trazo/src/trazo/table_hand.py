@@ -33,7 +33,6 @@ from typing import Any
 from .table import (
     GROUP_KEYS,
     ID_RE,
-    LABEL_RE,
     Checker,
     Table,
     TableError,
@@ -49,8 +48,11 @@ OPS = ("cell", "block", "row-add", "row-remove", "row-move", "paste")
 MD_TEXT = re.compile(r"([\\`_{}\[\]<>|#$@&])")
 STRIKEOUT = re.compile(r"~{2,}")
 CITATION = re.compile(r"(\[[^\[\]\n]*?(?<![\w.])-?@[\w:.#$%&+?<>~/-]+[^\[\]\n]*\](?!\())")
-# The start of a list or a div in a table cell: (1) a. i) : :::
-BLOCK_START = re.compile(r"^(\(?\w+)([.)])(?=\s)")
+# What Pandoc takes as the marker of a numbered list at the start of a cell: (1) a. iv)
+# Not "Dr." or "p. 12": those are abbreviations, which it keeps on one line with the next word.
+ROMAN = r"m*(?:cm)?d?(?:cd)?c*(?:xc)?l?(?:xl)?x*(?:ix)?v?(?:iv)?i*"
+BLOCK_START = re.compile(rf"^(?!p\. [0-9]|\(\w+\.)(\(?(?:\d+|[A-Za-z]|(?=\w){ROMAN}|(?=\w){ROMAN.upper()}))([.)])(?=\s|$)")
+TABLE_LABEL = re.compile(r"#tbl:([\w-]+)")
 NUMBER = re.compile(r"^[-+−]?\d[\d.,]*%?$")
 
 
@@ -132,8 +134,9 @@ def check_columns(checker: Checker, columns: Any) -> set[str]:
             continue
         for child in col["columns"]:
             leaf(child, where)
-    checker.unique(leaves, "columns")
-    return {c["id"] for c in leaves}
+    ids = {c["id"] for c in leaves}
+    checker.unique(leaves if len(ids) < len(leaves) else columns, "columns")
+    return ids
 
 
 def check_body(checker: Checker, body: Any, leaves: set[str]) -> None:
@@ -344,10 +347,13 @@ def new_spec(title: str, rows: list[list[str]] | None) -> dict[str, Any]:
 
 
 def free_label(title: str) -> str:
-    """A new table's label, from its title: also its cross-reference."""
+    """A new table's label, from its title: also its cross-reference, so no table of
+    the documents, or of a file they include, has it."""
+    from .submission_check import read, sources
     plain = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
     base = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")[:40].rstrip("-") or "table"
-    labels, label, n = set(all_labels()), base, 2
-    while label in labels or not LABEL_RE.match(label):
+    labels = {*all_labels(), *(label for path, _, _ in sources() for label in TABLE_LABEL.findall(read(path)))}
+    label, n = base, 2
+    while label in labels:
         label, n = f"{base}-{n}", n + 1
     return label

@@ -53,7 +53,7 @@ class RenderTests(Restore):
                                ("**bold*italic***", "**bold*italic***"), ("H~2~^+^", "H~2~^+^"),
                                ("* * *", r"\* \* \*"), ("[mail a@b](https://x.y)", r"\[mail a\@b\](https://x.y)"),
                                ("[@a; @b, p. 3]", "[@a; @b, p. 3]"), ("2 * 3 * 4", "2 * 3 * 4"),
-                               ("(1) one", r"(1\) one"), ("a. item", r"a\. item"), ("::: div", r"\::: div")):
+                               ("(1) one", r"(1\) one"), ("(1)", r"(1\)"), ("a. item", r"a\. item"), ("::: div", r"\::: div")):
             with self.subTest(typed=typed):
                 self.assertEqual(table_hand.cell_markdown(typed), written)
 
@@ -90,6 +90,8 @@ class RenderTests(Restore):
                                ({"body": [{"id": "r1"}, {"id": "r1", "block": "x"}]}, "duplicate row id"),
                                ({"body": [{"id": "r1", "cells": {"study": 3}}]}, "must be text"),
                                ({"body": [{"id": "b1", "block": "only"}]}, "no rows"),
+                               ({"columns": [{"id": "g", "header": "G", "columns": [{"id": i, "header": i}]} for i in "ab"]},
+                                "duplicate column id 'g'"),
                                ({"columns": [{"id": "a", "field": "x", "header": "A"}]}, "unknown key 'field'")):
             with self.subTest(message=message):
                 errors = table.build(write(**extra)).errors
@@ -189,6 +191,10 @@ class NewTests(Restore):
         code, out, _ = run(["describe", "typed"])
         self.assertEqual(code, 0)
         self.assertIn("typed by hand", out)
+
+    def test_describe_names_the_error_of_a_table_typed_by_hand(self):
+        label = write(emphasis=[{"row": {"row": "zz"}, "column": "study"}])
+        self.assertIn('error: reference [emphasis.0]: emphasis.0: row {"row": "zz"} matches 0 rows', run(["describe", label])[1])
 
 
 if __name__ == "__main__":

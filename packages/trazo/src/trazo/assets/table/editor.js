@@ -3,8 +3,9 @@
 // `trazo table patch` operations sent with the spec's sha256; the server
 // validates, saves, records history and renders the Markdown. The table is
 // drawn from the server's render model, so each cell knows its leaf id and
-// row. Numbers are never edited here, only how they are shown. The panels,
-// comments and editing on the table are in the other editor-*.js files.
+// row. The numbers of a table from the data are not edited here, only how they
+// are shown. The panels, comments and editing on the table are in the other
+// editor-*.js files.
 (function () {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
@@ -28,7 +29,6 @@
     return el;
   }
   const clone = (v) => JSON.parse(JSON.stringify(v));
-  const show = (v) => JSON.stringify(v);
   const stable = (o) => JSON.stringify(Object.keys(o || {}).sort().map((k) => [k, o[k]]));
   const plain = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d.textContent; };
 
@@ -50,21 +50,15 @@
   let editing = false;      // a header or label is being edited on the table
   const pending = new Map();  // path -> value ("shared:" prefix: _shared.json)
   let saveTimer = null, previewTimer = null, queue = Promise.resolve();
-  let busy = 0, blocked = false, lastStatus = null, lastCatalog = null;
+  let noticeAtTyping = null, failures = 0;
+  let busy = 0, blocked = null, lastStatus = null, lastCatalog = null;
   let stateVersion = 0;     // discard polls started before a load or save completed
   let editVersion = 0;      // also protect typing and queued edits from old GETs/previews
 
   App.mountTheme($(".te-top"), { themeButton: $("#te-theme") });
 
   // ---------------------------------------------------------------- messages
-  function setSave(text, error) {
-    const el = $("#te-save");
-    el.textContent = text;
-    el.classList.toggle("err", !!error);
-    $("#te-ftext").textContent = text.startsWith("Saved") ? "Saved automatically · ⌘Z undoes" : text;
-    $("#te-fdot").className = "te-dot" + (error ? " err" : busy || pending.size ? " warn" : "");
-  }
-  const { flash, banner, warned, conflict, failed } = T.messages(h);
+  const { setSave, sending, showIssues, flash, banner, notSaved, saved, conflict, failed, undone } = T.messages(h, () => busy || pending.size);
 
   // ---------------------------------------------------------------- spec helpers
   // Spec path of a leaf of the model: <id>, <group>.<leaf>, or <pivot>.<leaf>
@@ -87,11 +81,7 @@
     return { col, parent, siblings: parent ? parent.columns : spec.columns };
   }
   const isLeaf = (c) => c && !c.columns && !c.pivot;
-  function leafIds() {
-    const ids = [];
-    for (const row of (st.model ? st.model.header : [])) for (const c of row) if (c.kind === "leaf") ids.push(c);
-    return ids;
-  }
+  const leafIds = () => (st.model ? st.model.header : []).flat().filter((c) => c.kind === "leaf");
   function formats() { return { ...(st.shared.formats || {}), ...(spec.formats || {}) }; }
   const isLocal = (name) => !!(spec.formats && name in spec.formats);
   function uniqueId(base, taken) {
@@ -115,11 +105,7 @@
     const cell = item && item.cells.find((c) => c.id === sel.id);
     return cell ? { item, cell } : null;
   }
-  function hiddenCount() {
-    let n = 0;
-    for (const c of spec.columns) for (const leaf of (c.columns || [c])) if (leaf.hidden) n += 1;
-    return n;
-  }
+  const hiddenCount = () => spec.columns.flatMap((c) => c.columns || [c]).filter((c) => c.hidden).length;
   // Client copy of the server's set op, for live previews only.
   function setPath(target, path, value) {
     let parts = path.split(".");
@@ -143,14 +129,18 @@
   async function loadNumbers() {
     const r = await api("/__catalog");
     if (!r.ok) return;
-    numbers = {};
+    const found = {};
     for (const item of r.data.objects) {
       if (item.kind !== "table") continue;
       const key = item.id.slice(4);
       const requestedDoc = App.returnUrl && App.returnUrl.split(/[?#]/)[0] === `/${item.doc}.html`;
-      if (!numbers[key] || requestedDoc) numbers[key] = { doc: item.doc, num: (item.caption.match(/^(\S+\s+\S+?)\.?(?:\s|$)/) || [])[1] || "Table" };
+      if (!found[key] || requestedDoc) found[key] = { doc: item.doc, num: (item.caption.match(/^(\S+\s+\S+?)\.?(?:\s|$)/) || [])[1] || "Table" };
     }
+    if (JSON.stringify(found) === JSON.stringify(numbers)) return;
+    numbers = found;
     renderTop();
+    renderList();
+    renderTable();
   }
   async function loadList() {
     const r = await api("/__tables");
@@ -172,22 +162,13 @@
     if (!quiet) setSave(`Saved · ${st.file}`);
     return true;
   }
-  async function loadComments() {
-    if (!label || !st) return;
-    const requested = label;
-    const r = await App.review.load("table", label);
-    if (label !== requested || !st) return;
-    if (r.ok) comments = r.data;
-    renderTable();
-    renderTabs();
-    if (tab === "comments") renderPanel();
-  }
   // Take a new server state and redraw (keeping a text field that has focus).
   function accept(data) {
     st = data;
     spec = data.spec;
     stateVersion += 1;
     if (!stillThere()) sel = { kind: "table" };
+    Cm.retargetIfGone();
     renderAll();
   }
   function stillThere() {
@@ -199,22 +180,23 @@
       return !!item;
     }
     if (sel.kind === "group") return !!colAt(sel.path);
-    return !!colAt(leafPath(sel.id));
+    return sel.kind === "cell" ? !!selectedCell() : !!colAt(leafPath(sel.id));
   }
 
   // ---------------------------------------------------------------- saving
-  // `ops` may be a function: an edit that rewrites a whole map or list reads
-  // the state left by the edits queued before it.
+  // `ops` may be a function: it reads the state left by the edits queued before.
+  // `opts.typed`: text fields, typed under `opts.notice`.
   function save(ops, opts) {
     opts = opts || {};
+    const noticeAtEdit = opts.typed ? opts.notice : $("#te-banner").firstChild;
     queue = queue.then(async () => {
-      if (blocked) return;
-      busy += 1;
-      setSave("Saving…");
+      if (blocked) return refuse();
       const list = typeof ops === "function" ? ops() : ops;
-      const body = opts.shared
-        ? { label, base_sha256: st.shared.sha256, ops: list, hidden: showHidden }
-        : { label, base_sha256: st.sha256, ops: list, hidden: showHidden };
+      if (!list.length) return true;
+      const { sha256 } = opts.shared ? st.shared : st;
+      const body = { label, base_sha256: sha256, ops: list, hidden: showHidden };
+      busy += 1;
+      sending(list, opts);
       let r;
       try {
         r = await api(opts.shared ? "/__table/shared" : "/__table", body);
@@ -222,56 +204,66 @@
         busy -= 1;
       }
       if (r.ok) {
-        clearFieldErrors();
-        if (!$("#te-banner").classList.contains("err")) banner(null);
         accept(r.data);
-        setSave(`Saved · ${opts.shared ? st.shared.file : st.file}`);
-        warned(r.data);
+        saved(r.data, noticeAtEdit, opts.shared ? st.shared.file : st.file);
         loadList();
+        return true;
       } else if (r.status === 409) {
-        blocked = true;
-        setSave("Not saved: changed elsewhere", true);
-        conflict(r.data, reloadAfterConflict);
+        blocked = r.data;
+        refuse();
       } else if (r.status === 422) {
         setSave("Not saved: fix the errors", true);
         showIssues(r.data.issues || [], r.data.error);
         renderTable();
       } else {
         setSave(`Error: ${r.data.error || r.status}`, true);
-        banner(r.data.error || `HTTP ${r.status}`, "err");
+        notSaved(r.data.error || `HTTP ${r.status}`);
       }
     }).catch((error) => {
       setSave("Not saved: network or server error", true);
-      banner(`Could not save this edit: ${error.message}. Edit the field again to retry.`, "err");
+      notSaved(`Could not save this edit: ${error.message}. Edit the field again to retry.`);
+    }).then((ok) => {
+      failures += ok ? 0 : 1;
+      return ok;
     });
     return queue;
   }
+  function refuse() {
+    setSave("Not saved: changed elsewhere", true);
+    conflict(blocked, reloadAfterConflict);
+  }
   async function reloadAfterConflict() {
     pending.clear();
-    blocked = false;
+    blocked = null;
     banner(null);
     await loadTable();
   }
   function setPending(path, value) {
     editVersion += 1;
+    if (!pending.size) noticeAtTyping = $("#te-banner").firstChild;
     pending.set(path, value);
-    setSave("Editing…");
+    if (blocked) refuse(); else setSave("Editing…");
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, SAVE_DELAY);
     clearTimeout(previewTimer);
     previewTimer = setTimeout(livePreview, PREVIEW_DELAY);
   }
-  function flush() {
-    clearTimeout(saveTimer);
-    if (!pending.size || blocked) return queue;
+  function takePending() {
     const ops = [], shared = [];
     for (const [path, value] of pending) {
       if (path.startsWith("shared:")) shared.push({ op: "set", path: path.slice(7), value });
       else ops.push({ op: "set", path, value });
     }
     pending.clear();
-    if (ops.length) save(ops);
-    if (shared.length) save(shared, { shared: true });
+    return { ops, shared };
+  }
+  function flush() {
+    clearTimeout(saveTimer);
+    if (!pending.size || blocked) return queue;
+    const { ops, shared } = takePending();
+    const typed = { typed: true, notice: noticeAtTyping };
+    if (ops.length) save(ops, typed);
+    if (shared.length) save(shared, { ...typed, shared: true });
     return queue;
   }
   async function livePreview() {
@@ -290,28 +282,6 @@
       st = { ...st, model: r.data.model };
       renderTable();
       P.updateSample();
-    }
-  }
-
-  // ---------------------------------------------------------------- issues
-  function clearFieldErrors() {
-    $$(".te-fielderr").forEach((e) => e.remove());
-    $$(".te-in.bad").forEach((e) => e.classList.remove("bad"));
-  }
-  function showIssues(issues, message) {
-    clearFieldErrors();
-    const rest = [];
-    for (const it of issues) {
-      const field = it.id && $$("[data-ids]").find((el) => el.dataset.ids.split(" ").includes(it.id));
-      if (field) {
-        field.classList.add("bad");
-        const row = field.closest(".te-row") || field.parentElement;
-        row.append(h("div", { class: "te-fielderr", text: it.message }));
-      } else rest.push(it);
-    }
-    if (rest.length || !issues.length) {
-      banner(h("div", null, h("b", { text: message || "Not saved" }),
-        rest.length ? h("ul", null, rest.map((it) => h("li", { text: it.message }))) : null), "err");
     }
   }
 
@@ -343,8 +313,8 @@
       : warns ? `Check: ${warns} warning${warns > 1 ? "s" : ""}` : "Check: ok";
     $("#te-idot").className = dot;
     const undo = $("#te-undo");
-    undo.disabled = !(st && st.undo);
-    undo.title = st && st.undo ? `Undo: ${st.undo} (⌘Z)` : "Nothing to undo";
+    undo.disabled = !st?.undo;
+    undo.title = st?.undo ? `Undo: ${st.undo} (⌘Z)` : "Nothing to undo";
     const hidden = st ? hiddenCount() : 0;
     const hb = $("#te-hidden");
     hb.textContent = `${showHidden ? "Hide" : "Show"} hidden (${hidden})`;
@@ -368,14 +338,13 @@
       out.push(h("div", { class: "te-head", style: "padding-top:4px", text: doc ? DOCS[doc] : "Not in a document" }));
       out.push(h("ul", { class: "te-tl" }, items.map((t) => {
         const n = numbers[t.label];
-        const status = { ok: "", stale: "stale", error: "error" }[t.status];
         return h("li", {
           class: t.label === label ? "on" : "", tabindex: "0", role: "link", title: `tables/specs/${t.label}.json (${t.status})`,
           onclick: () => openTable(t), onkeydown: (e) => { if (e.key === "Enter") openTable(t); },
         }, h("span", { class: "te-n", text: n ? n.num : "—" }), h("span", { class: "te-lbl", text: t.label }),
         h("span", { class: "te-end" },
           t.open_comments ? h("span", { class: "te-badge", title: "Open comments", text: String(t.open_comments) }) : null,
-          h("span", { class: `te-dot ${status}`, title: t.status === "stale" ? "Stale: run .trazo/trazo build --prepare=inputs" : t.status })),
+          h("span", { class: `te-dot ${t.status}`, title: t.status === "stale" ? "Stale: run .trazo/trazo build --prepare=inputs" : t.status })),
         h("span", { class: "te-t", text: t.title || "" }));
       })));
     }
@@ -384,7 +353,7 @@
   }
   function openTable(t) {
     setDrawer(false);
-    if (t.label !== label) location.hash = t.label;
+    location.hash = t.label;
   }
 
   // ---------------------------------------------------------------- the table
@@ -427,9 +396,9 @@
       title: "Table settings", onclick: (e) => { e.stopPropagation(); select({ kind: "table" }); } },
     h("b", { text: `${n ? n.num : "Table"}: ` }));
     cap.insertAdjacentHTML("beforeend", st.model.caption_html);
-    const ncols = st.model.header.reduce((s, row) => s + row.filter((c) => c.kind === "leaf").length, 0);
+    const ncols = leafIds().length;
     const thead = h("thead", null, st.model.header.map((row) => h("tr", null, row.map((c) => {
-      const isSel = (sel.kind === "column" && sel.id === c.id) || (sel.kind === "group" && sel.id === c.id);
+      const isSel = ["column", "group"].includes(sel.kind) && sel.id === c.id;
       const th = h("th", {
         colspan: c.colspan > 1 ? c.colspan : null, rowspan: c.rowspan > 1 ? c.rowspan : null, scope: "col",
         class: [c.kind !== "leaf" ? "te-grp" : alignClass(c.align), c.rowspan > 1 ? "te-span2" : "",
@@ -488,7 +457,7 @@
     if (focusKey) {
       const target = focusKey === "caption" ? cap : $$("th, td", table).find((el) =>
         `${el.tagName}:${el.dataset.id}:${el.dataset.row || ""}:${el.dataset.block || ""}` === focusKey);
-      if (target) target.focus({ preventScroll: true });
+      target?.focus({ preventScroll: true });
     }
   }
   $("#te-page").addEventListener("focusin", (e) => {
@@ -541,8 +510,7 @@
     I.renderBar();
   }
   function targetOf(s) {
-    if (s.kind === "column") return { column: s.id };
-    if (s.kind === "group") return { column: s.id };
+    if (s.kind === "column" || s.kind === "group") return { column: s.id };
     if (s.kind === "cell") {
       const item = st.model.body.find((b) => b.row === s.row);
       return { column: s.id, row: item ? item.key : {} };
@@ -553,6 +521,7 @@
 
   // ---------------------------------------------------------------- right panel
   function renderTabs() {
+    if (tab === "data" && !E.advanced) tab = "props";
     for (const b of $$(".te-tabs button")) {
       b.classList.toggle("on", b.dataset.tab === tab);
       b.setAttribute("aria-selected", String(b.dataset.tab === tab));
@@ -560,9 +529,9 @@
     const open = comments.comments.filter((c) => c.status === "open").length;
     const review = comments.comments.filter((c) => c.status === "review").length;
     const badge = $("#te-cbadge");
-    badge.hidden = !(open + review);
-    badge.textContent = String(open + review);
-    badge.title = `${open} open, ${review} to check`;
+    badge.hidden = !(open + review) && !comments.error;
+    badge.textContent = comments.error ? "!" : String(open + review);
+    badge.title = comments.error ? "Comments not loaded" : `${open} open, ${review} to check`;
   }
   $$(".te-tabs button").forEach((b) => b.addEventListener("click", () => { flush(); tab = b.dataset.tab; renderTabs(); renderPanel(); }));
   $("#te-check").addEventListener("click", () => { tab = "issues"; renderTabs(); renderPanel(); });
@@ -575,7 +544,7 @@
     I.renderBar();
     const focused = document.activeElement;
     if (focused && $("#te-panel").contains(focused) && /^(INPUT|TEXTAREA)$/.test(focused.tagName)
-        && focused.type !== "checkbox" && focused.type !== "range") return;  // keep the caret
+        && !["checkbox", "range"].includes(focused.type)) return;  // keep the caret
     renderPanel();
   }
   function renderPanel() {
@@ -585,7 +554,6 @@
     const active = document.activeElement;
     const caret = active && panel.contains(active) && active.dataset.draft
       ? { key: active.dataset.draft, at: active.selectionStart } : null;
-    if (tab === "data" && !advanced) tab = "props";
     const body = tab === "comments" ? Cm.commentsPanel() : tab === "issues" ? K.issuesPanel()
       : tab === "data" ? K.dataPanel() : P.propsPanel();
     panel.replaceChildren(...body);
@@ -596,7 +564,7 @@
   }
 
   // ---------------------------------------------------------------- toolbar
-  $("#te-hidden").addEventListener("click", async () => { showHidden = !showHidden; await loadTable(true); });
+  $("#te-hidden").addEventListener("click", async () => { await flush(); showHidden = !showHidden; await loadTable(true); });
   for (const [id, fit] of [["#te-w-page", false], ["#te-w-fit", true]]) {
     $(id).addEventListener("click", () => {
       $("#te-work").classList.toggle("fit", fit);
@@ -617,23 +585,27 @@
   });
 
   // ---------------------------------------------------------------- undo and keys
-  async function undo() {
-    if (!st || !st.undo) { flash("Nothing to undo"); return; }
+  function undo() {
+    if (!st?.undo) { flash("Nothing to undo"); return; }
+    const requested = label;
     clearTimeout(saveTimer); clearTimeout(previewTimer);
     pending.clear();
-    await queue;
-    const r = await api("/__table/undo", { label, hidden: showHidden });
-    if (r.ok) {
-      blocked = false;
-      banner(r.data.warning, "err");
-      accept(r.data);
-      flash(r.data.undone.replace(/^undone: /, "Undone: ").replace(/; next undo: .*$/, ""));
-      setSave(`Saved · ${st.file}`);
+    queue = queue.then(async () => {
+      if (label !== requested || !st?.undo) return;
+      const r = await api("/__table/undo", { label, hidden: showHidden });
+      if (!r.ok) { failed(r.data, "Undo failed"); loadTable(true); return; }
+      blocked = null;
+      if (r.data.deleted) {
+        clearTable("Loading…");
+        list = list.filter((t) => t.label !== label);
+        if (location.hash === `#${label}`) location.replace("#");
+      } else {
+        accept(r.data);
+        setSave(`Saved · ${st.file}`);
+      }
+      undone(r.data);
       loadList();
-    } else {
-      failed(r.data, "Undo failed");
-      loadTable(true);
-    }
+    }).catch((error) => failed({}, `Undo failed: ${error.message}`));
   }
   $("#te-undo").addEventListener("click", undo);
   document.addEventListener("keydown", (e) => {
@@ -677,12 +649,7 @@
   window.addEventListener("pagehide", () => {
     if (!pending.size || blocked || !st) return;
     clearTimeout(saveTimer);
-    const ops = [], shared = [];
-    for (const [path, value] of pending) {
-      if (path.startsWith("shared:")) shared.push({ op: "set", path: path.slice(7), value });
-      else ops.push({ op: "set", path, value });
-    }
-    pending.clear();
+    const { ops, shared } = takePending();
     const send = (url, body) => fetch(url, { method: "POST", keepalive: true,
       headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     if (ops.length) send("/__table", { label, base_sha256: st.sha256, ops });
@@ -690,11 +657,9 @@
   });
 
   // ---------------------------------------------------------------- polling
-  async function poll(workspace, offline) {
-    const version = stateVersion;
-    const r = !offline && workspace?.tables ? { ok: true, data: workspace.tables } : null;
-    if (!r || !r.ok || version !== stateVersion) return;
-    const now = r.data;
+  async function poll(workspace) {
+    const now = workspace?.tables;
+    if (!now) return;
     if (workspace.catalog !== lastCatalog) {
       lastCatalog = workspace.catalog;
       loadNumbers().catch(() => null);
@@ -711,27 +676,24 @@
     const changed = now.tables[label] !== st.sha256 || now.shared !== st.shared.sha256
       || (now.data[spec.data] || null) !== st.data.sha256;
     if (changed && !busy && !pending.size && !blocked) {
-      const applied = await loadTable(true);
-      if (applied) {
-        flash("Updated by another change");
-        if (st) setSave(`Saved · ${st.file}`);
-      }
+      if (await loadTable()) flash("Updated by another change");
       loadList();
     }
-    if (prev && now.comments !== prev.comments) { loadComments(); loadList(); }
+    if (prev && now.comments !== prev.comments) { Cm.load(); loadList(); }
+    else if (comments.error) Cm.load();
   }
 
   // ---------------------------------------------------------------- modules
   // The other editor-*.js files read and change this editor's state through E.
   const E = {
-    h, $, $$, clone, show, stable, plain, api, App,
+    h, $, $$, clone, stable, plain, api, App,
     get st() { return st; }, get spec() { return spec; }, get label() { return label; }, get numbers() { return numbers; },
     get sel() { return sel; }, set sel(v) { sel = v; }, get tab() { return tab; }, set tab(v) { tab = v; },
     get comments() { return comments; }, set comments(v) { comments = v; },
     get composeFor() { return composeFor; }, set composeFor(v) { composeFor = v; },
     get advanced() { return advanced && !E.hand; }, get editing() { return editing; }, set editing(v) { editing = v; },
     get hand() { return !!spec && "body" in spec; },
-    save, setPending, flush, flash, select, renderTable, renderTabs, renderPanel, loadList, loadComments,
+    save, setPending, flush, flash, banner, failed, select, renderTable, renderTabs, renderPanel, loadList,
     leafPath, colAt, isLeaf, leafIds, formats, isLocal, uniqueId, targetOf, targetText, selectedCell,
     fieldNames, fieldType, defaultTemplate, tableName, labelOthers,
     startComment: (text) => Cm.startComment(text), ask: (kind) => I.ask(kind), rename: (...a) => I.rename(...a),
@@ -745,6 +707,7 @@
     document.documentElement.classList.toggle("te-advanced", on);
     $("#te-advanced").setAttribute("aria-checked", String(on));
     renderTop();
+    renderTabs();
     renderPanel();
   }
   $("#te-advanced").addEventListener("click", () => setAdvanced(!advanced));
@@ -757,32 +720,45 @@
     comments = { comments: [], undo: null };
     composeFor = null;
     M.close();
+    I.closePop();
     renderAll();
     $("#te-panel").replaceChildren();
     $("#te-page").replaceChildren(h("div", { class: "te-empty", text: message }));
   }
+  // Save everything typed so far, also what is typed while a save is on its way.
+  async function settle() {
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && field.closest("#te-page, #te-panel")) field.blur();
+    const saves = flush();
+    await saves;
+    if (!blocked && (editing || pending.size || queue !== saves)) await settle();
+  }
   async function route() {
+    const before = failures;
+    await settle();
     const next = decodeURIComponent(location.hash.slice(1));
-    await flush();
     if (next === label && st) return;
+    if (st && failures !== before) {
+      history.replaceState(null, "", `#${label}`);
+      flash("Your last edit is not saved. Open the table again to leave without it.");
+      return;
+    }
     label = next;
     sel = { kind: "table" };
-    composeFor = null;
     Cm.reset();
-    blocked = false;
+    blocked = null;
     banner(null);
     pending.clear();
     clearTable("Loading…");
     setSave("Loading…");
     if (!label) {
       if (list.length) { location.replace(`#${list[0].label}`); return; }
-      $("#te-page").replaceChildren(h("div", { class: "te-empty", text: "No tables yet. Press + New table to make one." }));
+      clearTable("No tables yet. Press + New table to make one.");
       setSave("No table selected");
-      renderTop();
       return;
     }
     await loadTable();
-    await loadComments();
+    await Cm.load();
     // The first table arrives with the page itself; only a switch fades.
     if (routed) App.reveal($("#te-work"));
     routed = true;
@@ -791,7 +767,7 @@
   window.addEventListener("hashchange", route);
   // A failed first load must not stop polling: poll() retries it.
   (async () => {
-    await Promise.all([loadNumbers(), loadList().catch(() => null)]);
+    await Promise.all([loadNumbers().catch(() => null), loadList().catch(() => null)]);
     renderList();
     await route().catch(() => null);
     App.watch(poll);
