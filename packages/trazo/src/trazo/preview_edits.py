@@ -2,6 +2,8 @@
 
 import re
 
+from .expand import fenced_lines
+
 
 def closing(text, start, left, right):
     depth, escaped = 0, False
@@ -25,18 +27,8 @@ COMMENT_OR_CODE = re.compile(r"<!--[\s\S]*?(?:-->|$)|(`+)(?!`)(?:(?!\n[ \t\r]*\n
 
 def markdown_context(text):
     """Mask code and comments without changing source offsets."""
-    masked, fence = [], None
-    for line in text.splitlines(keepends=True):
-        marker = re.match(r"^\s{0,3}(`{3,}|~{3,})", line)
-        if marker:
-            if fence is None:
-                fence = marker[1]
-            elif marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not line[marker.end():].strip():
-                fence = None
-            masked.append(" " * len(line))
-        else:
-            masked.append(" " * len(line) if fence else line)
-    plain = "".join(masked)
+    plain = "".join(" " * len(line) if literal else line
+                    for line, literal in fenced_lines(text.splitlines(keepends=True)))
     # Preserve offsets while hiding examples and commented-out images.
     return COMMENT_OR_CODE.sub(lambda m: " " * len(m[0]), plain)
 

@@ -141,6 +141,7 @@ class BlockTests(unittest.TestCase):
 
     def test_a_block_ends_at_a_fence_and_at_a_line_of_quote_marks(self):
         self.assertEqual(self.blocks("Text.\n```\ncode\n```\n"), ["Text."])
+        self.assertEqual(self.blocks("```x``` is code.\n\nText.\n")[-1:], ["Text."])
         self.assertEqual(self.blocks("> One.\n>\n> Two.\n"), ["One.", "Two."])
 
     def test_a_line_ending_is_not_part_of_a_block_in_a_windows_file(self):
