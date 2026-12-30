@@ -36,12 +36,15 @@ review_storage.write_atomic(target, b"never published")
 """
 
 # An after-docx step that waits, with the unfinished Word file in trazo's
-# temporary folder, while the file `pause` exists.
+# temporary folder, while the file `pause` exists. It has its own process
+# group, so it outlives the killed build and ends when `pause` goes.
 PAUSE = """import time
 from pathlib import Path
+end = time.monotonic() + 600
 if Path("pause").exists():
     Path("paused").write_text("")
-    time.sleep(600)
+    while Path("pause").exists() and time.monotonic() < end:
+        time.sleep(0.1)
 """
 
 
