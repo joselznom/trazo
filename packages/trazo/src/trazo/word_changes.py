@@ -228,10 +228,12 @@ def extract(
     except (zipfile.BadZipFile, ET.ParseError, OSError) as exc:
         raise WordError(f"cannot read {path}: {exc}") from exc
 
+    moved = {start.attrib.get(f"{W}name") for side in ("moveFrom", "moveTo")
+             for start in document.iter(f"{W}{side}RangeStart")}
     counts = {
         "insertions": len(document.findall(f".//{W}ins")),
         "deletions": len(document.findall(f".//{W}del")),
-        "moves": len(document.findall(f".//{W}moveFrom")) + len(document.findall(f".//{W}moveTo")),
+        "moves": len(moved) or max(len(document.findall(f".//{W}{side}")) for side in ("moveFrom", "moveTo")),
         "highlights": len(document.findall(f".//{W}highlight")),
         "total_comments": total_comments,
         "open_threads": sum(1 for t in threads if not t["resolved"]),
