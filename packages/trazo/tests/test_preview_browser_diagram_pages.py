@@ -1,4 +1,4 @@
-"""Viewer regressions in Chrome: the list of diagrams, moving between diagrams, and reloads from disk."""
+"""Viewer regressions in Chrome: the list of diagrams, moving between diagrams, reloads from disk and the system's colours."""
 
 import json
 import unittest
@@ -128,6 +128,16 @@ class DiagramPagesTests(DiagramEditorTestCase):
         with mock.patch.object(diagram_editor, "list_diagrams", side_effect=PermissionError(13, "Permission denied")):
             self.open_list()
         self.assertIn("Permission denied", self.evaluate("document.querySelector('#landing .msg')?.textContent"))
+
+    def test_the_selection_follows_the_system_colour_scheme_under_the_auto_theme(self):
+        self.open_diagram("example")
+        self.evaluate("DiagramEditor.select(['a'])")
+        outline = "getComputedStyle(document.querySelector('#overlay rect[stroke-width=\"1.5\"]')).stroke"
+        for scheme, accent in (("light", "rgb(209, 74, 34)"), ("dark", "rgb(255, 122, 82)")):
+            with self.subTest(scheme=scheme):
+                self.chrome.call("Emulation.setEmulatedMedia", {"features": [
+                    {"name": "prefers-color-scheme", "value": scheme}]}, self.session)
+                self.assertEqual(self.evaluate(outline), accent)
 
     def test_a_new_diagram_takes_a_width_of_the_paper_and_a_free_name(self):
         created = diagram.diagram_path("fresh")
