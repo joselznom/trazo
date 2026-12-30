@@ -1,7 +1,6 @@
 // Shared workspace services. No build step or external browser dependencies.
 (function () {
   "use strict";
-  if (window.Trazo) return;
   // A page change fades into the new page's first frame. On a loaded machine Chrome can show that
   // frame while app.css still hides the body; skip that fade rather than fade into a blank page.
   addEventListener("pagereveal", (e) => {
@@ -92,22 +91,23 @@
   // state, and the server holds that request until the state changes or the next scan
   // is due (trazo.preview_status); catalogs and input fingerprints keep their one-second
   // cadence. Document names colliding with status metadata use workspace only.
-  const listeners = new Map();
+  let listener = null, held = false;
   let timer = null, polling = false, again = false, latest = null, workspaceAt = 0, digest = "", leaving = false;
   // Leaving the page aborts the held request: that is no lost server.
   addEventListener("pagehide", () => { leaving = true; });
   addEventListener("pageshow", () => { leaving = false; });
   function pollSoon() {
     if (polling) { again = true; return; }  // that answer may predate the request
-    if (!listeners.size) return;
+    if (!listener) return;
     clearTimeout(timer);
     timer = setTimeout(poll, 0);
   }
+  const tell = (status, error) => listener(status, error).catch(() => {});
   async function poll() {
-    if (polling || !listeners.size) return;
+    if (polling || !listener) return;
     clearTimeout(timer);
     polling = true;
-    const fast = [...listeners.values()].some(Boolean)
+    const fast = held
       && !["comments", "docx", "synced", "building", "digest", "server"].some(name => Object.hasOwn(latest?.documents || {}, name));
     let failed = false;
     const asked = writes;
@@ -126,25 +126,23 @@
           documents: Object.fromEntries(Object.keys(latest.documents).map(name => [name, result.data[name]])),
           comments: result.data.comments, docx: result.data.docx, building: result.data.building, writes: asked };
       }
-      await Promise.allSettled([...listeners.keys()].map(fn => fn(latest, null)));
+      await tell(latest, null);
     } catch (error) {
       failed = true;
-      if (!leaving) await Promise.allSettled([...listeners.keys()].map(fn => fn(null, error)));
+      if (!leaving) await tell(null, error);
     } finally {
       polling = false;
-      // The server paces held requests; a failed one waits, as before they were held.
-      // A page without them polls often while a file written from it builds, so it
-      // learns of the build within a tenth of a second.
+      // The server paces held requests; only a failed one waits. A page without them
+      // learns of the build of a file written from it within a tenth of a second.
       const wait = again ? 0 : document.hidden ? 5000 : fast ? (failed ? 250 : 0) : latest?.building ? 100 : 1000;
       again = false;
-      if (listeners.size) timer = setTimeout(poll, wait);
+      timer = setTimeout(poll, wait);
     }
   }
   function watch(fn, { preview = false } = {}) {
-    listeners.set(fn, preview);
-    if (latest) Promise.resolve().then(() => fn(latest, null));
-    if (!polling) { clearTimeout(timer); timer = setTimeout(poll, 0); }
-    return () => { listeners.delete(fn); if (!listeners.size) clearTimeout(timer); };
+    listener = fn;
+    held = preview;
+    pollSoon();
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 
@@ -217,11 +215,10 @@
     const themeButton = options.themeButton || el("button", { type: "button", class: "pk-button pk-theme", text: "◐" });
     if (!options.themeButton) host.append(themeButton);
     themeMenu(themeButton, options.themeMenu);
-    return themeButton;
   }
   const review = {
     load: (scope, name) => api(`/__review?scope=${scope}${name == null ? "" : "&name=" + encodeURIComponent(name)}`),
     change: (scope, body) => api("/__review", { ...body, scope }),
   };
-  window.Trazo = { api, watch, el, readPrefs, savePrefs, theme, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
+  window.Trazo = { api, watch, el, readPrefs, savePrefs, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
 })();
