@@ -30,8 +30,7 @@
       E.renderTabs();
       if (E.tab === "comments") E.renderPanel();
     }
-    // A column or row that left the table takes no new comment: the selection does.
-    function dropDeadTarget() {
+    function retargetIfGone() {
       const target = E.composeFor, model = E.st.model;
       if (!target || !model) return;
       const drawn = model.header.flat().some((c) => c.id === target.column)
@@ -213,6 +212,6 @@
       E.sel = E.leafIds().some((c) => c.id === t.column) ? { kind: "column", id: t.column } : { kind: "group", id: t.column, path: t.column.split(".")[0] };
       E.renderTable();
     }
-    return { commentsPanel, startComment, reset, load, dropDeadTarget };
+    return { commentsPanel, startComment, reset, load, retargetIfGone };
   };
 })();

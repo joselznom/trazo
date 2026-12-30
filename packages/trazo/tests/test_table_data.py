@@ -28,7 +28,7 @@ class MissingNumberTests(Restore):
             f"data texts: {problem}; write null for a missing value" for problem in (
                 "value 'auc' is NaN", "record 0 field 'n' is NaN",
                 """record 1 field 'n' is {"est": 1, "low": -Infinity}""")])
-        json.dumps(table_editor.data_payload(result), allow_nan=False)  # what the browser reads
+        json.dumps(table_editor.data_payload(result), allow_nan=False)
 
 
 class RowOrderTests(Restore):

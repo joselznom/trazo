@@ -18,6 +18,15 @@ class TableStateTests(PreviewBrowserTestCase):
         self.spec = table.spec_path("results")
         self.keep_files(self.spec, table.HISTORY_PATH, table.output_path("results"))
 
+    def go(self, label="results"):
+        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", f"/tables#{label}")}, self.session)
+
+    def center(self, element):
+        return self.evaluate(f"""(() => {{
+          const box = {element}.getBoundingClientRect();
+          return [box.left + box.width / 2, box.top + box.height / 2];
+        }})()""")
+
     def type_title(self, text):
         self.evaluate(f"""(() => {{
           const field = document.querySelector('[aria-label=Title]');
@@ -67,10 +76,7 @@ class TableStateTests(PreviewBrowserTestCase):
         self.evaluate("window.holdTable = false")
         self.double_click("#te-page td", "Site 1")
         self.evaluate("document.querySelector('.te-cellin').value = 'First site'")
-        reload_button = self.evaluate(f"""(() => {{
-          const box = {BANNER}.querySelector('.pv-btn').getBoundingClientRect();
-          return [box.left + box.width / 2, box.top + box.height / 2];
-        }})()""")
+        reload_button = self.center(f"{BANNER}.querySelector('.pv-btn')")
         self.mouse("mousePressed", *reload_button)
         self.evaluate("new Promise(resolve => setTimeout(resolve, 50))")
         self.mouse("mouseReleased", *reload_button)
@@ -94,12 +100,9 @@ class TableStateTests(PreviewBrowserTestCase):
         self.open_table()
         self.evaluate("document.querySelector('#te-advanced').click()")
         self.type_title("Typed title")
-        box = self.evaluate("""(() => {
-          const box = document.querySelector('#te-hidden').getBoundingClientRect();
-          return [box.left + box.width / 2, box.top + box.height / 2];
-        })()""")
-        self.mouse("mousePressed", *box)
-        self.mouse("mouseReleased", *box)
+        show_hidden = self.center("document.querySelector('#te-hidden')")
+        self.mouse("mousePressed", *show_hidden)
+        self.mouse("mouseReleased", *show_hidden)
         self.wait_for("document.querySelector('#te-hidden').getAttribute('aria-pressed') === 'true'")
         self.wait_for("document.querySelectorAll('thead th.te-hidden').length === 1")
         self.assertEqual(json.loads(self.spec.read_text())["title"], "Typed title")
@@ -115,7 +118,7 @@ class TableStateTests(PreviewBrowserTestCase):
                 good = path.read_bytes()
                 path.write_text(text)
                 self.chrome.call("Page.navigate", {"url": "about:blank"}, self.session)
-                self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/tables#results")}, self.session)
+                self.go()
                 self.wait_for("document.querySelector('#te-page .te-empty')?.textContent.includes('cannot be drawn')")
                 self.wait_for(requests.format("/__workspace") + " >= 4")
                 self.assertEqual(self.evaluate(requests.format("/__table?")), 1)
@@ -154,7 +157,7 @@ class TableStateTests(PreviewBrowserTestCase):
             "rows": {"keys": ["site", "site.country"],
                      "order": {"site": ["Madrid", "Paris"], "site.country": ["FR", "ES"]}},
             "columns": [{"id": "site", "field": "site", "header": "Site"}]}), encoding="utf-8")
-        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/tables#places")}, self.session)
+        self.go("places")
         self.wait_for("document.querySelector('#te-check')?.textContent.includes('Check: ok')")
         self.table_settled()
         self.evaluate("document.querySelector('#te-advanced').click()")
@@ -166,7 +169,7 @@ class TableStateTests(PreviewBrowserTestCase):
 
     def test_the_table_loads_once_the_server_answers(self):
         self.fail_fetches("/__catalog", "/__table")
-        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/tables#results")}, self.session)
+        self.go()
         self.wait_for("window.failed >= 2")
         self.evaluate("window.serverUp = true")
         self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")

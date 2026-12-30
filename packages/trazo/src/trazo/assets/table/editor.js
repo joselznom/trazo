@@ -174,7 +174,7 @@
     spec = data.spec;
     stateVersion += 1;
     if (!stillThere()) sel = { kind: "table" };
-    Cm.dropDeadTarget();
+    Cm.retargetIfGone();
     renderAll();
   }
   function stillThere() {
