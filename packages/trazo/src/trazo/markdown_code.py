@@ -12,10 +12,11 @@ TABLE_ROW = re.compile(r"^\s*(\||\+[-=:+])")
 # An inline code span: a run of backticks up to the same run, within a paragraph.
 CODE_SPAN = re.compile(r"(?P<run>`+)(?!`)(?:(?!\n[ \t\r]*\n)[\s\S])*?(?<!`)(?P=run)(?!`)")
 COMMENT = re.compile(r"<!--[\s\S]*?(?:-->|$)")
-ESCAPE_CODE_OR_COMMENT = re.compile(rf"\\[^\w\s]|(?P<code>{CODE_SPAN.pattern})|(?P<comment>{COMMENT.pattern})")
+ESCAPE_CODE_OR_COMMENT = re.compile(rf"\\[^\w\s]|(?P<code>{CODE_SPAN.pattern})|(?P<comment><!--)")
 # A fence takes a language and attributes, or a raw format; any other text makes it no fence.
 ATTRIBUTE = r"""(?:\#[\w.:-]+|\.[^\W\d_][\w.:-]*|[^\W\d_][\w.:-]*=(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:\\.|[^\s}"'\\])*)|-)(?=[\s}])\s*"""
 OPENING_FENCE = re.compile(rf"^\s*(`{{3,}}|~{{3,}})(?![`~])[^\S\n]*(?:\{{\s*=[\w-]+\s*\}}|[^\s`{{}}]*[^\S\n]*(?:\{{\s*(?:{ATTRIBUTE})*\}})?)\s*$")
+OPENS_ATTRIBUTES = re.compile(r"^\s*(?:`{3,}|~{3,})[^\S\n]*[^\s`{}]*[^\S\n]*\{")
 CLOSING_FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*$")
 INDENTED = re.compile(r"^( {4}|\t)")
 CONTAINER = re.compile(r"^\s*(?:[-*+:~]|\(?(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#|@[\w-]*)[.)]|\[\^[^\]]+\]:)(?:\s|$)")
@@ -37,6 +38,21 @@ def indentation(lines: list[str]) -> list[tuple[bool, bool]]:
     return states
 
 
+def opening_fence(lines: list[str], at: int) -> tuple[int, str] | None:
+    """The last line and the marks of the fence that line `at` starts, whose attributes may take several lines."""
+    if not OPENS_ATTRIBUTES.match(lines[at]):
+        opening = OPENING_FENCE.match(lines[at])
+        return (at, opening[1]) if opening else None
+    text = ""
+    for last in range(at, len(lines)):
+        if not lines[last].strip():
+            break
+        text += lines[last].rstrip("\r\n") + "\n"
+        if "}" in lines[last] and (opening := OPENING_FENCE.match(text)):
+            return last, opening[1]
+    return None
+
+
 def fence_finder(lines: list[str]) -> Callable[[int], tuple[int, int] | None]:
     """A function: the first and last line of the first fenced code block from a line on, or None.
     As Pandoc reads them: a fence nothing closes is text, and one indented like code is code unless
@@ -46,18 +62,18 @@ def fence_finder(lines: list[str]) -> Callable[[int], tuple[int, int] | None]:
         indented = bool(INDENTED.match(line))
         if closing := CLOSING_FENCE.match(line):
             closings.append((i, closing[1], indented))
-        if (opening := OPENING_FENCE.match(line)) and (held or not indented):
-            openings.append((i, opening[1], held))
+        if (held or not indented) and (opening := opening_fence(lines, i)):
+            openings.append((i, *opening, held))
     at = 0
     reached: dict[tuple[str, bool], int] = {}  # reached: how far the closings were read for each kind of opening
 
     def find(start: int) -> tuple[int, int] | None:
         nonlocal at
         while at < len(openings):
-            first, run, held = openings[at]
+            first, opened, run, held = openings[at]
             if first >= start:
                 n = reached.get((run, held), 0)
-                while n < len(closings) and not (closings[n][0] > first and closings[n][1].startswith(run)
+                while n < len(closings) and not (closings[n][0] > opened and closings[n][1].startswith(run)
                                                  and (held or not closings[n][2])):
                     n += 1
                 reached[run, held] = n
@@ -95,6 +111,8 @@ def marked_spans(text: str, lines: list[str]) -> Iterator[tuple[int, int, str]]:
                 break
             at = match.end()
             if match["comment"]:
+                closed = text.find("-->", match.start())
+                at = closed + 3 if closed >= 0 else len(text)
                 yield match.start(), at, "comment"
             elif match["code"]:
                 if one_block(match.start(), at):

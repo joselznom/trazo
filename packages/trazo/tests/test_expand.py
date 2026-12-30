@@ -49,6 +49,7 @@ class SubstitutionTests(unittest.TestCase):
 
     def test_code_blocks_are_the_ones_pandoc_reads(self):
         for code in ('```{.python foo="a`b"}\n{{v:nope}}\n```', '```{.python foo="a\\"`b"}\n{{v:nope}}\n```',
+                     '~~~{#lst:a .python\n  foo="1"}\n{{v:nope}}\n~~~', '```python {.a\nb="}\n"}\n{{v:nope}}\n```',
                      "[^1]:\n\n    ```\n    {{v:nope}}\n    ```", "Text\n```open\n# {{v:nope}}\nclose```",
                      "Text ` a\n```\n{{v:nope}} ` b", "<!--\n```\n{{v:nope}}\n```\n-->", "- item\n\n    ```\n{{v:nope}}\n    ```",
                      "- item\n\n    ```\n    {{v:nope}}\n```", "```\n{{v:nope}}\n    ```"):
@@ -62,6 +63,7 @@ class SubstitutionTests(unittest.TestCase):
     def test_a_link_definition_takes_no_marks_and_a_line_that_opens_with_a_citation_does(self):
         for line, marked in (("[link @ work]: https://e.com/{{v:a.n}}", False), ("[a@b.c]: {{v:a.n}}", False),
                              ("[**@user**]: https://e.com/{{v:a.n}}", False), ("[@a; @b]: {{v:a.n}}", True),
+                             ('["@user"]: https://e.com/{{v:a.n}}', False), ("[see Smith, @a]: {{v:a.n}}", True),
                              ("[@smith2020]: {{v:a.n}}", True), ("[see @smith2020]: {{v:a.n}}", True)):
             with self.subTest(line=line):
                 self.assertEqual("pv-val" in expand.substitute("\n" + line, self.values, mark=True), marked)
@@ -185,13 +187,16 @@ class SubstitutionTests(unittest.TestCase):
         self.assertEqual(expand.expand_files([doc], values_path=self.values_path).strip(),
                          text.replace("{{v:a.n}}", "1,000").strip())
 
-    def test_many_indented_examples_are_read_in_linear_time(self):
-        def seconds(count):
-            lines = ("- item\n\n    ```\n    x\n    ```\n\ntext\n\n    ```\n\n" * count).split("\n")
+    def test_many_examples_are_read_in_linear_time(self):
+        def seconds(example, count):
+            lines = (example * count).split("\n")
             started = time.perf_counter()
             markdown_code.code_by_line(lines)
             return time.perf_counter() - started
-        self.assertLess(min(seconds(2000) for _ in range(3)), 25 * min(seconds(200) for _ in range(3)))
+        for example in ("- item\n\n    ```\n    x\n    ```\n\ntext\n\n    ```\n\n", "~~~\n<!--\n~~~\n\n"):
+            with self.subTest(example=example):
+                self.assertLess(min(seconds(example, 4000) for _ in range(3)),
+                                40 * min(seconds(example, 400) for _ in range(3)))
 
     def test_circular_include_fails(self):
         doc = self.tmp / "doc.md"

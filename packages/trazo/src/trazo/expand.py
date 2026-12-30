@@ -91,9 +91,9 @@ class Values(dict):
 # Spans where a Pandoc bracketed span would change the meaning: inline math,
 # link targets, inline HTML and attribute blocks (not the "{{v:key}}" itself).
 UNMARKABLE = re.compile(r"\$[^$\n]+\$|\]\([^)]*\)|<[^>]+>|(?<!\{)\{(?!\{)(?:[^{}]|\{\{v:[^{}]*\}\})*\}")
-# As Pandoc reads it, a line that opens with a citation is text. One with formatting before its key is taken
-# for a definition, where a mark would break the link.
-CITED = r"[^][;@`*_~^$<\\]*(?<!\w)@(?:[\w*]|\{[^\s{}]+\})[^];]*"
+# As Pandoc reads it, a line that opens with a citation is text. With anything but words before its key it is
+# taken for a definition, where a mark would break the link.
+CITED = r"(?:[\w\s.,:()-]*(?<!\w))?@(?:[\w*]|\{[^\s{}]+\})[^];]*"
 LINK_DEFINITION = re.compile(rf"^\s{{0,3}}\[(?!{CITED}(?:;{CITED})*\]:)[^\]]+\]:")
 # Column rule of a simple or multiline table: dashes with a gap ("---- ----").
 TABLE_RULE = re.compile(r"^\s*-{3,}(\s+-+)+\s*$")
