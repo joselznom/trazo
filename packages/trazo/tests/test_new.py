@@ -88,8 +88,10 @@ class NewTest(unittest.TestCase):
     def test_git_hides_secrets_and_caches_but_no_research_file(self):
         new.create(self.root / "paper", kind="article", example=False, title="T")
         research = ["analysis/lib/stats.py", "data/raw/downloads/a.csv", "data/raw/sim.log", "data/build/a.csv",
-                    "data/env/rain.csv", "data/raw/cover/a.csv", "data/db.sqlite3", "models/parts/a.spec"]
-        hidden = [".env", ".pypirc", ".streamlit/secrets.toml", ".venv/bin/python", "env/bin/python", "output/manuscript.docx",
+                    "data/env/rain.csv", "data/raw/ENV/rain.csv", "data/raw/cover/a.csv", "data/db.sqlite3",
+                    "models/parts/a.spec"]
+        hidden = [".env", ".pypirc", ".streamlit/secrets.toml", "local_settings.py", ".venv/bin/python",
+                  "env/bin/python", "analysis/env/bin/python", "output/manuscript.docx",
                   "analysis/__pycache__/a.pyc", "analysis/.ipynb_checkpoints/a.ipynb", ".trazo/build/a.json"]
         subprocess.run(["git", "init", "-q"], cwd=self.root / "paper", check=True)
         done = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--stdin"], cwd=self.root / "paper",

@@ -49,16 +49,18 @@ __marimo__/
 # SageMath parsed files
 *.sage.py
 
-# Environments; env/ only at the top, since data/env/ may hold environmental data
+# Environments, but not data/env/, which may hold environmental data
 .env
 .envrc
 .venv
 .pixi
 venv/
-/env/
-/ENV/
+env/
+ENV/
 env.bak/
 venv.bak/
+!/data/**/env/
+!/data/**/ENV/
 
 # Editors
 .spyderproject
@@ -76,5 +78,7 @@ dmypy.json
 
 # Credentials
 .pypirc
+local_settings.py
+instance/config.py
 .abstra/
 .streamlit/secrets.toml
