@@ -1384,7 +1384,7 @@
     if (role === "anchor") {
       const a = anchorPoints(e.target.dataset.id).find((x) => x.side === e.target.dataset.side);
       if (a) {
-        S.drag = { type: "connect", from: a, cursor: p, target: null };
+        S.drag = { type: "connect", from: a, cursor: p, target: null, sx: e.clientX, sy: e.clientY };
         viewport.setPointerCapture(e.pointerId);
         e.preventDefault();
         return;
@@ -1406,8 +1406,7 @@
     if (role === "waypoint" || role === "waypoint-add") {
       S.drag = { type: "waypoint", edgeId: e.target.dataset.edge,
         index: role === "waypoint" ? Number(e.target.dataset.index) : newWaypointIndex(findItem(e.target.dataset.edge).item, p),
-        creating: role === "waypoint-add", base: JSON.stringify(S.diagram),
-        moved: false, sx: e.clientX, sy: e.clientY };
+        creating: role === "waypoint-add", base: JSON.stringify(S.diagram), sx: e.clientX, sy: e.clientY };
       viewport.setPointerCapture(e.pointerId);
       e.preventDefault();
       return;
@@ -1441,7 +1440,7 @@
     const ids = S.sel.filter((id) => !isLocked(id));
     if (!ids.length) return;
     S.drag = { type: "move", start: p, ids, base: JSON.stringify(S.diagram), box0: unionBox(ids.map(boxOf)),
-      moved: false, sx: e.clientX, sy: e.clientY, click: { chain, at, wasSelected: wasSelected && !e.shiftKey } };
+      sx: e.clientX, sy: e.clientY, click: { chain, at, wasSelected: wasSelected && !e.shiftKey } };
     viewport.setPointerCapture(e.pointerId);
   });
 
@@ -1483,8 +1482,7 @@
       return;
     }
     if (drag.type === "move") {
-      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_START_PX) return;
-      drag.moved = true;
+      if (!dragStarted(drag, e)) return;
       let dx = p[0] - drag.start[0];
       let dy = p[1] - drag.start[1];
       drag.guides = [];
@@ -1501,6 +1499,7 @@
       return;
     }
     if (drag.type === "connect") {
+      if (!dragStarted(drag, e)) return;
       drag.cursor = p;
       drag.target = bestAnchor(p, drag.from.id);
       drawOverlay();
@@ -1514,9 +1513,7 @@
       return;
     }
     if (drag.type === "waypoint") {
-      if (!drag.moved && !drag.creating
-          && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_START_PX) return;
-      drag.moved = true;
+      if (!dragStarted(drag, e)) return;
       drag.point = snapPoint(p, e.altKey);
       draftRender((d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, drag.point, drag.creating));
       return;
@@ -1549,6 +1546,10 @@
     }
   });
 
+  function dragStarted(drag, e) {
+    return drag.moved ||= Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) >= DRAG_START_PX;
+  }
+
   let draftFrame = 0;
   function draftRender(mutate) {
     const draft = JSON.parse(S.drag.base);
@@ -1570,6 +1571,8 @@
       cancelAnimationFrame(draftFrame);
       draftFrame = 0;
     }
+    /* Browsers send click and dblclick only while the pressed handle is in the page. */
+    if ((drag.type === "connect" || drag.type === "waypoint") && !drag.moved) return;
     if (drag.type === "move") {
       if (drag.moved) {
         const label = drag.ids.length > 1 ? `move ${drag.ids.length} items` : `move ${drag.ids[0]}`;
@@ -1587,9 +1590,8 @@
       setTool("select");
       if (drag.kind === "panel") addPanel(drawn ? r.slice(0, 2) : drag.start, drawn ? r : null);
       else addNode(drag.kind, drawn ? r.slice(0, 2) : drag.start, drawn ? r : null, true);
-    } else if (drag.type === "connect" && drag.target && drag.target.id !== drag.from.id) {
-      const from = drag.from;
-      const target = drag.target;
+    } else if (drag.type === "connect" && drag.target) {
+      const { from, target } = drag;
       const newId = uniqueId(`e-${from.id}-${target.id}`, usedIds());
       commit("add edge", (d) => {
         d.edges = d.edges || [];
@@ -1603,7 +1605,7 @@
         S.diagram = JSON.parse(drag.base);
         render();
       }
-    } else if (drag.type === "waypoint" && drag.moved) {
+    } else if (drag.type === "waypoint") {
       commit(drag.creating ? `add waypoint to ${drag.edgeId}` : `move waypoint of ${drag.edgeId}`,
         (d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, drag.point, drag.creating),
         { base: drag.base });
@@ -1649,19 +1651,18 @@
 
   viewport.addEventListener("dblclick", (e) => {
     if (!S.diagram || !S.geo || S.editing) return;
-    const role = e.target.dataset && e.target.dataset.role;
+    const { role, edge: edgeId, index } = document.elementFromPoint(e.clientX, e.clientY)?.dataset ?? {};
     const p = clientToMm(e);
     if (role === "waypoint") {
-      if (isLocked(e.target.dataset.edge)) return toast("Locked", "lock");
-      const edgeId = e.target.dataset.edge;
+      if (isLocked(edgeId)) return toast("Locked", "lock");
       commit(`remove waypoint of ${edgeId}`, (d) => {
         const edge = findItem(edgeId, d).item;
-        edge.waypoints.splice(Number(e.target.dataset.index), 1);
+        edge.waypoints.splice(Number(index), 1);
         if (!edge.waypoints.length) delete edge.waypoints;
       });
       return;
     }
-    const leaf = role === "waypoint-add" ? e.target.dataset.edge : hitTest(p);
+    const leaf = edgeId ?? hitTest(p);
     const found = leaf && findItem(leaf);
     if (found?.coll === "edges") {
       if (isLocked(leaf)) return toast("Locked", "lock");
