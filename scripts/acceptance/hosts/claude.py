@@ -8,8 +8,8 @@ marketplace, and run headless sessions that return a Session, which holds a Trac
 Credentials: a temporary CLAUDE_CONFIG_DIR has no login, so the OAuth access
 token of the real one is read from the macOS keychain into
 CLAUDE_CODE_OAUTH_TOKEN of the child only. It is never printed, logged or
-written: commands are recorded here, not by Sandbox.run, with the token
-redacted, and files the session wrote are scrubbed of it."""
+written: Sandbox.run redacts it from what it records and returns, and files
+the session wrote are scrubbed of it."""
 
 from __future__ import annotations
 
@@ -111,25 +111,9 @@ class Claude:
 
     def run(self, argv: Sequence[str | Path], cwd: Path | None = None, timeout: float = 120,
             check: bool = True) -> subprocess.CompletedProcess:
-        """Run claude with the sandbox environment. The run is recorded like Sandbox.run's, and the token is
-        redacted from the evidence, from the returned output and from a timeout's partial output."""
-        argv = [str(a) for a in argv]
-        guard.check_env(self.env, self.sb.root)
-        started = time.monotonic()
-        try:
-            done = subprocess.run([self.binary, *argv], env=self.env, cwd=cwd or self.sb.work, input="",
-                                  capture_output=True, text=True, timeout=timeout)
-        except subprocess.TimeoutExpired as exc:
-            exc.stdout, exc.stderr = self.redact(_text(exc.stdout)), self.redact(_text(exc.stderr))
-            self.sb.evidence.command(["claude", *argv], None, f"timed out after {timeout}s\n{exc.stdout}{exc.stderr}",
-                                     time.monotonic() - started)
-            raise
-        done.stdout, done.stderr = self.redact(done.stdout), self.redact(done.stderr)
-        output = done.stdout + done.stderr
-        self.sb.evidence.command(["claude", *argv], done.returncode, output, time.monotonic() - started)
-        if check and done.returncode:
-            raise AssertionError(f"claude {' '.join(argv)} exited {done.returncode}:\n{output[-1500:]}")
-        return done
+        """Sandbox.run for claude, with the login in its environment and nothing on stdin."""
+        return self.sb.run([self.binary, *argv], env=self.env, cwd=cwd, timeout=timeout, input="", check=check,
+                           secrets=[self.token])
 
     # --- marketplace and plugin --------------------------------------------------
 
@@ -185,7 +169,3 @@ class Claude:
         session = claude_events.build_session(claude_events.parse_lines(stdout), raw, seconds)
         session.connect_ms = claude_events.connect_ms(log)
         return session
-
-
-def _text(value: str | bytes | None) -> str:
-    return value.decode("utf-8", "replace") if isinstance(value, bytes) else value or ""

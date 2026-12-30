@@ -183,34 +183,33 @@ class RedactionTests(unittest.TestCase):
         return "\n".join(json.dumps(e) for e in events)
 
     def fake_run(self, stdout, code=0):
-        def run(argv, **options):
+        def run(argv, *_):
             if "--debug-file" in argv:
                 Path(argv[argv.index("--debug-file") + 1]).write_text(f"[DEBUG] env CLAUDE_CODE_OAUTH_TOKEN={TOKEN}\n", encoding="utf-8")
             return subprocess.CompletedProcess(argv, code, stdout, f"stderr {TOKEN}")
         return run
 
     def test_a_finished_session_is_clean_at_every_boundary(self):
-        with mock.patch.object(claude.subprocess, "run", side_effect=self.fake_run(self.stdout())):
+        with mock.patch.object(self.sb, "_run_in_own_group", side_effect=self.fake_run(self.stdout())):
             session = self.host.run_session("p")
         self.assertNotIn(TOKEN, self.everything(session))
         self.assertIn("[secret]", session.result["result"])
 
     def test_a_timeout_is_clean_at_every_boundary(self):
         partial = self.stdout().encode()
-        error = subprocess.TimeoutExpired(["claude"], 5, output=partial, stderr=f"e {TOKEN}".encode())
-        def timed_out(argv, **_):
+        def timed_out(argv, *_):
             Path(argv[argv.index("--debug-file") + 1]).write_text(f"token {TOKEN}", encoding="utf-8")
-            raise error
-        with mock.patch.object(claude.subprocess, "run", side_effect=timed_out):
-            with self.assertRaises(subprocess.TimeoutExpired):
+            raise subprocess.TimeoutExpired(argv, 5, output=partial, stderr=f"e {TOKEN}".encode())
+        with mock.patch.object(self.sb, "_run_in_own_group", side_effect=timed_out):
+            with self.assertRaises(subprocess.TimeoutExpired) as raised:
                 self.host.run_session("p")
         self.assertNotIn(TOKEN, json.dumps(self.evidence.items))
         for log in (self.host.sb.root / "logs").iterdir():
             self.assertNotIn(TOKEN, log.read_text(encoding="utf-8"))
-        self.assertNotIn(TOKEN, f"{error.stdout}{error.stderr}")
+        self.assertNotIn(TOKEN, f"{raised.exception.stdout}{raised.exception.stderr}")
 
     def test_an_error_message_is_clean(self):
-        with mock.patch.object(claude.subprocess, "run", side_effect=self.fake_run(self.stdout(), code=2)):
+        with mock.patch.object(self.sb, "_run_in_own_group", side_effect=self.fake_run(self.stdout(), code=2)):
             with self.assertRaises(AssertionError) as raised:
                 self.host.run(["-p", "x"], check=True)
         self.assertNotIn(TOKEN, str(raised.exception))
