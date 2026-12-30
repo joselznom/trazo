@@ -22,7 +22,7 @@ from typing import Any
 
 from . import __version__, crossref, pandoc_run
 from .project import Project
-from .review_storage import write_atomic
+from .review_storage import read_object, write_atomic
 
 CACHE = "labels.json"
 _ONCE = threading.local()  # .found: id(project) -> (project, index) inside once()
@@ -30,15 +30,6 @@ _ONCE = threading.local()  # .found: id(project) -> (project, index) inside once
 
 def cache_path(project: Project):
     return project.path("build") / CACHE
-
-
-def stored(project: Project) -> dict[str, Any]:
-    """The cached index as last written ({} when missing or unreadable)."""
-    try:
-        data = json.loads(cache_path(project).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 @contextmanager
@@ -74,7 +65,7 @@ def index(project: Project) -> dict[str, dict[str, Any]]:
 def _index(project: Project) -> dict[str, dict[str, Any]]:
     from .expand import expand_files
     out: dict[str, dict[str, Any]] = {}
-    cached, changed = stored(project), False
+    cached, changed = read_object(cache_path(project)), False
     command = project.command("pandoc")
     for name in project.documents:
         try:

@@ -16,6 +16,7 @@ import _support
 
 from trazo import build_graph, docx_freshness, expand, labels, preview, preview_export
 from trazo.project import PROJECT
+from trazo.review_storage import read_object
 
 NBSP = "\u00a0"
 
@@ -333,7 +334,7 @@ class BetweenDocuments(unittest.TestCase):
         self.supplementary("![Inserted.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n")
         builder.pandoc_docx("manuscript")
         self.assertIn(f"See fig.{NBSP}S2 and sec.{NBSP}S1.1.", docx_text(output))
-        self.assertEqual(labels.stored(PROJECT)["supplementary"]["labels"]["fig:cross-extra"], "fig 2")
+        self.assertEqual(read_object(labels.cache_path(PROJECT))["supplementary"]["labels"]["fig:cross-extra"], "fig 2")
 
 
 if __name__ == "__main__":

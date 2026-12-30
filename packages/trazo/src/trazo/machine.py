@@ -41,7 +41,7 @@ from typing import Any
 
 from . import __version__, processes
 from .project import CHROME_COMMANDS, CHROME_PATHS
-from .review_storage import write_json
+from .review_storage import read_object, write_json
 
 NAME = "trazo"
 DATA_ENV = "TRAZO_DATA_DIR"
@@ -188,11 +188,7 @@ def installed_version() -> str:
 
 def plugin_manifest(root: str, folder: str = ".claude-plugin") -> dict[str, Any]:
     """The plugin.json in root's `folder` (.claude-plugin or .codex-plugin); {} when unreadable."""
-    try:
-        data = json.loads((Path(root) / folder / "plugin.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return read_object(Path(root) / folder / "plugin.json")
 
 
 def plugin_version() -> tuple[str, str]:

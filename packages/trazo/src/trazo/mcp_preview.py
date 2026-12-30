@@ -12,7 +12,6 @@ pid Popen sees is the venv launcher's, not the interpreter's."""
 
 from __future__ import annotations
 
-import json
 import os
 import secrets
 import signal
@@ -28,19 +27,11 @@ from .mcp_calls import ToolError, load, project_env, trazo_argv
 from .portable import address_in_use, kill_group, pid_alive
 from .preview_inputs import preview_status
 from .project import Project
-from .review_storage import write_json
+from .review_storage import read_object, write_json
 
 PREVIEW_PORT = 8765
 PREVIEW_FILE = "preview.json"
 START_TIMEOUT = 20.0
-
-
-def read_info(path: Path) -> dict[str, Any] | None:
-    try:
-        info = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return info if isinstance(info, dict) else None
 
 
 def info_path(project: Project) -> Path:
@@ -58,7 +49,7 @@ class Previews:
     @staticmethod
     def running(project: Project) -> dict[str, Any] | None:
         """The preview in preview.json when it answers as this project's, with that pid."""
-        info = read_info(info_path(project))
+        info = read_object(info_path(project))
         try:
             expected = {"pid": int(info["pid"]), "project": str(project.root)}
             status = preview_status(int(info["port"]))
@@ -104,7 +95,7 @@ class Previews:
         project = load(args)
         with self.lock:
             entry = self.children.get(project.root)
-            recorded = read_info(info_path(project)) or {}
+            recorded = read_object(info_path(project))
             exited = None
             # On Windows its launcher outlives the interpreter for a moment.
             if entry is not None and (entry[0].poll() is not None
@@ -135,9 +126,9 @@ class Previews:
         if os.name == "nt":  # ended at once: nothing removes preview.json but this
             while pid_alive(info["pid"]) and time.monotonic() < deadline:
                 time.sleep(0.1)
-            if not pid_alive(info["pid"]) and (read_info(info_path(project)) or {}).get("pid") == info["pid"]:
+            if not pid_alive(info["pid"]) and read_object(info_path(project)).get("pid") == info["pid"]:
                 info_path(project).unlink(missing_ok=True)
-        while ((self.running(project) or (read_info(info_path(project)) or {}).get("pid") == info["pid"])
+        while ((self.running(project) or read_object(info_path(project)).get("pid") == info["pid"])
                and time.monotonic() < deadline):
             time.sleep(0.1)
         if self.running(project):
@@ -146,10 +137,11 @@ class Previews:
 
     def stop_child(self, root: Path) -> int | None:
         """Stop this server's preview of `root`; its pid, or None."""
-        child, path = self.children.pop(root, (None, None))
-        if child is None:
+        entry = self.children.pop(root, None)
+        if entry is None:
             return None
-        recorded = read_info(path) or {}  # it removes preview.json when it stops
+        child, path = entry
+        recorded = read_object(path)  # it removes preview.json when it stops
         if child.poll() is None:
             child.stdin.close()  # the child stops itself (see serve_child)
             try:
@@ -157,7 +149,7 @@ class Previews:
             except subprocess.TimeoutExpired:
                 kill_tree(child)
                 child.wait()  # allow unbounded-wait: killed
-        if started_by(child, read_info(path) or {}):  # the child could not remove it
+        if started_by(child, read_object(path)):  # the child could not remove it
             path.unlink(missing_ok=True)
         return preview_pid(child, recorded)
 
@@ -223,5 +215,5 @@ def serve_child(port: int) -> None:
                 raise
             server.serve(0, on_bind=record)
     finally:
-        if (read_info(path) or {}).get("pid") == os.getpid():
+        if read_object(path).get("pid") == os.getpid():
             path.unlink(missing_ok=True)
