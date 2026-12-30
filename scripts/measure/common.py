@@ -163,7 +163,7 @@ def hardware() -> dict[str, str]:
         return {"cpu": output(["sysctl", "-n", "machdep.cpu.brand_string"]), "memory_bytes": output(["sysctl", "-n", "hw.memsize"])}
     model = re.search(r"^model name\s*:\s*(.+)$", Path("/proc/cpuinfo").read_text(encoding="utf-8"), re.M)
     return {"cpu": model[1] if model else platform.processor(),
-            "memory_bytes": str(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))}
+            "memory_bytes": str(round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30) * 2**30)}
 
 
 def metadata() -> dict:

@@ -15,7 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import faults  # noqa: E402
 from analyze_profiles import summarize  # noqa: E402
-from common import REPO, metadata  # noqa: E402
+from common import REPO, hardware, metadata  # noqa: E402
 from equivalence import normalized  # noqa: E402
 from faults import USER_FILES, clone, files, housekeeping, launch, violations  # noqa: E402
 from fixture import create  # noqa: E402
@@ -140,6 +140,14 @@ class MetadataTests(unittest.TestCase):
 
     def test_the_memory_is_recorded_so_compare_can_refuse_another_computer(self) -> None:
         self.assertGreater(int(metadata()["memory_bytes"]), 0)
+
+    def test_the_memory_stays_the_same_when_a_reboot_reserves_a_few_pages_more(self) -> None:
+        boots = [{"SC_PAGE_SIZE": 4096, "SC_PHYS_PAGES": pages} for pages in (2004440, 2004431)]
+        recorded = []
+        for boot in boots:
+            with mock.patch("os.sysconf", boot.__getitem__):
+                recorded.append(hardware()["memory_bytes"])
+        self.assertEqual(recorded[0], recorded[1])
 
 
 class NormalizationTests(unittest.TestCase):
