@@ -262,6 +262,11 @@ class SourceEditTests(PreviewBrowserTestCase):
                                                "  ", "  Last.", "+ Added.", "  "])
         self.assertEqual(self.evaluate("Array.from(document.querySelectorAll('.pv-src-diff mark'), mark => mark.textContent)"),
                          ["their", "my"])
+        # With the loaded text put back, Overwrite still replaces the other program's.
+        self.evaluate(f"{type_text}({json.dumps(original)}); window.confirm = () => true; "
+                      "document.querySelector('.pv-src-conflict [data-op=overwrite]').click()")
+        self.wait_for("document.querySelector('.pv-src-conflict').hidden")
+        self.assertEqual(source.read_text(), original)
 
 
 if __name__ == "__main__":

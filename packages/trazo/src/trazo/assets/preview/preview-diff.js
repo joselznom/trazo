@@ -92,7 +92,8 @@
     const file = cur, b = buffers.get(file);
     if (!b || sourceBusy.has(file) || !confirm("Overwrite the version on disk with your text?")) return;
     await sourceOperation(file, async () => {
-      b.sha = (await fetchSource(file)).sha256;
+      const disk = fromState(await fetchSource(file));
+      b.sha = disk.sha; b.base = disk.text;
       b.conflict = null;
       if (cur === file) { diffEl.hidden = true; editor2.show(true); }
       await persistSource(file, b);
