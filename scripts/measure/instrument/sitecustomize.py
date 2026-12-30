@@ -32,8 +32,7 @@ def install() -> None:
 
         @functools.wraps(original)
         def observed(*args: Any, **kwargs: Any) -> Any:
-            active = getattr(depth, "active", False)
-            if active:
+            if getattr(depth, "active", False):
                 return original(*args, **kwargs)
             depth.active = True
             begin = time.perf_counter()
@@ -50,8 +49,7 @@ def install() -> None:
                 depth.active = False
         setattr(owner, name, observed)
 
-    for name in ("run",):
-        wrap(subprocess, name, "subprocess")
+    wrap(subprocess, "run", "subprocess")
     wrap(subprocess.Popen, "communicate", "subprocess")
     for name in ("read_bytes", "read_text", "write_bytes", "write_text", "stat", "mkdir", "unlink"):
         wrap(Path, name, "filesystem_api")
