@@ -39,7 +39,6 @@
           const key = `${c.scope}:${c.name}`;
           reviewCounts[key] = (reviewCounts[key] || 0) + 1;
         }
-        tableComments = Object.fromEntries(Object.entries(reviewCounts).filter(([key]) => key.startsWith("table:")).map(([key, count]) => [key.slice(6), count]));
       }).catch(() => null)]);
     Model.crossCitations(analyses);
     figsLoaded = true;
@@ -242,7 +241,8 @@
       row.append((window.PREVIEW_TABLE_HAND || []).includes(tlabel)
         ? h("span", { class: "pv-chip", title: "Typed in the table editor; nothing is computed", text: "Typed by hand" })
         : h("span", { class: "pv-chip", title: "Its numbers come from the project's data and script", text: "From your data" }));
-      if (tableComments[tlabel]) row.append(h("span", { class: "pv-chip", title: "Open comments in the table editor", text: plural(tableComments[tlabel], "open comment") }));
+      const count = reviewCounts[`table:${tlabel}`];
+      if (count) row.append(h("span", { class: "pv-chip", title: "Open comments in the table editor", text: plural(count, "open comment") }));
     }
     if (it.kind === "table" && it.hasCaption) {
       acts.append(h("button", { type: "button", class: "pv-btn sm", "data-a": "edit-caption", text: "Edit caption" }));
@@ -288,10 +288,10 @@
     if (it.doc === doc) {
       setView("doc", true);
       openTableEditor(it.el, label);
-      const st = tableEditors.get(tableEditorKey(label));
+      const st = tableEditors.get(label);
       goToEl(st ? st.box : it.el);
     } else {
-      sset(tableOpenKey(it.doc), tableEditorKey(label));
+      sset(tableOpenKey(it.doc), label);
       openDoc(it.doc, { hash: it.id });
     }
   }
