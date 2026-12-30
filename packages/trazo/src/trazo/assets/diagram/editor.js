@@ -1370,7 +1370,7 @@
     if (e.button !== 0) return;
     const p = clientToMm(e);
     const role = e.target.dataset && e.target.dataset.role;
-    if (role === "comment" && window.DiagramComments) {
+    if (role === "comment") {
       showTab("comments");
       DiagramComments.focus(e.target.dataset.comment);
       return;
@@ -1381,9 +1381,7 @@
       const target = leaf ? chainOf(leaf)[0] : null;
       if (target) select([target]);
       setTool("select");
-      if (window.DiagramComments) {
-        DiagramComments.pin(target ? { target } : { point: [round2(p[0]), round2(p[1])] });
-      }
+      DiagramComments.pin(target ? { target } : { point: [round2(p[0]), round2(p[1])] });
       return;
     }
     if (S.tool && S.tool !== "select") {
@@ -1871,10 +1869,8 @@
       div.style.marginTop = `${before * PT * z}px`;
       if (props.align) div.style.textAlign = props.align;
     }
-    if (S.editing.bar) {
-      S.editing.bar.style.left = `${c[0] * z}px`;
-      S.editing.bar.style.top = `${c[1] * z - 44}px`;
-    }
+    S.editing.bar.style.left = `${c[0] * z}px`;
+    S.editing.bar.style.top = `${c[1] * z - 44}px`;
   }
 
   /* Floating format bar over the text being edited. Buttons act on mousedown
@@ -1892,13 +1888,11 @@
   }
 
   function refreshFormatBar() {
-    const bar = S.editing && S.editing.bar;
-    if (!bar) return;
+    const { bar } = S.editing;
     for (const [cmd] of FORMATS) {
       let on = false;
       try { on = document.queryCommandState(cmd); } catch (err) { on = false; }
-      const b = bar.querySelector(`.fmt-${cmd}`);
-      if (b) b.classList.toggle("on", on);
+      bar.querySelector(`.fmt-${cmd}`).classList.toggle("on", on);
     }
   }
   document.addEventListener("selectionchange", () => { if (S.editing) refreshFormatBar(); });
@@ -2033,7 +2027,7 @@
     S.editing = null;
     const text = keep ? editorText(editing.el, editing) : null;
     editing.el.remove();
-    if (editing.bar) editing.bar.remove();
+    editing.bar.remove();
     if (keep && !commit(`edit text ${editing.id}`, (d) => {
       const found = findItem(editing.id, d);
       if (!found) return false;
@@ -2061,7 +2055,6 @@
   }
 
   function paste(payload = S.clipboard, label = "paste") {
-    if (!payload) return;
     if (payload === S.clipboard) S.pasteCount += 1;
     const offset = Math.max(2, 2 * gridStep()) * (payload === S.clipboard ? S.pasteCount : 1);
     let added = [];
@@ -2072,20 +2065,18 @@
   }
 
   function duplicate() {
-    const payload = copyPayload(S.sel);
-    if (payload) paste(payload, "duplicate");
+    paste(copyPayload(S.sel), "duplicate");
   }
 
   function deleteSelection() {
     const ids = S.sel.filter((id) => !isLocked(id));
-    if (!ids.length) return S.sel.length ? toast("Locked", "lock") : undefined;
+    if (!ids.length) return toast("Locked", "lock");
     if (!commit(ids.length > 1 ? `delete ${ids.length} items` : `delete ${ids[0]}`,
       (d) => deleteIds(d, ids), { select: [] })) toast("A locked edge is attached; nothing was deleted");
   }
 
   function group() {
     const ids = selNodes();
-    if (ids.length < 2) return toast("Select two or more nodes to group");
     if (ids.some((id) => isLocked(id))) return toast("Locked", "lock");
     const parent = parentMap();
     const parents = new Set(ids.map((id) => parent[id] || null));
@@ -2109,7 +2100,6 @@
 
   function ungroup() {
     const groups = selNodes().filter((id) => findItem(id).item.kind === "group");
-    if (!groups.length) return toast("Select a group to ungroup");
     if (groups.some((id) => isLocked(id))) return toast("Locked", "lock");
     let freed = [];
     commit("ungroup", (d) => {
@@ -2130,7 +2120,6 @@
 
   function reorder(front) {
     const leaves = new Set(selNodes().flatMap((id) => [...subtreeIds(id)]));
-    if (!leaves.size) return;
     commit(front ? "bring to front" : "send to back", (d) => {
       const moving = d.nodes.filter((n) => leaves.has(n.id));
       const rest = d.nodes.filter((n) => !leaves.has(n.id));
@@ -2153,7 +2142,6 @@
   }
 
   function pasteStyle() {
-    if (!S.styleClip || !S.sel.length) return;
     const ids = S.sel.slice();
     commit("paste style", (d) => ids.forEach((id) => applyStyle(d, id, S.styleClip)));
   }
@@ -2495,7 +2483,6 @@
       custom("text", "Text", () => addNode("text", mm, null, true), "T"),
       custom("panel", "Panel", () => addPanel(mm), "F"),
       custom("comment", S.sel.length === 1 ? `Comment on ${S.sel[0]}` : "Comment at this point", () => {
-        if (!window.DiagramComments) return;
         DiagramComments.pin(S.sel.length === 1 ? { target: S.sel[0] } : { point: [round2(mm[0]), round2(mm[1])] });
       }, "C"),
       h("hr"), item("zoomFit"), item("zoomSelection"), item("zoomPhysical"),
