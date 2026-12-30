@@ -3,7 +3,7 @@
 server.py mounts /diagrams and everything under /__diagrams/ here; the
 request guards, anti-framing headers, JSON errors, review lock and atomic
 writes are local_server's. Errors are JSON
-{"error": ...}: 400 bad request, 404 unknown diagram, comment or path, 409
+{"error": ...}: 400 bad request, 404 unknown diagram or path, 409
 conflict, 422 invalid diagram, 503 busy, 500 server error. `get_route` and
 `post_route` return the function that answers a request (None when the path
 is not a diagram path); `shutdown` stops the export and the shared Chrome.
@@ -31,15 +31,8 @@ POST /__diagrams/export/NAME        start `trazo diagram export NAME` ({force?})
 POST /__diagrams/cancel-export      stop the running export
 GET  /__diagrams/export             export status {state: idle|running|ok|error,
                                     name, started, finished, exit_code, messages}
-GET  /__diagrams/status[?name=NAME] polling: {diagrams: {name: {sha256, mtime_ns}},
-                                    comments, history (mtime_ns), export, and with
-                                    name: assets {path: mtime_ns | null}}
 GET  /__diagrams/embeds             figures/output/plots/*.svg [{path, bytes,
                                     mtime_ns, width, height}] for the embed picker
-GET  /__diagrams/comments[?diagram=N]
-                                    {comments, undo (label of the last comment
-                                    change of that diagram)}
-POST /__diagrams/comments           {op: add|update|reply|purge|undo, ...}
 GET  /__assets/diagram/...          the editor's files; /__fonts/... (.trazo/fonts),
                                     figures/output/plots/..., figures/output/diagrams/... and
                                     image files under figures/ are read-only
@@ -191,29 +184,11 @@ def mtime(path: Path) -> int:
     return path.stat().st_mtime_ns if path.exists() else 0
 
 
-def status(name: str | None) -> dict[str, Any]:
-    """Cheap polling state for live reload."""
-    paths = [diagram_file(name)] if name else diagram_paths()
-    payload: dict[str, Any] = {
-        "diagrams": {p.stem: diagram_state(p) for p in paths if p.exists()},
-        "comments": mtime(dg.COMMENTS_PATH), "history": mtime(dg.HISTORY_PATH),
-        "export": export_status()}
-    if name:
-        assets: dict[str, int | None] = {}
-        try:
-            diagram, _ = dg.read_diagram(paths[0])
-            panels = diagram.get("panels", []) if isinstance(diagram.get("panels"), list) else []
-            nodes = diagram.get("nodes", []) if isinstance(diagram.get("nodes"), list) else []
-            refs = [p.get("embed") for p in panels if isinstance(p, dict)]
-            refs += [n.get("src") for n in nodes if isinstance(n, dict) and n.get("kind") == "image"]
-            for ref in refs:
-                if isinstance(ref, str) and ref:
-                    file = ROOT / ref
-                    assets[ref] = file.stat().st_mtime_ns if file.is_file() else None
-        except dg.DiagramError:
-            pass
-        payload["assets"] = assets
-    return payload
+def status() -> dict[str, Any]:
+    """The diagrams' part of GET /__workspace, which the editor polls for live reload."""
+    return {"diagrams": {p.stem: diagram_state(p) for p in diagram_paths() if p.exists()},
+            "comments": mtime(dg.COMMENTS_PATH), "history": mtime(dg.HISTORY_PATH),
+            "export": export_status()}
 
 
 def diagram_state(path):
@@ -354,24 +329,6 @@ def comment_targets(request: dict[str, Any]) -> dict[str, Any]:
 COMMENTS = CommentStore(dg.COMMENTS_PATH, "diagram", dg.HISTORY, comment_targets)
 
 
-def comments_payload(name: str | None) -> dict[str, Any]:
-    if name is not None:
-        diagram_file(name, must_exist=False)
-    return COMMENTS.payload(name)
-
-
-def change_comments(request: Any) -> dict[str, Any]:
-    """Apply one comment change and record it in the diagram history.
-
-    Ops (as in the preview): add {diagram, comment, target?, point?},
-    update {id, status?, comment?}, reply {id, text, by?, status?},
-    purge {id} or {ids} (ids: resolved only), undo {diagram?} (the last comment
-    change of that diagram, refused with 409 if the comment changed since).
-    See trazo.review_comments.
-    """
-    return COMMENTS.change(request)
-
-
 # ---------------------------------------------------------------- HTTP
 
 
@@ -396,8 +353,7 @@ def get_route(path: str, query: dict[str, list[str]]) -> Route | None:
     first = lambda key: query.get(key, [None])[0]  # noqa: E731
     fixed: dict[str, Route] = {
         "tokens": dg.load_tokens, "values": all_values, "list": list_diagrams,
-        "status": lambda: status(first("name")), "embeds": list_embeds,
-        "export": export_status, "comments": lambda: comments_payload(first("diagram"))}
+        "embeds": list_embeds, "export": export_status}
     if route in fixed:
         return fixed[route]
     kind, name = split_name(route)
@@ -421,8 +377,6 @@ def post_route(path: str, body: Callable[[], Any]) -> Route | None:
     route = path[len(PREFIX):]
     if route == "cancel-export":
         return lambda: cancel_export(body())
-    if route == "comments":
-        return lambda: change_comments(body())
     kind, name = split_name(route)
     if name is not None:
         if kind == "file":

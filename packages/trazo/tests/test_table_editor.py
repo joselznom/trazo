@@ -164,20 +164,18 @@ class EditorTests(Restore):
         self.assertNotIn("RF", table.SHARED_PATH.read_text())
 
     def test_comments_and_status(self):
-        status, before = self.call("/__table-status")
-        self.assertEqual(set(before["tables"]), {"cohorts", "results"})
-        status, data = self.call("/__table-comments", {"op": "add", "table": "results",
-                                                       "comment": "Why bold?",
-                                                       "target": {"column": "metric.auc.est"}})
+        status, before = self.call("/__workspace")
+        self.assertEqual(set(before["tables"]["tables"]), {"cohorts", "results"})
+        add = {"scope": "table", "op": "add", "table": "results"}
+        status, data = self.call("/__review", {**add, "comment": "Why bold?", "target": {"column": "metric.auc.est"}})
         self.assertEqual(status, 200, data)
         self.assertEqual(data["comments"][0]["target"], {"column": "metric.auc.est"})
-        status, data = self.call("/__table-comments?label=results")
+        status, data = self.call("/__review?scope=table&name=results")
         self.assertEqual(len(data["comments"]), 1)
-        self.assertEqual(self.call("/__table-comments", {"op": "add", "table": "results",
-                                                         "comment": "x", "target": "n"})[0], 400)
-        self.assertEqual(self.call("/__table-comments", {"op": "update", "id": "nope",
-                                                         "status": "done"})[0], 404)
-        self.assertNotEqual(self.call("/__table-status")[1]["comments"], before["comments"])
+        self.assertEqual(self.call("/__review", {**add, "comment": "x", "target": "n"})[0], 400)
+        self.assertEqual(self.call("/__review", {"scope": "table", "op": "update", "id": "nope",
+                                                 "status": "done"})[0], 404)
+        self.assertNotEqual(self.call("/__workspace")[1]["tables"]["comments"], before["tables"]["comments"])
         status, tables = self.call("/__tables")
         self.assertEqual({t["label"]: t["open_comments"] for t in tables}["results"], 1)
 

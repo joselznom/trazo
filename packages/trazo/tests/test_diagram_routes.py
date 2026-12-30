@@ -14,9 +14,9 @@ from trazo import diagram_editor, preview
 from trazo.local_server import LocalServer, NotFound
 from trazo.project import ASSETS_DIR
 
-GET_PATHS = ("tokens", "values", "list", "status", "embeds", "export", "comments",
+GET_PATHS = ("tokens", "values", "list", "embeds", "export",
              "file/example", "payload/example", "check/example")
-POST_PATHS = ("file/example", "export/example", "cancel-export", "comments")
+POST_PATHS = ("file/example", "export/example", "cancel-export")
 
 
 class RouteTests(unittest.TestCase):
@@ -57,12 +57,9 @@ class RouteTests(unittest.TestCase):
             diagram_editor.get_route("/__diagrams/file/..%2Fexample", {})()
 
     def test_reads_return_data(self):
-        get = lambda path, query=None: diagram_editor.get_route(f"/__diagrams/{path}", query or {})()  # noqa: E731
+        get = lambda path: diagram_editor.get_route(f"/__diagrams/{path}", {})()  # noqa: E731
         self.assertEqual([d["name"] for d in get("list")], ["example"])
-        self.assertIn("example", get("status")["diagrams"])
-        self.assertEqual(get("status", {"name": ["example"]})["assets"].keys(), set())
         self.assertEqual(get("export")["state"], "idle")
-        self.assertIn("comments", get("comments"))
         self.assertIsNotNone(get("payload/example")["payload"])
 
 
@@ -132,9 +129,10 @@ class HttpTests(unittest.TestCase):
         self.assertEqual((status, [d["name"] for d in listing]), (200, ["example"]))
         status, state = self.call("/__diagrams/file/example")
         self.assertEqual((status, state["name"]), (200, "example"))
-        status, data = self.call("/__diagrams/status?name=example")
+        status, data = self.call("/__workspace")
         self.assertEqual(status, 200)
-        self.assertEqual(data["export"]["state"], "idle")
+        self.assertIn("example", data["diagrams"]["diagrams"])
+        self.assertEqual(data["diagrams"]["export"]["state"], "idle")
 
     def test_errors_are_json(self):
         self.assertEqual(self.call("/__diagrams/nope"), (404, {"error": "not found"}))

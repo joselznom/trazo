@@ -1,7 +1,7 @@
 """Application host shared by documents, tables and diagrams.
 
 Features provide get_route(path, query) and post_route(path, body), returning
-a zero-argument producer or None. Existing feature URLs remain public aliases.
+a zero-argument producer or None.
 All static files go through the same resolver, including figure resources.
 """
 
