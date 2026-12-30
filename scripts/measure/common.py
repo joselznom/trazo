@@ -73,12 +73,12 @@ def request(port: int, path: str, body: dict | None = None) -> tuple[int, Any]:
 class MCP:
     """A real initialized stdio client, including cancellation-safe teardown."""
 
-    def __init__(self, root: Path, profile: Path | None = None) -> None:
+    def __init__(self, root: Path, profile: Path | None = None, env: dict[str, str] | None = None) -> None:
         self.root, self.sequence, self.port = root, 0, None
         self.log: list[str] = []
         self.answers: queue.Queue = queue.Queue()
         self.proc = subprocess.Popen([sys.executable, "-P", "-m", "trazo", "mcp"],
-                                     env=environment(root, profile), cwd=root, text=True,
+                                     env={**environment(root, profile), **(env or {})}, cwd=root, text=True,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, start_new_session=True)
         self.reader = threading.Thread(target=self._read, daemon=True)
