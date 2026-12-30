@@ -38,16 +38,14 @@
       const form = h("form", { onsubmit: async (e) => {
         e.preventDefault();
         const name = nameInput.value.trim();
-        if (list.some((d) => d.name === name)) {
-          toast(`${name} already exists; pick another name`, "warning");
-          nameInput.focus();
-          return;
-        }
         const diagram = { schema_version: 1, canvas: { width_mm: Number(width.dataset.value), height_mm: Number(height.value), grid: 1 },
           panels: [], nodes: [], edges: [], raw: [] };
         const res = await api("POST", fileUrl(name), { diagram, base_sha256: null });
         if (res.ok) location.hash = name;
-        else if (res.status === 409) toast(`${name} already exists; pick another name`, "warning");
+        else if (res.status === 409) {
+          toast(`${name} already exists; pick another name`, "warning");
+          nameInput.focus();
+        }
         else toast((res.data && res.data.error) || `HTTP ${res.status}`, "error");
       } },
       h("div", { class: "new-head" }, Icons.node("plus", 18), "New diagram"),
