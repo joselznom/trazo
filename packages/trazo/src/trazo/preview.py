@@ -195,7 +195,6 @@ VIEWER_SCRIPTS = (
     "preview-figures.js", "preview-lightbox.js", "preview-submission.js", "preview-writing.js", "preview-paragraphs.js",
     "preview-format.js", "preview-mentions.js", "preview-history.js", "preview-update.js", "preview.js",
 )
-WATCHED = tuple(PROJECT.config["preview"]["watch"])
 PANDOC_FLAGS = [
     f"--metadata-file={PROJECT.relative('metadata')}",
     "--standalone",

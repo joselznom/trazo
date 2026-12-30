@@ -76,10 +76,9 @@ def render_revision(stamp, tokens):
     return digest(json.dumps({"source": stamp, "fonts": hashes}, sort_keys=True).encode())
 
 
-def snapshot(root=None, watch=None):
+def snapshot(root=None):
     root = root or PROJECT.root
-    patterns = watch if watch is not None else PROJECT.config["preview"]["watch"]
-    paths = {p for pattern in patterns for p in root.glob(pattern)}
+    paths = {p for pattern in PROJECT.config["preview"]["watch"] for p in root.glob(pattern)}
     folders = [*(folder.relative_to(PROJECT.root) for name in PROJECT.documents
                  for folder in PROJECT.document_roots(name)), *(PROJECT.relative(key) for key in (
         "table_specs", "table_data", "table_output", "figures",
