@@ -12,6 +12,39 @@ class DiagramPagesTests(DiagramEditorTestCase):
         """Let a held request go and give the page time to use its answer."""
         self.evaluate(f"{release}().then(() => new Promise((resolve) => setTimeout(resolve, 300)))")
 
+    def assert_open(self, name: str) -> None:
+        self.assertEqual(self.evaluate("[DiagramEditor.state.name, location.hash, document.title,"
+                                       " document.querySelector('#landing').hidden]"),
+                         [name, f"#{name}", f"{name} · Diagram editor", True])
+
+    def test_a_late_answer_does_not_replace_the_page_opened_after_it(self):
+        self.prepare_second_diagram()
+        opened = "DiagramEditor.state.name === '{0}' && !!DiagramEditor.state.geo".format
+        with self.subTest("another diagram"):
+            self.open_diagram("second")
+            self.hold_fetch("/__diagrams/file/example", "fileHeld", "releaseFile")
+            self.evaluate("location.hash = 'example'")
+            self.wait_for("window.fileHeld")
+            self.evaluate("location.hash = 'second'")
+            self.wait_for(opened("second"))
+            self.let_go("releaseFile")
+            self.assert_open("second")
+        with self.subTest("the list"):
+            self.hold_fetch("/__diagrams/list", "listHeld", "releaseList")
+            self.evaluate("location.hash = ''")
+            self.wait_for("window.listHeld")
+            self.evaluate("location.hash = 'second'")
+            self.wait_for(opened("second"))
+            self.let_go("releaseList")
+            self.assert_open("second")
+        with self.subTest("a diagram the author did not leave in the end"):
+            self.hold_fetch("/__diagrams/file/second", "saveHeld", "releaseSave")
+            self.evaluate("DiagramEditor.commit('text', d => { d.nodes[0].text = 'Edited'; }); location.hash = ''")
+            self.wait_for("window.saveHeld")
+            self.evaluate("location.hash = 'second'; new Promise(requestAnimationFrame)")
+            self.let_go("releaseSave")
+            self.assert_open("second")
+
     def hold_reload(self) -> None:
         """Open the example, change its file, and hold the answer that brings the change to the page."""
         self.open_diagram("example")

@@ -927,7 +927,7 @@
     if (!got.ok || !got.data.diagram || got.data.sha256 === disk.sha) return;
     if (JSON.stringify(S.diagram) === disk.json) {
       const changed = changedIds(S.diagram, got.data.diagram);
-      await applyDiskVersion(got.data.diagram, got.data.sha256, { resetHistory: false });
+      await applyDiskVersion(got.data.diagram, got.data.sha256);
       flashIds(changed);
       toast(changed.length ? `Updated on disk: ${changed.slice(0, 4).join(", ")}` : "Reloaded from disk");
       return;
@@ -3305,29 +3305,22 @@
 
   async function loadTheirs() {
     const res = await api("GET", fileUrl());
-    if (res.ok && res.data && res.data.diagram) {
+    if (res.ok && res.data.diagram) {
       S.conflict = null;
-      await applyDiskVersion(res.data.diagram, res.data.sha256, { resetHistory: false });
+      await applyDiskVersion(res.data.diagram, res.data.sha256);
       toast("Loaded the version on disk");
     } else {
       showBanner(`Could not load the file: ${reason(res)}`, []);
     }
   }
 
-  /* Adopt a version from disk (initial load, reload; live reload hooks in here). */
-  function applyDiskVersion(diagram, sha, opts = {}) {
+  /* Adopt a version from disk. */
+  function applyDiskVersion(diagram, sha) {
     finishTextEdit(false);
     S.disk = { sha, json: JSON.stringify(diagram) };
     S.blocked = null;
     $("#banner").hidden = true;
-    if (opts.resetHistory !== false) {
-      S.undo = [];
-      S.redo = [];
-      S.sel = [];
-      S.geo = null;
-      S.boxes = {};
-      S.hover = null;
-    } else if (S.diagram) {
+    if (S.diagram) {
       S.undo.push({ label: "load from disk", before: JSON.stringify(S.diagram), after: S.disk.json,
         time: performance.now(), selBefore: S.sel.slice(), selAfter: [] });
       S.redo = [];
@@ -3388,12 +3381,15 @@
   }
 
   function clearDiagram() {
+    finishTextEdit(false);
     S.name = null;
     S.diagram = null;
     S.geo = null;
     S.boxes = {};
     S.hover = null;
     S.sel = [];
+    S.undo = [];
+    S.redo = [];
     window.dispatchEvent(new Event("diagramchange"));
     paper.replaceChildren();
     overlay.replaceChildren();
@@ -3404,13 +3400,15 @@
     updateStatus();
   }
 
+  let navigation = 0;
   async function openDiagram(name) {
-    finishTextEdit(false);
+    const mine = navigation;
     clearDiagram();
     document.body.classList.remove("is-landing");
     $("#landing").hidden = true;
     $("#banner").hidden = true;
     const r = await api("GET", fileUrl(name));
+    if (mine !== navigation) return;
     if (!r.ok) {
       showLanding(`Cannot open ${name}: ${reason(r)}`);
       return;
@@ -3424,6 +3422,7 @@
     document.title = `${name} · Diagram editor`;
     $("#docname").textContent = name;
     await applyDiskVersion(r.data.diagram, r.data.sha256);
+    if (mine !== navigation) return;
     window.dispatchEvent(new Event("diagramchange"));
     zoomFit();
     revealSwitch(viewport);
@@ -3432,23 +3431,26 @@
   const { renderLanding } = DiagramLanding({ S, $, h, api, fileUrl, segmented, toast, revealSwitch, paths: PATHS });
 
   async function showLanding(message) {
-    finishTextEdit(false);
+    const mine = navigation;
     document.title = "Diagram editor";
     document.body.classList.add("is-landing");
     setTool("select");
     clearDiagram();
-    await renderLanding(message);
+    const list = await api("GET", "list");
+    if (mine === navigation) renderLanding(list, message);
   }
 
   let routing = 0;
   async function route() {
     const name = decodeURIComponent(location.hash.slice(1));
     if (S.editing) finishTextEdit(true);
+    const mine = ++navigation;
     if (name === S.name && S.diagram) return;
     routing++;
     try {
       if (S.diagram) {
         await save(false);
+        if (mine !== navigation) return;
         // A failed or still-running save must not clear the only local copy.
         if (S.saving || S.drag || JSON.stringify(S.diagram) !== S.disk.json) {
           history.replaceState(null, "", `#${encodeURIComponent(S.name)}`);
@@ -3456,8 +3458,7 @@
           return;
         }
       }
-      if (!name) await showLanding();
-      else await openDiagram(name);
+      await (name ? openDiagram(name) : showLanding());
     } finally {
       routing--;
     }

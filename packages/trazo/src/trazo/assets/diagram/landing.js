@@ -21,8 +21,7 @@
         h("div", { class: "info" }, h("b", {}, d.name), h("span", {}, ago(d.mtime_ns))));
     }
 
-    async function renderLanding(message) {
-      const r = await api("GET", "list");
+    function renderLanding(r, message) {
       const list = r.ok && Array.isArray(r.data) ? r.data : [];
       const nameInput = h("input", { type: "text", class: "input mono", placeholder: "fig3_new_diagram", pattern: "[a-z0-9][a-z0-9_\\-]*",
         required: true, title: "Lower-case letters, digits, - and _" });
