@@ -2,19 +2,21 @@
 
 server.py mounts these paths; the guards, anti-framing headers and
 JSON errors are local_server's (400 bad request, 404 unknown table,
-409 conflict, 422 invalid result, 500 server error). Every change
+409 conflict, 422 invalid result, 500 server error). A change to a table
 goes through trazo.table (the same functions, validation and history as
-`trazo table patch` and `undo`), and a saved table is rendered at once, under
-the build lock: a save that waited SAVE_LOCK_WAIT seconds for another build
-of the project fails with 503 and writes nothing.
+`trazo table patch` and `undo`); `new` and `convert` write a table that is not
+in that history. A saved table is rendered at once, under the build lock: a
+save that waited SAVE_LOCK_WAIT seconds for another build of the project fails
+with 503 and writes nothing.
 
 GET  /tables                       the editor page (assets/table/editor.html;
                                    the table label is the URL hash, /tables#LABEL)
 GET  /__tables                     [{label, title, data, status (ok|stale|error),
-                                     open_comments, kind: "spec"}]
+                                     open_comments, kind: spec | hand}]
 GET  /__table?label=L[&hidden=1]   {label, file, sha256, spec, shared: {formats, maps,
-                                     sha256}, data: {file, sha256, fields: {name: {types,
-                                     values}}, values, records (first 50), count, inputs},
+                                     sha256, file}, data: {file, sha256, fields: {name:
+                                     {types, values, keys}}, values, records (first 50),
+                                     count, inputs},
                                      model, issues, format_usage, map_usage, undo}
                                    (map_usage: {field: [{label, own}]}: the other tables
                                    that show the field and the values their own maps
