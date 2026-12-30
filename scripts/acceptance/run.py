@@ -220,10 +220,9 @@ def main(argv: list[str]) -> int:
         entries = registry.load_catalog()
         if args.auto:
             changed = auto.changes(args.auto, versions.REPO, args.tag, args.changed_from)
-            chosen = registry.select(entries, patterns=args.scenario, changed=changed)
         else:
             changed = registry.changed_files(args.changed_from, versions.REPO) if args.changed_from else None
-            chosen = registry.select(entries, args.level, args.scenario, changed)
+        chosen = registry.select(entries, args.level, args.scenario, changed)
         if chosen or args.list:
             registry.discover(entries)  # imports every level: skipped when nothing runs, to stay instant
     except registry.CatalogError as error:

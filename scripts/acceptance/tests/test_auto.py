@@ -95,6 +95,17 @@ class BaseTests(GitCase):
             auto.base_ref(self.repo)
 
 
+class LevelTests(GitCase):
+    def test_a_level_limits_an_automatic_run_too(self):
+        git(self.repo, "switch", "-q", "-c", "feature")
+        self.commit("plugin/scripts/setup.sh", "x")
+        with mock.patch.object(run.versions, "REPO", self.repo), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(run.main(["--auto", "push", "--level", "n1", "--list"]), 0)
+        listed = [line for line in out.getvalue().splitlines() if line.startswith(registry.LEVELS)]
+        self.assertTrue(listed)
+        self.assertEqual([line for line in listed if not line.startswith("n1-")], [])
+
+
 class TagTests(GitCase):
     def setUp(self):
         super().setUp()
