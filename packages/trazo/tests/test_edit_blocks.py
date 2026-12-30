@@ -102,6 +102,13 @@ class TakeBlocksTests(unittest.TestCase):
         taken = take_blocks(base, current)
         self.assertEqual(take_blocks(taken, current), taken)
 
+    def test_a_block_added_at_the_end_of_a_file_is_still_no_edit_at_the_next_build(self):
+        for end in ("\n", "", "\r\n"):
+            for block in (FIGURE, TABLE, "$$ a = b $$\n"):
+                with self.subTest(end=end, block=block):
+                    base, current = f"Año.{end}", f"Año.\n\n{block}".replace("\n", end or "\n")
+                    self.assertEqual(pending(take_blocks(base, current), current), [])
+
     def test_a_new_file_keeps_its_prose_pending(self):
         found = pending("", f"# New\n\nText.\n\n{FIGURE}")
         self.assertEqual("".join(new for _, new in found).strip(), "# New\n\nText.")

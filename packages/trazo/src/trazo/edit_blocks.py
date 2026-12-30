@@ -73,7 +73,7 @@ def take_blocks(base: str, current: str) -> str:
                 out.append(Piece(old[prose[0]].text, prose.pop(0), None))
             out.append(Piece(_with_reviewed_caption(new[j], reviewed), None, j))
         out += [Piece(old[i].text, i, None) for i in prose]
-    return _joined(out)
+    return _joined(out, new)
 
 
 def _label(chunk: Chunk) -> str | None:
@@ -185,12 +185,18 @@ def _with_caption_text(new: str, old: str) -> str:
     return new[:lead + mine.start(2)] + theirs[2] + new[lead + mine.end(2):]
 
 
-def _joined(pieces: list[Piece]) -> str:
+def _joined(taken: list[Piece], new: list[Chunk]) -> str:
     out = ""
-    for before, piece in zip([None, *pieces], pieces):
-        next_to = before is not None and any(
-            a is not None and b == a + 1 for a, b in ((before.old, piece.old), (before.new, piece.new)))
-        if out and not next_to and not SEPARATED.search(out):
-            out += "\n" if out.endswith("\n") else "\n\n"
+    for before, piece in zip([None, *taken], taken):
+        if before and not SEPARATED.search(out):
+            blank = "" if _touching(before, piece, new) else "\n"
+            out += blank if out.endswith("\n") else "\n" + blank
         out += piece.text
     return out
+
+
+def _touching(before: Piece, piece: Piece, new: list[Chunk]) -> bool:
+    """Whether the two follow each other in base or current with no blank line between them."""
+    if before.old is not None and piece.old == before.old + 1:
+        return True
+    return before.new is not None and piece.new == before.new + 1 and not SEPARATED.search(new[before.new].text)
