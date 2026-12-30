@@ -91,6 +91,9 @@ class MetadataTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
             self.assertEqual(metadata()["commit"], head)
 
+    def test_the_memory_is_recorded_so_compare_can_refuse_another_computer(self) -> None:
+        self.assertGreater(int(metadata()["memory_bytes"]), 0)
+
 
 class NormalizationTests(unittest.TestCase):
     def test_only_container_metadata_and_core_build_times_may_vary(self) -> None:

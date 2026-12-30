@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import queue
+import re
 import signal
 import subprocess
 import sys
@@ -153,12 +154,20 @@ class MCP:
             self.proc.stderr.close()
 
 
+def output(argv: list[str]) -> str:
+    return subprocess.run(argv, capture_output=True, text=True, timeout=15).stdout.strip()
+
+
+def hardware() -> dict[str, str]:
+    if sys.platform == "darwin":
+        return {"cpu": output(["sysctl", "-n", "machdep.cpu.brand_string"]), "memory_bytes": output(["sysctl", "-n", "hw.memsize"])}
+    model = re.search(r"^model name\s*:\s*(.+)$", Path("/proc/cpuinfo").read_text(encoding="utf-8"), re.M)
+    return {"cpu": model[1] if model else platform.processor(),
+            "memory_bytes": str(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES"))}
+
+
 def metadata() -> dict:
-    def output(argv: list[str]) -> str:
-        return subprocess.run(argv, capture_output=True, text=True, timeout=15).stdout.strip()
-    return {"platform": platform.platform(), "machine": platform.machine(),
-            "cpu": output(["sysctl", "-n", "machdep.cpu.brand_string"]) if sys.platform == "darwin" else platform.processor(),
-            "memory_bytes": output(["sysctl", "-n", "hw.memsize"]) if sys.platform == "darwin" else "see platform",
+    return {"platform": platform.platform(), "machine": platform.machine(), **hardware(),
             "python": sys.version, "pandoc": output(["pandoc", "--version"]).splitlines()[0],
             "uv": output(["uv", "--version"]), "commit": output(["git", "-C", str(SOURCE), "rev-parse", "HEAD"]),
             "renderer_sha256": hashlib.sha256((SOURCE / "trazo/assets/diagram/renderer.js").read_bytes()).hexdigest(),
