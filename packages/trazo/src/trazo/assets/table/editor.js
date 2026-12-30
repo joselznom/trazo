@@ -139,14 +139,18 @@
   async function loadNumbers() {
     const r = await api("/__catalog");
     if (!r.ok) return;
-    numbers = {};
+    const found = {};
     for (const item of r.data.objects) {
       if (item.kind !== "table") continue;
       const key = item.id.slice(4);
       const requestedDoc = App.returnUrl && App.returnUrl.split(/[?#]/)[0] === `/${item.doc}.html`;
-      if (!numbers[key] || requestedDoc) numbers[key] = { doc: item.doc, num: (item.caption.match(/^(\S+\s+\S+?)\.?(?:\s|$)/) || [])[1] || "Table" };
+      if (!found[key] || requestedDoc) found[key] = { doc: item.doc, num: (item.caption.match(/^(\S+\s+\S+?)\.?(?:\s|$)/) || [])[1] || "Table" };
     }
+    if (JSON.stringify(found) === JSON.stringify(numbers)) return;
+    numbers = found;
     renderTop();
+    renderList();
+    renderTable();
   }
   async function loadList() {
     const r = await api("/__tables");
@@ -686,11 +690,9 @@
   });
 
   // ---------------------------------------------------------------- polling
-  async function poll(workspace, offline) {
-    const version = stateVersion;
-    const r = !offline && workspace?.tables ? { ok: true, data: workspace.tables } : null;
-    if (!r || !r.ok || version !== stateVersion) return;
-    const now = r.data;
+  async function poll(workspace) {
+    const now = workspace?.tables;
+    if (!now) return;
     if (workspace.catalog !== lastCatalog) {
       lastCatalog = workspace.catalog;
       loadNumbers().catch(() => null);
