@@ -98,7 +98,7 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         self.evaluate(f"document.querySelector('.pv-card[data-id=\"{gone}\"]').click()")
         self.wait_for(f"document.querySelector('.pv-card[data-id=\"{gone}\"] [data-op=show]')")
         self.evaluate(f"document.querySelector('.pv-card[data-id=\"{gone}\"] [data-op=show]').click()")
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.includes('changed or was removed')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('changed or was removed')")
         self.assertEqual(self.evaluate(highlighted), 0)
 
     def test_resolved_comments_are_located_for_their_cards_and_lists_but_never_drawn(self):

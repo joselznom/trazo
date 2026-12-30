@@ -25,6 +25,10 @@ html:not(:has(#pk-shell-ready)) body { visibility: hidden; }
 .pv-tm-item[aria-checked="true"] { font-weight: 500; }
 .pv-tm-swatch { width: 30px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(127,127,127,.25); }
 [hidden] { display: none !important; }
+.pk-toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 95; max-width: calc(100vw - 24px); padding: 8px 14px; border-radius: 8px; background: var(--pv-tip-bg); color: var(--pv-tip-ink); font: 13px/1.4 var(--pv-sans); box-shadow: var(--pv-shadow-pop); }
+@media (prefers-reduced-motion: no-preference) { .pk-toast { animation: pk-toast-in .16s ease-out; } }
+.pk-toast button { margin-left: 14px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; font: 600 13px var(--pv-sans); text-decoration: underline; text-underline-offset: 2px; }
+@keyframes pk-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 .pk-resource { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--pv-line); border-radius: 8px; background: var(--pv-card); margin: 8px 0; }
 @media (max-width: 600px) { .pk-button { padding: 5px; font-size: 11px; } }
 

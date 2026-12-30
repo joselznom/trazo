@@ -401,12 +401,7 @@ textarea.input { height: auto; min-height: 64px; padding: 8px 9px; resize: verti
 
 #tip { position: fixed; z-index: 80; max-width: 360px; padding: 6px 9px; border-radius: 6px; background: #17233b; color: #fff;
   font-size: 12px; line-height: 1.45; pointer-events: none; white-space: pre-wrap; box-shadow: var(--shadow-md); }
-#toast { position: fixed; z-index: 80; bottom: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
-  padding: 8px 14px; border-radius: 10px; background: #17233b; color: #fff; font-size: 12.5px; font-weight: 500;
-  box-shadow: var(--shadow-lg); animation: rise .18s ease-out; }
-#toast button { margin-left: 6px; padding: 0; border: 0; background: none; color: inherit; font-weight: 600;
-  text-decoration: underline; text-underline-offset: 2px; }
-@keyframes rise { from { opacity: 0; transform: translate(-50%, 6px); } }
+.pk-toast svg { display: inline-block; margin-right: 8px; vertical-align: -3px; }
 
 /* ---------- landing ---------- */
 

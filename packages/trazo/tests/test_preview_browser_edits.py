@@ -71,7 +71,7 @@ class EditMarksTests(PreviewBrowserTestCase):
         for _ in range(3):
             self.evaluate("document.querySelector('[data-edit-step=\"1\"]').click()")
         self.wait_for("document.querySelector('[data-tab=source]').getAttribute('aria-selected') === 'true'")
-        self.assertIn("not marked on the page", self.evaluate("document.querySelector('.pv-toast').textContent"))
+        self.assertIn("not marked on the page", self.evaluate("document.querySelector('.pk-toast').textContent"))
         self.wait_for("!document.querySelector('.pv-edit-bar').hidden")
         self.assertEqual(self.evaluate("document.querySelector('.pv-edit-was').textContent"), "Was: 1\nNow: 2")
         self.evaluate("document.querySelector('.pv-edit-bar [data-edit-op=accept]').click()")
@@ -103,9 +103,9 @@ class EditMarksTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelector('[data-banner-op=accept]').click()")
         self.wait_for("document.querySelector('.pv-edit-banner').hidden")
         self.assertEqual(self.calls, [self.asked("accept", "e1", "e2", "e3")])
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('3 changes accepted')")
-        self.evaluate("document.querySelector('.pv-toast button').click()")
-        self.wait_for("document.querySelector('.pv-toast')?.textContent === '1 change back to review'")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('3 changes accepted')")
+        self.evaluate("document.querySelector('.pk-toast button').click()")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent === '1 change back to review'")
         self.assertEqual(self.calls[-1], {"op": "undo", "expect": "7"})
 
     def test_accept_all_takes_only_the_edits_the_page_was_built_with(self):
@@ -210,7 +210,7 @@ class EditMarksTests(PreviewBrowserTestCase):
         self.click_text('.pv-edit-ins[data-edit="e1"]')
         self.wait_for("!document.querySelector('.pv-edit-bar').hidden")
         self.key("a", 65)
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.includes('changed since the page was built')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('changed since the page was built')")
         self.assertEqual(self.calls, [self.asked("accept", "e1")])
         self.assertEqual(self.evaluate("document.querySelector('.pv-edits-toggle .n').textContent"), "3")
         self.assertTrue(self.evaluate("!!document.querySelector('.pv-edit-ins[data-edit=e1]')"))

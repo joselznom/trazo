@@ -1,6 +1,6 @@
-/* Lightbox, tooltip, toast and the comment editor; then the narrow-screen and
+/* Lightbox, tooltip and the comment editor; then the narrow-screen and
    reduced-motion overrides and the rules that must come last. */
-/* ---------- lightbox, tooltip, toast ---------- */
+/* ---------- lightbox, tooltip ---------- */
 .pv-lb { position: fixed; inset: 0; z-index: 80; background: var(--pv-scrim); display: grid; place-items: center; padding: 3vh 3vw; font: 14px/1.45 var(--pv-sans); }
 .pv-lb-card { width: min(980px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--pv-page); color: var(--pv-page-ink); border-radius: 10px; box-shadow: var(--pv-shadow-pop); overflow: hidden; min-width: 0; }
 .pv-lb-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--pv-page-line); }
@@ -26,15 +26,6 @@
 }
 .pv-tip code { font: 500 12px var(--pv-mono); }
 .pv-tip div + div { margin-top: 3px; }
-.pv-toast {
-  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 95; max-width: calc(100vw - 24px); padding: 8px 14px; border-radius: 8px;
-  background: var(--pv-tip-bg); color: var(--pv-tip-ink); font: 13px/1.4 var(--pv-sans); box-shadow: var(--pv-shadow-pop); animation: pv-toast-in 0.16s ease-out;
-}
-.pv-toast button {
-  margin-left: 14px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer;
-  font: 600 13px var(--pv-sans); text-decoration: underline; text-underline-offset: 2px;
-}
-@keyframes pv-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 /* ---------- comment button and editor ---------- */
 .pv-editor button[data-op] {

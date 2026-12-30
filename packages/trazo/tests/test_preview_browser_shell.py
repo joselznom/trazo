@@ -118,7 +118,7 @@ class ShellTests(PreviewBrowserTestCase):
             with self.subTest(write=write):
                 self.evaluate(f"navigator.clipboard.writeText = () => Promise.{write}()")
                 self.evaluate("document.querySelector('.pv-para').dispatchEvent(new MouseEvent('click', {altKey: true, bubbles: true}))")
-                self.wait_for(f"document.querySelector('.pv-toast')?.textContent === {json.dumps(notice)}")
+                self.wait_for(f"document.querySelector('.pk-toast')?.textContent === {json.dumps(notice)}")
 
     def test_theme_preferences_follow_changes_and_resets_in_other_tabs(self):
         self.open()

@@ -22,8 +22,8 @@ class DiagramExportTests(PreviewBrowserTestCase):
         self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/diagrams#example")}, self.session)
         self.wait_for("document.querySelector('#lint .source-note')?.textContent.includes('Checked on disk')")
         self.evaluate("""window.toasts = [];
-            new MutationObserver(() => toasts.push(document.querySelector('#toast').textContent))
-              .observe(document.querySelector('#toast'), {childList: true, subtree: true});""")
+            new MutationObserver(() => toasts.push(document.querySelector('.pk-toast')?.textContent ?? ''))
+              .observe(document.body, {childList: true, subtree: true});""")
 
     def edit_text(self, text):
         self.evaluate(f"DiagramEditor.commit('text', d => {{ d.nodes[0].text = {json.dumps(text)}; }})")

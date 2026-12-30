@@ -108,7 +108,7 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         time.sleep(0.05)
         self.mouse("mouseReleased", float(x), float(y))
         self.wait_for("!document.querySelector('.text-editor')")
-        self.wait_for("document.querySelector('#toast')?.textContent.includes('Copied the style of a')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('Copied the style of a')")
         node = self.evaluate("DiagramEditor.state.diagram.nodes.find((n) => n.id === 'a')")
         self.assertEqual(node["text"], "DRAFT")
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])

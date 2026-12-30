@@ -43,7 +43,7 @@ class SourceEditTests(PreviewBrowserTestCase):
                   field.closest('.pv-caption-editor').querySelector('[data-op=save]').click();
                 }})()''')
                 # Saving closes the editor; reopened, it offers Undo save.
-                self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('Saved') && !document.querySelector('.pv-caption-editor')")
+                self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Saved') && !document.querySelector('.pv-caption-editor')")
                 self.assertIn(b'Updated **caption**.', path.read_bytes())
                 self.assertIsNone(self.evaluate(f"sessionStorage.getItem('preview-tbl:/{doc}.html')"))
                 self.evaluate(f"document.getElementById('tbl:{label}').querySelector('caption .pv-tbl-edit').click()")
@@ -129,7 +129,7 @@ class SourceEditTests(PreviewBrowserTestCase):
           }
           return document.querySelector('.pv-caption-editor [data-op=save]');
         })"""
-        saved = "document.querySelector('.pv-toast')?.textContent.startsWith('Saved') && !document.querySelector('.pv-caption-editor')"
+        saved = "document.querySelector('.pk-toast')?.textContent.startsWith('Saved') && !document.querySelector('.pv-caption-editor')"
         # Brackets in the title must pair up.
         self.assertTrue(self.evaluate(fill + "('Bad [title', 'Short legend.').disabled"))
         # Saving closes the editor and does not reopen it after the reload.

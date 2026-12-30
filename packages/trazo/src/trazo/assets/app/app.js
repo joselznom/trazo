@@ -152,6 +152,21 @@
     return node;
   }
 
+  // A short notice; with `action` ({label, run}) it stays longer and offers
+  // a button (Undo after a comment change). Hovering keeps it open.
+  const notice = el("div", { class: "pk-toast", role: "status" });
+  let noticeTimer = null;
+  function closeNotice() { clearTimeout(noticeTimer); notice.remove(); }
+  function closeNoticeIn(ms) { clearTimeout(noticeTimer); noticeTimer = setTimeout(closeNotice, ms); }
+  notice.addEventListener("mouseenter", () => clearTimeout(noticeTimer));
+  notice.addEventListener("mouseleave", () => closeNoticeIn(2400));
+  function toast(content, action) {
+    notice.replaceChildren(...[content].flat());
+    if (action) notice.append(el("button", { type: "button", text: action.label, onclick: () => { closeNotice(); action.run(); } }));
+    if (!notice.isConnected) document.body.append(notice);
+    closeNoticeIn(action ? 6000 : 2400);
+  }
+
   // The keys of an open menu: arrows, Home and End move the focus between `items()`;
   // Escape calls `leave`, which closes the menu and gives the focus back.
   function menuKeys(menu, items, leave) {
@@ -219,5 +234,5 @@
     load: (scope, name) => api(`/__review?scope=${scope}${name == null ? "" : "&name=" + encodeURIComponent(name)}`),
     change: (scope, body) => api("/__review", { ...body, scope }),
   };
-  window.Trazo = { api, watch, el, readPrefs, savePrefs, menuKeys, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
+  window.Trazo = { api, watch, el, toast, readPrefs, savePrefs, menuKeys, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
 })();

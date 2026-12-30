@@ -19,7 +19,7 @@
     throw new Error("preview-model.js did not load");
   }
   const App = window.Trazo;
-  const h = App.el;
+  const { el: h, toast } = App;
   const doc = window.PREVIEW_DOC;
   const DOCS = window.PREVIEW_TITLES;
   const docNames = Object.keys(DOCS);

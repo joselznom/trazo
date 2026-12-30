@@ -82,7 +82,7 @@ class HighlightTests(PreviewBrowserTestCase):
         self.assertEqual(self.fab_buttons(), ["Comment", "Highlight"])
         self.evaluate("document.querySelector('[data-select=highlight]').click()")
         self.wait_for("CSS.highlights.get('pv-mark')?.size === 1")
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('Highlighted')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Highlighted')")
         # No card, count or index badge.
         self.assertEqual(self.evaluate("document.querySelector('.pv-empty b').textContent"), "No comments")
         self.assertEqual(self.evaluate("document.querySelector('[data-filter=active] .n').textContent"), "0")

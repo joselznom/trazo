@@ -128,8 +128,8 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.click(".pk-bar button", "Delete 2")
         self.wait_for("document.querySelector('.pv-cpick .pk-confirm b')?.textContent === 'Delete 2 comments?'")
         self.click(".pk-confirm button", "Delete")
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('2 comments deleted')")
-        self.assertFalse(self.evaluate("!!document.querySelector('.pv-toast button')"))  # no Undo
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('2 comments deleted')")
+        self.assertFalse(self.evaluate("!!document.querySelector('.pk-toast button')"))  # no Undo
         self.assertEqual(len(preview.load_comments()), 2)
         self.wait_for("!document.querySelector('.pk-bar') && !document.querySelector('.pv-cfilter').hidden")  # selection ends
         # All ticks every resolved comment, never the open one; Escape cancels the warning.
@@ -142,7 +142,7 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.wait_for("!document.querySelector('.pk-confirm')")
         self.click(".pk-bar button", "Delete 1")
         self.click(".pk-confirm button", "Delete")
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('1 comment deleted')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('1 comment deleted')")
         self.assertEqual([c["comment"] for c in preview.load_comments()], ["Open"])
 
     def click(self, selector, text):
@@ -173,8 +173,8 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.click("#comments .ccard .actions button", "✓ Resolve")
         self.wait_for("document.querySelector('#comments .empty b')?.textContent === 'Nothing to handle'")
         self.assertTrue(store.load()[0]["resolved"])
-        self.wait_for("document.querySelector('#toast')?.textContent.startsWith('Comment resolved')")
-        self.evaluate("document.querySelector('#toast button').click()")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Comment resolved')")
+        self.evaluate("document.querySelector('.pk-toast button').click()")
         self.wait_for("document.querySelector('#comments .ccard.review')")
         self.assertEqual(store.load()[0]["status"], "review")
         # A reply reopens the comment for the agent.
@@ -203,7 +203,7 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelector('#comments .ccard.compact .pk-row-text').click()")
         self.click("#comments .pk-bar button", "Delete 1")
         self.click("#comments .pk-confirm button", "Delete")
-        self.wait_for("document.querySelector('#toast')?.textContent.startsWith('1 comment deleted')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('1 comment deleted')")
         self.assertEqual(store.load(), [])
 
     def test_table_comments_edit_reply_undo_and_delete_resolved(self):
@@ -227,8 +227,8 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.click(".te-card .te-cacts button", "Save")
         self.wait_for("document.querySelector('.te-card > p')?.textContent === 'Round to 2 decimals'")
         self.assertEqual(table.COMMENTS.load()[0]["comment"], "Round to 2 decimals")
-        self.wait_for("document.querySelector('.te-flash')?.textContent.startsWith('Comment edited')")
-        self.evaluate("document.querySelector('.te-flash button').click()")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Comment edited')")
+        self.evaluate("document.querySelector('.pk-toast button').click()")
         self.wait_for("document.querySelector('.te-card > p')?.textContent === 'Round'")
         # The agent's reply: Reply sends it back, Resolve closes it.
         table.COMMENTS.change({"op": "reply", "id": cid, "by": "agent", "text": "Rounded"})
@@ -266,7 +266,7 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelector('.te-card.done .pk-del').click()")
         self.wait_for("document.querySelector('.te-card.done .pk-confirm b')?.textContent === 'Delete this comment?'")
         self.click(".pk-confirm button", "Delete")
-        self.wait_for("document.querySelector('.te-flash')?.textContent.startsWith('1 comment deleted')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('1 comment deleted')")
         self.assertEqual(table.COMMENTS.load(), [])
 
 

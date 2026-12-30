@@ -144,7 +144,7 @@ class DiagramPagesTests(DiagramEditorTestCase):
                   " create.focus(); create.click(); })")
         taken = diagram.diagram_path("example").read_bytes()
         self.evaluate(f"{create}('example')")
-        self.wait_for("document.querySelector('#toast').textContent.includes('example already exists')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('example already exists')")
         self.assertTrue(self.evaluate("document.activeElement.matches('#landing input[type=text]')"))
         self.assertEqual(diagram.diagram_path("example").read_bytes(), taken)
         self.evaluate(f"{create}('fresh')")

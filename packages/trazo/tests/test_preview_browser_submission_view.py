@@ -93,7 +93,7 @@ class SubmissionViewTests(PreviewBrowserTestCase):
         self.evaluate("new Promise(resolve => setTimeout(resolve, 300))")
         self.assertEqual(self.evaluate("document.querySelector('.pv-subm-sum b').textContent"), "5 to fix")
         self.evaluate("document.querySelector('.pv-subm-again').click()")
-        self.wait_for("document.querySelector('.pv-toast')?.textContent === 'Nothing changed since the last check'")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent === 'Nothing changed since the last check'")
         self.assertEqual(asked.count(0), 2)
 
     def test_opening_the_view_during_a_badge_check_still_gets_the_fields(self):

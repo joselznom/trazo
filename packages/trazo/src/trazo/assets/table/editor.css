@@ -46,10 +46,6 @@ button.te-pill:hover:not(:disabled) { background: var(--pv-hover); }
   background: var(--pv-warn-soft); color: var(--pv-warn); border-bottom: 1px solid var(--pv-warn-line); }
 .te-banner.err { background: var(--pv-err-soft); color: var(--pv-err); border-color: var(--pv-err-line); }
 .te-banner ul { margin: 0; padding-left: 18px; }
-.te-flash { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; padding: 7px 14px;
-  border-radius: 8px; background: var(--pv-ink); color: var(--pv-bg); font-size: 12.5px; box-shadow: var(--pv-shadow-pop); }
-.te-flash button { margin-left: 14px; padding: 0; border: 0; background: none; color: inherit; font-weight: 600;
-  text-decoration: underline; text-underline-offset: 2px; }
 
 /* Table list */
 .te-search { margin: 0 12px 8px; display: block; width: calc(100% - 24px); height: 30px; padding: 0 10px;
