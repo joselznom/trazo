@@ -1,8 +1,10 @@
 """trazo new without Copier. The byte comparison with `copier copy` is
 scripts/check-paper-create.py, run by `make test-template` (it needs uvx)."""
 
+import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +13,7 @@ from unittest.mock import patch
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 
 from trazo import cli, manifest, new, variants
+from trazo.project import PACKAGE_DIR
 
 HOSTILE = 'A "quoted" title: C:\\papers 😀'
 
@@ -92,6 +95,20 @@ class NewTest(unittest.TestCase):
         done = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--stdin"], cwd=self.root / "paper",
                               input="\n".join([*research, *hidden]), capture_output=True, text=True)
         self.assertEqual(done.stdout.splitlines(), hidden, done.stderr)
+
+    def test_a_blank_paper_shows_the_values_of_its_data_as_written(self):
+        paper = self.root / "paper"
+        new.create(paper, kind="article", example=False, title="T")
+        data = paper / "tables/output/data/blood.json"
+        data.parent.mkdir(parents=True)
+        data.write_text(json.dumps({"schema_version": 1, "generator": "g", "inputs": {}, "values": {},
+                                    "records": [{"group": group, "patients": 3} for group in "ABO"]}))
+        for args in (["new", "blood", "--data", "blood"], ["render", "blood"]):
+            done = subprocess.run([sys.executable, "-m", "trazo", "table", *args], cwd=paper, capture_output=True, text=True,
+                                  env={**os.environ, "TRAZO_ROOT": str(paper), "PYTHONPATH": str(PACKAGE_DIR.parent)})
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertRegex((paper / "tables/output/md/blood.md").read_text(encoding="utf-8"),
+                         r"(?s)\| A +\|.*\| B +\|.*\| O +\|")
 
     @unittest.skipIf(os.name == "nt", "Windows has no executable bits")
     def test_executables_get_all_three_x_bits(self):

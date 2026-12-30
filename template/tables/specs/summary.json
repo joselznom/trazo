@@ -61,6 +61,10 @@
     }
   ],
   "maps": {
+    "group": {
+      "A": "Group A",
+      "B": "Group B"
+    },
     "site": {
       "internal": "Internal site",
       "external": "External site"

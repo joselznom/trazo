@@ -95,8 +95,8 @@
     "tables/scripts/_data.py": "3b4c3ae5fde81f2e5f927972209fc2e382778b626deaabc94dd57f1d3f8a40c6",
     "tables/scripts/_style.py": "f08dbc13416c424aa0ac4e95e4561dc552016325f80543aa2dd574f9c1916e02",
     "tables/scripts/generate_tables.py": "8781892c227b6ff280b5ebbc8b1906fc71384423761efd53db2f10062b623daa",
-    "tables/specs/_shared.json": "07b7bf27875e0e4c2b73f921287628fe974c33cccd7ed3476a11e61c672d98ec",
-    "tables/specs/summary.json": "0467eccc273174200366492b575f0802b7c558e3b451866283ba06abbbff023f",
+    "tables/specs/_shared.json": "4066e47f19464d28370cf295a164911062ab9f8feea56fdccc4c93303c2af63d",
+    "tables/specs/summary.json": "b3720584060dd956125911c0c7759e081e4d41f582b1a9bcef79fe289cc9415e",
     "templates/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "trazo.toml": "577241399390ebddd733afdb263f43e6504480ce26e4e9f6a2fb88d4ea59cb6c"
    },
@@ -196,7 +196,7 @@
     "tables/scripts/_data.py": "3b4c3ae5fde81f2e5f927972209fc2e382778b626deaabc94dd57f1d3f8a40c6",
     "tables/scripts/_style.py": "f08dbc13416c424aa0ac4e95e4561dc552016325f80543aa2dd574f9c1916e02",
     "tables/scripts/generate_tables.py": "669a9e1b8337b32c3b9ec7bbe43f77413f52452d8d5c9fd4ac41bc9b7fb84ef9",
-    "tables/specs/_shared.json": "07b7bf27875e0e4c2b73f921287628fe974c33cccd7ed3476a11e61c672d98ec",
+    "tables/specs/_shared.json": "4066e47f19464d28370cf295a164911062ab9f8feea56fdccc4c93303c2af63d",
     "templates/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "trazo.toml": "0d9ac78b39ae1c0961ac4e1adcd240190aff3244bd8f8e4caa7efd2f634c8ff5"
    },
@@ -302,8 +302,8 @@
     "tables/scripts/_data.py": "3b4c3ae5fde81f2e5f927972209fc2e382778b626deaabc94dd57f1d3f8a40c6",
     "tables/scripts/_style.py": "f08dbc13416c424aa0ac4e95e4561dc552016325f80543aa2dd574f9c1916e02",
     "tables/scripts/generate_tables.py": "8781892c227b6ff280b5ebbc8b1906fc71384423761efd53db2f10062b623daa",
-    "tables/specs/_shared.json": "07b7bf27875e0e4c2b73f921287628fe974c33cccd7ed3476a11e61c672d98ec",
-    "tables/specs/summary.json": "0467eccc273174200366492b575f0802b7c558e3b451866283ba06abbbff023f",
+    "tables/specs/_shared.json": "4066e47f19464d28370cf295a164911062ab9f8feea56fdccc4c93303c2af63d",
+    "tables/specs/summary.json": "b3720584060dd956125911c0c7759e081e4d41f582b1a9bcef79fe289cc9415e",
     "templates/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "trazo.toml": "2d32c113934c606d0d15a8551708d6c4367599b391cae3247972f98f172ad7a2"
    },
@@ -397,7 +397,7 @@
     "tables/scripts/_data.py": "3b4c3ae5fde81f2e5f927972209fc2e382778b626deaabc94dd57f1d3f8a40c6",
     "tables/scripts/_style.py": "f08dbc13416c424aa0ac4e95e4561dc552016325f80543aa2dd574f9c1916e02",
     "tables/scripts/generate_tables.py": "669a9e1b8337b32c3b9ec7bbe43f77413f52452d8d5c9fd4ac41bc9b7fb84ef9",
-    "tables/specs/_shared.json": "07b7bf27875e0e4c2b73f921287628fe974c33cccd7ed3476a11e61c672d98ec",
+    "tables/specs/_shared.json": "4066e47f19464d28370cf295a164911062ab9f8feea56fdccc4c93303c2af63d",
     "templates/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "trazo.toml": "288e25cdfe1df7eac9ff460d1c4d04437fde2556249c0622224ba4ab3e1aa2cc"
    },
