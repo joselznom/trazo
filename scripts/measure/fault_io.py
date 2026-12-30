@@ -23,7 +23,6 @@ class Injector:
         self.root, self.journal, self.fault, self.target = root, journal, fault, target
         self.open = builtins.open
         self.seen: set[str] = set()
-        self.hits = 0
         self.enabled = True
 
     def location(self) -> str:
@@ -61,7 +60,6 @@ class Injector:
                 handle.write(json.dumps({"site": key, "path": str(path.relative_to(self.root))}) + "\n")
         active = key == self.target
         if active:
-            self.hits += 1
             with self.open(self.journal.with_suffix(".hit"), "w", encoding="utf-8") as handle:
                 handle.write(key)
         return active

@@ -171,7 +171,7 @@ def main() -> int:
                 result = launch(root, operation, out / (name + ".json"), fault, site["site"])
                 problems = violations(root, operation, before, after)
                 response = result["result"] or {}
-                # A kill is proved by -SIGKILL; handled failures prove the trigger with its hit counter.
+                # A kill is proved by -SIGKILL; handled failures prove the trigger with the .hit file.
                 triggered = result["injection_hit"] and (result["returncode"] == -signal.SIGKILL if fault == "kill" else True)
                 if not triggered:
                     problems.append("injection did not reach its target")
