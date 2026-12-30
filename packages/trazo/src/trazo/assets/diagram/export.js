@@ -84,16 +84,12 @@
     async function pollExport(job) {
       const res = await api("GET", "export");
       const st = (res.ok && res.data) || { state: "error", messages: [`No export status: ${(res.data && res.data.error) || `HTTP ${res.status}`}`] };
-      const el = $("#export-state");
-      if (el) {
-        const running = st.state === "running";
-        el.hidden = st.state === "idle";
-        el.textContent = running ? `Exporting ${st.name || ""}…` : st.state === "ok" ? "Exported" : st.state === "error" ? "Export failed" : "";
-        el.className = "status" + (st.state === "error" ? " error" : running ? " saving" : "");
-      }
       if (st.state === "running") {
-        clearTimeout(S.exportTimer);
-        S.exportTimer = setTimeout(() => pollExport(job), 800);
+        const el = $("#export-state");
+        el.hidden = false;
+        el.textContent = `Exporting ${st.name || ""}…`;
+        el.className = "status saving";
+        setTimeout(() => pollExport(job), 800);
         return;
       }
       S.exporting = false;
@@ -101,11 +97,7 @@
       if (st.state === "error" && (job.ours || !job.quiet)) {
         const lines = Array.isArray(st.messages) ? st.messages.slice(-8) : [];
         failed(job.quiet, job.name, `Export failed${st.exit_code != null ? ` (exit ${st.exit_code})` : ""}.`, lines);
-      } else if (st.state === "ok") {
-        if (!job.quiet) toast(`Exported SVG, PDF and PNG to ${output}`);
-        clearTimeout(S.exportTimer);
-        S.exportTimer = setTimeout(() => { if (el && !S.exporting) el.hidden = true; }, 4000);
-      }
+      } else if (st.state === "ok" && !job.quiet) toast(`Exported SVG, PDF and PNG to ${output}`);
       if (job.quiet && job.ours && job.name === S.name && S.disk.sha !== job.sha && !timers.has(job.name)) pending.add(job.name);
       exportPending();
     }

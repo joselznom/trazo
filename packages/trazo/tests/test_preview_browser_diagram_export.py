@@ -39,6 +39,13 @@ class DiagramExportTests(PreviewBrowserTestCase):
         self.assertEqual(diagram.export_state(self.path), "current")
         self.assertIn("Exported after the save", (diagram.EXTERNAL_DIR / "example.svg").read_text())
         self.assertFalse(self.evaluate("toasts.some(t => t.includes('Exported'))"))
+        with self.subTest("and the state of the export stays in view"):
+            self.assertFalse(self.evaluate("""new Promise((resolve) => {
+              const state = document.querySelector('#export-state');
+              let vanished = false;
+              new MutationObserver(() => { vanished ||= state.hidden; }).observe(state, {attributes: true});
+              setTimeout(() => resolve(vanished), 4500);
+            })"""))
 
     def test_undoing_a_refused_change_saves_and_exports_again(self):
         self.open_diagram()
