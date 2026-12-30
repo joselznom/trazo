@@ -13,7 +13,6 @@
   let edits = [];      // [{file, id, line, old, new, seen}] in page order
   let editAt = -1;     // the selected edit
   let editAnchor = null;  // the mark its bar sits under
-  const editKey = (e) => `${e.file}\n${e.id}`;
   // A block mark's element is the block it starts; a block may start several
   // edits' marks, so data-edit-block lists their ids.
   setUpBlocks((root) => { for (const mark of within(root, ".pv-blk")) {
@@ -89,7 +88,7 @@
     const selected = edits[editAt];
     edits = found;
     if (selected) {
-      const at = edits.findIndex((e) => editKey(e) === editKey(selected));
+      const at = edits.findIndex((e) => e.id === selected.id);
       if (at < 0 || (editAnchor !== editsToggle && !marksOf(selected.id).length)) hideEditBar();
       else if (editAnchor?.isConnected) editAt = at;
       else selectEdit(at, false);
@@ -187,11 +186,11 @@
     const { ok, payload } = await postJson("/__edits", { op, edits: list.map(({ file, id }) => ({ file, id })) });
     if (!ok) { toast(`Could not ${op} the edits: ${payload.error || "the server refused"}`); return null; }
     hideEditBar();
-    const missed = new Set((payload.missed || []).map(editKey));
-    const done = list.filter((e) => !missed.has(editKey(e)));
-    const keys = new Set(done.map(editKey));
+    const missed = new Set(payload.missed.map((e) => e.id));
+    const done = list.filter((e) => !missed.has(e.id));
+    const ids = new Set(done.map((e) => e.id));
     for (const e of done) settle(e, op);
-    edits = edits.filter((e) => !keys.has(editKey(e)));
+    edits = edits.filter((e) => !ids.has(e.id));
     renderEditsUi();
     // The list keeps matching the marks until the rebuilt page replaces both.
     if (missed.size) toast(`${plural(missed.size, "edit")} changed since the page was built and stayed as they are; the page reloads with them.`);
