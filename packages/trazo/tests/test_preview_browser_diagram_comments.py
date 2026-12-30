@@ -46,6 +46,19 @@ class DiagramCommentsTests(PreviewBrowserTestCase):
         self.mouse("mouseReleased", right + 5, y)
         self.assertEqual(self.evaluate("getSelection().toString()"), "Whole sentence to copy")
 
+    def test_a_reply_of_the_agent_keeps_the_cursor_in_the_comment_being_written(self):
+        comment = self.add_comment(comment="Bigger")
+        self.open_comments()
+        self.evaluate("DiagramEditor.select(['a'])")
+        self.evaluate("document.querySelector('#comments .composer textarea').focus()")
+        self.chrome.call("Input.insertText", {"text": "half a sentence"}, self.session)
+        self.evaluate("document.activeElement.setSelectionRange(4, 6)")
+        diagram_editor.COMMENTS.change({"op": "reply", "id": comment, "by": "agent", "text": "Done"})
+        self.wait_for("document.querySelector('#comments .ccard.review')")
+        self.key("Backspace", 8)
+        self.assertEqual(self.evaluate("document.querySelector('#comments .composer textarea').value"), "half sentence")
+        self.assertIn("a", self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.id)"))
+
 
 if __name__ == "__main__":
     unittest.main()

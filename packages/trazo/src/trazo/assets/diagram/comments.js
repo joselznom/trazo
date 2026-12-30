@@ -169,12 +169,13 @@
     deletion.sync(ids(done), ids(filter === "active" ? live : done), filter === "resolved");
     ed.setTabBadge("comments", live.length, review ? "accent" : "");
     const scroll = root.scrollTop;
+    const typing = document.activeElement?.closest("#comments textarea");
     if (!S.name) {
       root.replaceChildren(el("div", { class: "empty" }, ic("comment", 28), "Open a diagram to comment on it."));
       return;
     }
     const pinned = pin.target || pin.point;
-    const area = el("textarea", { class: "input", rows: "3", placeholder: "Ask the agent for a change…",
+    const area = el("textarea", { class: "input", rows: "3", placeholder: "Ask the agent for a change…", "data-box": "composer",
       oninput: (e) => { draft = e.target.value; } });
     area.value = draft;
     area.addEventListener("keydown", (e) => {
@@ -212,8 +213,11 @@
       const cardEl = root.querySelector(`.ccard[data-id="${CSS.escape(focusId)}"]`);
       if (cardEl) cardEl.scrollIntoView({ block: "nearest" });
     }
-    const replyArea = root.querySelector(".reply-box textarea");
-    if (replyArea) replyArea.focus();
+    const redrawn = typing && [...root.querySelectorAll("textarea")].find((box) => box.dataset.box === typing.dataset.box);
+    if (redrawn) {
+      redrawn.focus({ preventScroll: true });
+      redrawn.setSelectionRange(typing.selectionStart, typing.selectionEnd);
+    }
   }
 
   const STATE_LABEL = { open: "Open", review: "To check", done: "Resolved" };
@@ -238,7 +242,7 @@
     node.append(el("div", { class: "meta" }, done ? deletion.tick(item.id) : null, ic(item.target ? "target" : item.point ? "dot" : "file", 13),
       el("span", { class: "where" }, where(item)), item.created ? el("span", {}, `· ${when(item.created)}`) : null, state));
     if (editing === item.id) {
-      const area = el("textarea", { class: "input", "aria-label": "Edit comment", placeholder: "⌘↵ to save, Esc to cancel",
+      const area = el("textarea", { class: "input", "aria-label": "Edit comment", placeholder: "⌘↵ to save, Esc to cancel", "data-box": `edit ${item.id}`,
         oninput: (e) => { editDrafts[item.id] = e.target.value; } });
       area.value = editDrafts[item.id] ?? item.comment;
       const cancel = () => { editing = null; delete editDrafts[item.id]; draw(); };
@@ -275,7 +279,7 @@
         el("div", { class: `reply ${reply.by}` }, el("span", { class: "who" }, reply.by === "agent" ? "Agent" : "You"), reply.text))));
     }
     if (replying === item.id) {
-      const area = el("textarea", { class: "input", rows: "2",
+      const area = el("textarea", { class: "input", rows: "2", "data-box": `reply ${item.id}`,
         placeholder: "Reply to the agent; sending reopens the comment (⌘↵ to send, Esc to cancel)",
         oninput: (e) => { replyDraft = e.target.value; } });
       area.value = replyDraft;
@@ -301,7 +305,7 @@
         btn("✓ Resolve", resolve, "", "You handled it; it leaves the agent's list");
         actions.append(trash());
       } else if (item.status === "review") {
-        btn("Reply", () => { replying = item.id; replyDraft = ""; draw(); }, "ghost", "Ask the agent for more; reopens the comment");
+        btn("Reply", () => { replying = item.id; replyDraft = ""; draw(); $("#comments .reply-box textarea").focus(); }, "ghost", "Ask the agent for more; reopens the comment");
         spacer();
         btn("✓ Resolve", resolve, "primary", "The agent's change is fine");
         actions.append(trash());
