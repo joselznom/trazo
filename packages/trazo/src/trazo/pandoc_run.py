@@ -197,7 +197,7 @@ def _run(args: list[str], input: bytes | str | None, text: bool, timeout: float,
         if result.returncode == 0:
             found: list[str] = []
             try:
-                doc = crossref.apply(json.loads(result.stdout), warn=found.append, in_place=True)
+                doc = crossref.apply(json.loads(result.stdout), warn=found.append)
             except (ValueError, KeyError, TypeError) as exc:
                 result = subprocess.CompletedProcess(first, 1, b"", f"trazo crossref: {exc}\n".encode())
             else:

@@ -30,9 +30,9 @@ def documents(current, *, supplementary=SUPPLEMENTARY, manuscript=None, prefix="
     return keys
 
 
-def shown(*inlines, blocks=(), link=False, **keys):
+def shown(*inlines, blocks=(), **keys):
     warnings = []
-    out = crossref.apply(doc(*blocks, para(*inlines), **keys), warn=warnings.append, link_references=link)
+    out = crossref.apply(doc(*blocks, para(*inlines), **keys), warn=warnings.append)
     return crossref.plain(out["blocks"][-1]["c"]), warnings, out
 
 
@@ -83,7 +83,7 @@ class BetweenDocuments(unittest.TestCase):
         self.assertEqual(crossref.plain(out["blocks"][1]["c"]), f"Supplementary Figure{NBSP}S1")
 
     def test_links_open_the_other_documents_page(self):
-        _, _, out = shown(cite("fig:qc"), link=True, **documents("manuscript"))
+        _, _, out = shown(cite("fig:qc"), linkReferences=meta(True), **documents("manuscript"))
         link = out["blocks"][-1]["c"][1]
         self.assertEqual(link["t"], "Link")
         self.assertEqual(link["c"][2], ["supplementary.html#fig:qc", ""])

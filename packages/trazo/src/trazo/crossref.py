@@ -37,11 +37,9 @@ class CrossrefError(ValueError):
 
 def text(value: str) -> list[dict]:
     """Inlines of plain text, split at spaces like pandoc-types' `text`."""
-    out = []
-    for index, part in enumerate(re.split(r"([ \t\r\n]+)", value)):
-        if part:  # odd parts are the spaces between words (not U+00A0)
-            out = meld(out, [{"t": "Space"} if index % 2 else {"t": "Str", "c": part}])
-    return out
+    # Odd parts are the spaces between words (not U+00A0).
+    return [{"t": "Space"} if index % 2 else {"t": "Str", "c": part}
+            for index, part in enumerate(re.split(r"([ \t\r\n]+)", value)) if part]
 
 
 def template(value: str) -> list[dict]:
@@ -69,9 +67,8 @@ DEFAULTS = {
     "subfigureChildTemplate": "$$i$$", "subfigureRefIndexTemplate": "$$i$$$$suf$$ ($$s$$)",
     "ccsTemplate": "$$i$$$$ccsLabelSep$$$$t$$", "ccsDelim": ", ", "ccsLabelSep": " \u2014 ",
 }
-# The pandoc-crossref options the pass reads (DEFAULTS above), and those it
-# ignores with their pandoc-crossref default (None: any value is unsupported).
-SUPPORTED_OPTIONS = (*DEFAULTS, "linkReferences")
+# The pandoc-crossref options the pass ignores, with their pandoc-crossref
+# default (None: any value is unsupported). It reads DEFAULTS and linkReferences.
 UNSUPPORTED_OPTIONS = {
     "chapters": False, "chaptersDepth": "1", "chapDelim": ".", "numberSections": False,
     "sectionsDepth": "0", "secHeaderTemplate": None, "secHeaderDelim": None,
@@ -202,10 +199,7 @@ class Options:
         for node in inlines_:
             if node["t"] == "Math" and node["c"][0]["t"] == "DisplayMath":
                 name = node["c"][1]
-                if name in values:
-                    part = copy.deepcopy(values[name])
-                else:
-                    part = self.fill(self.inlines(name), values) if name in self.meta or name in DEFAULTS else []
+                part = copy.deepcopy(values[name]) if name in values else self.fill(self.inlines(name), values)
                 out = meld(out, part)
                 continue
             node = copy.copy(node)
@@ -218,12 +212,10 @@ class Options:
         return out
 
 
-def plain(nodes: Any) -> str:
+def plain(nodes: list[dict]) -> str:
     """The text of inlines, for messages and option values."""
     out = []
-    for node in nodes if isinstance(nodes, list) else [nodes]:
-        if not isinstance(node, dict):
-            continue
+    for node in nodes:
         if node.get("t") == "Str":
             out.append(node["c"])
         elif node.get("t") in ("Space", "SoftBreak", "LineBreak"):
@@ -455,33 +447,19 @@ def number(doc: dict, options: Options) -> dict[str, Label]:
     return labels
 
 
-def clone(value: Any) -> Any:
-    """A copy of JSON data (about twice as fast as copy.deepcopy)."""
-    if isinstance(value, dict):
-        return {key: clone(item) for key, item in value.items()}
-    if isinstance(value, list):
-        return [clone(item) for item in value]
-    return value
-
-
-def apply(doc: dict, *, link_references: bool = False,
-          warn: Callable[[str], None] | None = None, in_place: bool = False) -> dict:
-    """The document with cross-references resolved (a new dict, or `doc`
-    itself, changed, with `in_place`).
+def apply(doc: dict, *, warn: Callable[[str], None] | None = None) -> dict:
+    """Resolve the cross-references of `doc` in place and return it.
 
     `warn` receives each message (default: standard error, as pandoc-crossref
-    does). `linkReferences: true` in the metadata also turns on links.
+    does). `linkReferences: true` in the metadata turns on links.
     Raises CrossrefError for an unsupported AST or a duplicate label.
     """
     check_version(doc)
     warn = warn or (lambda message: print(message, file=sys.stderr))
-    if not in_place:
-        doc = clone(doc)
     options = Options(doc.get("meta", {}))
     for key in options.unsupported():
         warn(f"trazo's cross-references ignore the pandoc-crossref option {key}")
     labels = number(doc, options)
-    link = link_references or options.flag("linkReferences")
     from .crossref_references import References  # it imports this module
-    References(labels, options, link, warn).walk(doc["blocks"])
+    References(labels, options, options.flag("linkReferences"), warn).walk(doc["blocks"])
     return doc

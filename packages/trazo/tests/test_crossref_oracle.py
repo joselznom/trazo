@@ -129,12 +129,10 @@ class SameAstAsPandocCrossref(unittest.TestCase):
                         return json.loads(result.stdout), result.stderr
                     expected, expected_stderr = ast("--filter=pandoc-crossref")
                     source, stderr = ast()
-                    before = json.dumps(source)
                     warnings = []
                     self.assertEqual(crossref.apply(source, warn=warnings.append)["blocks"], expected["blocks"])
                     # Same messages, in the same order, as pandoc-crossref.
                     self.assertEqual(stderr + "".join(f"{w}\n" for w in warnings), expected_stderr)
-                    self.assertEqual(json.dumps(source), before)
 
     def test_duplicate_label_fails_like_pandoc_crossref(self):
         folder = Path(tempfile.mkdtemp(prefix="trazo-duplicate-"))

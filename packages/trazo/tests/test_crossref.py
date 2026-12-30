@@ -208,15 +208,13 @@ class References(unittest.TestCase):
         self.assertEqual([c["citationId"] for c in inlines[-1]["c"][0]], ["smith2020"])
 
     def test_link_references(self):
-        for options, keys in (({"link_references": True}, {}), ({}, {"linkReferences": meta(True)})):
-            with self.subTest(options=options):
-                blocks = [figure(f"fig:{name}", name) for name in "abc"]
-                out = crossref.apply(doc(*blocks, para(cite("fig:a", "fig:b", "fig:c")), **keys), **options)
-                inlines = out["blocks"][-1]["c"]
-                self.assertEqual(inlines[0], {"t": "Str", "c": f"Figure{NBSP}"})
-                self.assertEqual(inlines[1], {"t": "Link", "c": [["", [], []], text("1"), ["#fig:a", ""]]})
-                self.assertEqual(inlines[2], {"t": "Str", "c": "-"})
-                self.assertEqual(inlines[3]["c"][2], ["#fig:c", ""])
+        blocks = [figure(f"fig:{name}", name) for name in "abc"]
+        out = crossref.apply(doc(*blocks, para(cite("fig:a", "fig:b", "fig:c")), linkReferences=meta(True)))
+        inlines = out["blocks"][-1]["c"]
+        self.assertEqual(inlines[0], {"t": "Str", "c": f"Figure{NBSP}"})
+        self.assertEqual(inlines[1], {"t": "Link", "c": [["", [], []], text("1"), ["#fig:a", ""]]})
+        self.assertEqual(inlines[2], {"t": "Str", "c": "-"})
+        self.assertEqual(inlines[3]["c"][2], ["#fig:c", ""])
 
     def test_references_inside_captions_and_notes(self):
         caption = figure("fig:a", "A")
@@ -318,19 +316,11 @@ class References(unittest.TestCase):
         self.assertEqual([w.split(" option ")[1].split(";")[0] for w in warnings],
                          ["chapters", "numberSections", "autoSectionLabels", "eqnBlockTemplate"])
         self.assertTrue(warnings[0].endswith("option chapters"))
-        self.assertTrue(set(crossref.UNSUPPORTED_OPTIONS).isdisjoint(crossref.SUPPORTED_OPTIONS))
+        self.assertTrue(set(crossref.UNSUPPORTED_OPTIONS).isdisjoint({*crossref.DEFAULTS, "linkReferences"}))
 
     def test_unsupported_pandoc_version_is_refused(self):
         with self.assertRaisesRegex(crossref.CrossrefError, "pandoc-api-version 1.23"):
             crossref.apply({"pandoc-api-version": [1, 22, 2], "meta": {}, "blocks": []})
-
-    def test_input_is_not_changed(self):
-        source = doc(figure("fig:a", "A"), para(cite("fig:a")))
-        before = json.dumps(source)
-        self.assertIsNot(crossref.apply(source), source)
-        self.assertEqual(json.dumps(source), before)
-        self.assertIs(crossref.apply(source, in_place=True), source)
-        self.assertNotEqual(json.dumps(source), before)
 
 
 class Runner(unittest.TestCase):
