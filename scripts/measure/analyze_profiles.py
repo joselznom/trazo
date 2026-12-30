@@ -14,7 +14,8 @@ def summarize(folder: Path) -> list[dict]:
     result = []
     for sample in run["samples"]:
         totals, counts, functions, spans = {}, {}, {}, []
-        for path in (folder / "profiles" / f"{sample['operation']}-{sample['mode']}-0").glob("*.json"):
+        session = sample["index"] if sample["mode"] == "cold" else 0
+        for path in (folder / "profiles" / f"{sample['operation']}-{sample['mode']}-{session}").glob("*.json"):
             process = json.loads(path.read_text())
             for event in process["events"]:
                 begin = process["start_perf_counter"] + event["start"]

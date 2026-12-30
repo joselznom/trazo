@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from analyze_profiles import summarize  # noqa: E402
 from equivalence import normalized  # noqa: E402
 from faults import USER_FILES, clone, housekeeping, launch  # noqa: E402
 from fixture import create  # noqa: E402
@@ -61,6 +62,23 @@ class AcceptedExceptionTests(unittest.TestCase):
                 (root / f".trazo/review/{operation}_history.json").write_text(json.dumps([entry]))
                 found = housekeeping(root, operation, response, {file: b"old"}, {file: b"new"})
                 self.assertEqual(bool(found), accepted, found)
+
+
+class ProfileSummaryTests(unittest.TestCase):
+    def test_each_cold_sample_reads_its_own_profile_and_warm_samples_share_one(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            samples = [{"operation": "build", "mode": mode, "index": index, "seconds": 1,
+                        "start_perf_counter": start, "end_perf_counter": start + 1}
+                       for mode, index, start in (("cold", 0, 0), ("cold", 1, 10), ("warm", 0, 20), ("warm", 1, 30))]
+            (folder / "results.json").write_text(json.dumps({"samples": samples}))
+            for session, starts in (("cold-0", [0]), ("cold-1", [10]), ("warm-0", [20, 30])):
+                (folder / f"profiles/build-{session}").mkdir(parents=True)
+                (folder / f"profiles/build-{session}/1.json").write_text(json.dumps({
+                    "start_perf_counter": 0, "functions": [],
+                    "events": [{"start": start, "seconds": .5, "category": session, "label": ""} for start in starts]}))
+            self.assertEqual([row["overlapping_span_seconds"] for row in summarize(folder)],
+                             [{"cold-0": .5}, {"cold-1": .5}, {"warm-0": .5}, {"warm-0": .5}])
 
 
 class NormalizationTests(unittest.TestCase):
