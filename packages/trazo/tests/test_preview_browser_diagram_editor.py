@@ -147,16 +147,16 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
     def test_a_double_click_reaches_what_the_pressed_handle_covers(self):
         path = diagram.diagram_path("example")
         spec = json.loads(path.read_text(encoding="utf-8"))
-        spec["edges"][0]["waypoints"] = [[42, 4], [50, 26]]
+        spec["edges"][0].update({"from": "a.center", "waypoints": [[42, 4], [50, 26]]})
         path.write_text(json.dumps(spec), encoding="utf-8")
         self.open_diagram("example")
         with self.subTest("a bend"):
             self.evaluate("DiagramEditor.select(['ab'])")
             self.mouse_double_click(*self.point("#overlay [data-role=waypoint]"))
             self.assertEqual(self.evaluate("DiagramEditor.state.diagram.edges[0].waypoints"), [[50, 26]])
-        with self.subTest("the anchor at the centre of a box"):
+        with self.subTest("the anchor at the centre of a box, where an edge starts"):
             centre = self.node_client_point("a")
-            self.mouse("mouseMoved", *centre)
+            self.evaluate("DiagramEditor.select(['a'])")
             self.assertEqual(self.evaluate(f"document.elementFromPoint(...{list(centre)}).dataset.role"), "anchor")
             self.mouse_double_click(*centre)
             self.assertEqual(self.evaluate("DiagramEditor.state.editing?.id"), "a")

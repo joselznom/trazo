@@ -1649,24 +1649,22 @@
 
   viewport.addEventListener("dblclick", (e) => {
     if (!S.diagram || !S.geo || S.editing) return;
-    const { role, edge: edgeId, index } = document.elementFromPoint(e.clientX, e.clientY)?.dataset ?? {};
+    const { role, id, edge, index } = document.elementFromPoint(e.clientX, e.clientY)?.dataset ?? {};
     const p = clientToMm(e);
     if (role === "waypoint") {
-      if (isLocked(edgeId)) return toast("Locked", "lock");
-      commit(`remove waypoint of ${edgeId}`, (d) => {
-        const edge = findItem(edgeId, d).item;
-        edge.waypoints.splice(Number(index), 1);
-        if (!edge.waypoints.length) delete edge.waypoints;
+      if (isLocked(edge)) return toast("Locked", "lock");
+      return commit(`remove waypoint of ${edge}`, (d) => {
+        const { item } = findItem(edge, d);
+        item.waypoints.splice(Number(index), 1);
+        if (!item.waypoints.length) delete item.waypoints;
       });
-      return;
     }
-    const leaf = edgeId ?? hitTest(p);
+    const leaf = edge ?? (role === "anchor" ? id : hitTest(p));
     const found = leaf && findItem(leaf);
     if (found?.coll === "edges") {
       if (isLocked(leaf)) return toast("Locked", "lock");
-      commit(`add waypoint to ${leaf}`, (d) => putWaypoint(findItem(leaf, d).item,
+      return commit(`add waypoint to ${leaf}`, (d) => putWaypoint(findItem(leaf, d).item,
         newWaypointIndex(found.item, p), snapPoint(p, e.altKey), true));
-      return;
     }
     if (found?.coll === "nodes" && TEXT_KINDS.has(found.item.kind)) startTextEdit(leaf);
   });
