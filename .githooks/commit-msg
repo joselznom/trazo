@@ -40,16 +40,20 @@ esac
 # an emoji or bullet, with the agent as a Markdown link or a name of up to three known words
 # ("Claude Code", "GitHub Copilot", "GPT-5 Codex CLI"). Prose that mentions an agent passes.
 agents='claude|codex|anthropic|openai|chatgpt|gpt-[0-9]|copilot|cursor|gemini|devin|aider|ai agent'
+vendor="(github|google|microsoft|anthropic|openai)('s)?"
 agent_word="(claude|codex|anthropic|openai|chatgpt|gpt-[0-9][-.0-9a-z]*|copilot|cursor|gemini|devin|aider)(\.ai|'s)?"
-name_word="(ai|code|cli|app|agent|opus|sonnet|haiku|fable|pro|flash|sol|codex|copilot|[0-9][-.0-9a-z]*)"
-agent_name="\[[^]]*($agents)[^]]*\](\([^)]*\))?|((github|google|microsoft) )?$agent_word([ -]$name_word){0,2}|(an? )?ai agent"
+name_word="(ai|assistant|bot|sdk|code|cli|app|agent|opus|sonnet|haiku|fable|pro|flash|sol|codex|copilot|v?[0-9][-.0-9a-z]*)"
+agent_name="\[[^]]*($agents)[^]]*\](\([^)]*\))?|($vendor )?$agent_word([ -]$name_word){0,2}|(an? )?ai agent"
 credit="^[^[:alnum:]]*(generated|written|authored|created|assisted|produced) (by|with|using) ($agent_name)[[:space:].!]*$"
-agent_bot="[^<]*($agents)[^<]*\\[bot]"
-agent_address=".*noreply@(anthropic|openai|aider)\\."
-trailer="^[[:space:]]*(co-authored-by|signed-off-by|assisted-by|generated-by):"
-credited="[^[:alnum:]]*($agent_name)[[:space:]]*([<(:,]|$)|$agent_bot|$agent_address"
 
-offending=$(printf '%s\n' "$message" | grep -Ei -e "$trailer($credited)" -e "$credit")
+tool_trailer="^[[:space:]]*(assisted-by|generated-by):(.*[^[:alpha:]])?($agents)"
+not_a_person_name="codex|chatgpt|gpt-[0-9]|copilot|cursor|ai agent"
+starts_as_agent="[^[:alnum:]]*(($agent_name)[[:space:]]*([<(:,]|$)|($vendor )?${agent_word}[ -]$name_word([^[:alnum:]]|$))"
+names_product="([^<]*[^[:alpha:]<])?($not_a_person_name)"
+agent_address=".*(($agents)[^<]*\\[bot]|noreply@(anthropic|openai|aider)\\.|[+]copilot@users\\.noreply\\.github\\.com)"
+author_trailer="^[[:space:]]*(co-authored-by|signed-off-by):($starts_as_agent|$names_product|$agent_address)"
+
+offending=$(printf '%s\n' "$message" | grep -Ei -e "$tool_trailer" -e "$author_trailer" -e "$credit")
 if [ -n "$offending" ]; then
     printf '%s\n' "commit-msg: commits carry no agent attribution. Remove these lines and commit again:" \
         "$offending" >&2
