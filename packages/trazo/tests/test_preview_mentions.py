@@ -1,18 +1,15 @@
 """What the @ menu offers, and the Markdown a saved chip becomes."""
 
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _block_roundtrip as roundtrip
-import _support
+from _preview_saving import SaveCase
 
-from trazo import preview, preview_mentions, preview_render
+from trazo import preview_mentions
 from trazo.local_server import RequestError
 
-CHAPTER = "manuscript/main/02_mentions.md"
 CHIP = ""
 
 
@@ -38,32 +35,10 @@ class ReferenceTests(unittest.TestCase):
         self.assertEqual([entry["text"] for entry in found], list(entries.values()))
 
 
-@unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
-class SavedMentionTests(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.folder = Path(folder.name)
-        for name, value in (("EDITS_PATH", self.folder / "edits.json"),
-                            ("FILE_HISTORY_PATH", self.folder / "file_history.json"),
-                            ("WATCHER", {"synced": 0.0, "rebuild": set(), "outputs": []})):
-            patcher = patch.object(preview, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        self.chapter = _support.ROOT / CHAPTER
-        self.addCleanup(self.chapter.unlink, missing_ok=True)
-
-    def save(self, mention, text="Plain words.\n"):
-        self.chapter.write_text(text, encoding="utf-8")
-        self.assertEqual(preview_render.render("manuscript", self.folder / "page")[0], "")
-        html = (self.folder / "page" / "manuscript.html").read_text(encoding="utf-8")
-        for (file, key), node in roundtrip.page_blocks(html).items():
-            if file == CHAPTER:
-                before = roundtrip.squash(roundtrip.flat(node))
-                after = before.replace("words", f"words {CHIP}")
-                return preview.post_route("/__block", lambda: {
-                    "file": file, "h": key, "before": before, "after": after, "mentions": {CHIP: mention}})()
-        self.fail("no block in the chapter")
+class SavedMentionTests(SaveCase):
+    def insert(self, mention, text="Plain words.\n"):
+        key, before = self.block(text, "words")
+        return self.save(key, before, before.replace("words", f"words {CHIP}"), mentions={CHIP: mention})
 
     def source(self):
         return self.chapter.read_text(encoding="utf-8")
@@ -72,28 +47,25 @@ class SavedMentionTests(unittest.TestCase):
         for mention, written in (({"kind": "reference", "key": "smith2020"}, "[@smith2020]"),
                                  ({"kind": "object", "key": "tbl:example"}, "[@tbl:example]"),
                                  ({"kind": "value", "key": "cohort.n"}, "{{v:cohort.n}}")):
-            self.assertTrue(self.save(mention)["saved"])
+            self.assertTrue(self.insert(mention)["saved"])
             self.assertEqual(self.source(), f"Plain words {written}.\n")
 
     def test_a_parenthesis_after_a_new_chip_stays_text(self):
         self.chapter.write_text("Plain words.\n", encoding="utf-8")
         self.assertEqual(preview_mentions.sources({"mentions": {CHIP: {"kind": "reference", "key": "smith2020"}}}), {CHIP: "[@smith2020]"})
-        answer = self.save({"kind": "object", "key": "tbl:example"}, "Plain words(a).\n")
+        answer = self.insert({"kind": "object", "key": "tbl:example"}, "Plain words(a).\n")
         self.assertTrue(answer.get("saved"), answer)
         self.assertEqual(self.source(), "Plain words [@tbl:example]\\(a).\n")
 
     def test_a_chip_with_no_mention_is_refused(self):
-        self.chapter.write_text("Plain words.\n", encoding="utf-8")
-        self.assertEqual(preview_render.render("manuscript", self.folder / "page")[0], "")
-        html = (self.folder / "page" / "manuscript.html").read_text(encoding="utf-8")
-        key = next(k for (file, k) in roundtrip.page_blocks(html) if file == CHAPTER)
-        answer = preview.post_route("/__block", lambda: {"file": CHAPTER, "h": key, "before": "Plain words.", "after": f"Plain {CHIP} words."})()
+        key, before = self.block("Plain words.\n", "words")
+        answer = self.save(key, before, f"Plain {CHIP} words.")
         self.assertIn("refused", answer)
         self.assertEqual(self.source(), "Plain words.\n")
 
     def test_what_does_not_exist_is_not_inserted(self):
         with self.assertRaises(RequestError):
-            self.save({"kind": "reference", "key": "nobody2020"})
+            self.insert({"kind": "reference", "key": "nobody2020"})
         self.assertEqual(self.source(), "Plain words.\n")
         for mention in ({"kind": "value", "key": "no.such"}, {"kind": "object", "key": "fig:no-such"},
                         {"kind": "other", "key": "smith2020"}, "smith2020"):

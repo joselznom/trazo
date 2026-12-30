@@ -2,15 +2,12 @@
 
 import re
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import _block_roundtrip as roundtrip
-from _preview_saving import CHAPTER, SaveCase
+from _preview_saving import CHAPTER, SYNTAX, SaveCase
 
 from trazo import edit_diff, preview, preview_block_patch, preview_blocks, preview_edit_review
-
-SYNTAX = Path(__file__).with_name("_block_syntax.md")
 
 
 class BlockTests(unittest.TestCase):

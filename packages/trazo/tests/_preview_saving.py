@@ -12,6 +12,7 @@ import _support
 from trazo import preview, preview_render
 
 CHAPTER = "manuscript/main/02_syntax.md"
+SYNTAX = Path(__file__).with_name("_block_syntax.md")
 INTRO = "manuscript/main/01_introduction.md"
 
 
