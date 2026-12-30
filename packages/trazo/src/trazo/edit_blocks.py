@@ -21,6 +21,7 @@ from .preview_edits import RULE, closing, markdown_context
 BLANK_RUN = re.compile(r"\n(?:[ \t\r]*\n)+")
 SEPARATED = re.compile(r"\n[ \t\r]*\n[ \t\r]*$")
 CAPTION = re.compile(r" {0,3}(?:Table:|:)\s")
+HEADING_RULE = re.compile(r" {0,3}-+")
 PIPE_RULE = re.compile(r" {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$")
 ATTRIBUTE = r"""(?:[#.][\w:.-]+|[\w.:-]+=(?:"[^"]*"|'[^']*'|[^\s{}"']+))"""
 ATTRIBUTE_LIST = rf"\{{\s*{ATTRIBUTE}(?:\s+{ATTRIBUTE})*\s*\}}"
@@ -136,11 +137,17 @@ def _figure_caption_span(masked: str) -> tuple[int, int] | None:
     return lead + 2, lead + end
 
 
+def _under_a_header(line: str) -> bool:
+    """Whether `line` rules off a table's header row; dashes alone underline a heading."""
+    line = line.rstrip()
+    return RULE.match(line) is not None and not HEADING_RULE.fullmatch(line)
+
+
 def _table_rows(lines: list[str]) -> range | None:
     start = 0
     if CAPTION.match(lines[0]):
-        start = next((i - 1 if RULE.match(line) else i for i, line in enumerate(lines)
-                      if i and (TABLE_ROW.match(line) or RULE.match(line))), len(lines))
+        start = next((i - 1 if _under_a_header(line) else i for i, line in enumerate(lines)
+                      if i and (TABLE_ROW.match(line) or _under_a_header(line))), len(lines))
     end = next((i for i in range(start + 1, len(lines)) if CAPTION.match(lines[i])), len(lines))
     rows = lines[start:end]
     if not rows:
@@ -149,7 +156,7 @@ def _table_rows(lines: list[str]) -> range | None:
     if re.fullmatch(r"[-\s]+", rows[0]) and not headless:
         return None
     if (TABLE_ROW.match(rows[0]) or headless
-            or (len(rows) > 1 and (RULE.match(rows[1]) or PIPE_RULE.match(rows[1])))):
+            or (len(rows) > 1 and (_under_a_header(rows[1]) or PIPE_RULE.match(rows[1])))):
         return range(start, end)
     return None
 

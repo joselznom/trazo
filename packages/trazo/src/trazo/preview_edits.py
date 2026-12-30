@@ -78,7 +78,7 @@ def table_captions(text, identifier):
     outside the editable span. Continuation lines belong to the same paragraph.
     """
     plain = markdown_context(text)
-    for match in re.finditer(r"(?m)^( {0,3}(?:Table:|:))(?=\s)[^\n]*(?:\n(?!\s*\n)[^\n]+)*", plain):
+    for match in re.finditer(r"(?m)^( {0,3}(?:Table:|:(?=\s)))[^\n]*(?:\n(?!\s*\n)[^\n]+)*", plain):
         start = match.end(1)
         while text[start:start + 1].isspace():
             start += 1
@@ -95,7 +95,7 @@ def table_captions(text, identifier):
 NOTE_OPEN = re.compile(r"^ {0,3}(:{3,})\s*(?:\{[^{}\n]*\.table-note(?=[\s}])[^{}\n]*\}|table-note)\s*$")
 NOTE_CLOSE = re.compile(r"^ {0,3}:{3,}\s*$")
 TABLE_START = re.compile(r"^ {0,3}(?:[|+]|-{3,}[\s-]*$)")
-RULE = re.compile(r"^ {0,3}[-:|+ ]*-{3}[-:|+ ]*\r?$")
+RULE = re.compile(r"^ {0,3}[-:|+ ]*-{3}[-:|+ ]*$")
 
 
 def blocks(plain):

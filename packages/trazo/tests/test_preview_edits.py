@@ -98,10 +98,10 @@ class SourceEdits(unittest.TestCase):
 
     def test_a_table_caption_that_starts_with_code_is_shown_whole(self):
         for marker in ("Table: ", ": ", "Table:"):
-            text = marker + "`<!--` opens a comment. {#tbl:code}\n"
-            with self.subTest(marker=marker):
-                self.assertEqual([text[start:end] for start, end in preview_edits.table_captions(text, "tbl:code")],
-                                 ["`<!--` opens a comment."])
+            for caption in ("`<!--` opens a comment.", "Opens a comment."):
+                text = marker + caption + " {#tbl:code}\n"
+                with self.subTest(text=text):
+                    self.assertEqual([text[start:end] for start, end in preview_edits.table_captions(text, "tbl:code")], [caption])
 
     def test_a_table_note_keeps_windows_line_endings(self):
         for after in ("\n\nAfter.\n", "\n", ""):

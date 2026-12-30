@@ -116,6 +116,9 @@ A paper now carries much shorter agent instructions.
 - The `@` menu shows the title and year of every valid BibTeX entry, such as
   one with a year without braces or a title over several lines, and ignores
   commented-out lines (#86).
+- An edit to the text right under a heading that is underlined with dashes
+  shows as pending. Before, the preview took the two for a table and accepted
+  the edit by itself (#86).
 - In a file with Windows line endings, a new simple table is no longer part of
   the pending edit beside it, and a table note is saved with the file's own
   line endings (#86).

@@ -115,7 +115,7 @@ class WordBuild(unittest.TestCase):
             left = list((root / "output").glob(".trazo-*"))
             self.assertEqual(len(left), 1)
             self.assertTrue((left[0] / "manuscript.docx").is_file())
-            authors_folder = root / "output/.trazo-backup"
+            authors_folder = root / "output/.trazo-backup01"
             authors_folder.mkdir()
             (authors_folder / "notes.md").write_text("")
             (authors_folder / ".lock").write_text("")
