@@ -170,12 +170,11 @@
     for (const a of root.querySelectorAll('a[href^="#"]')) {
       const item = byId.get(decoded(a.getAttribute("href").slice(1)));
       if (!item || item.el.contains(a) || inside(root, a, "#refs")) continue;
-      cite(root, item, a, "");
+      cite(item, a, "");
     }
   }
-  function cite(root, item, a, from) {
-    const host = a.closest("[data-label]");
-    const at = host && root.contains(host) ? host : null;
+  function cite(item, a, from) {
+    const at = a.closest("[data-label]");
     const sect = a.closest("section");
     const head = sect && sect.querySelector("h1, h2, h3, h4");
     const where = at ? at.dataset.label : head ? head.textContent.trim() : "Document";
@@ -194,7 +193,7 @@
         if (!target) continue;
         const id = decoded(m[2]);
         const item = target.items.find((it) => it.id === id);
-        if (item) cite(a.root, item, link, a.doc);
+        if (item) cite(item, link, a.doc);
       }
     }
   }
