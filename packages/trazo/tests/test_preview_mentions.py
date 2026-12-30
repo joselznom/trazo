@@ -20,6 +20,21 @@ class ReferenceTests(unittest.TestCase):
     def test_the_menu_lists_the_bibliography_with_titles(self):
         self.assertEqual(preview_mentions.references(), {"references": [{"key": "smith2020", "text": "A study 2020"}]})
 
+    def test_titles_and_years_are_read_as_bibtex_delimits_them(self):
+        entries = {
+            "@article{bare, title = {Analysis of {DNA} in cells}, year = 2020 }": "Analysis of DNA in cells 2020",
+            "@article{wrapped,\n  title = {A title that\r\n           wraps},\n  year = {2021}\n}": "A title that wraps 2021",
+            "@article{line, title={Foo}, year={2020}}": "Foo 2020",
+            '@article{quoted, title = "El {\\"o}rgano {A} = B", booktitle = {Other}, YEAR = "2019"}': 'El \\"organo A = B 2019',
+            "@misc{abstract, abstract = {In {2001}, year = 1999}, title = {Señal}}\n% year = {1980}": "Señal",
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            bibliography = Path(folder) / "references.bib"
+            bibliography.write_text("\n".join(entries), encoding="utf-8")
+            with patch.object(preview_mentions, "BIBLIOGRAPHY", bibliography):
+                found = preview_mentions.references()["references"]
+        self.assertEqual([entry["text"] for entry in found], list(entries.values()))
+
 
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class SavedMentionTests(unittest.TestCase):
