@@ -4,16 +4,14 @@ scripts/check-paper-create.py, run by `make test-template` (it needs uvx)."""
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support
 
 from trazo import cli, manifest, new, variants
-from trazo.project import PACKAGE_DIR
 
 HOSTILE = 'A "quoted" title: C:\\papers 😀'
 
@@ -107,8 +105,7 @@ class NewTest(unittest.TestCase):
         data.write_text(json.dumps({"schema_version": 1, "generator": "g", "inputs": {}, "values": {},
                                     "records": [{"group": group, "patients": 3} for group in "ABO"]}))
         for args in (["new", "blood", "--data", "blood"], ["render", "blood"]):
-            done = subprocess.run([sys.executable, "-m", "trazo", "table", *args], cwd=paper, capture_output=True, text=True,
-                                  env={**os.environ, "TRAZO_ROOT": str(paper), "PYTHONPATH": str(PACKAGE_DIR.parent)})
+            done = _support.trazo(paper, "table", *args)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertRegex((paper / "tables/output/md/blood.md").read_text(encoding="utf-8"),
                          r"(?s)\| A +\|.*\| B +\|.*\| O +\|")

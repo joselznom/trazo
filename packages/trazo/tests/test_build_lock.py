@@ -16,10 +16,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support
 
 from trazo import build_lock, portable, preview, project
-from trazo.project import PACKAGE_DIR
 
 WAITING = "[build] waiting for another build of this project"
 # A step: `step.py NAME OUTPUT [--hold]`. With --hold it writes NAME.started
@@ -60,7 +59,7 @@ tables = [{json.dumps(sys.executable)}, "-c", "open('tables.txt', 'w').write('re
             + step("fast", "step.py", "fast", "fast.txt", outputs=["fast.txt"])
             + step("inner", "step.py", "inner", "inner.txt", outputs=["inner.txt"])
             + step("outer", "nested.py", "inner"))
-        self.env = {**os.environ, "TRAZO_ROOT": str(self.root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
+        self.env = _support.env(self.root)
         self.env.pop(build_lock.LOCK_ENV, None)
 
     def start(self, step, env=None, **options):
@@ -71,8 +70,8 @@ tables = [{json.dumps(sys.executable)}, "-c", "open('tables.txt', 'w').write('re
         self.addCleanup(lambda: process.stdout.close())
         return process
 
-    def run_step(self, step, env=None):
-        return subprocess.run([sys.executable, "-m", "trazo", "run", step], cwd=self.root, env=env or self.env,
+    def run_step(self, step):
+        return subprocess.run([sys.executable, "-m", "trazo", "run", step], cwd=self.root, env=self.env,
                               capture_output=True, text=True, timeout=60)
 
     def hold(self, **options):

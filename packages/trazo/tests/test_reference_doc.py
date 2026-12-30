@@ -1,7 +1,4 @@
-import os
 import shutil
-import subprocess
-import sys
 import tempfile
 import unittest
 import zipfile
@@ -12,7 +9,7 @@ import _support
 from _submission_project import COUNTS, SubmissionProject
 
 from trazo import preview_export, submission_check
-from trazo.project import CONFIG_NAME, DEFAULTS, PACKAGE_DIR
+from trazo.project import CONFIG_NAME, DEFAULTS
 
 MISSING = "paths.reference_doc: templates/journal.docx does not exist"
 NEEDS_CHROME = "figures/diagrams"
@@ -30,9 +27,7 @@ class Build(unittest.TestCase):
 
     def build(self, config=""):
         (self.root / "trazo.toml").write_text(f'version = "v0.0.0"\n{config}')
-        env = {**os.environ, "TRAZO_ROOT": str(self.root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
-        return subprocess.run([sys.executable, "-m", "trazo", "build", "--doc", "manuscript"], cwd=self.root,
-                              env=env, capture_output=True, text=True, timeout=120)
+        return _support.trazo(self.root, "build", "--doc", "manuscript")
 
     def test_a_missing_file_fails_the_build_until_it_is_there(self):
         config = '[paths]\nreference_doc = "templates/journal.docx"\n'

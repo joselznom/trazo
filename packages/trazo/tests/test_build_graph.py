@@ -6,7 +6,6 @@ import os
 import re
 import shutil
 import struct
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -19,7 +18,6 @@ from unittest.mock import patch
 import _support
 
 from trazo import build_graph, project
-from trazo.project import PACKAGE_DIR
 
 STEP = """import os, sys
 from pathlib import Path
@@ -350,9 +348,7 @@ class MissingImage(unittest.TestCase):
             section = sorted((root / "manuscript/main").glob("*.md"))[0]
             with section.open("a", encoding="utf-8") as handle:
                 handle.write("\n![A figure no step makes](figures/output/png/not built.png)\n")
-            env = {**os.environ, "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
-            result = subprocess.run([sys.executable, "-m", "trazo", "build"], cwd=root, env=env,
-                                    capture_output=True, text=True, timeout=120)
+            result = _support.trazo(root, "build")
             self.assertNotEqual(result.returncode, 0, result.stdout)
             self.assertIn("Pandoc could not find figures/output/png/not built.png", result.stderr)
             self.assertFalse((root / "output/manuscript.docx").exists())
@@ -366,9 +362,8 @@ class FullBuild(unittest.TestCase):
         shutil.rmtree(root / "figures/diagrams")  # exporting needs Chrome
         return root
 
-    def run_in(self, root, *command, env=None):
-        env = {**os.environ, **(env or {}), "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
-        result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=120)
+    def run_in(self, root, *args, **env):
+        result = _support.trazo(root, *args, **env)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 
@@ -388,15 +383,15 @@ class FullBuild(unittest.TestCase):
                 'inputs = ["figures/red.txt"]\noutputs = ["figures/output/png/plot.png"]\nbefore = "diagrams"\n')
             with (root / "manuscript/main/01_introduction.md").open("a") as handle:
                 handle.write("\n![[Short title.]{.caption-title} A long caption.](figures/output/png/plot.png){#fig:plot}\n")
-            trazo = (sys.executable, "-m", "trazo", "build", "--doc", "manuscript")
-            self.run_in(root, *trazo)
-            self.assertIn("[build] up to date", self.run_in(root, *trazo))
+            build = ("build", "--doc", "manuscript")
+            self.run_in(root, *build)
+            self.assertIn("[build] up to date", self.run_in(root, *build))
             (root / "figures/red.txt").write_text("200")  # the step runs, then the Word file
-            log = self.run_in(root, *trazo)
+            log = self.run_in(root, *build)
             self.assertEqual(re.findall(r"\[build\] (step \w+|docx: \w+)", log), ["step plot", "docx: manuscript"])
             # The image alone changes (not through its step): the Word file still follows.
             (root / "figures/output/png/plot.png").write_bytes(png(99))
-            log = self.run_in(root, *trazo)
+            log = self.run_in(root, *build)
             self.assertEqual(re.findall(r"\[build\] (step \w+|docx: \w+)", log), ["docx: manuscript"])
             with zipfile.ZipFile(root / "output/manuscript.docx") as archive:
                 media = [archive.read(n) for n in archive.namelist() if n.startswith("word/media/")]
@@ -414,15 +409,15 @@ class FullBuild(unittest.TestCase):
                 'version = "v0.0.0"\n[build.env]\nMODE = "canonical"\n'
                 '[[build.steps]]\nname = "mark"\nrun = ["scripts/mark.py", "{docx}", "marked"]\n'
                 'after = "docx"\ndocuments = ["manuscript"]\n')
-            self.run_in(root, sys.executable, "-m", "trazo", "build")
+            self.run_in(root, "build")
             with zipfile.ZipFile(root / "output/manuscript.docx") as archive:
                 self.assertEqual(archive.read("customXml/mark.txt"), b"marked")
             with zipfile.ZipFile(root / "output/supplementary.docx") as archive:
                 self.assertNotIn("customXml/mark.txt", archive.namelist())
             # Word files are finished after the step: tables keep their styles.
             ET.fromstring(zipfile.ZipFile(root / "output/manuscript.docx").read("word/document.xml"))
-            self.assertIn("[build] up to date", self.run_in(root, sys.executable, "-m", "trazo", "build"))
-            log = self.run_in(root, sys.executable, "-m", "trazo", "build", "--env", "MODE=draft")
+            self.assertIn("[build] up to date", self.run_in(root, "build"))
+            log = self.run_in(root, "build", "--env", "MODE=draft")
             self.assertIn("[build] docx: manuscript", log)
 
     @unittest.skipIf(os.name == "nt", "PATH folders with a linked pandoc")
@@ -440,10 +435,9 @@ class FullBuild(unittest.TestCase):
             (data / "machine.json").write_text(json.dumps({"tools": {"pandoc": {"path": str(pandoc)}}}))
             terminal = {"PATH": f"{tools}/bin{os.pathsep}/usr/bin{os.pathsep}/bin", "TRAZO_DATA_DIR": str(data)}
             gui = {"PATH": f"/usr/bin{os.pathsep}/bin", "TRAZO_DATA_DIR": str(data)}
-            trazo = (sys.executable, "-m", "trazo", "build")
-            self.assertIn("[build] docx: manuscript", self.run_in(root, *trazo, env=gui))
-            self.assertIn("[build] up to date", self.run_in(root, *trazo, env=terminal))
-            self.assertIn("[build] up to date", self.run_in(root, *trazo, env=gui))
+            self.assertIn("[build] docx: manuscript", self.run_in(root, "build", **gui))
+            self.assertIn("[build] up to date", self.run_in(root, "build", **terminal))
+            self.assertIn("[build] up to date", self.run_in(root, "build", **gui))
 
 
 if __name__ == "__main__":

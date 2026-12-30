@@ -13,8 +13,6 @@ from tempfile import TemporaryDirectory
 
 import _support
 
-from trazo.project import PACKAGE_DIR
-
 ABANDONED = 11 * 60  # seconds: older than the 600 s a writer is given
 
 # Writes `target` through write_atomic but stops inside its write: "kill" dies
@@ -47,10 +45,6 @@ if Path("pause").exists():
 """
 
 
-def env(root=None):
-    return {**os.environ, "PYTHONPATH": str(PACKAGE_DIR.parent), **({"TRAZO_ROOT": str(root)} if root else {})}
-
-
 def age(path):
     old = time.time() - ABANDONED
     os.utime(path, (old, old))
@@ -59,7 +53,7 @@ def age(path):
 @unittest.skipIf(os.name == "nt", "SIGKILL")
 class AtomicWriter(unittest.TestCase):
     def writer(self, target, mode):
-        proc = subprocess.Popen([sys.executable, "-c", WRITER, str(target), mode], env=env(),
+        proc = subprocess.Popen([sys.executable, "-c", WRITER, str(target), mode], env=_support.env(_support.ROOT),
                                 stdout=subprocess.PIPE, text=True)
         self.addCleanup(lambda: proc.poll() is None and (proc.kill(), proc.wait()))
         self.assertEqual(proc.stdout.readline().strip(), "writing")
@@ -102,7 +96,7 @@ class WordBuild(unittest.TestCase):
             (root / "trazo.toml").write_text('version = "v0.0.0"\n[[build.steps]]\nname = "pause"\n'
                                              'run = ["pause.py"]\nafter = "docx"\ndocuments = ["manuscript"]\n')
             (root / "pause").write_text("")
-            build = subprocess.Popen([sys.executable, "-m", "trazo", "build"], cwd=root, env=env(root),
+            build = subprocess.Popen([sys.executable, "-m", "trazo", "build"], cwd=root, env=_support.env(root),
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             self.addCleanup(lambda: build.poll() is None and (os.killpg(build.pid, signal.SIGKILL), build.wait()))
             deadline = time.monotonic() + 120
@@ -122,8 +116,7 @@ class WordBuild(unittest.TestCase):
             for old in (left[0], authors_folder):
                 age(old)
             (root / "pause").unlink()
-            result = subprocess.run([sys.executable, "-m", "trazo", "build"], cwd=root, env=env(root),
-                                    capture_output=True, text=True, timeout=180)
+            result = _support.trazo(root, "build")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual([p for p in (root / "output").glob(".trazo-*") if p != authors_folder], [])
             self.assertTrue((authors_folder / "notes.md").is_file())

@@ -7,6 +7,8 @@ module before any trazo module.
 import atexit
 import os
 import shutil
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -17,6 +19,18 @@ ROOT = (_TMP / "project").resolve()
 shutil.copytree(FIXTURE, ROOT)
 os.environ["TRAZO_ROOT"] = str(ROOT)
 os.environ.pop("PREVIEW_REVIEW_DIR", None)
+
+
+def env(root, **extra):
+    """The environment of a subprocess that works on the project at `root` with this checkout's trazo."""
+    from trazo.project import PACKAGE_DIR
+    return {**os.environ, "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR.parent), **extra}
+
+
+def trazo(root, *args, timeout=180, **extra):
+    """Run a trazo command in the project at `root`; `extra` goes to its environment."""
+    return subprocess.run([sys.executable, "-m", "trazo", *args], cwd=root, env=env(root, **extra),
+                          capture_output=True, text=True, timeout=timeout)
 
 
 def docx(project, *names):

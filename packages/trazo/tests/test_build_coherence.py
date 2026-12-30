@@ -2,7 +2,6 @@
 its inputs, its records describe that state, and the next build catches up."""
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -16,7 +15,6 @@ import _support
 from test_build_graph import png
 
 from trazo import build_graph, diagram, project
-from trazo.project import PACKAGE_DIR
 
 # Reads its input, writes the output, then edits the input as a concurrent
 # writer would (once: the next run leaves it alone).
@@ -50,19 +48,9 @@ sys.exit(subprocess.call([real, *args]))
 FIGURE = "figures/plot.png"
 
 
-def env(root):
-    return {**os.environ, "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
-
-
-def run(root, *args):
-    return subprocess.run([sys.executable, "-m", "trazo", *args], cwd=root, env=env(root),
-                          capture_output=True, text=True, timeout=180)
-
-
 class StepInputs(unittest.TestCase):
     def test_an_input_edited_while_its_step_runs_is_built_again(self):
-        root = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, root, True)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (root / "late.py").write_text(LATE)
         (root / "input.txt").write_text("1")
         steps = [{"name": "late", "run": ["late.py"], "inputs": ["input.txt"], "outputs": ["out.txt"]}]
@@ -79,7 +67,7 @@ class StepInputs(unittest.TestCase):
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class WordInputs(unittest.TestCase):
     def build(self, root, expect=0):
-        result = run(root, "build", "--doc", "manuscript")
+        result = _support.trazo(root, "build", "--doc", "manuscript")
         self.assertEqual(result.returncode, expect, result.stdout + result.stderr)
         return result.stdout + result.stderr
 
@@ -173,7 +161,7 @@ class DiagramInputs(unittest.TestCase):
                 (diagrams / "a1.json").write_text(json.dumps(source))
                 output = []
                 with subprocess.Popen([sys.executable, "-m", "trazo", "run", "diagrams"], cwd=root,
-                                      env={**env(root), "PYTHONUNBUFFERED": "1"},
+                                      env=_support.env(root, PYTHONUNBUFFERED="1"),
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as proc:
                     for line in proc.stdout:
                         output.append(line)
@@ -181,9 +169,9 @@ class DiagramInputs(unittest.TestCase):
                             edit(root / target)  # a save once a1 is exported, while a2 renders
                     proc.wait(timeout=180)
                 self.assertIn("exported figures/output/diagrams/a2.svg", "".join(output))
-                again = run(root, "run", "diagrams")
+                again = _support.trazo(root, "run", "diagrams")
                 self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
-                check = run(root, "diagram", "check", "a1", "--exports")
+                check = _support.trazo(root, "diagram", "check", "a1", "--exports")
                 self.assertEqual(check.returncode, 0, "".join(output) + again.stdout + check.stdout + check.stderr)
 
 
