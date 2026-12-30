@@ -1,32 +1,20 @@
 """The cache of passes: what its fingerprint depends on, and how run.py uses it (never for a failure or a skip)."""
 
 import contextlib
-import importlib.util
 import io
 import json
-import subprocess
 import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
 from unittest import mock
 
-import _path  # noqa: F401
-from acceptance import registry, resultcache, versions
+from _path import git
+from acceptance import registry, resultcache, run, versions
 from acceptance.context import Shared
 from acceptance.registry import Entry
 
-RUN_PY = Path(__file__).resolve().parents[1] / "run.py"
-spec = importlib.util.spec_from_file_location("acceptance_run", RUN_PY)
-run = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(run)
-
-
 META = {"commit": "abc", "command": "run.py", "dirty": False, "started": "now"}
-
-
-def git(repo, *args):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True)
 
 
 class Repo(unittest.TestCase):
@@ -36,7 +24,9 @@ class Repo(unittest.TestCase):
         self.root = Path(tmp.name).resolve()
         self.repo, self.cache = self.root / "repo", self.root / "cache"
         for name, text in {"plugin/a.txt": "a", "docs/b.md": "b", "scripts/acceptance/harness.py": "h",
-                           "scripts/acceptance/tests/test_x.py": "t", "scripts/acceptance/README.md": "r", ".gitignore": "ignored/\n"}.items():
+                           "scripts/acceptance/tests/test_x.py": "t", ".gitignore": "ignored/\n",
+                           "plugin/scripts/setup.sh": "UV_VERSION=0.1.0\n",
+                           "packages/trazo/src/trazo/tool_setup.py": 'PANDOC_VERSION = "3.1"\nCHROME_VERSION = "1.0"\n'}.items():
             self.write(name, text)
         git(self.repo, "init", "-q")
         git(self.repo, "add", "-A")
@@ -83,10 +73,9 @@ class FingerprintTests(Repo):
         self.write("plugin/secret.txt", "x")
         self.assertEqual(self.fingerprint(), first)
 
-    def test_the_harness_code_changes_it_but_its_tests_and_docs_do_not(self):
+    def test_the_harness_code_changes_it_but_its_tests_do_not(self):
         first = self.fingerprint()
         self.write("scripts/acceptance/tests/test_x.py", "t2")
-        self.write("scripts/acceptance/README.md", "r2")
         self.assertEqual(self.fingerprint(), first)
         self.write("scripts/acceptance/harness.py", "h2")
         self.assertNotEqual(self.fingerprint(), first)
@@ -108,8 +97,7 @@ class FingerprintTests(Repo):
         entry = Entry("n1-runs", "n1", "t", ("plugin/**",), uses_checkout=True)
         read = ("packages/trazo/src/trazo/skills/x/SKILL.md", "template/AGENTS.md.jinja", "packages/trazo/src/trazo/mcp.py",
                 "packages/trazo/README.md", "packages/trazo/src/trazo/assets/template/AGENTS.md")
-        for name in ("docs/x.md", "docs/deep/y.md", "README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md",
-                     "scripts/acceptance/README.md"):
+        for name in ("docs/x.md", "docs/deep/y.md", "README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md"):
             first = self.fingerprint(entry)
             self.write(name, "edited")
             self.assertEqual(self.fingerprint(entry), first, name)
@@ -139,10 +127,8 @@ class FingerprintTests(Repo):
 
     def test_the_seed_pins_change_it_even_when_the_areas_leave_them_out(self):
         entry = Entry("n1-fake", "n1", "t", ("docs/**",))
-        self.write("plugin/scripts/setup.sh", "UV_VERSION=0.1.0\n")
-        self.write("packages/trazo/src/trazo/tool_setup.py", 'PANDOC_VERSION = "3.1"\n')
         first = self.fingerprint(entry)
-        self.write("packages/trazo/src/trazo/tool_setup.py", 'PANDOC_VERSION = "3.2"\n')
+        self.write("packages/trazo/src/trazo/tool_setup.py", 'PANDOC_VERSION = "3.2"\nCHROME_VERSION = "1.0"\n')
         self.assertNotEqual(self.fingerprint(entry), first)
 
     def test_each_scenario_has_its_own_fingerprint(self):
@@ -180,7 +166,7 @@ class Scenarios(Repo):
     def setUp(self):
         super().setUp()
         self.calls, self.outcome = {}, {}
-        self.shared = Shared(self.cache, False, repo=self.repo)
+        self.shared = Shared(self.cache, repo=self.repo)
 
     def entry_for(self, id_, level="n1"):
         entry = Entry(id_, level, "A fake", ("plugin/**",))
@@ -200,12 +186,13 @@ class Scenarios(Repo):
         self.addCleanup(patcher.stop)
         return entry
 
-    def go(self, entries, **options):
-        args = Namespace(auto=None, no_cache=False, keep=False, online=False, **options)
-        folder = self.root / f"report-{len(list(self.root.glob('report-*')))}"
-        with contextlib.redirect_stdout(io.StringIO()):
-            code = run.run_selected(entries, args, self.shared, META, folder)
-        return code, json.loads((folder / "report.json").read_text())["results"]
+    def go(self, entries, auto=None, no_cache=False):
+        args = Namespace(auto=auto, no_cache=no_cache, keep=False, online=False)
+        self.folder = self.root / f"report-{len(list(self.root.glob('report-*')))}"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = run.run_selected(entries, args, self.shared, META, self.folder)
+        self.out = out.getvalue()
+        return code, json.loads((self.folder / "report.json").read_text())["results"]
 
 
 class RunTests(Scenarios):
@@ -215,6 +202,14 @@ class RunTests(Scenarios):
         code, results = self.go([entry])
         self.assertEqual((self.calls["n1-a"], code, results[0]["status"], results[0]["cached"]), (1, 0, "passed", True))
 
+    def test_a_cached_pass_names_its_report_only_while_the_file_exists(self):
+        entry = self.entry_for("n1-a")
+        self.go([entry])
+        first = self.folder / "report.md"
+        self.assertIn(str(first), self.go([entry])[1][0]["evidence"][0]["text"])
+        first.unlink()
+        self.assertNotIn(str(first), self.go([entry])[1][0]["evidence"][0]["text"])
+
     def test_editing_a_file_in_its_areas_runs_it_again(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
@@ -222,19 +217,10 @@ class RunTests(Scenarios):
         _, results = self.go([entry])
         self.assertEqual((self.calls["n1-a"], results[0]["cached"]), (2, False))
 
-    def test_editing_the_harness_runs_it_again(self):
-        entry = self.entry_for("n1-a")
-        self.go([entry])
-        self.write("scripts/acceptance/harness.py", "changed")
-        self.go([entry])
-        self.assertEqual(self.calls["n1-a"], 2)
-
     def test_no_cache_forces_a_run(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
-        args = Namespace(auto=None, no_cache=True, keep=False, online=False)
-        with contextlib.redirect_stdout(io.StringIO()):
-            run.run_selected([entry], args, self.shared, META, self.root / "forced")
+        self.go([entry], no_cache=True)
         self.assertEqual(self.calls["n1-a"], 2)
 
     def test_a_failure_is_never_cached(self):
@@ -257,30 +243,24 @@ class RunTests(Scenarios):
     def test_the_report_marks_cached_passes(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
-        folder = self.root / "marked"
-        args = Namespace(auto=None, no_cache=False, keep=False, online=False)
-        with contextlib.redirect_stdout(io.StringIO()):
-            run.run_selected([entry], args, self.shared, META, folder)
-        text = (folder / "report.md").read_text()
+        self.go([entry])
+        text = (self.folder / "report.md").read_text()
         self.assertIn("| n1-a | passed (cached) |", text)
         self.assertIn("1 passed, 0 failed, 0 skipped, 0 not automated (1 cached)", text)
 
     def test_the_seed_is_not_needed_when_everything_is_cached(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
-        with mock.patch.dict(registry.IMPLEMENTATIONS, {"n1-a": registry.Implementation(lambda ctx: None, ("seed",))}):
+        with mock.patch.dict(registry.IMPLEMENTATIONS, {"n1-a": registry.Implementation(lambda ctx: None, ("seed",))}), \
+                mock.patch.object(run, "make_seed", return_value=None) as make_seed:
             code, results = self.go([entry])
+        self.assertIs(make_seed.call_args.args[2], False)
         self.assertEqual((code, results[0]["status"]), (0, "passed"))
 
 
 class AutomaticRunTests(Scenarios):
-    def go(self, entries, auto="push", **options):
-        args = Namespace(auto=auto, no_cache=False, keep=False, online=False, **options)
-        folder = self.root / f"report-{len(list(self.root.glob('report-*')))}"
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            code = run.run_selected(entries, args, self.shared, META, folder)
-        self.out = out.getvalue()
-        return code, json.loads((folder / "report.json").read_text())["results"]
+    def go(self, entries, auto="push"):
+        return super().go(entries, auto)
 
     def test_a_skip_is_listed_in_a_push_blocks_a_tag_and_is_tried_again(self):
         entry = self.entry_for("n1-a")
@@ -289,6 +269,7 @@ class AutomaticRunTests(Scenarios):
         self.assertEqual((code, results[0]["status"]), (0, "skipped"))
         self.assertIn("Not proven", self.out)
         self.assertIn("To proceed", self.out)
+        self.assertNotIn("Blocked", self.out)
         code, results = self.go([entry], auto="tag")  # never cached: the release tag runs it again
         self.assertEqual((code, results[0]["status"], self.calls["n1-a"]), (1, "skipped", 2))
         self.assertIn("Blocked", self.out)

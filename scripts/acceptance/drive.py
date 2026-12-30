@@ -8,7 +8,6 @@ import queue
 import subprocess
 import threading
 import time
-from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -35,11 +34,10 @@ class McpClient:
         code, stderr = mcp.close()            # closes stdin, as the app does at the end
     """
 
-    def __init__(self, sandbox: Sandbox, plugin_root: Path, cwd: Path | None = None,
-                 env: Mapping[str, str] | None = None) -> None:
+    def __init__(self, sandbox: Sandbox, plugin_root: Path, cwd: Path | None = None) -> None:
         self.sandbox = sandbox
         self.started = time.monotonic()
-        self.process = sandbox.spawn(["/bin/sh", plugin_root / "plugin/mcp.sh"], env=env, cwd=cwd,
+        self.process = sandbox.spawn(["/bin/sh", plugin_root / "plugin/mcp.sh"], cwd=cwd,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                      text=True, encoding="utf-8")
         self.replies: queue.Queue[dict] = queue.Queue()
@@ -56,8 +54,8 @@ class McpClient:
             except ValueError:  # a server printing non-JSON to stdout is a finding of its own
                 self.replies.put({"jsonrpc": "2.0", "id": None, "error": {"code": -1, "message": f"not JSON: {line!r}"}})
 
-    def send(self, message: dict | str) -> None:
-        self.process.stdin.write((message if isinstance(message, str) else json.dumps(message)) + "\n")
+    def send(self, message: dict) -> None:
+        self.process.stdin.write(json.dumps(message) + "\n")
         self.process.stdin.flush()
 
     def rpc(self, method: str, params: dict | None = None, timeout: float = 60) -> dict:
@@ -103,19 +101,8 @@ class McpClient:
         return code, "".join(self.stderr)
 
 
-@dataclass
-class HookResult:
-    code: int
-    stdout: str
-    context: str | None   # hookSpecificOutput.additionalContext; None when the hook said nothing
-
-
-def run_hook(sandbox: Sandbox, plugin_root: Path, cwd: Path | None = None, source: str = "startup",
-             env: Mapping[str, str] | None = None) -> HookResult:
-    """hooks/hooks.json's SessionStart command, as the app runs it."""
-    done = sandbox.run(["/bin/sh", plugin_root / "plugin/session-start.sh"], env=env, cwd=cwd, timeout=10,
-                       input=json.dumps({"hook_event_name": "SessionStart", "source": source}))
-    context = None
-    if done.stdout.strip():
-        context = json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"]
-    return HookResult(done.returncode, done.stdout, context)
+def run_hook(sandbox: Sandbox, plugin_root: Path) -> str | None:
+    """hooks/hooks.json's SessionStart command, as the app runs it: its note, or None when it says nothing."""
+    done = sandbox.run(["/bin/sh", plugin_root / "plugin/session-start.sh"], timeout=10, check=True,
+                       input=json.dumps({"hook_event_name": "SessionStart", "source": "startup"}))
+    return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout.strip() else None

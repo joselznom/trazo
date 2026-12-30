@@ -1,15 +1,15 @@
 """Drive the real `claude` CLI in a sandbox: install the plugin from a folder
-marketplace, and run headless sessions that return a Trace.
+marketplace, and run headless sessions that return a Session, which holds a Trace.
 
     claude = Claude(sb)                        # Skip when claude or its login is missing
-    claude.marketplace_add(sb.plugin(folder))  # claude.install(), claude.plugins()
-    run = claude.run_session(None, "Say ok.", model="haiku")   # run.trace, run.init, run.hook_responses...
+    claude.install_from(sb.plugin(folder))     # claude.installed()
+    run = claude.run_session("Say ok.", model="haiku")   # run.trace, run.init, run.hook_responses...
 
 Credentials: a temporary CLAUDE_CONFIG_DIR has no login, so the OAuth access
 token of the real one is read from the macOS keychain into
 CLAUDE_CODE_OAUTH_TOKEN of the child only. It is never printed, logged or
-written: commands are recorded here, not by Sandbox.run, with the token
-redacted, and files the session wrote are scrubbed of it."""
+written: Sandbox.run redacts it from what it records and returns, and files
+the session wrote are scrubbed of it."""
 
 from __future__ import annotations
 
@@ -28,10 +28,11 @@ from ..registry import Skip
 from ..sandbox import Sandbox
 from . import claude_events
 from .claude_events import Session
+from .trace import SessionFailed
 
 BUILTIN_MARKETPLACE = "anthropic-plugin-directory"
-INHERITED = ("CLAUDE", "AI_AGENT")   # variables of an agent's own session, which would leak into the child
-TOKEN_MARGIN_S = 600                  # a token that expires sooner may lapse mid-run; it cannot be refreshed here
+PLUGIN = "trazo@trazo"
+TOKEN_MARGIN_S = 600  # a token that expires sooner may lapse mid-run; it cannot be refreshed here
 
 
 def real_config_dir(environ: Mapping[str, str] | None = None) -> Path:
@@ -79,26 +80,18 @@ def read_token(environ: Mapping[str, str] | None = None) -> str:
     raise Skip("no Claude login in the keychain (item 'Claude Code-credentials-...'): run `claude` and log in once")
 
 
-def child_env(sb: Sandbox, token: str, extra: Mapping[str, str | None] | None = None) -> dict[str, str]:
-    """The sandbox environment plus the token; nothing else of CLAUDE* or AI_AGENT* gets through."""
-    env = {name: value for name, value in sb.env(extra).items()
-           if name == "CLAUDE_CONFIG_DIR" or not name.startswith(INHERITED)}
-    env["CLAUDE_CODE_OAUTH_TOKEN"] = token
-    return env
-
-
 class Claude:
     """The claude CLI over one sandbox. Construction checks that the CLI is there, that a login can be
     used, and that the sandbox's config knows only the built-in marketplace."""
 
-    def __init__(self, sb: Sandbox, check_isolation: bool = True) -> None:
+    def __init__(self, sb: Sandbox) -> None:
         self.sb = sb
         self.binary = shutil.which("claude")
         if self.binary is None:
             raise Skip("the claude CLI is not on PATH")
         self.token = read_token()
-        self.env = child_env(sb, self.token)
-        names = self.marketplaces() if check_isolation else [BUILTIN_MARKETPLACE]
+        self.env = sb.env({"CLAUDE_CODE_OAUTH_TOKEN": self.token})
+        names = self.marketplaces()
         if names != [BUILTIN_MARKETPLACE]:
             raise AssertionError(f"the sandbox's claude is not isolated: marketplaces {names}, "
                                  f"expected only {BUILTIN_MARKETPLACE}")
@@ -110,25 +103,9 @@ class Claude:
 
     def run(self, argv: Sequence[str | Path], cwd: Path | None = None, timeout: float = 120,
             check: bool = True) -> subprocess.CompletedProcess:
-        """Run claude with the sandbox environment. The run is recorded like Sandbox.run's, and the token is
-        redacted from the evidence, from the returned output and from a timeout's partial output."""
-        argv = [str(a) for a in argv]
-        guard.check_env(self.env, self.sb.root)
-        started = time.monotonic()
-        try:
-            done = subprocess.run([self.binary, *argv], env=self.env, cwd=cwd or self.sb.work, input="",
-                                  capture_output=True, text=True, timeout=timeout)
-        except subprocess.TimeoutExpired as exc:
-            exc.stdout, exc.stderr = self.redact(_text(exc.stdout)), self.redact(_text(exc.stderr))
-            self.sb.evidence.command(["claude", *argv], None, f"timed out after {timeout}s\n{exc.stdout}{exc.stderr}",
-                                     time.monotonic() - started)
-            raise
-        done.stdout, done.stderr = self.redact(done.stdout), self.redact(done.stderr)
-        output = done.stdout + done.stderr
-        self.sb.evidence.command(["claude", *argv], done.returncode, output, time.monotonic() - started)
-        if check and done.returncode:
-            raise AssertionError(f"claude {' '.join(argv)} exited {done.returncode}:\n{output[-1500:]}")
-        return done
+        """Sandbox.run for claude, with the login in its environment and nothing on stdin."""
+        return self.sb.run([self.binary, *argv], env=self.env, cwd=cwd, timeout=timeout, input="", check=check,
+                           secrets=[self.token])
 
     # --- marketplace and plugin --------------------------------------------------
 
@@ -136,58 +113,49 @@ class Claude:
         out = self.run(["plugin", "marketplace", "list"]).stdout
         return [line.split("❯", 1)[1].strip() for line in out.splitlines() if "❯" in line]
 
-    def marketplace_add(self, folder: Path) -> None:
-        self.run(["plugin", "marketplace", "add", folder])
-
-    def install(self, ref: str = "trazo@trazo") -> None:
-        self.run(["plugin", "install", ref])
-
     def install_from(self, folder: Path) -> dict:
         """Add `folder` as the marketplace and install trazo from it; the plugin list entry."""
-        self.marketplace_add(folder)
-        self.install()
+        self.run(["plugin", "marketplace", "add", folder])
+        self.run(["plugin", "install", PLUGIN])
         return self.installed() or {}
 
-    def plugins(self) -> list[dict]:
-        return json.loads(self.run(["plugin", "list", "--json"]).stdout)
-
-    def installed(self, ref: str = "trazo@trazo") -> dict | None:
-        return next((p for p in self.plugins() if p.get("id") == ref), None)
+    def installed(self) -> dict | None:
+        plugins = json.loads(self.run(["plugin", "list", "--json"]).stdout)
+        return next((p for p in plugins if p.get("id") == PLUGIN), None)
 
     # --- sessions -----------------------------------------------------------------
 
-    def run_session(self, plugin: Path | None, prompt: str, *, cwd: Path | None = None, model: str = "haiku",
+    def run_session(self, prompt: str, *, cwd: Path | None = None, model: str = "haiku",
                     max_turns: int = 4, allowed_tools: Sequence[str] = (), timeout: float = 240,
                     resume: str | None = None, tag: str = "session") -> Session:
-        """One `claude -p` run. `plugin` is loaded for this session only (--plugin-dir); None uses what the
-        config has installed. Without `allowed_tools` every tool call is denied in -p mode. A run that
-        outlives `timeout` raises subprocess.TimeoutExpired."""
+        """One `claude -p` run with what the config has installed. Without `allowed_tools` every tool call
+        is denied in -p mode. A run that outlives `timeout` raises subprocess.TimeoutExpired,
+        and one that ends with an error raises SessionFailed."""
         logs = self.sb.root / "logs"
         logs.mkdir(exist_ok=True)
         stamp = f"{tag}-{len(list(logs.iterdir()))}"
         raw, debug = logs / f"{stamp}.jsonl", logs / f"{stamp}.debug.log"
         argv = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--include-hook-events",
                 "--debug-file", debug, "--model", model, "--max-turns", str(max_turns)]
-        if plugin is not None:
-            argv += ["--plugin-dir", plugin]
         if resume:
             argv += ["--resume", resume]
         if allowed_tools:
             argv += ["--allowedTools", *allowed_tools]  # variadic: last
         started = time.monotonic()
         try:
-            stdout = self.run(argv, cwd=cwd, timeout=timeout, check=False).stdout
+            done = self.run(argv, cwd=cwd, timeout=timeout, check=False)
         finally:  # a timeout too: the log may be kept as evidence
             log = debug.read_text(encoding="utf-8", errors="replace") if debug.exists() else ""
             if self.token in log:  # not expected; never leave it in a file that may be kept as evidence
                 debug.write_text(self.redact(log), encoding="utf-8")
                 log = self.redact(log)
         seconds = time.monotonic() - started
-        raw.write_text(stdout, encoding="utf-8")
-        session = claude_events.build_session(claude_events.parse_lines(stdout), raw, seconds)
+        raw.write_text(done.stdout, encoding="utf-8")
+        session = claude_events.build_session(claude_events.parse_lines(done.stdout), raw, seconds)
         session.connect_ms = claude_events.connect_ms(log)
+        result = session.result
+        if result.get("is_error") or (done.returncode and not result):
+            reason = (result.get("result") or "\n".join(result.get("errors", [])) or result.get("subtype")
+                      or f"exit {done.returncode} without a result\n{done.stderr[-500:]}")
+            raise SessionFailed(f"claude session failed: {reason}\nlog: {raw}")
         return session
-
-
-def _text(value: str | bytes | None) -> str:
-    return value.decode("utf-8", "replace") if isinstance(value, bytes) else value or ""

@@ -33,11 +33,7 @@ newer() {
     done
     return 1
 }
-case $0 in
-    */*) dir=${0%/*} ;;
-    *) dir=. ;;
-esac
-root=$(CDPATH= cd -- "${dir:-/}/.." && pwd)
+root=$(CDPATH= cd -- "${0%/*}/.." && pwd)
 data=${TRAZO_DATA_DIR:-$default}
 
 # The top-level "version" (two-space indent); tests check it matches json.load.

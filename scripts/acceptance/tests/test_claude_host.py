@@ -1,4 +1,4 @@
-"""The claude host: event parsing on trimmed real lines, the environment and the keychain lookup."""
+"""The claude host: event parsing on trimmed real lines, the keychain lookup and what a session leaves."""
 
 import hashlib
 import json
@@ -9,8 +9,10 @@ from pathlib import Path
 from unittest import mock
 
 import _path  # noqa: F401
+from acceptance import limits
 from acceptance.evidence import Evidence
 from acceptance.hosts import claude, claude_events
+from acceptance.hosts.trace import SessionFailed
 from acceptance.registry import Skip
 from acceptance.sandbox import Sandbox
 
@@ -56,7 +58,7 @@ class ParsingTests(unittest.TestCase):
 
     def test_tool_calls_have_host_neutral_names(self):
         self.assertEqual([c.name for c in self.session.trace.tool_calls],
-                         ["skill:setup", "trazo.setup_status", "Bash"])
+                         ["Skill", "trazo.setup_status", "Bash"])
         self.assertTrue(self.session.trace.called("trazo.setup_status"))
         self.assertEqual(self.session.trace.tool_calls[0].input, {"skill": "trazo:setup"})
 
@@ -83,28 +85,11 @@ class ParsingTests(unittest.TestCase):
         self.assertIsNone(claude_events.hook_note(""))
         self.assertIsNone(claude_events.hook_note('{"other": 1}'))
 
-    def test_other_skills_keep_their_names(self):
-        self.assertEqual(claude_events.neutral_name("Skill", {"skill": "scientific-writing-style"}),
-                         "skill:scientific-writing-style")
-        self.assertEqual(claude_events.neutral_name("Edit", {}), "Edit")
-
     def test_connection_time_comes_from_the_trazo_server_line(self):
         log = ('2026-10-29T09:10:13.334Z [DEBUG] MCP server "plugin:trazo:trazo": Successfully connected '
                '(transport: stdio) in 40ms\n[DEBUG] MCP server "other": Successfully connected (transport: stdio) in 9ms\n')
         self.assertEqual(claude_events.connect_ms(log), 40)
         self.assertIsNone(claude_events.connect_ms("nothing here"))
-
-
-class EnvironmentTests(unittest.TestCase):
-    def test_child_env_drops_inherited_variables_and_adds_the_token(self):
-        sb = Sandbox("unit-claude-env", Evidence())
-        self.addCleanup(sb.cleanup)
-        env = claude.child_env(sb, "tok", {"CLAUDE_CODE_SESSION": "1", "AI_AGENT": "x", "CLAUDECODE": "1", "KEEP": "y"})
-        self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "tok")
-        self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(sb.claude_config))
-        self.assertEqual(env["KEEP"], "y")
-        self.assertEqual([n for n in env if n.startswith(("CLAUDE", "AI_AGENT"))],
-                         ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"])
 
 
 class KeychainTests(unittest.TestCase):
@@ -160,8 +145,8 @@ def success_result(**fields):
     return {"type": "result", "subtype": "success", "is_error": False, "result": "ok", "total_cost_usd": 0.01, **fields}
 
 
-class RedactionTests(unittest.TestCase):
-    """The OAuth token the host put in the child's environment must not reach any output."""
+class HostCase(unittest.TestCase):
+    """A Claude host whose CLI is replaced by fake_run."""
 
     def setUp(self):
         self.evidence = Evidence()
@@ -169,7 +154,37 @@ class RedactionTests(unittest.TestCase):
         self.addCleanup(self.sb.cleanup)
         self.host = claude.Claude.__new__(claude.Claude)
         self.host.sb, self.host.binary, self.host.token = self.sb, "/usr/bin/claude", TOKEN
-        self.host.env = claude.child_env(self.sb, TOKEN)
+        self.host.env = self.sb.env({"CLAUDE_CODE_OAUTH_TOKEN": TOKEN})
+
+    def fake_run(self, stdout, code=0):
+        def run(argv, *_):
+            if "--debug-file" in argv:
+                Path(argv[argv.index("--debug-file") + 1]).write_text(f"[DEBUG] env CLAUDE_CODE_OAUTH_TOKEN={TOKEN}\n", encoding="utf-8")
+            return subprocess.CompletedProcess(argv, code, stdout, f"stderr {TOKEN}")
+        return run
+
+
+class FailedSessionTests(HostCase):
+    def failure(self, *events):
+        stdout = "\n".join(map(json.dumps, [INIT, *events]))
+        with mock.patch.object(self.sb, "_run_in_own_group", side_effect=self.fake_run(stdout, code=1)):
+            with self.assertRaises(SessionFailed) as raised:
+                self.host.run_session("p")
+        return str(raised.exception)
+
+    def test_a_session_refused_for_a_limit_fails_with_the_providers_words(self):
+        words = "You've hit your session limit · resets 3pm"
+        while_running = {"type": "result", "subtype": "error_during_execution", "is_error": True, "errors": [words]}
+        for event in (success_result(is_error=True, result=words), while_running):
+            with self.subTest(subtype=event["subtype"]):
+                self.assertIn("hit your session limit", limits.usage_limit(self.failure(event)))
+
+    def test_a_session_that_dies_without_a_result_fails_with_its_stderr(self):
+        self.assertIn("stderr [secret]", self.failure())
+
+
+class RedactionTests(HostCase):
+    """The OAuth token the host put in the child's environment must not reach any output."""
 
     def everything(self, session):
         trace = session.trace
@@ -182,35 +197,27 @@ class RedactionTests(unittest.TestCase):
                   tool_result("c", f"echoed {TOKEN}"), success_result(result=f"done {TOKEN}")]
         return "\n".join(json.dumps(e) for e in events)
 
-    def fake_run(self, stdout, code=0):
-        def run(argv, **options):
-            if "--debug-file" in argv:
-                Path(argv[argv.index("--debug-file") + 1]).write_text(f"[DEBUG] env CLAUDE_CODE_OAUTH_TOKEN={TOKEN}\n", encoding="utf-8")
-            return subprocess.CompletedProcess(argv, code, stdout, f"stderr {TOKEN}")
-        return run
-
     def test_a_finished_session_is_clean_at_every_boundary(self):
-        with mock.patch.object(claude.subprocess, "run", side_effect=self.fake_run(self.stdout())):
-            session = self.host.run_session(None, "p")
+        with mock.patch.object(self.sb, "_run_in_own_group", side_effect=self.fake_run(self.stdout())):
+            session = self.host.run_session("p")
         self.assertNotIn(TOKEN, self.everything(session))
         self.assertIn("[secret]", session.result["result"])
 
     def test_a_timeout_is_clean_at_every_boundary(self):
         partial = self.stdout().encode()
-        error = subprocess.TimeoutExpired(["claude"], 5, output=partial, stderr=f"e {TOKEN}".encode())
-        def timed_out(argv, **_):
+        def timed_out(argv, *_):
             Path(argv[argv.index("--debug-file") + 1]).write_text(f"token {TOKEN}", encoding="utf-8")
-            raise error
-        with mock.patch.object(claude.subprocess, "run", side_effect=timed_out):
-            with self.assertRaises(subprocess.TimeoutExpired):
-                self.host.run_session(None, "p")
+            raise subprocess.TimeoutExpired(argv, 5, output=partial, stderr=f"e {TOKEN}".encode())
+        with mock.patch.object(self.sb, "_run_in_own_group", side_effect=timed_out):
+            with self.assertRaises(subprocess.TimeoutExpired) as raised:
+                self.host.run_session("p")
         self.assertNotIn(TOKEN, json.dumps(self.evidence.items))
         for log in (self.host.sb.root / "logs").iterdir():
             self.assertNotIn(TOKEN, log.read_text(encoding="utf-8"))
-        self.assertNotIn(TOKEN, f"{error.stdout}{error.stderr}")
+        self.assertNotIn(TOKEN, f"{raised.exception.stdout}{raised.exception.stderr}")
 
     def test_an_error_message_is_clean(self):
-        with mock.patch.object(claude.subprocess, "run", side_effect=self.fake_run(self.stdout(), code=2)):
+        with mock.patch.object(self.sb, "_run_in_own_group", side_effect=self.fake_run(self.stdout(), code=2)):
             with self.assertRaises(AssertionError) as raised:
                 self.host.run(["-p", "x"], check=True)
         self.assertNotIn(TOKEN, str(raised.exception))

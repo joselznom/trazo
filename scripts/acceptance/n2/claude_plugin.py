@@ -9,7 +9,7 @@ from pathlib import Path
 from ..context import Context
 from ..hosts.claude import Claude
 from ..registry import scenario
-from ..sandbox import clone
+from ..seed import clone
 
 SAY_OK = "Reply with the single word: ok"
 UPDATE = "import json; from trazo import updates; print(json.dumps(updates.plugin_update({})))"
@@ -37,10 +37,9 @@ def install(ctx: Context) -> None:
     assert Path(found["readFromFolder"]).resolve() == folder.resolve(), found["readFromFolder"]
     assert claude.marketplaces() == ["anthropic-plugin-directory", "trazo"], claude.marketplaces()
 
-    run = claude.run_session(None, SAY_OK, tag="install")
+    run = claude.run_session(SAY_OK, tag="install")
     assert run.mcp_status() == "connected", f"trazo MCP server: {run.mcp_status()} ({run.init.get('mcp_servers')})"
     assert run.plugin_version() == head.version, run.plugin_version()
-    assert not run.result.get("is_error"), run.result
     ctx.evidence.note(f"session: trazo {run.plugin_version()} connected, tools {run.trace.mcp_tools}, "
                       f"${run.trace.cost_usd}, {run.trace.duration_s:.1f}s")
 
@@ -74,5 +73,5 @@ def update(ctx: Context) -> None:
     assert (old_cache / ".orphaned_at").is_file(), f"no .orphaned_at in {old_cache}: {sorted(p.name for p in old_cache.iterdir())}"
     assert not (new_cache / ".orphaned_at").exists()
 
-    run = claude.run_session(None, SAY_OK, tag="updated")
+    run = claude.run_session(SAY_OK, tag="updated")
     assert run.plugin_version() == head.version and run.mcp_status() == "connected", (run.plugin_version(), run.mcp_status())

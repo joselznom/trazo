@@ -20,7 +20,7 @@ import os
 import re
 import shutil
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,12 +29,11 @@ from .. import guard, versions
 from ..evidence import redact
 from ..registry import Skip
 from ..sandbox import Sandbox
-from .codex_appserver import AppServer, CodexError, approve_edit, hooks_of, trust_edit
+from .codex_appserver import AppServer, CodexError, hooks_of, trust_edit
 from .codex_events import find_rollout, hook_notes, parse_exec, scrub_rollouts
 from .trace import SessionFailed, Trace
 
 PLUGIN_ID = "trazo@trazo"
-MCP_SERVER = "trazo"   # the name the plugin's MCP server has in Codex (`server` of an mcp_tool_call)
 # The model every session uses: the n2 scenarios ask for "ok" and need nothing more, so the cheapest one.
 MODEL = "gpt-6-luna"
 EFFORT = "low"
@@ -127,19 +126,6 @@ def cache_versions(sb: Sandbox) -> list[str]:
     return sorted(p.name for p in cache.iterdir()) if cache.is_dir() else []
 
 
-def ensure_plugin(sb: Sandbox, root: Path) -> None:
-    """Make the plugin folder `root` the installed trazo, with its hook trusted."""
-    version = versions.manifest_version(root)
-    rows = plugin_rows(sb)
-    if not (rows and rows[0].installed and rows[0].version == version):
-        if "trazo" in run(sb, ["plugin", "marketplace", "list"]).stdout:
-            run(sb, ["plugin", "marketplace", "remove", "trazo"])
-        marketplace_add(sb, root)
-        plugin_add(sb)
-    trust_hooks(sb)
-    approve_tools(sb)
-
-
 # --- hooks and MCP state, through the app-server ------------------------------
 
 def hook_list(sb: Sandbox) -> list[dict]:
@@ -163,16 +149,6 @@ def trust_hooks(sb: Sandbox) -> list[dict]:
     return trusted
 
 
-def approve_tools(sb: Sandbox) -> None:
-    """Approve the tools of trazo's MCP server, and no other. In the ChatGPT app the user approves each
-    call; `codex exec` has nobody to ask and, with `approval_policy="never"`, refuses any MCP tool that
-    is not pre-approved. `default_tools_approval_mode = "approve"` under the plugin's own server is the
-    narrowest key Codex has: it leaves other servers and the sandbox as they are."""
-    with server(sb) as s:
-        s.request("config/batchWrite", approve_edit(PLUGIN_ID, MCP_SERVER))
-    sb.evidence.note(f"approved the tools of the {MCP_SERVER} MCP server of {PLUGIN_ID} (config.toml, plugin table)")
-
-
 @dataclass(frozen=True)
 class McpState:
     tools: list[str]       # trazo's tool names, as the server lists them
@@ -194,10 +170,6 @@ def mcp_state(sb: Sandbox, wait: float = 20) -> McpState:
             time.sleep(0.5)
     sb.evidence.note(f"mcp tools seen by codex: {', '.join(state.tools) or 'none'} (server version {state.version})")
     return state
-
-
-def mcp_tools(sb: Sandbox) -> list[str]:
-    return mcp_state(sb).tools
 
 
 # --- credentials -------------------------------------------------------------
@@ -270,23 +242,16 @@ def credentials(sb: Sandbox) -> Iterator[list[str]]:
 
 # --- sessions ----------------------------------------------------------------
 
-def session(sb: Sandbox, plugin: versions.PluginFolder | Path | None, prompt: str, *, cwd: Path,
+def session(sb: Sandbox, prompt: str, *, cwd: Path,
             timeout: float = 300, extra_env: Mapping[str, str | None] | None = None) -> Trace:
     """One `codex exec` turn in `cwd` (a folder inside the sandbox), as a host-neutral Trace.
 
-    plugin: a PluginFolder, or a plugin folder already in the sandbox (`sb.plugin(...)`), is made the
-        installed trazo with its hook trusted before the run (nothing changes when it already is);
-        None leaves the sandbox's Codex home as it is (what an update or hook scenario wants).
     The agent runs with `-s workspace-write` (writes only inside cwd and the temporary folders, no network)
-        and `approval_policy="never"` (nothing waits for a person; whatever the sandbox forbids fails).
-        trazo's MCP tools are pre-approved in the sandbox's config (`approve_tools`), as the user
-        approves them in the app; any other MCP tool would fail.
-    Raises Skip without a usable login and SessionFailed (with the partial Trace) when the turn fails,
-    is cut short or times out."""
+        and `approval_policy="never"` (nothing waits for a person; whatever the sandbox forbids fails,
+        and so does a call to an MCP tool, which needs an approval).
+    Raises Skip without a usable login and SessionFailed when the turn fails, is cut short or times out."""
     if not Path(cwd).resolve().is_relative_to(sb.root):
         raise CodexError(f"cwd {cwd} is outside the sandbox {sb.root}: the agent may write there")
-    if plugin is not None:
-        ensure_plugin(sb, plugin if isinstance(plugin, Path) else sb.plugin(plugin))
     argv = ["exec", "--json", "--skip-git-repo-check", "-C", str(cwd), "-m", MODEL,
             "-c", f'model_reasoning_effort="{EFFORT}"',
             "-s", "workspace-write", "-c", 'approval_policy="never"', "--", prompt]
@@ -301,10 +266,8 @@ def session(sb: Sandbox, plugin: versions.PluginFolder | Path | None, prompt: st
         except Exception as error:  # a timeout's partial output has been redacted by sb.run
             partial = redact(str(getattr(error, "stdout", None) or ""), secrets)
             raw.write_text(partial, encoding="utf-8")
-            events = parse_exec(partial)
             scrub_rollouts(sb.codex_home, secrets)  # a session that died leaves its rollout too
-            raise SessionFailed(f"codex exec did not finish ({type(error).__name__}); partial output in {raw}",
-                                _trace(events, [], None, time.monotonic() - started, raw)) from error
+            raise SessionFailed(f"codex exec did not finish ({type(error).__name__}); partial output in {raw}") from error
         scrub_rollouts(sb.codex_home, secrets)  # before anything reads or keeps the rollout
     duration = time.monotonic() - started
     raw.write_text(done.stdout, encoding="utf-8")
@@ -313,19 +276,13 @@ def session(sb: Sandbox, plugin: versions.PluginFolder | Path | None, prompt: st
     problem = events.failure or (f"exit {done.returncode}" if done.returncode else None) or (
         None if events.completed else "no turn.completed event: the turn was cut short")
     if problem:
-        raise SessionFailed(f"codex exec failed ({problem}): {events.failure or done.stderr[-500:]}\nlog: {raw}",
-                            _trace(events, [], None, duration, raw))
+        raise SessionFailed(f"codex exec failed ({problem}): {events.failure or done.stderr[-500:]}\nlog: {raw}")
 
     rollout = find_rollout(sb.codex_home, events.thread_id) if events.thread_id else None
     notes = [redact(note, secrets) for note in hook_notes(rollout)] if rollout else []
     try:
-        tools = mcp_tools(sb)
+        tools = mcp_state(sb).tools
     except CodexError as error:
         sb.evidence.note(f"mcp tools not read: {error}")
         tools = None
-    return _trace(events, notes, tools, duration, raw)
-
-
-def _trace(events, notes: Sequence[str], tools: list[str] | None, duration: float, raw: Path) -> Trace:
-    # Codex reports no cost (None).
-    return Trace("codex", events.tool_calls, list(notes), tools, None, duration, raw)
+    return Trace(events.tool_calls, notes, tools, cost_usd=None, duration_s=duration, raw_path=raw)

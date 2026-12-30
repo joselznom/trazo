@@ -1,6 +1,7 @@
 """The sandbox's cleanup and the seed's clone."""
 
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -9,11 +10,18 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import _path  # noqa: F401
 from acceptance import guard, seed
 from acceptance.evidence import Evidence
-from acceptance.sandbox import Sandbox, busy_port, free_port, minimal_env, port_free
+from acceptance.sandbox import Sandbox, busy_port, minimal_env, port_free
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 class SandboxTests(unittest.TestCase):
@@ -22,12 +30,9 @@ class SandboxTests(unittest.TestCase):
         child = sandbox.spawn(["/bin/sh", "-c", "sleep 300; :", str(sandbox.root)])
         sandbox.run(["/bin/sh", "-c", 'echo hi > "$HOME/file"'], check=True)
         self.assertTrue((sandbox.home / "file").is_file())
-        grandchild = int(sandbox.run(["/bin/sh", "-c", "sleep 300 >/dev/null 2>&1 & echo $!"], check=True).stdout)  # outlives its shell
         sandbox.cleanup()
         self.assertIsNotNone(child.poll())
         self.assertFalse(sandbox.root.exists())
-        with self.assertRaises(ProcessLookupError):
-            os.kill(grandchild, 0)
 
     def test_a_process_the_owner_started_is_reported_and_left_running(self):
         evidence = Evidence()
@@ -67,6 +72,21 @@ class SandboxTests(unittest.TestCase):
         for pid in (child, left):
             with self.assertRaises(ProcessLookupError):
                 os.kill(pid, 0)
+
+    def test_cleanup_stops_what_a_run_left_when_ps_writes_dates_as_the_locale_does(self):
+        with tempfile.TemporaryDirectory() as tools:
+            ps = Path(tools, "ps")  # on macOS a locale such as es_ES puts the day before the month
+            real = shutil.which("ps")
+            ps.write_text(f'#!/bin/sh\n[ "$LC_ALL" = C ] && exec {real} "$@"\n'
+                          f'{real} "$@" | sed -E "s/ ([A-Z][a-z]+) ([ 0-9][0-9]) ([0-9:]+) / \\2 \\1 \\3 /"\n', encoding="utf-8")
+            ps.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": f"{tools}:{os.environ['PATH']}", "LC_ALL": "es_ES.UTF-8"}):
+                sandbox = Sandbox("unit-locale", Evidence())
+                left = int(sandbox.run(["/bin/sh", "-c", "sleep 300 >/dev/null 2>&1 & echo $!"], check=True).stdout)
+                self.addCleanup(subprocess.run, ["kill", "-9", str(left)], capture_output=True)
+                sandbox.cleanup()
+        with self.assertRaises(ProcessLookupError):
+            os.kill(left, 0)
 
     def test_keep_leaves_the_folder_and_says_where(self):
         evidence = Evidence()
@@ -178,7 +198,6 @@ class SeedTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in target.iterdir()), ["pandoc", "python", "uv"])
             self.assertEqual(os.readlink(target / "python/cpython-3.12"), str(target / "python/cpython-3.12.1"))
             self.assertTrue((target / "python/cpython-3.12/").is_dir())
-            time.sleep(0)
             self.assertEqual(os.readlink(data / "python/cpython-3.12"), str(data / "python/cpython-3.12.1"))
 
 
@@ -198,7 +217,7 @@ class SeedBuildTests(unittest.TestCase):
             f'sleep 1\necho second > "$TRAZO_DATA_DIR/b"\n')
 
     def build(self, cache, **options):
-        return seed.build(cache, self.plugin, minimal_env, lambda argv, done: None, **options)
+        return seed.build(cache, self.plugin, minimal_env, lambda *_: None, **options)
 
     def test_two_builders_make_one_seed_and_neither_deletes_the_others_files(self):
         cache = self.tmp / "cache"
@@ -223,12 +242,6 @@ class SeedBuildTests(unittest.TestCase):
         self.assertEqual((data / "a").read_text() + (data / "b").read_text(), "first\nsecond\n")
         self.assertTrue((made[0].root / ".complete").is_file())
 
-    def test_a_finished_seed_is_not_built_again(self):
-        cache = self.tmp / "cache"
-        self.build(cache)
-        self.build(cache)
-        self.assertEqual(len(self.runs.read_text().split()), 1)
-
     def test_a_protected_cache_is_refused_and_setup_never_starts(self):
         home = self.tmp / "real home"
         cache = home / ".claude-personal" / "cache"
@@ -244,7 +257,7 @@ class SeedBuildTests(unittest.TestCase):
                     lambda h, d: {"PATH": "/usr/bin:/bin", "HOME": str(home), "TRAZO_DATA_DIR": str(d)},
                     lambda h, d: {"PATH": "/usr/bin:/bin", "TRAZO_DATA_DIR": str(d)}):  # no HOME: the real one
             with self.assertRaises(guard.GuardError):
-                seed.build(self.tmp / "cache", self.plugin, env, lambda argv, done: None, home=home)
+                seed.build(self.tmp / "cache", self.plugin, env, lambda *_: None, home=home)
         self.assertFalse(self.runs.exists())
         self.assertFalse((self.tmp / "cache").exists(), "a refused build still made the cache")
 

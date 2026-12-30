@@ -3,9 +3,7 @@
 from ..context import Context
 from ..hosts import codex
 from ..registry import scenario
-
-TOOLS = {"setup_status", "doctor", "build", "check", "paper_create", "paper_update", "plugin_update", "preview_start",
-         "preview_stop"}
+from .claude_sessions import TOOLS
 
 
 @scenario("n2-codex-tools-by-state", needs=("darwin", "seed"))
@@ -31,7 +29,10 @@ def tools_by_state(ctx: Context) -> None:
 def hook_note(ctx: Context) -> None:
     sb, head = ctx.sandbox, ctx.checkout()
     codex.check_isolated(sb)
-    trace = codex.session(sb, head, "Reply with the single word ok. Use no tools.", cwd=sb.work)
+    codex.marketplace_add(sb, sb.plugin(head))
+    codex.plugin_add(sb)
+    codex.trust_hooks(sb)
+    trace = codex.session(sb, "Reply with the single word ok. Use no tools.", cwd=sb.work)
     ctx.evidence.data("hook notes", trace.hook_notes)
     assert len(trace.hook_notes) == 1 and "not set up" in trace.hook_notes[0], trace.hook_notes
     assert trace.mcp_tools == ["setup_status"], trace.mcp_tools

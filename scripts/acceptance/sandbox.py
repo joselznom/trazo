@@ -54,12 +54,6 @@ def port_free(port: int) -> bool:
         return probe.connect_ex(("127.0.0.1", port)) != 0
 
 
-def free_port() -> int:
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
-
-
 def port_holders(port: int) -> list[str]:
     """Who listens on the TCP port, as "pid N: command" (lsof and ps only read; nothing is signalled)."""
     done = subprocess.run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fp"], capture_output=True, text=True)
@@ -103,11 +97,10 @@ def busy_port(port: int, evidence: Evidence | None = None) -> Iterator[None]:
 
 
 class Sandbox:
-    def __init__(self, name: str, evidence: Evidence, keep: bool = False,
-                 seed: seeds.Seed | None = None, parent: Path | None = None) -> None:
+    def __init__(self, name: str, evidence: Evidence, keep: bool = False, seed: seeds.Seed | None = None) -> None:
         self.evidence, self.keep, self.seed = evidence, keep, seed
         safe = "".join(c if c.isalnum() else "-" for c in name)[:40]
-        self.root = Path(tempfile.mkdtemp(prefix=f"trazo-acc-{safe}-", dir=parent)).resolve()
+        self.root = Path(tempfile.mkdtemp(prefix=f"trazo-acc-{safe}-")).resolve()
         self.home = self.root / "home"
         self.data = self.home / "Library" / "Application Support" / "trazo"
         self.claude_config, self.codex_home = self.root / "claude-config", self.root / "codex-home"
@@ -126,12 +119,9 @@ class Sandbox:
         for folder in (self.data.parent, self.claude_config, self.codex_home, self.tmp, self.work, self.plugins):
             folder.mkdir(parents=True)
 
-    # --- the environment -------------------------------------------------
-
-    def env(self, extra: Mapping[str, str | None] | None = None, data_dir: bool = True) -> dict[str, str]:
-        """A child's environment. `extra` adds or replaces (None removes) variables;
-        data_dir=False leaves TRAZO_DATA_DIR unset, so trazo uses the default folder under HOME."""
-        env = minimal_env(self.home, self.data if data_dir else None, self.tmp)
+    def env(self, extra: Mapping[str, str | None] | None = None) -> dict[str, str]:
+        """A child's environment. `extra` adds or replaces (None removes) variables."""
+        env = minimal_env(self.home, self.data, self.tmp)
         env["CLAUDE_CONFIG_DIR"], env["CODEX_HOME"] = str(self.claude_config), str(self.codex_home)
         for name, value in (extra or {}).items():
             if value is None:
@@ -139,8 +129,6 @@ class Sandbox:
             else:
                 env[name] = value
         return env
-
-    # --- running things ----------------------------------------------------
 
     def run(self, argv: list[str | Path], env: Mapping[str, str] | None = None, cwd: Path | None = None,
             timeout: float = 120, input: str | None = None, check: bool = False,
@@ -196,13 +184,11 @@ class Sandbox:
         self.evidence.note(f"started pid {process.pid}: {' '.join(map(str, argv))}")
         return process
 
-    # --- plugin folders and the install --------------------------------------
-
     def plugin(self, folder: PluginFolder) -> Path:
         """This scenario's own copy of a cached plugin folder, as an app's cache holds one."""
         target = self.plugins / f"{folder.version}-{folder.key[:8]}"
         if not target.exists():
-            clone(folder.path, target)
+            seeds.clone(folder.path, target)
         return target
 
     def seed_data(self) -> None:
@@ -214,14 +200,12 @@ class Sandbox:
             self.seeded = True
             self.evidence.note(f"data folder seeded from {self.seed.root.name}")
 
-    def install(self, folder: PluginFolder, timeout: float = 600) -> subprocess.CompletedProcess:
+    def install(self, folder: PluginFolder) -> subprocess.CompletedProcess:
         """Install `folder`'s trazo into the data folder the way setup does, offline:
         the seed's downloads plus `setup.sh --offline` (so it also fails if setup would download)."""
         self.seed_data()
         root = self.plugin(folder)
-        return self.run(["/bin/sh", root / "plugin/scripts/setup.sh", "--offline", root], timeout=timeout, check=True)
-
-    # --- cleanup -------------------------------------------------------------
+        return self.run(["/bin/sh", root / "plugin/scripts/setup.sh", "--offline", root], timeout=600, check=True)
 
     def stray_pids(self) -> list[int]:
         """Processes the harness started that still run: its children (sb.spawn and sb.run), whatever
@@ -261,10 +245,10 @@ class Sandbox:
         for pid in pids:
             _signal(pid, signal.SIGTERM)
         deadline = time.monotonic() + 5
-        while time.monotonic() < deadline and any(self._alive(pid) for pid in pids):
+        while time.monotonic() < deadline and any(self.alive(pid) for pid in pids):
             time.sleep(0.1)
         for pid in pids:
-            if self._alive(pid):
+            if self.alive(pid):
                 _signal(pid, signal.SIGKILL)
         for process in self.processes:
             try:
@@ -276,7 +260,7 @@ class Sandbox:
         else:
             shutil.rmtree(self.root, onexc=_make_writable)
 
-    def _alive(self, pid: int) -> bool:
+    def alive(self, pid: int) -> bool:
         for process in self.processes:  # our children stay zombies until polled
             if process.pid == pid:
                 return process.poll() is None
@@ -285,13 +269,6 @@ class Sandbox:
         except ProcessLookupError:
             return False
         return True
-
-
-def clone(source: Path, target: Path) -> None:
-    """Copy a folder, as a copy-on-write clone where the volume has them."""
-    if subprocess.run(["cp", "-c", "-R", str(source), str(target)], capture_output=True).returncode:
-        shutil.rmtree(target, ignore_errors=True)
-        shutil.copytree(source, target, symlinks=True)
 
 
 def _signal(pid: int, sig: int) -> None:

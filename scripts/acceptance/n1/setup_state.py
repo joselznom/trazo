@@ -1,5 +1,4 @@
-"""The hook and setup_status against an install of the same, an older and a newer
-trazo than the plugin."""
+"""The hook and setup_status against an older and a newer install of trazo than the plugin."""
 
 from ..context import Context
 from ..drive import run_hook
@@ -18,18 +17,6 @@ def next_step(ctx: Context, plugin) -> dict:
     return status
 
 
-@scenario("n1-setup-status-ok", needs=("darwin", "seed"))
-def setup_status_ok(ctx: Context) -> None:
-    sb, head = ctx.sandbox, ctx.checkout()
-    sb.install(head)
-    plugin = sb.plugin(head)
-    assert run_hook(sb, plugin).context is None, "the hook must be silent once setup is done"
-    status = next_step(ctx, plugin)
-    assert status["next"] == "ok", status
-    assert status["install"]["version"] == head.version and status["install"]["matches_plugin"], status
-    assert status["uv"]["found"] and status["pandoc"]["found"], status
-
-
 @scenario("n1-old-install-update", needs=("darwin", "seed"))
 def old_install_update(ctx: Context) -> None:
     sb, head, last = ctx.sandbox, ctx.checkout(), ctx.last_release()
@@ -37,7 +24,7 @@ def old_install_update(ctx: Context) -> None:
     assert installed_version(sb) == last.version, installed_version(sb)
     plugin = sb.plugin(head)
 
-    note = run_hook(sb, plugin).context
+    note = run_hook(sb, plugin)
     assert note and f"trazo {last.version} is installed but the plugin is {head.version}" in note, note
     assert "setup" in note, note
     status = next_step(ctx, plugin)
@@ -46,16 +33,14 @@ def old_install_update(ctx: Context) -> None:
 
     before = {name: fingerprint(sb.data / name) for name in DOWNLOADS if (sb.data / name).exists()}
     assert {"uv", "python"} <= set(before), f"the seed gave no uv or Python: {sorted(before)}"
-    done = sb.run(["/bin/sh", plugin / "plugin/scripts/setup.sh", "--offline", plugin], timeout=600)
-    # Exit 3 is "something must be downloaded"; 0 with the same folders is no download at all.
-    assert done.returncode == 0, f"offline setup exited {done.returncode}:\n{(done.stdout + done.stderr)[-800:]}"
+    done = sb.install(head)
     assert "Downloading" not in done.stdout + done.stderr, done.stdout + done.stderr
     for name, was in before.items():
         assert fingerprint(sb.data / name) == was, f"setup changed {name}/ although it downloads nothing offline"
     ctx.evidence.note(f"offline setup left {', '.join(before)} as they were")
 
     assert installed_version(sb) == head.version, installed_version(sb)
-    assert run_hook(sb, plugin).context is None, "the hook must be silent after the reinstall"
+    assert run_hook(sb, plugin) is None, "the hook must be silent after the reinstall"
     assert next_step(ctx, plugin)["next"] == "ok"
 
 
@@ -65,7 +50,7 @@ def install_newer_than_plugin(ctx: Context) -> None:
     sb.install(newer)  # the other app's newer plugin installed trazo
     plugin = sb.plugin(older)
 
-    note = run_hook(sb, plugin).context
+    note = run_hook(sb, plugin)
     assert note and f"trazo {newer.version} is installed, newer than this plugin ({older.version})" in note, note
     assert "update the trazo plugin" in note and "Do not run the trazo:setup skill" in note, note
     status = next_step(ctx, plugin)

@@ -6,7 +6,7 @@ cache_dir() and are read-only for scenarios: Sandbox.plugin() hands each
 scenario its own copy.
 
 The checkout is stamped 99.0.N so that it is a *later* release than any real
-one, in every place a release bump touches (README "Release"):
+one, in every place a release bump touches (CONTRIBUTING.md "Release"):
 
 - both plugin manifests, packages/trazo/pyproject.toml and its uv.lock entry,
   trazo/__init__.py, and copier.yml's trazo_version;
@@ -113,7 +113,6 @@ def plugins_locked(cache: Path) -> Iterator[None]:
 class PluginFolder:
     path: Path      # in the cache: read it, never run from it (Sandbox.plugin copies it)
     version: str    # what its manifests say, e.g. "0.8.1" or "99.0.1"
-    label: str      # for reports, e.g. "tag v0.8.1" or "checkout 99.0.1"
     key: str        # the cache key: a commit, or a hash of the checkout's content
 
 
@@ -126,10 +125,11 @@ def git(*args: str, repo: Path = REPO, **options) -> subprocess.CompletedProcess
 RELEASING = "ACCEPTANCE_RELEASING"
 
 
-def latest_tag(repo: Path = REPO) -> str:
+def latest_tag(repo: Path = REPO, below: str | None = None) -> str:
+    """The highest release tag, or the highest one below `below` (by default the release a tag run pushes)."""
     tags = git("tag", "--list", "v*", repo=repo, text=True).stdout.split()
     found = sorted((tuple(map(int, m.groups())), tag) for tag in tags if (m := TAG_PATTERN.fullmatch(tag)))
-    if (releasing := TAG_PATTERN.fullmatch(os.environ.get(RELEASING, ""))) is not None:
+    if (releasing := TAG_PATTERN.fullmatch(below or os.environ.get(RELEASING, ""))) is not None:
         found = [(n, tag) for n, tag in found if n < tuple(map(int, releasing.groups()))]
         if not found:
             raise FirstRelease(f"{releasing.group(0)} is the first release: there is no earlier one to update from")
@@ -138,43 +138,35 @@ def latest_tag(repo: Path = REPO) -> str:
     return found[-1][1]
 
 
-def _publish(build: Path, final: Path) -> None:
-    """Move a finished folder into the cache; a concurrent build that won is kept."""
+@contextmanager
+def _building(final: Path) -> Iterator[Path]:
+    """An empty folder that becomes `final` when the block ends, and is deleted when the block fails."""
+    build = Path(tempfile.mkdtemp(prefix=f".{final.name}-", dir=final.parent))
     try:
+        yield build
         build.rename(final)
-    except OSError:
+    except BaseException:
         shutil.rmtree(build, ignore_errors=True)
-        if not final.is_dir():
-            raise
-
-
-def _scratch(cache: Path, name: str) -> Path:
-    cache.mkdir(parents=True, exist_ok=True)
-    return Path(tempfile.mkdtemp(prefix=f".{name}-", dir=cache))
+        raise
 
 
 def manifest_version(folder: Path) -> str:
     return json.loads((folder / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
 
 
-def tag_plugin(cache: Path, tag: str | None = None, repo: Path = REPO) -> PluginFolder:
-    """The files of a tag (default: the highest vX.Y.Z), as released."""
-    tag = tag or latest_tag(repo)
-    try:
-        commit = git("rev-parse", f"{tag}^{{commit}}", repo=repo, text=True).stdout.strip()
-    except subprocess.CalledProcessError as exc:
-        raise VersionError(f"{tag} is not a tag or commit of this repository") from exc
+def tag_plugin(cache: Path, repo: Path = REPO) -> PluginFolder:
+    """The files of the last release (latest_tag), as released."""
+    commit = git("rev-parse", f"{latest_tag(repo)}^{{commit}}", repo=repo, text=True).stdout.strip()
     final = cache / f"plugin-{commit[:16]}"
     with plugins_locked(cache):
         if not final.is_dir():  # not made by a run that held the lock before us
-            build = _scratch(cache, "tag")
-            archive = subprocess.Popen(["git", "archive", commit], cwd=repo, stdout=subprocess.PIPE)
-            subprocess.run(["tar", "-x", "-C", str(build)], stdin=archive.stdout, check=True)
-            archive.stdout.close()
-            if archive.wait():
-                raise VersionError(f"git archive {commit} failed")
-            _publish(build, final)
-    return PluginFolder(final, manifest_version(final), f"tag {tag}", commit)
+            with _building(final) as build:
+                archive = subprocess.Popen(["git", "archive", commit], cwd=repo, stdout=subprocess.PIPE)
+                subprocess.run(["tar", "-x", "-C", str(build)], stdin=archive.stdout, check=True)
+                archive.stdout.close()
+                if archive.wait():
+                    raise VersionError(f"git archive {commit} failed")
+    return PluginFolder(final, manifest_version(final), commit)
 
 
 def checkout_files(repo: Path = REPO) -> list[str]:
@@ -186,15 +178,17 @@ def checkout_files(repo: Path = REPO) -> list[str]:
     return sorted(n for n in names if (repo / n).is_file() or (repo / n).is_symlink())
 
 
+def content_hash(path: Path) -> bytes:
+    """What a file adds to a fingerprint: its content and executable bit, or a link's target."""
+    if path.is_symlink():
+        return b"link " + os.readlink(path).encode()
+    return (b"x " if os.access(path, os.X_OK) else b"- ") + hashlib.sha256(path.read_bytes()).digest()
+
+
 def content_key(repo: Path, names: list[str], n: int) -> str:
     digest = hashlib.sha256(f"{STAMP_FORMAT} {n}\0".encode())
     for name in names:
-        path = repo / name
-        if path.is_symlink():
-            body = b"link " + os.readlink(path).encode()
-        else:
-            body = (b"x " if os.access(path, os.X_OK) else b"- ") + hashlib.sha256(path.read_bytes()).digest()
-        digest.update(name.encode() + b"\0" + body)
+        digest.update(name.encode() + b"\0" + content_hash(repo / name))
     return digest.hexdigest()
 
 
@@ -207,19 +201,18 @@ def checkout_plugin(cache: Path, n: int = 1, repo: Path = REPO) -> PluginFolder:
     version = f"99.0.{n}"
     with plugins_locked(cache):
         if not final.is_dir():  # not made by a run that held the lock before us
-            build = _scratch(cache, "checkout")
-            for name in names:
-                source, target = repo / name, build / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if source.is_symlink():
-                    target.symlink_to(os.readlink(source))
-                else:
-                    shutil.copy2(source, target)
-            stamp(build, version)
-            _publish(build, final)
+            with _building(final) as build:
+                for name in names:
+                    source, target = repo / name, build / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    if source.is_symlink():
+                        target.symlink_to(os.readlink(source))
+                    else:
+                        shutil.copy2(source, target)
+                stamp(build, version)
         os.utime(final)
     prune(cache, final)
-    return PluginFolder(final, version, f"checkout {version}", key)
+    return PluginFolder(final, version, key)
 
 
 def prune(cache: Path, keep: Path) -> None:
@@ -269,8 +262,7 @@ def patch_store(store: Path, old: str, new: str) -> None:
         raise VersionError(f"the store is at {index['template']}, expected {old}")
     # The bare number too: a file naming "trazo-0.8.1" would go stale as well.
     carriers = {blob.name for blob in (store / "blobs").iterdir() if old.removeprefix("v").encode() in blob.read_bytes()}
-    versioned = {digest for variant in index["variants"].values() for path, digest in variant["files"].items()
-                 if path == "trazo.toml"}
+    versioned = {variant["files"]["trazo.toml"] for variant in index["variants"].values()}
     if carriers - versioned:
         raise VersionError(f"stored files other than trazo.toml carry {old} "
                            f"({sorted(carriers - versioned)[0][:12]}...): re-render the store with "
@@ -285,8 +277,7 @@ def patch_store(store: Path, old: str, new: str) -> None:
         moved[digest] = hashlib.sha256(patched).hexdigest()
         (store / "blobs" / moved[digest]).write_bytes(patched)
     for variant in index["variants"].values():
-        if variant["files"]["trazo.toml"] in moved:
-            variant["files"]["trazo.toml"] = moved[variant["files"]["trazo.toml"]]
+        variant["files"]["trazo.toml"] = moved[variant["files"]["trazo.toml"]]
     still = {d for variant in index["variants"].values() for d in variant["files"].values()}
     for digest in set(moved) - still:
         (store / "blobs" / digest).unlink()

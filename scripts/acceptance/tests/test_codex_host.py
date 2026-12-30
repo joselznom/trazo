@@ -53,10 +53,6 @@ class ExecParserTests(unittest.TestCase):
         self.assertIsNone(events.failure)
         self.assertTrue(events.completed)
 
-    def test_a_started_item_is_reported_once_with_its_last_state(self):
-        events = codex_events.parse_exec(SESSION)
-        self.assertEqual(sum(c.name == "trazo.setup_status" for c in events.tool_calls), 1)
-
     def test_a_failed_turn_and_noise_lines(self):
         text = "not json\n" + jsonl({"type": "turn.failed", "error": {"message": "401 Unauthorized"}})
         self.assertEqual(codex_events.parse_exec(text).failure, "401 Unauthorized")
@@ -122,11 +118,6 @@ class TrustTests(unittest.TestCase):
     def test_hooks_of_filters_by_plugin(self):
         listing = {"data": [{"hooks": [{"pluginId": "a@b", "key": 1}, {"pluginId": "trazo@trazo", "key": 2}]}]}
         self.assertEqual(codex_appserver.hooks_of(listing, "trazo@trazo"), [{"pluginId": "trazo@trazo", "key": 2}])
-
-    def test_the_approval_covers_one_plugin_server_only(self):
-        (edit,) = codex_appserver.approve_edit("trazo@trazo", "trazo")["edits"]
-        self.assertEqual(edit["keyPath"], "plugins")  # the id has an "@": written as a table, like the hooks
-        self.assertEqual(edit["value"], {"trazo@trazo": {"mcp_servers": {"trazo": {"default_tools_approval_mode": "approve"}}}})
 
 
 def jwt(exp: float) -> str:
@@ -204,7 +195,7 @@ class SessionOutcomeTests(unittest.TestCase):
         self.sessions = Path(tmp.name, "sessions")
         for patch in (mock.patch.dict(os.environ, {"CODEX_HOME": str(real)}), mock.patch.object(codex, "SESSIONS", self.sessions),
                       mock.patch.object(codex, "codex_bin", return_value="/usr/bin/codex"),
-                      mock.patch.object(codex, "mcp_tools", return_value=["setup_status"])):
+                      mock.patch.object(codex, "mcp_state", return_value=codex.McpState(["setup_status"], None))):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -214,13 +205,15 @@ class SessionOutcomeTests(unittest.TestCase):
                   item("item.completed", "i1", type="command_execution", command=f"echo {SECRETS['refresh_token']}", status="completed")]
         return jsonl(*events, *([{"type": "turn.completed", "usage": {}}] if completed else []))
 
-    def session(self, outcome):
-        if isinstance(outcome, BaseException):
-            run = mock.patch.object(Sandbox, "_run_in_own_group", side_effect=outcome)
-        else:
-            run = mock.patch.object(Sandbox, "_run_in_own_group", return_value=outcome)
-        with run:
-            return codex.session(self.sb, None, "p", cwd=self.sb.work)
+    def session(self, outcome, rollout=False):
+        def run(*args, **kwargs):
+            if rollout:
+                self.write_rollout()
+            if isinstance(outcome, BaseException):
+                raise outcome
+            return outcome
+        with mock.patch.object(Sandbox, "_run_in_own_group", side_effect=run):
+            return codex.session(self.sb, "p", cwd=self.sb.work)
 
     def finished(self, stdout, code=0, stderr=""):
         return subprocess.CompletedProcess([], code, stdout, stderr)
@@ -241,7 +234,7 @@ class SessionOutcomeTests(unittest.TestCase):
         with self.assertRaises(SessionFailed) as raised:
             self.session(self.finished(self.stream(completed=False)))
         self.assertIn("cut short", str(raised.exception))
-        self.assert_clean(str(raised.exception), raised.exception.trace.raw_path.read_text())
+        self.assert_clean(str(raised.exception))
 
     def test_a_failed_turn_keeps_its_clean_message(self):
         failure = jsonl({"type": "turn.failed", "error": {"message": f"401 {SECRETS['id_token']}"}})
@@ -257,8 +250,10 @@ class SessionOutcomeTests(unittest.TestCase):
             self.session(error)
         cause = raised.exception.__cause__  # the exception that travels on: sb.run raises a redacted copy
         self.assertIsInstance(cause, subprocess.TimeoutExpired)
-        self.assert_clean(str(raised.exception), cause, cause.cmd, cause.stdout, cause.stderr,
-                          raised.exception.trace.raw_path.read_text())
+        (log,) = self.sessions.iterdir()
+        self.assertIn(str(log), str(raised.exception))
+        self.assertIn("[secret]", log.read_text())
+        self.assert_clean(str(raised.exception), cause, cause.cmd, cause.stdout, cause.stderr)
 
     def write_rollout(self):
         """What Codex leaves in its home while a session runs: a hook note and an echoed credential."""
@@ -269,15 +264,6 @@ class SessionOutcomeTests(unittest.TestCase):
             message("developer", f"Note {SECRETS['refresh_token']}", codex_events.HOOK_NOTE),
             message("user", f"echo {SECRETS['access_token']}", "user.text")), encoding="utf-8")
 
-    def session_with_rollout(self, outcome):
-        def run(*args, **kwargs):
-            self.write_rollout()
-            if isinstance(outcome, BaseException):
-                raise outcome
-            return outcome
-        with mock.patch.object(Sandbox, "_run_in_own_group", side_effect=run):
-            return codex.session(self.sb, None, "p", cwd=self.sb.work)
-
     def assert_rollout_clean(self):
         kept = self.rollout.read_text(encoding="utf-8")
         for name, value in SECRETS.items():
@@ -285,18 +271,18 @@ class SessionOutcomeTests(unittest.TestCase):
         self.assertIn("[secret]", kept)
 
     def test_the_rollout_is_redacted_in_place_and_so_are_the_notes_read_from_it(self):
-        trace = self.session_with_rollout(self.finished(self.stream()))
+        trace = self.session(self.finished(self.stream()), rollout=True)
         self.assert_rollout_clean()
         self.assertEqual(trace.hook_notes, ["Note [secret]"])
 
     def test_the_rollout_of_a_failed_turn_is_redacted_too(self):
         with self.assertRaises(SessionFailed):
-            self.session_with_rollout(self.finished(self.stream(completed=False)))
+            self.session(self.finished(self.stream(completed=False)), rollout=True)
         self.assert_rollout_clean()
 
     def test_the_rollout_of_a_timed_out_session_is_redacted_too(self):
         with self.assertRaises(SessionFailed):
-            self.session_with_rollout(subprocess.TimeoutExpired(["codex"], 5, output=self.stream(completed=False).encode()))
+            self.session(subprocess.TimeoutExpired(["codex"], 5, output=self.stream(completed=False).encode()), rollout=True)
         self.assert_rollout_clean()
 
     def test_every_token_of_the_login_is_a_secret(self):

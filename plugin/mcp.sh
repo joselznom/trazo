@@ -28,7 +28,7 @@ export TRAZO_PLUGIN_ROOT="$root"
 if [ "${1-}" = --no-views ]; then
     export TRAZO_MCP_VIEWS=0
 fi
-# An install without trazo/mcp.py (0.5.0 and older) has no `mcp` command.
+# An install without trazo/mcp.py is incomplete and cannot serve.
 if [ -x "$data/venv/bin/trazo" ]; then
     for server in "$data"/venv/lib/python*/site-packages/trazo/mcp.py; do
         if [ -f "$server" ]; then

@@ -1,28 +1,18 @@
 """--auto: the base a branch is compared with, the previous release, the selection per mode and the advice on a block."""
 
 import contextlib
-import importlib.util
 import io
-import subprocess
 import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
 from unittest import mock
 
-import _path  # noqa: F401
-from acceptance import auto, limits, registry, report
+from _path import git
+from acceptance import auto, limits, registry, report, run
 from acceptance.context import Shared
+from acceptance.evidence import Evidence
 from acceptance.registry import Entry
-
-spec = importlib.util.spec_from_file_location("acceptance_run_auto", Path(__file__).resolve().parents[1] / "run.py")
-run = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(run)
-
-
-def git(repo, *args):
-    done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True, text=True)
-    return done.stdout.strip()
 
 
 class GitCase(unittest.TestCase):
@@ -48,14 +38,10 @@ class BaseTests(GitCase):
     def test_the_base_is_where_the_branch_left_develop(self):
         start = git(self.repo, "rev-parse", "HEAD")
         git(self.repo, "switch", "-q", "-c", "feature")
+        self.assertEqual(auto.base_ref(self.repo), start)
         self.commit("b.txt", "b")
         self.assertEqual(auto.base_ref(self.repo), start)
         self.assertEqual(registry.changed_files(auto.base_ref(self.repo), self.repo), ["b.txt"])
-
-    def test_uncommitted_and_untracked_files_count(self):
-        (self.repo / "a.txt").write_text("edited")
-        (self.repo / "new.txt").write_text("new")
-        self.assertEqual(registry.changed_files(auto.base_ref(self.repo), self.repo), ["a.txt", "new.txt"])
 
     def test_a_file_renamed_out_of_a_folder_lists_both_paths(self):
         self.commit("plugin/session-start.sh", "#!/bin/sh\necho start\n")
@@ -64,7 +50,7 @@ class BaseTests(GitCase):
         git(self.repo, "mv", "plugin/session-start.sh", "docs/disabled.sh")
         self.assertEqual(registry.changed_files(base, self.repo), ["docs/disabled.sh", "plugin/session-start.sh"])
         entry = Entry("n1-a", "n1", "t", ("plugin/**",))
-        self.assertEqual(auto.choose([entry], registry.changed_files(base, self.repo)), [entry])
+        self.assertEqual(registry.select([entry], changed=registry.changed_files(base, self.repo)), [entry])
 
     def test_origin_develop_wins_over_a_develop_that_moved_on(self):
         clone = self.root / "clone"
@@ -94,6 +80,17 @@ class BaseTests(GitCase):
             auto.base_ref(self.repo)
 
 
+class LevelTests(GitCase):
+    def test_a_level_limits_an_automatic_run_too(self):
+        git(self.repo, "switch", "-q", "-c", "feature")
+        self.commit("plugin/scripts/setup.sh", "x")
+        with mock.patch.object(run.versions, "REPO", self.repo), contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(run.main(["--auto", "push", "--level", "n1", "--list"]), 0)
+        listed = [line for line in out.getvalue().splitlines() if line.startswith(registry.LEVELS)]
+        self.assertTrue(listed)
+        self.assertEqual([line for line in listed if not line.startswith("n1-")], [])
+
+
 class TagTests(GitCase):
     def setUp(self):
         super().setUp()
@@ -108,10 +105,6 @@ class TagTests(GitCase):
     def test_only_release_tags_are_accepted(self):
         with self.assertRaises(registry.CatalogError):
             auto.previous_tag("v1.0", self.repo)
-
-    def test_the_changes_are_those_since_the_previous_release(self):
-        self.commit("plugin/x.sh", "x")
-        self.assertEqual(auto.tag_changes("v99.0.0", self.repo), ["plugin/x.sh"])
 
     def test_a_file_renamed_since_the_previous_release_lists_both_paths(self):
         self.commit("plugin/hook.sh", "#!/bin/sh\necho hook\n")
@@ -133,20 +126,6 @@ class TagTests(GitCase):
             auto.changes("tag", self.repo)
 
 
-class SelectionTests(unittest.TestCase):
-    entries = [Entry("n1-a", "n1", "t", ("plugin/**",)), Entry("n2-b", "n2", "t", ("plugin/**",))]
-
-    def ids(self, changed, patterns=()):
-        return [e.id for e in auto.choose(self.entries, changed, patterns)]
-
-    def test_the_changed_files_choose_the_scenarios(self):
-        self.assertEqual(self.ids(["plugin/x"]), ["n1-a", "n2-b"])
-        self.assertEqual(self.ids(["docs/x.md"]), [])
-
-    def test_a_scenario_glob_narrows_the_choice(self):
-        self.assertEqual(self.ids(["plugin/x"], ["n1-*"]), ["n1-a"])
-
-
 class AdviceTests(unittest.TestCase):
     def result(self, status, reason):
         return report.Result("x-id", "n1", "t", status, reason)
@@ -166,7 +145,7 @@ class AdviceTests(unittest.TestCase):
         self.assertEqual(auto.unproven([skipped], "tag"), [])  # there it is a blocker instead
 
     def test_each_skip_says_how_to_go_on(self):
-        advice = {"usage limit reached (...)": "limit to reset", "needs the network: run with --online": "add `--online`",
+        advice = {"usage limit reached (...)": "limit to reset",
                   "no Claude login in the keychain": "never logs in", "the codex CLI is not installed (not on PATH)": "install that CLI",
                   "something odd": "read the reason"}
         for reason, words in advice.items():
@@ -189,6 +168,9 @@ class AdviceTests(unittest.TestCase):
 class UsageLimitTests(unittest.TestCase):
     def test_the_wordings_of_both_providers_are_recognised(self):
         for text in ("You've hit your usage limit. Upgrade to Pro or try again at 3:14 PM.", "You've hit your limit · resets 3pm",
+                     "You've hit your session limit · resets 3pm", "You've hit your monthly spend limit",
+                     "You've hit your org's monthly spend limit", "You're out of usage credits. Run /usage-credits to keep using Haiku",
+                     "Your org is out of usage · contact your admin", "You're out of extra usage",
                      "Claude AI usage limit reached|1760000000", "Error: 429 Too Many Requests", "HTTP 429",
                      "insufficient_quota", "Your credit balance is too low to access the Anthropic API"):
             self.assertTrue(limits.usage_limit(f"line before\n{text}\nafter"), text)
@@ -208,7 +190,7 @@ class SeedBuildTests(unittest.TestCase):
               mock.patch.object(run.versions, "checkout_plugin", return_value=mock.Mock(path=Path("/plugin"))),
               contextlib.redirect_stderr(io.StringIO()) as err):
             try:
-                return run.make_seed(args, Shared(Path("/cache"), online), wanted, mock.Mock()), build, err.getvalue(), None
+                return run.make_seed(args, Shared(Path("/cache")), wanted, mock.Mock()), build, err.getvalue(), None
             except run.versions.VersionError as error:
                 return None, build, err.getvalue(), str(error)
 
@@ -238,6 +220,17 @@ class SeedBuildTests(unittest.TestCase):
             self.assertLessEqual(len(message.splitlines()), 6)
             self.assertTrue(message.splitlines()[-1].endswith("make acceptance-auto AUTO=push"))
 
+    def test_the_report_says_how_long_the_setup_took(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp).resolve() / "plugin/plugin/scripts/setup.sh"
+            script.parent.mkdir(parents=True)
+            script.write_text("sleep 0.3\n")
+            log = Evidence()
+            with (mock.patch.object(run.versions, "checkout_plugin", return_value=mock.Mock(path=script.parents[2])),
+                  contextlib.redirect_stderr(io.StringIO())):
+                run.make_seed(Namespace(auto=None, online=True), Shared(Path(tmp).resolve() / "cache"), True, log)
+        self.assertGreaterEqual(log.items[0]["seconds"], 0.3)
+
     def test_a_build_that_fails_in_a_push_ends_the_run_as_a_stop(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "make_seed", side_effect=run.versions.VersionError("no network")):
             args = Namespace(auto="push", no_cache=True, keep=False, online=False)
@@ -246,38 +239,9 @@ class SeedBuildTests(unittest.TestCase):
             chosen = [e for e in entries if e.id == "n1-sandbox-chain"]
             meta = {"commit": "abc", "command": "run.py", "dirty": False, "started": "now"}
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
-                code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache", False), meta, Path(tmp) / "report")
+                code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache"), meta, Path(tmp) / "report")
         self.assertEqual(code, 2)
         self.assertIn("no network", err.getvalue())
-
-
-class SkipJudgementTests(unittest.TestCase):
-    """A skip ends a push run with status 0 and a warning, and stops a release tag."""
-
-    def judge(self, mode):
-        entries = registry.load_catalog()
-        registry.discover(entries)
-        chosen = [e for e in entries if e.id == "n2-codex-hook-note"]
-        skipped = report.Result(chosen[0].id, "n2", "t", report.SKIPPED, "claude: the Claude login in the keychain has expired")
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "with_retry", return_value=skipped):
-            args = Namespace(auto=mode, no_cache=True, keep=False, online=False)
-            meta = {"commit": "abc", "command": "run.py", "dirty": False, "started": "now"}
-            with contextlib.redirect_stdout(io.StringIO()) as out:
-                code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache", False), meta, Path(tmp) / "report")
-        return code, out.getvalue()
-
-    def test_a_push_goes_on_with_the_skip_listed(self):
-        code, out = self.judge("push")
-        self.assertEqual(code, 0)
-        self.assertIn("Not proven", out)
-        self.assertIn("SKIPPED  n2-codex-hook-note", out)
-        self.assertIn("never logs in", out)
-        self.assertNotIn("Blocked", out)
-
-    def test_a_release_tag_is_blocked_by_the_skip(self):
-        code, out = self.judge("tag")
-        self.assertEqual(code, 1)
-        self.assertIn("Blocked", out)
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 CATALOG = HERE / "catalog.toml"
 LEVELS = ("n1", "n2")
 # What a scenario may declare it needs; the runner skips it, with a reason, when it is missing.
-NEEDS = ("darwin", "seed", "online")
+NEEDS = ("darwin", "seed")
 
 
 class Skip(Exception):
@@ -93,20 +93,14 @@ def owner_checks() -> list[str]:
 
 
 def discover(entries: list[Entry]) -> None:
-    """Import n1 and n2 (each package imports its modules), then check that every
-    implementation names a catalog entry: a typo would otherwise hide a scenario."""
+    """Import every module of n1 and n2, then check that every implementation names a
+    catalog entry: a typo would otherwise hide a scenario."""
     for level in LEVELS:
-        importlib.import_module(f"{__package__}.{level}")
+        for path in sorted((HERE / level).glob("[!_]*.py")):
+            importlib.import_module(f"{__package__}.{level}.{path.stem}")
     unknown = set(IMPLEMENTATIONS) - {e.id for e in entries}
     if unknown:
         raise CatalogError(f"implemented but not in catalog.toml: {', '.join(sorted(unknown))}")
-
-
-def import_modules(package: str, folder: Path) -> None:
-    """For n1/__init__.py and the like: import every module of the package."""
-    for path in sorted(folder.glob("*.py")):
-        if path.stem != "__init__":
-            importlib.import_module(f"{package}.{path.stem}")
 
 
 def glob_regex(pattern: str) -> re.Pattern:

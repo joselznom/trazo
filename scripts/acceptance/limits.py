@@ -9,9 +9,9 @@ from __future__ import annotations
 import re
 
 USAGE_LIMIT = re.compile(
-    r"usage limit|hit your (?:usage )?limit|limit reached|rate[ _-]?limit|too many requests"
+    r"usage limit|hit your (?:\S+ ){0,3}limit|limit reached|rate[ _-]?limit|too many requests"
     r"|(?:http|status|error)[ :]*429|insufficient[_ ]quota|exceeded your (?:current )?quota"
-    r"|quota (?:exceeded|exhausted)|credit balance is too low|out of (?:credits|extra usage)",
+    r"|quota (?:exceeded|exhausted)|credit balance is too low|out of (?:credits|(?:extra )?usage)",
     re.IGNORECASE)
 
 

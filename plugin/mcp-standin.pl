@@ -16,7 +16,7 @@ use JSON::PP ();
 my @PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05");
 # Paths stay bytes for the file system; JSON gets them decoded from UTF-8.
 my $data = $ARGV[0] // "";
-my $root = $ENV{TRAZO_PLUGIN_ROOT} // "";
+my $root = $ENV{TRAZO_PLUGIN_ROOT};
 
 my $wire = JSON::PP->new->utf8->canonical->allow_nonref;
 # The tool result's text, laid out like json.dumps(indent=2) in trazo.mcp.
@@ -24,9 +24,9 @@ my $text = JSON::PP->new->canonical->allow_nonref->indent->indent_length(2)->spa
 
 my $TOOL = {
     name => "setup_status",
-    description => "Why trazo's tools are missing: trazo is not set up on this computer, or the installed "
-        . "trazo is too old to serve them. Returns the install and `next`: \"setup\" or \"update\" (run "
-        . "the trazo:setup skill), or \"restart\" (setup is done: a new chat loads the tools), and "
+    description => "Why trazo's tools are missing: trazo is not set up on this computer. "
+        . "Returns the install and `next`: \"setup\" (run the trazo:setup skill) or "
+        . "\"restart\" (setup is done: a new chat loads the tools), and "
         . "`message`, what to tell the user, and `pandoc`, a Pandoc setup would use instead of downloading "
         . "one. `project` is ignored.",
     inputSchema => {
@@ -40,10 +40,9 @@ my $TOOL = {
 };
 
 sub chars {
-    my ($bytes) = @_;
-    my $copy = $bytes;
-    utf8::decode($copy);
-    return $copy;
+    my ($value) = @_;
+    utf8::decode($value);
+    return $value;
 }
 
 sub entries {
@@ -101,19 +100,13 @@ sub plugin_version {
 
 sub setup_status {
     my $installed = installed_version();
-    my $plugin = $root ne "" ? plugin_version() : "";
+    my $plugin = plugin_version();
     my ($next, $message);
     # plugin/mcp.sh would start the real server now: setup ran during this chat.
     if (set_up($installed) && (install_serves() || -x "$root/packages/trazo/.venv/bin/trazo")) {
         $next = "restart";
         $message = "trazo is now set up, but this chat started before setup and has only this stand-in "
             . "server. Tell the user to start a new chat to load all the trazo tools.";
-    } elsif (set_up($installed)) {
-        $next = "update";
-        $message = "trazo $installed is installed but cannot run the plugin's MCP server, so only this "
-            . "stand-in server runs. Run the trazo:setup skill: it reinstalls trazo from the plugin's "
-            . "files and downloads only what is missing. After setup, a new chat loads "
-            . "all the trazo tools.";
     } elsif ($installed ne "" && install_serves()) {  # so machine.json is missing or empty
         $next = "setup";
         $message = "trazo setup did not finish on this computer (trazo is installed but its machine file "
@@ -128,7 +121,7 @@ sub setup_status {
     }
     my ($pandoc, $where) = existing_pandoc();
     return {
-        plugin => {root => $root ne "" ? chars($root) : undef, version => $plugin ne "" ? $plugin : undef},
+        plugin => {root => chars($root), version => $plugin ne "" ? $plugin : undef},
         install => {folder => chars($data), installed => $installed ne "" ? JSON::PP::true : JSON::PP::false,
                     version => $installed ne "" ? $installed : undef,
                     matches_plugin => $installed ne "" && $plugin ne ""
@@ -209,12 +202,12 @@ sub handle {
     } elsif ($method eq "initialize") {
         my $asked = $params->{protocolVersion};
         my $known = is_string($asked) && grep { $_ eq $asked } @PROTOCOLS;
-        my $plugin = $root ne "" ? plugin_version() : "";
+        my $plugin = plugin_version();
         send_message({id => $id, result => {
             protocolVersion => $known ? $asked : $PROTOCOLS[0],
             capabilities => {tools => {}},
             serverInfo => {name => "trazo", version => $plugin ne "" ? $plugin : "0"},
-            instructions => "trazo is not set up on this computer, or the installed trazo is too old: only "
+            instructions => "trazo is not set up on this computer: only "
                 . "setup_status is available. Call it, then run the trazo:setup skill when the user asks "
                 . "for trazo or paper work."}});
     } elsif ($method eq "ping") {
@@ -239,9 +232,7 @@ sub handle {
 $| = 1;
 binmode STDIN;
 binmode STDOUT;
-print STDERR setup_status()->{next} eq "update"
-    ? "trazo is too old to run the MCP server; ask the agent to update it\n"
-    : "trazo is not set up; ask the agent to set it up\n";
+print STDERR "trazo is not set up; ask the agent to set it up\n";
 while (my $line = <STDIN>) {
     next unless $line =~ /\S/;
     my $message = eval { $wire->decode($line) };

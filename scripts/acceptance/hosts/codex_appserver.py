@@ -109,13 +109,3 @@ def trust_edit(hooks: list[dict]) -> dict:
         trusted_hash, content_hash = hook["currentHash"].split("/")
         state[hook["key"]] = {"trusted_hash": trusted_hash, "trusted_content_hash": content_hash}
     return {"edits": [{"keyPath": "hooks.state", "mergeStrategy": "upsert", "value": state}]}
-
-
-
-def approve_edit(plugin_id: str, server_name: str) -> dict:
-    """The `config/batchWrite` params that approve every tool of one plugin-provided MCP server
-    (`plugins.<plugin>.mcp_servers.<server>.default_tools_approval_mode`, Codex 0.164.0). That is the
-    ChatGPT app's "approve this server's tools" at its narrowest: no other server, no sandbox change.
-    The plugin id holds an `@`, so the whole `plugins` table is written, as `trust_edit` does for hooks."""
-    value = {plugin_id: {"mcp_servers": {server_name: {"default_tools_approval_mode": "approve"}}}}
-    return {"edits": [{"keyPath": "plugins", "mergeStrategy": "upsert", "value": value}]}

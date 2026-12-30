@@ -17,7 +17,7 @@ rem only (see plugin/mcp.sh for why).
 if "%~1"=="--no-views" set "TRAZO_MCP_VIEWS=0"
 rem trazo reads and writes UTF-8 everywhere, as on macOS (Python's UTF-8 mode).
 set "PYTHONUTF8=1"
-rem An install without trazo\mcp.py (0.5.0 and older) has no `mcp` command.
+rem An install without trazo\mcp.py is incomplete and cannot serve.
 rem It runs as python.exe -m trazo, not trazo.exe: Windows cannot replace a
 rem running program, and setup reinstalls trazo.exe while this server runs.
 if exist "%data%\venv\Scripts\trazo.exe" if exist "%data%\venv\Lib\site-packages\trazo\mcp.py" (

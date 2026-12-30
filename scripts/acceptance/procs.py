@@ -25,15 +25,19 @@ class Proc:
     command: str
 
 
+def _ps(*args: str) -> str:
+    """What ps prints. On macOS it writes dates as the locale does, so the locale is fixed."""
+    return subprocess.run(["ps", *args], env={**os.environ, "LC_ALL": "C"}, capture_output=True, text=True).stdout
+
+
 def process_table() -> list[Proc]:
-    listing = subprocess.run(["ps", "-axo", "pid=,ppid=,pgid=,lstart=,command="], capture_output=True, text=True).stdout
+    listing = _ps("-axo", "pid=,ppid=,pgid=,lstart=,command=")
     return [Proc(int(m[1]), int(m[2]), int(m[3]), m[4], m[5]) for line in listing.splitlines() if (m := PS_ROW.fullmatch(line))]
 
 
 def started_at(pid: int) -> str:
     """When the process began (empty once it is gone): with its pid, it tells it from a later one that reuses the pid."""
-    done = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True)
-    return done.stdout.strip()
+    return _ps("-o", "lstart=", "-p", str(pid)).strip()
 
 
 def begun_at(lstart: str) -> float | None:

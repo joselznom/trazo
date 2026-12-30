@@ -17,7 +17,6 @@ class ToolCall:
 
 @dataclass
 class Trace:
-    host: str  # "claude" or "codex"
     tool_calls: list[ToolCall]
     # additionalContext notes the plugin's SessionStart hook gave the agent.
     hook_notes: list[str]
@@ -32,10 +31,4 @@ class Trace:
 
 
 class SessionFailed(Exception):
-    """A host session that did not end well (timed out, errored, hit the turn limit). It carries the
-    Trace of what happened, so the failure keeps its evidence and its cost; a Trace that came back
-    normally is a session that completed."""
-
-    def __init__(self, reason: str, trace: Trace) -> None:
-        super().__init__(reason)
-        self.trace = trace
+    """A host session that did not end well (timed out, errored, hit the turn limit)."""

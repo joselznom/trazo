@@ -9,7 +9,7 @@ param([string]$Data = "")
 $ErrorActionPreference = "Stop"
 
 $Protocols = @("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-$Root = if ($env:TRAZO_PLUGIN_ROOT) { $env:TRAZO_PLUGIN_ROOT } else { "" }
+$Root = $env:TRAZO_PLUGIN_ROOT
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 $In = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), $Utf8
 $Out = New-Object System.IO.StreamWriter ([Console]::OpenStandardOutput()), $Utf8
@@ -18,9 +18,9 @@ $Out.AutoFlush = $true
 
 $Tool = [ordered]@{
     name = "setup_status"
-    description = ("Why trazo's tools are missing: trazo is not set up on this computer, or the installed " +
-        "trazo is too old to serve them. Returns the install and ``next``: `"setup`" or `"update`" (run " +
-        "the trazo:setup skill), or `"restart`" (setup is done: a new chat loads the tools), and " +
+    description = ("Why trazo's tools are missing: trazo is not set up on this computer. " +
+        "Returns the install and ``next``: `"setup`" (run the trazo:setup skill) or " +
+        "`"restart`" (setup is done: a new chat loads the tools), and " +
         "``message``, what to tell the user, and ``pandoc``, a Pandoc setup would use instead of downloading " +
         "one. ``project`` is ignored.")
     inputSchema = [ordered]@{
@@ -78,7 +78,6 @@ function Existing-Pandoc {
 }
 
 function Plugin-Version {
-    if ($Root -eq "") { return "" }
     try {
         $manifest = [System.IO.File]::ReadAllText((Join $Root @(".claude-plugin", "plugin.json")), $Utf8) | ConvertFrom-Json
     } catch { return "" }
@@ -94,17 +93,11 @@ function Setup-Status {
     $installed = Installed-Version
     $plugin = Plugin-Version
     # mcp.cmd would start the real server now: setup ran during this chat.
-    $checkout = $Root -ne "" -and [System.IO.File]::Exists((Join $Root @("packages", "trazo", ".venv", "Scripts", "trazo.exe")))
+    $checkout = [System.IO.File]::Exists((Join $Root @("packages", "trazo", ".venv", "Scripts", "trazo.exe")))
     if ((Set-Up $installed) -and ((Install-Serves) -or $checkout)) {
         $next = "restart"
         $message = ("trazo is now set up, but this chat started before setup and has only this stand-in " +
             "server. Tell the user to start a new chat to load all the trazo tools.")
-    } elseif (Set-Up $installed) {
-        $next = "update"
-        $message = ("trazo $installed is installed but cannot run the plugin's MCP server, so only this " +
-            "stand-in server runs. Run the trazo:setup skill: it reinstalls trazo from the plugin's " +
-            "files and downloads only what is missing. After setup, a new chat loads " +
-            "all the trazo tools.")
     } elseif ($installed -ne "" -and (Install-Serves)) {  # so machine.json is missing or empty
         $next = "setup"
         $message = ("trazo setup did not finish on this computer (trazo is installed but its machine file " +
@@ -121,7 +114,7 @@ function Setup-Status {
     $same = $null
     if ($installed -ne "" -and $plugin -ne "") { $same = $installed -ceq $plugin }
     return [ordered]@{
-        plugin = [ordered]@{root = (Or-Null $Root); version = (Or-Null $plugin)}
+        plugin = [ordered]@{root = $Root; version = (Or-Null $plugin)}
         install = [ordered]@{folder = $Data; installed = ($installed -ne ""); version = (Or-Null $installed)
             matches_plugin = $same}
         pandoc = [ordered]@{found = ($pandoc[0] -ne ""); path = (Or-Null $pandoc[0]); where = (Or-Null $pandoc[1])}
@@ -194,7 +187,7 @@ function Handle($message) {
             protocolVersion = $version
             capabilities = [ordered]@{tools = @{}}
             serverInfo = [ordered]@{name = "trazo"; version = $plugin}
-            instructions = ("trazo is not set up on this computer, or the installed trazo is too old: only " +
+            instructions = ("trazo is not set up on this computer: only " +
                 "setup_status is available. Call it, then run the trazo:setup skill when the user asks " +
                 "for trazo or paper work.")}})
     } elseif ($method -ceq "ping") {
@@ -219,17 +212,11 @@ function Handle($message) {
     }
 }
 
-if ((Setup-Status).next -eq "update") {
-    [Console]::Error.WriteLine("trazo is too old to run the MCP server; ask the agent to update it")
-} else {
-    [Console]::Error.WriteLine("trazo is not set up; ask the agent to set it up")
-}
+[Console]::Error.WriteLine("trazo is not set up; ask the agent to set it up")
 while ($null -ne ($line = $In.ReadLine())) {
     if ($line -notmatch '\S') { continue }
     try {
-        # ConvertFrom-Json unrolls a top-level array: keep it one value.
-        $message = ,($line | ConvertFrom-Json)
-        $message = $message[0]
+        $message = $line | ConvertFrom-Json
     } catch {
         Send-Error $null -32700 "Parse error"
         continue

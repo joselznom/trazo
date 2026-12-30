@@ -16,8 +16,6 @@ import sys
 import time
 from pathlib import Path
 
-REPLY_TIMEOUT = 60
-
 
 def main(plugin: str, paper: str, state_file: str) -> None:
     server = subprocess.Popen(["/bin/sh", f"{plugin}/plugin/mcp.sh"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -35,12 +33,10 @@ def main(plugin: str, paper: str, state_file: str) -> None:
         return next_id
 
     def answer(id_: int) -> dict:
-        deadline = time.monotonic() + REPLY_TIMEOUT
-        while time.monotonic() < deadline:
+        while True:
             reply = json.loads(server.stdout.readline())
             if reply.get("id") == id_:
                 return reply["result"]
-        raise SystemExit(f"no reply to request {id_}")
 
     answer(send("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                "clientInfo": {"name": "app-host", "version": "0"}}))

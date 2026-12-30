@@ -54,7 +54,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--level", action="append", choices=registry.LEVELS, default=[], help="only this level (repeatable)")
     parser.add_argument("--scenario", action="append", default=[], metavar="GLOB", help="only ids matching this glob (repeatable)")
     parser.add_argument("--changed-from", metavar="REF", help="only scenarios whose areas match files changed since REF, uncommitted and untracked included")
-    parser.add_argument("--online", action="store_true", help="allow downloads: make the data seed if missing; run scenarios that need the network")
+    parser.add_argument("--online", action="store_true", help="allow downloads: make the data seed if missing")
     parser.add_argument("--keep", action="store_true", help="keep each scenario's sandbox and print where it is")
     parser.add_argument("--no-cache", action="store_true", help="run every selected scenario even if it passed before and nothing it depends on changed")
     parser.add_argument("--auto", choices=auto.MODES, help="choose by the files changed since develop and judge for a gate: "
@@ -64,9 +64,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 
 def git_state() -> tuple[str, bool]:
-    def git(*args: str) -> str:
-        return subprocess.run(["git", *args], cwd=versions.REPO, capture_output=True, text=True).stdout.strip()
-    return git("rev-parse", "--short=12", "HEAD"), bool(git("status", "--porcelain"))
+    commit = versions.git("rev-parse", "--short=12", "HEAD", text=True).stdout.strip()
+    return commit, bool(versions.git("status", "--porcelain").stdout)
 
 
 def listing(entries: list[registry.Entry]) -> str:
@@ -76,12 +75,10 @@ def listing(entries: list[registry.Entry]) -> str:
                              "By hand, by the owner, before a release:", *(f"- {c}" for c in registry.owner_checks())])
 
 
-def blocked(needs: tuple[str, ...], args: argparse.Namespace, seed: seeds.Seed | None) -> str:
+def blocked(needs: tuple[str, ...], seed: seeds.Seed | None) -> str:
     """Why a scenario cannot run here, or ""."""
     if "darwin" in needs and platform.system() != "Darwin":
         return f"needs macOS (this is {platform.system()})"
-    if "online" in needs and not args.online:
-        return "needs the network: run with --online"
     if "seed" in needs and seed is None:
         return "needs the data seed (uv, Python and the install): run with --online once to make it"
     return ""
@@ -91,14 +88,14 @@ def make_seed(args: argparse.Namespace, shared: Shared, wanted: bool, log: Evide
     """The cached seed; made first when a selected scenario needs it and the run may download:
     --online, or an automatic push or tag run (nobody is there to run --online by hand)."""
     found = seeds.find(shared.cache)
-    if found or not (wanted and (args.online or args.auto in auto.MAKES_SEED)):
+    if found or not (wanted and (args.online or args.auto)):
         return found
     print("Making the data seed with the real setup.sh (downloads about 100 MB; once per pinned versions)...",
           file=sys.stderr, flush=True)
     try:
         plugin = versions.checkout_plugin(shared.cache, 1)
-        return seeds.build(shared.cache, plugin.path, minimal_env, lambda argv, done: log.command(
-            argv, done.returncode, done.stdout + done.stderr, 0))
+        return seeds.build(shared.cache, plugin.path, minimal_env, lambda argv, done, seconds: log.command(
+            argv, done.returncode, done.stdout + done.stderr, seconds))
     except (versions.VersionError, guard.GuardError, subprocess.TimeoutExpired) as error:
         # A block must carry the real reason (the head and the tail of setup's output) and the command to try again.
         lines = (str(error) or type(error).__name__).splitlines()
@@ -112,7 +109,7 @@ def execute(entry: registry.Entry, args: argparse.Namespace, shared: Shared, see
     implementation = registry.IMPLEMENTATIONS.get(entry.id)
     if implementation is None:
         return result
-    if reason := blocked(implementation.needs, args, seed):
+    if reason := blocked(implementation.needs, seed):
         result.status, result.reason = report.SKIPPED, reason
         return result
     evidence = Evidence()
@@ -120,7 +117,7 @@ def execute(entry: registry.Entry, args: argparse.Namespace, shared: Shared, see
     sandbox = None
     try:
         sandbox = Sandbox(entry.id, evidence, keep=args.keep, seed=seed)
-        context = Context(entry.id, sandbox, evidence, shared)
+        context = Context(sandbox, evidence, shared)
         implementation.function(context)
         result.status = report.PASSED
     except registry.Skip as skip:
@@ -162,8 +159,10 @@ def with_retry(entry: registry.Entry, args: argparse.Namespace, shared: Shared, 
 
 def cached_result(entry: registry.Entry, hit: dict) -> report.Result:
     result = report.Result(entry.id, entry.level, entry.title, report.PASSED, f"cached pass from {hit.get('passed_at', '?')}", cached=True)
+    path = hit.get("report", "")
+    where = f"report {path}" if Path(path).is_file() else "its report was deleted"
     result.evidence = [{"kind": "note", "text": f"Nothing this scenario depends on changed since it passed at commit {hit.get('commit', '?')} "
-                                                 f"(report {hit.get('report', '?')}, {hit.get('seconds', '?')}s). --no-cache runs it again."}]
+                                                 f"({where}, {hit.get('seconds', '?')}s). --no-cache runs it again."}]
     return result
 
 
@@ -216,15 +215,13 @@ def main(argv: list[str]) -> int:
     args = parse(argv)
     if args.auto:
         auto.configure(args.auto, tag=args.tag)
-        args.online = args.online or args.auto in ("push", "tag")   # pre-push may download the seed it lacks
     try:
         entries = registry.load_catalog()
         if args.auto:
             changed = auto.changes(args.auto, versions.REPO, args.tag, args.changed_from)
-            chosen = auto.choose(entries, changed, args.scenario)
         else:
             changed = registry.changed_files(args.changed_from, versions.REPO) if args.changed_from else None
-            chosen = registry.select(entries, args.level, args.scenario, changed)
+        chosen = registry.select(entries, args.level, args.scenario, changed)
         if chosen or args.list:
             registry.discover(entries)  # imports every level: skipped when nothing runs, to stay instant
     except registry.CatalogError as error:
@@ -240,11 +237,11 @@ def main(argv: list[str]) -> int:
     started = datetime.now(UTC)
     commit, dirty = git_state()
     meta = {"command": "run.py " + shlex.join(argv), "commit": commit, "dirty": dirty,
-            "started": started.isoformat(timespec="seconds"), "online": args.online,
+            "started": started.isoformat(timespec="seconds"), "online": args.online or bool(args.auto),
             "changed_from": args.changed_from, "changed_files": changed, "auto": args.auto}
     folder = BUILD / started.strftime("%Y%m%dT%H%M%SZ")
     try:
-        shared = Shared(versions.cache_dir(), args.online)
+        shared = Shared(versions.cache_dir())
     except guard.GuardError as error:
         print(f"run.py: {error}", file=sys.stderr)
         return 2

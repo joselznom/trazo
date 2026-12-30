@@ -20,10 +20,9 @@ $ProgressPreference = "SilentlyContinue"  # the progress bar slows downloads dow
 
 $UvVersion = "0.13.5"
 $UvSha256 = "a38b8d1902b7cfbc76b423ba1bb456f623f42064cdc72628b6075b89afd1019a"
-$Name = "setup.ps1"
 
 function Fail([string]$message, [int]$code = 1) {
-    [Console]::Error.WriteLine("${Name}: $message")
+    [Console]::Error.WriteLine("setup.ps1: $message")
     exit $code
 }
 
