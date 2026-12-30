@@ -57,12 +57,10 @@ def create(root: Path, load: bool) -> dict:
                 handle.write(f"\n@article{{bench{i:03d}, author={{Example, A.}}, title={{Synthetic study {i}}}, "
                              f"journal={{Benchmark fixture}}, year={{{2000 + i % 25}}}}}\n")
         text = ["# Extended validation study\n\nThis is synthetic benchmark content, not research evidence.\n"]
-        words = 0
         for i in range(160):
             sentences = [rng.choice(SENTENCES) for _ in range(4)]
             paragraph = " ".join(sentences) + f" [@bench{i % 80:03d}].\n"
             text.append(paragraph)
-            words += len(paragraph.split())
             if i % 16 == 0:
                 text.append(f"## Validation stratum {i // 16 + 1}\n")
         # The real example's analysis scripts still run. Extra tables use their real data.

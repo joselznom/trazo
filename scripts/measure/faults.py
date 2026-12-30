@@ -34,7 +34,6 @@ def launch(root: Path, operation: str, output: Path, fault: str = "none", site: 
            timeout: float = 20) -> dict:
     argv = [sys.executable, str(SCRIPTS / "fault_worker.py"), str(root), operation, str(output),
             "--fault", fault, "--site", site]
-    output.parent.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     with subprocess.Popen(argv, env=environment(root), cwd=root, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True, start_new_session=True) as proc:

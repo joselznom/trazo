@@ -59,7 +59,6 @@ class Injector:
             self.seen.add(key)
             with self.open(self.journal, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps({"site": key, "path": str(path.relative_to(self.root))}) + "\n")
-                handle.flush()
         active = key == self.target
         if active:
             self.hits += 1
