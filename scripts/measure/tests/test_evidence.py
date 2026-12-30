@@ -15,6 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import faults  # noqa: E402
+import run  # noqa: E402
 from analyze_profiles import summarize  # noqa: E402
 from common import MCP, REPO, hardware, metadata, request  # noqa: E402
 from equivalence import normalized  # noqa: E402
@@ -151,6 +152,16 @@ class ProfileSummaryTests(unittest.TestCase):
             scans = sum(row["calls"] for process in processes for row in process["functions"]
                         if (Path(row["file"]).name, row["function"]) == ("preview_watch.py", "snapshot"))
             self.assertEqual(len([e for e in events if e["category"] == "watcher_scan"]), scans)
+
+
+class BenchmarkTests(unittest.TestCase):
+    def test_a_cold_run_starts_without_the_build_folder(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "benchmark-fixture.json").write_text("{}", encoding="utf-8")
+            (root / ".trazo/build").mkdir(parents=True)
+            run.cold_outputs(root)
+            self.assertFalse((root / ".trazo/build").exists())
 
 
 class MetadataTests(unittest.TestCase):

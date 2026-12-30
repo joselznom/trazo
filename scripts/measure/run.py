@@ -28,7 +28,7 @@ READY = "document.querySelector('[data-label]') && document.querySelector('.pv-b
 def cold_outputs(root: Path) -> None:
     if not (root / "benchmark-fixture.json").is_file():
         raise ValueError("Only generated benchmark papers may have their build cache removed")
-    shutil.rmtree(root / ".build", ignore_errors=True)
+    shutil.rmtree(root / ".trazo/build", ignore_errors=True)
 
 
 class Session:
