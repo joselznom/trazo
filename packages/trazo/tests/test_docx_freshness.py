@@ -37,6 +37,21 @@ class WordFilesFreshness(SubmissionProject, unittest.TestCase):
                                 items)
                 path.write_text(original)
 
+    def test_an_image_changed_after_a_command_built_the_word_file(self):
+        self.write("manuscript/supplementary/S1.md", "# Supplementary\n\n![A panel](<figures/my fig.png>)\n")
+        image = self.write("figures/my fig.png", "image")
+        output = self.write("output/supplementary.docx", "word")
+        self.bind(self.project({"documents": {
+            "manuscript": {"path": "manuscript/main"},
+            "supplementary": {"path": "manuscript/supplementary", "title": "Supplementary",
+                              "docx": "output/supplementary.docx", "build": ["make-word"]}}}))
+        built = output.stat().st_mtime_ns
+        for age, expected in ((0, "Up to date"), (1, "Older than figures/my fig.png")):
+            os.utime(image, ns=(built + age * 1_000_000_000,) * 2)
+            detail = next(item["detail"] for item in self.files() if item["label"] == "Supplementary")
+            with self.subTest(age=age):
+                self.assertEqual(detail.partition(":")[0], expected)
+
 
 if __name__ == "__main__":
     unittest.main()

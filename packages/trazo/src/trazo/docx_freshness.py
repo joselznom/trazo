@@ -11,9 +11,10 @@ by time with the sources, images and settings it is built from.
 from pathlib import Path
 
 from .build_graph import Builder, BuildError
+from .build_inputs import image_targets
 from .pandoc_run import MissingReferenceDoc
 from .project import CONFIG_NAME, Project
-from .submission_check import IMAGE, includes, prose, read, relative
+from .submission_check import includes, prose, read, relative
 
 
 class WordFiles(Builder):
@@ -54,5 +55,5 @@ def word_inputs(project: Project, name: str) -> list[Path]:
             continue
         seen.add(path)
         pending.extend(includes(path))
-        found.update(project.root / match[1] for match in IMAGE.finditer(prose(read(path))))
+        found.update(project.root / target for target in image_targets(prose(read(path))))
     return [path for path in found | seen if path.is_file()]

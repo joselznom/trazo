@@ -46,7 +46,6 @@ HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTI
 # An inline code span: a run of backticks up to the same run, within a paragraph.
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)")
 COMMENT = re.compile(r"<!--[\s\S]*?(?:-->|$)")
-IMAGE = re.compile(r"!\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*<?([^)\s>]+)")
 TITLE_PAGE = {"manuscript": "In the manuscript", "separate": "Separate file"}
 DECLARATIONS = {"end": "At the end of the manuscript", "separate": "Separate file",
                 "form": "In the journal's form only"}
