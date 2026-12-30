@@ -84,6 +84,20 @@ class TableCommentTests(PreviewBrowserTestCase):
         spec.write_text(json.dumps(data))
         self.wait_for(f"{composer} === 'New comment on the whole table'")
 
+    def test_a_new_comment_does_not_move_to_the_row_that_takes_the_place_of_its_own(self):
+        spec = table.spec_path("results")
+        self.keep_files(spec, table.HISTORY_PATH, table.output_path("results"))
+        self.open_table()
+        composer = "document.querySelector('.te-to')?.textContent"
+        self.evaluate("document.querySelector('td[data-row=\"0\"][data-id=\"n\"]').click()")
+        self.evaluate("document.querySelector('.te-tabs [data-tab=comments]').click()")
+        self.assertIn("logistic", self.evaluate(composer))
+        data = json.loads(spec.read_text())
+        data["rows"]["filter"] = {"method": ["forest"]}
+        spec.write_text(json.dumps(data))
+        self.wait_for("!document.querySelector('#te-page').textContent.includes('Logistic')")
+        self.assertEqual(self.evaluate(composer), "New comment on the whole table")
+
 
 if __name__ == "__main__":
     unittest.main()

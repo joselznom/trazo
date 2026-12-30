@@ -1,11 +1,19 @@
-// Table editor: short notices (flash) and the banner above the table, with
-// what a save says about other programs' writes (trazo.source_publish).
-// editor.js calls TableEditor.messages(h) with its element builder.
+// Table editor: the save state, short notices (flash) and the banner above the
+// table, with what a save says about other programs' writes (trazo.source_publish).
+// editor.js calls TableEditor.messages(h, unsaved) with its element builder and
+// a function that tells if an edit is not saved yet.
 (function () {
   "use strict";
   const T = (window.TableEditor = window.TableEditor || {});
-  T.messages = function (h) {
+  T.messages = function (h, unsaved) {
     const $ = (s) => document.querySelector(s);
+    function setSave(text, error) {
+      const el = $("#te-save");
+      el.textContent = text;
+      el.classList.toggle("err", !!error);
+      $("#te-ftext").textContent = text.startsWith("Saved") ? "Saved automatically · ⌘Z undoes" : text;
+      $("#te-fdot").className = "te-dot" + (error ? " err" : unsaved() ? " warn" : "");
+    }
     let flashTimer = null;
     // A short notice; with `action` ({label, run}) it stays longer and offers
     // a button (Undo after a comment change). Hovering keeps it open.
@@ -51,6 +59,10 @@
       if (data.kept) banner(data.error, "err");
       else flash(data.error || fallback);
     }
-    return { flash, banner, notSaved, saved, conflict, failed };
+    function undone(data) {
+      banner(data.warning, "err");
+      flash(data.undone.replace(/^undone: /, "Undone: ").replace(/; next undo: .*$/, ""));
+    }
+    return { setSave, flash, banner, notSaved, saved, conflict, failed, undone };
   };
 })();

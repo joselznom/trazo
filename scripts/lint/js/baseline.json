@@ -299,7 +299,7 @@
    "preview/preview-writing.js": 2,
    "preview/preview.js": 14,
    "table/editor-comments.js": 2,
-   "table/editor.js": 14
+   "table/editor.js": 13
   }
  },
  "ts/no-misused-promises": {

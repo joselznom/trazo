@@ -36,9 +36,9 @@
       const drawn = model.header.flat().some((c) => c.id === target.column)
         && (!target.row || model.body.some((b) => b.key && E.stable(b.key) === E.stable(target.row)));
       if (drawn) return;
-      E.composeFor = E.targetOf(E.sel);
+      E.composeFor = null;
       const shown = $(".te-compose .te-to code");
-      if (shown) shown.textContent = E.targetText(E.composeFor);
+      if (shown) shown.textContent = E.targetText(null);
     }
     // Open the composer on the selection; `text` starts a request to the agent.
     function startComment(text) {

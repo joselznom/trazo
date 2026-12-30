@@ -48,8 +48,10 @@ OPS = ("cell", "block", "row-add", "row-remove", "row-move", "paste")
 MD_TEXT = re.compile(r"([\\`_{}\[\]<>|#$@&])")
 STRIKEOUT = re.compile(r"~{2,}")
 CITATION = re.compile(r"(\[[^\[\]\n]*?(?<![\w.])-?@[\w:.#$%&+?<>~/-]+[^\[\]\n]*\](?!\())")
-# The start of a list or a div in a table cell: (1) a. i) : :::
-BLOCK_START = re.compile(r"^(\(?\w+)([.)])(?=\s|$)")
+# What Pandoc takes as the marker of a numbered list at the start of a cell: (1) a. iv)
+# Not "Dr." or "p. 12": those are abbreviations, which it keeps on one line with the next word.
+ROMAN = r"m*(?:cm)?d?(?:cd)?c*(?:xc)?l?(?:xl)?x*(?:ix)?v?(?:iv)?i*"
+BLOCK_START = re.compile(rf"^(?!p\. \d|\(\w+\.)(\(?(?:\d+|[A-Za-z]|(?=\w){ROMAN}|(?=\w){ROMAN.upper()}))([.)])(?=\s|$)")
 TABLE_LABEL = re.compile(r"#tbl:([\w-]+)")
 NUMBER = re.compile(r"^[-+−]?\d[\d.,]*%?$")
 

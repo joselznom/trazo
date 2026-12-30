@@ -57,14 +57,7 @@
   App.mountTheme($(".te-top"), { themeButton: $("#te-theme") });
 
   // ---------------------------------------------------------------- messages
-  function setSave(text, error) {
-    const el = $("#te-save");
-    el.textContent = text;
-    el.classList.toggle("err", !!error);
-    $("#te-ftext").textContent = text.startsWith("Saved") ? "Saved automatically · ⌘Z undoes" : text;
-    $("#te-fdot").className = "te-dot" + (error ? " err" : busy || pending.size ? " warn" : "");
-  }
-  const { flash, banner, notSaved, saved, conflict, failed } = T.messages(h);
+  const { setSave, flash, banner, notSaved, saved, conflict, failed, undone } = T.messages(h, () => busy || pending.size);
 
   // ---------------------------------------------------------------- spec helpers
   // Spec path of a leaf of the model: <id>, <group>.<leaf>, or <pivot>.<leaf>
@@ -609,28 +602,27 @@
   });
 
   // ---------------------------------------------------------------- undo and keys
-  async function undo() {
+  function undo() {
     if (!st?.undo) { flash("Nothing to undo"); return; }
+    const requested = label;
     clearTimeout(saveTimer); clearTimeout(previewTimer);
     pending.clear();
-    await queue;
-    const r = await api("/__table/undo", { label, hidden: showHidden });
-    if (r.ok) {
+    queue = queue.then(async () => {
+      if (label !== requested || !st?.undo) return;
+      const r = await api("/__table/undo", { label, hidden: showHidden });
+      if (!r.ok) { failed(r.data, "Undo failed"); loadTable(true); return; }
       blocked = null;
-      banner(r.data.warning, "err");
       if (r.data.deleted) {
+        clearTable("Loading…");
         list = list.filter((t) => t.label !== label);
-        location.replace("#");
+        if (location.hash === `#${label}`) location.replace("#");
       } else {
         accept(r.data);
         setSave(`Saved · ${st.file}`);
       }
-      flash(r.data.undone.replace(/^undone: /, "Undone: ").replace(/; next undo: .*$/, ""));
+      undone(r.data);
       loadList();
-    } else {
-      failed(r.data, "Undo failed");
-      loadTable(true);
-    }
+    }).catch((error) => failed({}, `Undo failed: ${error.message}`));
   }
   $("#te-undo").addEventListener("click", undo);
   document.addEventListener("keydown", (e) => {

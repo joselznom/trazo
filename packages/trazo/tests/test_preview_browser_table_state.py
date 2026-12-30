@@ -140,11 +140,34 @@ class TableStateTests(PreviewBrowserTestCase):
         self.open_table()
         self.evaluate("location.hash = '#fresh'")
         self.wait_for("document.querySelector('.te-cap')?.textContent.includes('Fresh.') && !document.querySelector('#te-undo').disabled")
-        self.evaluate("document.querySelector('#te-undo').click()")
+        self.evaluate("document.querySelector('#te-undo').click(); document.querySelector('#te-undo').click()")
         self.wait_for("document.querySelector('.te-flash')")
         self.assertEqual(self.evaluate("document.querySelector('.te-flash').textContent"), "Undone: new fresh")
         self.wait_for("location.hash === '#cohorts' && document.querySelector('.te-cap')?.textContent.includes('Cohorts.')")
         self.assertNotIn("fresh", self.evaluate("document.querySelector('#te-list').textContent"))
+        self.assertFalse(fresh.exists())
+
+    def test_an_undo_still_running_leaves_the_table_opened_after_it_alone(self):
+        fresh = table.spec_path("fresh")
+        self.keep_files(fresh)
+        table.HISTORY.write_file(fresh, table.dump_spec(table.table_hand.new_spec("Fresh.", None)), "new fresh")
+        self.go("fresh")
+        self.wait_for("document.querySelector('.te-cap')?.textContent.includes('Fresh.') && !document.querySelector('#te-undo').disabled")
+        self.evaluate("""(() => {
+          const send = window.fetch;
+          window.fetch = (url, options) => (String(url).includes('/__table/undo')
+            ? new Promise((resolve) => { window.releaseUndo = resolve; }).then(() => send(url, options)) : send(url, options));
+          document.querySelector('#te-undo').click();
+        })()""")
+        self.wait_for("!!window.releaseUndo")
+        self.evaluate("location.hash = '#results'; new Promise((resolve) => setTimeout(resolve, 300))")
+        self.evaluate("releaseUndo()")
+        self.wait_for("document.querySelector('.te-flash')?.textContent === 'Undone: new fresh'")
+        self.wait_for("document.querySelector('.te-cap')?.textContent.includes('Discrimination')")
+        self.assertEqual(self.evaluate("location.hash"), "#results")
+        listed = self.evaluate("document.querySelector('#te-list').textContent")
+        self.assertIn("results", listed)
+        self.assertNotIn("fresh", listed)
         self.assertFalse(fresh.exists())
 
     def test_a_row_key_is_removed_with_its_order(self):

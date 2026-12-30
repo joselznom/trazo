@@ -56,6 +56,12 @@ class PublishedTextTests(Restore):
         self.assert_published_as_written(
             ["(1) OLS", "a. Low", "iv) Other", "(1)", "2.", "3. Third", "0.5", "1.5 mg", "- none"])
 
+    def test_an_abbreviation_is_not_taken_for_a_list_marker(self):
+        texts = ["Dr. Smith", "vs. control", "p. 12", "(p. 12)", "ill. 3"]
+        result = build([{"text": text, "n": 1} for text in texts])
+        for text in texts:
+            self.assertIn(f"| {text} ", result.markdown)
+
 
 if __name__ == "__main__":
     unittest.main()
