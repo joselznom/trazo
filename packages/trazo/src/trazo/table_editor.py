@@ -364,7 +364,6 @@ def file_including(doc: Any, label: str) -> str:
 
 
 def status() -> dict[str, Any]:
-    """The tables' part of GET /__workspace, which the editor polls for live reload."""
     comments = tb.COMMENTS_PATH.stat().st_mtime_ns if tb.COMMENTS_PATH.exists() else None
     return {"tables": {label: tb.sha256_of(tb.spec_path(label)) for label in tb.all_labels()},
             "data": {path.stem: tb.sha256_of(path) for path in sorted(tb.DATA_DIR.glob("*.json"))},

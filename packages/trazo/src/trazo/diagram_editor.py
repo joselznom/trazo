@@ -180,7 +180,6 @@ def mtime(path: Path) -> int:
 
 
 def status() -> dict[str, Any]:
-    """The diagrams' part of GET /__workspace, which the editor polls for live reload."""
     return {"diagrams": {p.stem: diagram_state(p) for p in diagram_paths() if p.exists()},
             "comments": mtime(dg.COMMENTS_PATH), "history": mtime(dg.HISTORY_PATH),
             "export": export_status()}
