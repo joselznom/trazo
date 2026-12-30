@@ -12,7 +12,7 @@
       b.tabIndex = on ? 0 : -1;
     }
     for (const p of paneEls) p.hidden = p.dataset.pane !== t;
-    syncRight();
+    syncSource();
   }
   function showSide(t) {
     if (S.narrow) S.drawer = "right"; else S.right = true;
@@ -30,11 +30,6 @@
     setTab(list[to].dataset.tab);
     e.preventDefault();
   });
-  // The Source tab loads when it is shown.
-  function syncRight() {
-    if (!sourceReady) return;
-    syncSource();
-  }
 
   // ---------------------------------------------------------------- unsaved work
   // Anything that would be lost on reload registers here.
@@ -58,7 +53,7 @@
   let spyFile = null, followed = null, started = false;
   function onSpyHeading(el) {
     const f = fileOfEl(el);
-    if (f && f.file !== spyFile) { spyFile = f.file; if (started) syncRight(); }
+    if (f && f.file !== spyFile) { spyFile = f.file; if (started) syncSource(); }
   }
 
   // A tiny editor interface; a CodeMirror wrapper can implement the same.
@@ -266,7 +261,7 @@
     updateSourceUi();
   }
 
-  // The Source tab follows the section in view while it has no unsaved edits
+  // The Source tab loads when it is shown and follows the section in view while it has no unsaved edits
   // (an explicit pick in the file list stays until the reader moves to
   // another file's section).
   function syncSource() {
