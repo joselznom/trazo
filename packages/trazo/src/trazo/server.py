@@ -62,12 +62,6 @@ def static_file(url: str) -> Path | None:
         return None
 
 
-def editor_page(path: Path) -> bytes:
-    config = json.dumps(PROJECT.titles).replace("</", "<\\/")
-    return decorate_page(path.read_text(encoding="utf-8").replace(
-        "<!-- config -->", f"<script>window.PREVIEW_TITLES = {config};</script>"))
-
-
 # Latin fonts of the first screen and the paper's italics (theme.css declares
 # all of them). A face that arrives after the first layout re-lays out the
 # whole paper, about 0.5 s on a long one.
@@ -155,9 +149,6 @@ def decorate_page(page, counts=None, stamp=False, version=None):
                          "separate_title_page": separate_title_page(PROJECT),
                          "paths": {key: PROJECT.relative(key) for key in (
                              "figures", "diagrams", "diagram_output", "figure_fonts", "figure_embeds")}}).replace("</", "<\\/")
-    # Apply stored colours before the first paint in every workspace. Preview
-    # HTML also carries this script for standalone serving; move it into head.
-    page = page.replace('<script src="/__assets/app/app.js"></script>', '')
     # The first paint, and the snapshot a page change fades into, waits until
     # the page scripts at the end of body have built the shell, and fetches
     # the fonts early so text does not reflow when they arrive.
@@ -197,7 +188,7 @@ def served_page(path: str) -> bytes | None:
     from . import diagram_editor, preview, table_editor
     pages = {"/tables": table_editor.EDITOR_PAGE, "/diagrams": diagram_editor.EDITOR_PAGE}
     if path.rstrip("/") in pages:
-        return editor_page(pages[path.rstrip("/")])
+        return decorate_page(pages[path.rstrip("/")].read_text(encoding="utf-8"))
     name = path.lstrip("/").removesuffix(".html")
     if not path.endswith(".html") or name not in preview.DOCS:
         return None

@@ -115,7 +115,6 @@ def render(name, out_dir, *, for_counts=False):
             f'window.PREVIEW_TABLE_SPECS = {json.dumps(table.all_labels())};\n'
             f'window.PREVIEW_TABLE_HAND = {json.dumps(hand_table_labels())};</script>\n'
             f'<script type="application/json" id="pv-edit-ids">{json.dumps(shown())}</script>\n'
-            '<script src="/__assets/app/app.js"></script>\n'
             f'<script src="/{preview.ASSET_URL}preview-model.js"></script>\n'
             + "".join(f'<script src="/{preview.ASSET_URL}{script}"></script>\n' for script in preview.VIEWER_SCRIPTS)
         ).encode("utf-8"))
