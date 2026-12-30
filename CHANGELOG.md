@@ -26,6 +26,8 @@ A paper now carries much shorter agent instructions.
   it does not exist yet.
 - The metadata of a new paper no longer has `numbersections`, a setting that
   had no effect (#81).
+- A `trazo table patch` operation that names a list position that does not
+  exist says that the index is out of range (#88).
 
 ### Fixed
 
@@ -166,6 +168,70 @@ A paper now carries much shorter agent instructions.
   ChatGPT, no longer break each other's download of Pandoc or Chrome (#87).
 - Updating a paper with the old folder layout no longer stops halfway when its
   `.gitignore` is not saved as UTF-8 (#87).
+- In the diagram editor, the comment box keeps the cursor when the agent
+  answers or another comment changes. Before, your next keys could delete the
+  selected shape or change the tool (#88).
+- The diagram editor does not overwrite a change that an agent or another
+  program writes at the moment the editor opens or reloads the diagram. It
+  keeps your edit and asks which version to keep (#88).
+- Opening a shape's text in the diagram editor and closing it without typing no
+  longer changes the text. Non-breaking spaces, as in "5 mm", also stay when
+  you edit it (#88).
+- When you move between diagrams faster than the server answers, the diagram
+  editor shows the one you chose, and a late answer no longer changes another
+  diagram (#88).
+- In the diagram editor, Undo after a refused save lets the diagram save and
+  export again. **Keep mine** and **Load theirs** say when the preview does not
+  answer (#88).
+- In the diagram editor, a new bend of an arrow goes where the line already
+  passes, and double-clicking a bend removes it, as the help says (#88).
+- In the diagram editor, a double click on the centre or on a connection point
+  of a box opens the box's text (#88).
+- In the diagram editor, paste style, a fill or stroke for several shapes, and
+  the panel layouts leave locked elements as they are. Deleting every shape in
+  a group no longer removes a locked arrow attached to it (#88).
+- In the diagram editor, align and distribute no longer move a shape twice when
+  its panel or group is selected too, and a group goes to the position you type
+  (#88).
+- In the diagram editor, dragging the X, Y, W or H label changes the value for
+  as long as you drag, and one undo restores it (#88).
+- In the diagram editor, a box or panel drawn with Alt stays where you draw it,
+  and a shape drawn over a hidden panel no longer joins that panel and
+  disappears (#88).
+- The diagram editor can ungroup a group together with a group inside it, and
+  can select and move shapes whose id is a name such as `constructor` (#88).
+- In the diagram editor, you can select and copy the text of a comment, a click
+  on a resolved comment opens its thread, and Enter presses the focused button
+  (#88).
+- In the diagram editor, the stroke list says "Mixed" when the selected shapes
+  have different strokes, and short notices no longer end with the word "null"
+  (#88).
+- The diagram editor says why it cannot start when the design tokens file is
+  missing or damaged, and the list of diagrams shows the server's error instead
+  of an empty list (#88).
+- **New diagram** starts at the widest column of your paper, also when you
+  changed the column widths. You can paste a shape into a diagram file that has
+  no list of nodes (#88).
+- An SVG plot embedded in a diagram panel keeps its look: gradients and clips
+  referenced with quotes, and style rules that name the plot's own class or an
+  id, as R's svglite writes them (#88).
+- An embedded SVG that gives its size in mm, cm, pt or inches and has no
+  `viewBox` is drawn whole. Before, it was enlarged and cropped (#88).
+- A labelled arrow between two boxes that touch no longer stops the whole
+  diagram from being drawn, checked or exported (#88).
+- `trazo diagram patch` with `"cascade"` leaves the shapes of a removed panel
+  where they were on the figure, and removes the arrows of a group with its
+  last shape (#88).
+- `trazo diagram patch` and `trazo table patch` say that the operations file
+  cannot be read when it is not UTF-8, for example when older PowerShell saved
+  it (#88).
+- `trazo diagram render` refuses a `--dpi` that is not above 0. Before, `--dpi
+  0` reported ok and wrote no picture (#88).
+- `trazo diagram export --all` exports a diagram whose file name has letters
+  outside ASCII, such as `año.json`, and the title inside the PDF is correct
+  for names with parentheses (#88).
+- A line break at the end of a name, an id or a path in a diagram's file is an
+  error in the first check (#88).
 
 ### Removed
 
@@ -209,6 +275,9 @@ A paper now carries much shorter agent instructions.
 - If a paper already shows a figure, table or equation at the end of a chapter
   as a pending deletion that nobody made, accept that edit once to clear it.
   Do not reject it (#86).
+- The part that draws the diagrams changed, so every diagram export is out of
+  date once. Run `trazo diagram export --all`, or build the paper. A diagram
+  without an embedded plot keeps the same picture (#88).
 
 ## v1.3.0 (2026-12-04)
 
