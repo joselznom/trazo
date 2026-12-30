@@ -93,7 +93,7 @@ class AtomicWriter(unittest.TestCase):
 @unittest.skipIf(os.name == "nt", "SIGKILL")
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class WordBuild(unittest.TestCase):
-    def test_the_next_build_removes_the_folder_a_killed_build_left(self):
+    def test_the_next_build_removes_only_the_folder_a_killed_build_left(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             shutil.copytree(_support.FIXTURE, root, dirs_exist_ok=True)
@@ -115,12 +115,17 @@ class WordBuild(unittest.TestCase):
             left = list((root / "output").glob(".trazo-*"))
             self.assertEqual(len(left), 1)
             self.assertTrue((left[0] / "manuscript.docx").is_file())
-            age(left[0])
+            backup = root / "output/.trazo-backup"  # the author's own folder
+            backup.mkdir()
+            (backup / "notes.md").write_text("")
+            for old in (left[0], backup):
+                age(old)
             (root / "pause").unlink()
             result = subprocess.run([sys.executable, "-m", "trazo", "build"], cwd=root, env=env(root),
                                     capture_output=True, text=True, timeout=180)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(list((root / "output").glob(".trazo-*")), [])
+            self.assertEqual([p for p in (root / "output").glob(".trazo-*") if p != backup], [])
+            self.assertTrue((backup / "notes.md").is_file())
 
 
 if __name__ == "__main__":
