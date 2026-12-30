@@ -33,7 +33,6 @@ from typing import Any
 from .table import (
     GROUP_KEYS,
     ID_RE,
-    LABEL_RE,
     Checker,
     Table,
     TableError,
@@ -348,6 +347,6 @@ def free_label(title: str) -> str:
     plain = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
     base = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")[:40].rstrip("-") or "table"
     labels, label, n = set(all_labels()), base, 2
-    while label in labels or not LABEL_RE.match(label):
+    while label in labels:
         label, n = f"{base}-{n}", n + 1
     return label
