@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import __version__, machine, tool_setup, updates
+from . import __version__, machine, paper_template, updates
 from .mcp_calls import Calls, ToolError, load
 from .mcp_preview import Previews, serve_child
 from .mcp_tools import INSTRUCTIONS, TOOLS
@@ -58,7 +58,7 @@ def setup_status(args):
     have, ship = machine.release_key(installed), machine.release_key(plugin)
     latest = updates.latest_release(root) if ship else ""  # unordered against an unknown version
     out = machine.release_key(latest)
-    paper = tool_setup.paper_status(project.root) if project.found else None
+    paper = paper_template.paper_status(project.root) if project.found else None
     # Both apps share the install: a newer one came from the other app's plugin.
     if ship and ((have and have > ship) or (out and out > ship)):
         next_step = "plugin"
