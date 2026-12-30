@@ -5,12 +5,12 @@ import unittest
 from unittest.mock import patch
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
-from _preview_browser import PreviewBrowserTestCase
+from _submission_view import SubmissionReportCase
 
 from trazo import preview
 
 
-class SubmissionMenuTests(PreviewBrowserTestCase):
+class SubmissionMenuTests(SubmissionReportCase):
     def submission_parts(self):
         """Serve an article with a declarations, title page and cover letter page."""
         from trazo import counts, server

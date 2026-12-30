@@ -6,12 +6,12 @@ import threading
 import unittest
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
-from _preview_browser import PreviewBrowserTestCase
+from _submission_view import SubmissionReportCase
 
 from trazo import preview
 
 
-class SubmissionViewTests(PreviewBrowserTestCase):
+class SubmissionViewTests(SubmissionReportCase):
     def subm_row(self, card, label):
         """Click the row of a Submission card with this label."""
         self.evaluate(f"""[...document.querySelectorAll('#pv-subm-{card} .pv-subm-row')]
