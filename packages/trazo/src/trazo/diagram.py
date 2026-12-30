@@ -1071,13 +1071,13 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
                 gone = {n.get("id") for n in diagram.get("nodes", [])
                         if n.get("kind") == "group" and not n.get("children")}
                 diagram["nodes"] = [n for n in diagram.get("nodes", []) if n.get("id") not in gone]
-            if collection == "panels":
-                for node in diagram.get("nodes", []):
-                    if node.get("panel") == element:
-                        node.pop("panel")
-                        if node.get("kind") != "group":
-                            for axis in ("x", "y"):
-                                node[axis] = round(node.get(axis, 0) + item.get(axis, 0), 4)
+            for node in diagram["nodes"]:
+                if collection == "panels" and node.get("panel") == element:
+                    node.pop("panel")
+                    for axis in ("x", "y"):
+                        at, by = node.get(axis, 0), item.get(axis, 0)
+                        if node.get("kind") != "group" and is_number(at) and is_number(by):
+                            node[axis] = round(at + by, 4)
         return f"remove {element}"
     if kind == "move":
         element = str(op.get("id"))
@@ -1101,10 +1101,8 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
         if not members:
             raise DiagramError(f"group {element!r} has no nodes to move")
         if absolute:
-            ox = min(m.get("x", 0) for m in members)
-            oy = min(m.get("y", 0) for m in members)
-            dx = values[0] - ox if "x" in op else 0
-            dy = values[1] - oy if "y" in op else 0
+            dx = values[0] - min(m.get("x", 0) for m in members) if "x" in op else 0
+            dy = values[1] - min(m.get("y", 0) for m in members) if "y" in op else 0
         else:
             dx, dy = values
         for member in members:

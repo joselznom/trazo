@@ -71,6 +71,13 @@ class PatchTests(unittest.TestCase):
         self.assertEqual(left["nodes"], [{"id": "c", "kind": "text", "x": 52, "y": 23},
                                          {"id": "g", "kind": "group", "children": ["c"]}])
 
+    def test_a_panel_with_a_position_that_is_not_a_number_can_be_removed(self):
+        for position in (None, "50"):
+            with self.subTest(position=position):
+                left = self.remove("p", panels=[{"id": "p", "x": position, "y": 20, "w": 30, "h": 10}],
+                                   nodes=[{"id": "c", "kind": "text", "x": 2, "y": 3, "panel": "p"}])
+                self.assertEqual(left["nodes"], [{"id": "c", "kind": "text", "x": 2, "y": 23}])
+
     def test_operations_that_are_not_utf_8_are_refused_with_a_message(self):
         ops = _support.ROOT / "ops.json"
         self.addCleanup(ops.unlink)
