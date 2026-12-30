@@ -24,7 +24,6 @@ answer as HTTP 409.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 import threading
@@ -34,16 +33,13 @@ from pathlib import Path
 from typing import Any
 
 from . import source_publish
+from .dependencies import digest as sha256_bytes
 from .review_storage import ROOT, StoreError, keep_newest, quarantine, read_list, review_lock, write_atomic
 
 HISTORY_LIMIT = 200
 HISTORY_BYTES = 5_000_000
 
 Entry = dict[str, Any]
-
-
-def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def rel(path: Path) -> str:
@@ -59,12 +55,10 @@ def now() -> str:
 
 
 class History:
-    """One tool's history file; `kinds` are the entry kinds it keeps."""
+    """One tool's history file."""
 
-    def __init__(self, path: Path, kinds: tuple[str, ...] = ("file",),
-                 error: type[Exception] = RuntimeError) -> None:
+    def __init__(self, path: Path, error: type[Exception] = RuntimeError) -> None:
         self.path = path
-        self.kinds = kinds
         self.error = error  # raised (with a user-facing message) when undo is refused
         self._thread = threading.local()  # this thread's last publication warning
 
@@ -81,7 +75,7 @@ class History:
             quarantine(self.path, f"{self.path.name} (undo history)", exc)
         history: list[Entry] = []
         for entry in stored:
-            if not isinstance(entry, dict) or entry.get("kind") not in self.kinds:
+            if not isinstance(entry, dict) or entry.get("kind") not in ("file", "comments"):
                 continue
             pending = entry.get("pending")
             if isinstance(pending, dict):

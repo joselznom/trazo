@@ -28,7 +28,6 @@ from __future__ import annotations
 import contextlib
 import errno
 import glob
-import hashlib
 import os
 import stat
 import tempfile
@@ -38,6 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
+from .dependencies import digest as _sha
 from .portable import ExchangeUnsupported, exchange, renames_over_open_files, replace, sync, sync_file, sync_folder
 from .review_storage import ORPHAN_SECONDS, REVIEW_DIR, ROOT, write_atomic
 
@@ -55,10 +55,6 @@ class Publication:
     exact: bool
     kept: list[Path] = field(default_factory=list)
     warning: str = ""
-
-
-def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def shown(path: Path) -> str:

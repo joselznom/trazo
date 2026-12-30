@@ -8,7 +8,6 @@ The preview's paths and state stay in trazo.preview, and this code reads them fr
 there when it runs (preview.NAME), so patching them on trazo.preview reaches it.
 """
 
-import hashlib
 import json
 import os
 import time
@@ -16,15 +15,12 @@ from pathlib import Path
 from typing import Any
 
 from . import preview_edit_review, preview_locate, source_publish
+from .dependencies import digest as sha256_of
 from .expand import Values, load_entries, resolve_include
 from .local_server import CHANGES, Conflict, NotFound
 from .local_server import RequestError as CommentError
 from .portable import can_exchange
 from .review_storage import StoreError, keep_newest, quarantine, read_list, review_lock, write_json
-
-
-def sha256_of(data):
-    return hashlib.sha256(data).hexdigest()
 
 
 def source_path(file):
