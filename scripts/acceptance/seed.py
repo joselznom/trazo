@@ -1,13 +1,14 @@
 """A data folder with everything setup downloads, made once and cloned per scenario.
 
 `sh plugin/scripts/setup.sh` downloads uv, Python, Pandoc (and a headless
-Chrome when the computer has none), about 280 MB. The seed is the result of
-one real run, keyed by what setup downloads: uv's version (setup.sh), the
-Pandoc and Chrome versions (trazo/tool_setup.py) and the CPU. A scenario
-gets a copy-on-write clone (`cp -c -R`, APFS clonefile; a normal copy
-elsewhere) with the install itself left out: venv/ and machine.json hold
-absolute paths of the seed, so Sandbox.install() rebuilds them with the real
-`setup.sh --offline`, which downloads nothing and so also proves it can.
+Chrome when the computer has none): about 100 MB, and about 100 MB more for
+Chrome. The seed is the result of one real run, keyed by what setup
+downloads: uv's version (setup.sh), the Pandoc and Chrome versions
+(trazo/tool_setup.py) and the CPU. A scenario gets a copy-on-write clone
+(`cp -c -R`, APFS clonefile; a normal copy elsewhere) with the install itself
+left out: venv/ and machine.json hold absolute paths of the seed, so
+Sandbox.install() rebuilds them with the real `setup.sh --offline`, which
+downloads nothing and so also proves it can.
 """
 
 from __future__ import annotations
@@ -25,8 +26,6 @@ from pathlib import Path
 
 from . import guard, versions
 
-# What a clone leaves out: the install (venv) and the machine file written
-# after it; both hold absolute paths of the seed.
 NOT_CLONED = ("venv", "machine.json")
 
 

@@ -125,8 +125,6 @@ class Sandbox:
         for folder in (self.data.parent, self.claude_config, self.codex_home, self.tmp, self.work, self.plugins):
             folder.mkdir(parents=True)
 
-    # --- the environment -------------------------------------------------
-
     def env(self, extra: Mapping[str, str | None] | None = None) -> dict[str, str]:
         """A child's environment. `extra` adds or replaces (None removes) variables."""
         env = minimal_env(self.home, self.data, self.tmp)
@@ -137,8 +135,6 @@ class Sandbox:
             else:
                 env[name] = value
         return env
-
-    # --- running things ----------------------------------------------------
 
     def run(self, argv: list[str | Path], env: Mapping[str, str] | None = None, cwd: Path | None = None,
             timeout: float = 120, input: str | None = None, check: bool = False,
@@ -194,8 +190,6 @@ class Sandbox:
         self.evidence.note(f"started pid {process.pid}: {' '.join(map(str, argv))}")
         return process
 
-    # --- plugin folders and the install --------------------------------------
-
     def plugin(self, folder: PluginFolder) -> Path:
         """This scenario's own copy of a cached plugin folder, as an app's cache holds one."""
         target = self.plugins / f"{folder.version}-{folder.key[:8]}"
@@ -218,8 +212,6 @@ class Sandbox:
         self.seed_data()
         root = self.plugin(folder)
         return self.run(["/bin/sh", root / "plugin/scripts/setup.sh", "--offline", root], timeout=600, check=True)
-
-    # --- cleanup -------------------------------------------------------------
 
     def stray_pids(self) -> list[int]:
         """Processes the harness started that still run: its children (sb.spawn and sb.run), whatever
