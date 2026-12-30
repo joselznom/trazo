@@ -5,7 +5,6 @@ there when it runs (preview.NAME), so patching them on trazo.preview reaches it.
 """
 
 import json
-import os
 import re
 
 from . import pandoc_run, preview_edit_review, processes, table, workspace
@@ -13,6 +12,7 @@ from .expand import FENCE, ValuesError, expand_files
 from .frontmatter import MetadataUnavailable
 from .numbering import metadata_file
 from .pandoc_options import mathml_flag
+from .portable import replace
 from .review_storage import write_atomic
 
 
@@ -157,7 +157,7 @@ def render(name, out_dir, *, for_counts=False):
                             content = content.replace('</body>', '<script type="application/json" id="pk-word-counts">' + snapshot + '</script></body>')
                             partial.write_text(content, encoding="utf-8")  # allow raw-write: a partial page, renamed when whole
                 if not error:
-                    os.replace(partial, page)
+                    replace(partial, page)
                     if seen:
                         seen()
         partial.unlink(missing_ok=True)
