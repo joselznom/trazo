@@ -47,8 +47,6 @@
   });
   const endEditorDrag = () => { editorDrag = null; editor.classList.remove("dragging"); };
   moveEditor.addEventListener("lostpointercapture", endEditorDrag);
-  moveEditor.addEventListener("pointerup", endEditorDrag);
-  moveEditor.addEventListener("pointercancel", endEditorDrag);
   moveEditor.addEventListener("keydown", (e) => {
     const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!delta || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -110,8 +108,7 @@
     }
     if (!pending) return;
     if (action === "highlight") {
-      const anchor = pending;
-      if (await send({ op: "add", ...anchor, kind: "highlight", comment: "Highlight" }, "Highlighted")) {
+      if (await send({ op: "add", ...pending, kind: "highlight", comment: "Highlight" }, "Highlighted")) {
         pending = null; window.getSelection().removeAllRanges();
       }
       return;
