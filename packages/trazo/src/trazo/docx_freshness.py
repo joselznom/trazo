@@ -12,9 +12,10 @@ from pathlib import Path
 
 from .build_graph import Builder, BuildError
 from .build_inputs import image_targets
+from .expand import includes
 from .pandoc_run import MissingReferenceDoc
 from .project import CONFIG_NAME, Project
-from .submission_check import includes, prose, read, relative
+from .submission_check import prose, read, relative
 
 
 class WordFiles(Builder):
@@ -29,11 +30,9 @@ class WordFiles(Builder):
 
     def stale(self, name: str, output: Path) -> str:
         """Why `output`, the Word file of `name`, is out of date, or "" when it is current."""
-        project = self.project
-        if project.document_build(name) or (project.config["kind"] == "article" and project.command("submission")
-                                            and name in project.submission_documents):
+        if self.project.document_build(name):
             built = output.stat().st_mtime_ns
-            newer = max(word_inputs(project, name), key=lambda path: path.stat().st_mtime_ns, default=None)
+            newer = max(word_inputs(self.project, name), key=lambda path: path.stat().st_mtime_ns, default=None)
             return f"Older than {relative(newer)}" if newer and newer.stat().st_mtime_ns > built else ""
         try:
             self.pandoc_docx(name)

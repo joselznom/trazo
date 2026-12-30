@@ -36,7 +36,7 @@ import re
 from pathlib import Path
 
 from . import counts, frontmatter
-from .expand import Values, expand_file, fenced_lines, include_lines, resolve_include, substitute
+from .expand import Values, expand_file, fenced_lines, includes, substitute
 from .project import PROJECT
 
 # A marker and its text up to the closing bracket, across lines; the text
@@ -123,16 +123,6 @@ def relative(path):
 
 def read(path):
     return Path(path).read_text(encoding="utf-8", errors="replace")
-
-
-def includes(path):
-    """The files a source includes, as `trazo expand` resolves them."""
-    for _, target in include_lines(read(path)):
-        if target is not None:
-            try:
-                yield resolve_include(target, path)
-            except FileNotFoundError:
-                continue  # the build reports it
 
 
 def sources():

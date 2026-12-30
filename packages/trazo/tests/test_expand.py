@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 
-from trazo import build_inputs, dependencies, expand, submission_check
+from trazo import build_inputs, dependencies, expand
 
 
 def write_values(path, values):
@@ -157,7 +157,7 @@ class SubstitutionTests(unittest.TestCase):
         out = expand.expand_files([doc])
         self.assertTrue(out.startswith("Included part.\n") and out.endswith(fenced), out)
         self.assertEqual(build_inputs.expand_includes([doc]), [doc, part])
-        self.assertEqual(list(submission_check.includes(doc)), [part])
+        self.assertEqual(list(expand.includes(doc)), [part])
 
     def test_circular_include_fails(self):
         doc = self.tmp / "doc.md"

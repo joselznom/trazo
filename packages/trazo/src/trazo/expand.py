@@ -245,6 +245,16 @@ def include_lines(text):
         yield line, parts[1] if len(parts) == 2 and not literal and line.startswith(INCLUDE_PREFIX) else None
 
 
+def includes(path):
+    """The files a source includes, except the missing ones: the build reports those."""
+    for _, target in include_lines(path.read_text(encoding="utf-8", errors="replace")):
+        if target is not None:
+            try:
+                yield resolve_include(target, path)
+            except FileNotFoundError:
+                continue
+
+
 def expand_file(path, stack=None, read=None):
     """A file's text with its `!include` lines expanded. `read` (path ->
     text) replaces reading the files; the preview passes one that adds the
