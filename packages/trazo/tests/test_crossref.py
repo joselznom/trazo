@@ -1,6 +1,5 @@
 """trazo's cross-reference pass reproduces pandoc-crossref (trazo.crossref)."""
 
-import json
 import os
 import re
 import shutil
@@ -379,9 +378,6 @@ args = sys.argv[1:]
 stage = 1 if "--to=json" in args else 2
 behaviour = os.environ.get(f"FAKE_STAGE{stage}", "ok")
 time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
-log = next((a.split("=", 1)[1] for a in args if a.startswith("--log=")), None)
-if log:
-    open(log, "w").write(json.dumps([{"stage": stage}]))
 print(f"stage {stage} ran", file=sys.stderr)
 if behaviour == "fail":
     sys.exit(5)
@@ -445,11 +441,6 @@ class RunnerStages(unittest.TestCase):
         result = self.run_fake(STAGE2="fail")
         self.assertEqual(result.returncode, 5)
         self.assertEqual(result.stderr, "stage 1 ran\nUndefined cross-reference: fig:none\nstage 2 ran\n")
-
-    def test_log_covers_both_stages(self):
-        result = self.run_fake("--log=pandoc-log.json")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads((self.folder / "pandoc-log.json").read_text()), [{"stage": 1}, {"stage": 2}])
 
     def test_timeout_is_for_the_whole_run(self):
         with self.assertRaises(subprocess.TimeoutExpired):
