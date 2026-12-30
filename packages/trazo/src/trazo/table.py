@@ -488,6 +488,7 @@ class Table(Checked):
             if spec is None:
                 spec, self.source = read_json(self.path, "table spec")
             self.spec = spec
+            self.data_sha256 = table_data.digest(spec)
             problems = Checker().spec(spec)
             if problems:
                 self.issues += problems
@@ -503,8 +504,7 @@ class Table(Checked):
         self.maps = {f: {**shared.get("maps", {}).get(f, {}), **spec.get("maps", {}).get(f, {})}
                      for f in {*shared.get("maps", {}), *spec.get("maps", {})}}
         try:
-            data, source = read_json(data_path(spec["data"]), "table data")
-            self.data_sha256 = hashlib.sha256(source).hexdigest()
+            data, _ = read_json(data_path(spec["data"]), "table data")
         except TableError as exc:
             self.error("data", f"{exc}; run {TABLES_HINT}", "data")
             return False

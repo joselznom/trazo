@@ -119,6 +119,14 @@ class TableStateTests(PreviewBrowserTestCase):
                 self.wait_for("document.querySelector('#te-page .te-empty')?.textContent.includes('cannot be drawn')")
                 self.wait_for(requests.format("/__workspace") + " >= 4")
                 self.assertEqual(self.evaluate(requests.format("/__table?")), 1)
+                self.evaluate("""(() => {
+                  const real = window.fetch;
+                  window.fetch = (url, options) => {
+                    if (!String(url).startsWith('/__table?')) return real(url, options);
+                    window.fetch = real;
+                    return Promise.reject(new TypeError('Failed to fetch'));
+                  };
+                })()""")
                 path.write_bytes(good)
                 self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")
 

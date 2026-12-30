@@ -6,7 +6,7 @@ import math
 from collections.abc import Iterable
 from typing import Any
 
-from .table import Checker, Issue, Table, TableError, is_composite, is_number, show
+from .table import NAME_RE, Checker, Issue, Table, TableError, data_path, is_composite, is_number, sha256_of, show
 
 DATA_KEYS = {"schema_version", "generator", "inputs", "values", "records"}
 
@@ -51,6 +51,12 @@ def check(checker: Checker, data: Any, name: str) -> list[Issue]:
                 checker.error(where, f"{where}: record {i} field {field!r} is {show(value)}; "
                                      "write null for a missing value")
     return checker.issues
+
+
+def digest(spec: Any) -> str | None:
+    """The hash of the data file a spec names, also when the spec or the file has errors."""
+    name = spec.get("data") if isinstance(spec, dict) else None
+    return sha256_of(data_path(name)) if isinstance(name, str) and NAME_RE.match(name) else None
 
 
 def check_maps(ops: list[dict[str, Any]], tables: Iterable[Table]) -> None:
