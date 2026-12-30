@@ -42,6 +42,12 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(diagram.DiagramError, "invalid diagram name"):
             diagram.diagram_path("example\n")
 
+    def test_render_refuses_a_resolution_that_is_not_above_zero(self):
+        for dpi in ("0", "-300", "nan", "inf"):
+            with self.subTest(dpi=dpi), contextlib.redirect_stderr(io.StringIO()) as printed:
+                self.assertEqual(diagram.main(["render", "example", "--dpi", dpi]), 1)
+                self.assertIn("dpi must be a number above 0", printed.getvalue())
+
 
 class PatchTests(unittest.TestCase):
     def setUp(self):
@@ -105,6 +111,20 @@ class ChromeTests(unittest.TestCase):
         finally:
             font.write_bytes(original)
         self.assertEqual(diagram.export_state(diagram.diagram_path("example")), "current")
+
+    def test_export_all_names_a_file_it_cannot_export_and_exports_the_others(self):
+        example = diagram.diagram_path("example")
+        misnamed, last = example.with_name("año.json"), example.with_name("z.json")
+        for path in (misnamed, last):
+            self.addCleanup(path.unlink)
+            path.write_bytes(example.read_bytes())
+        for path in diagram.export_paths("z"):
+            self.addCleanup(path.unlink, missing_ok=True)
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            self.assertEqual(diagram.main(["export", "--all"]), 1)
+        self.assertIn("año: not exported (invalid name", printed.getvalue())
+        self.assertFalse(any(path.exists() for path in diagram.export_paths("año")))
+        self.assertTrue(all(path.is_file() for path in diagram.export_paths("z")))
 
 
 @unittest.skipUnless(diagram.CHROME and Path(diagram.CHROME).exists(), "needs Chrome")

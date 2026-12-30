@@ -142,9 +142,6 @@ def now() -> str:
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
-# ---------------------------------------------------- files
-
-
 def diagram_path(name: str, allow_path: bool = True) -> Path:
     """Resolve NAME to figures/diagrams/NAME.json, or accept a .json path."""
     if name.endswith(".json"):
@@ -186,9 +183,6 @@ def color_names(tokens: dict[str, Any]) -> set[str]:
     for group in ("contenders", "datasets", "outcomes"):
         names.update(tokens.get(group, {}))
     return names
-
-
-# ---------------------------------------------------- validation
 
 
 def is_number(value: Any) -> bool:
@@ -461,9 +455,6 @@ def validate(diagram: dict[str, Any], tokens: dict[str, Any]) -> list[Issue]:
     return Validator(diagram, tokens).run()
 
 
-# ---------------------------------------------------- values and assets
-
-
 def iter_strings(value: Any) -> Iterator[str]:
     if isinstance(value, str):
         yield value
@@ -550,9 +541,6 @@ def source_stamp(source: bytes, values: dict[str, str], hashes: dict[str, str | 
     return sha256_bytes(json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode("utf-8"))
 
 
-# ---------------------------------------------------- headless Chrome
-
-
 def font_faces(tokens: dict[str, Any]) -> str:
     return "\n".join(
         f"@font-face {{ font-family: '{f['family']}'; font-weight: {f['weight']}; "
@@ -608,9 +596,6 @@ def chrome_render(chrome: Chrome, payload: dict[str, Any], pdf: bool = False,
                 shot = chrome.call("Page.captureScreenshot", {"format": "png"}, session)
                 result["png"] = base64.b64decode(shot["data"])
     return result
-
-
-# ---------------------------------------------------- lint
 
 
 def overlap(a: list[float], b: list[float]) -> float:
@@ -767,9 +752,6 @@ def lint(diagram: dict[str, Any], geometry: dict[str, Any], tokens: dict[str, An
     return found
 
 
-# ---------------------------------------------------- render pipeline
-
-
 class Rendered(Checked):
     """Result of validating and (when the schema is valid) rendering one diagram."""
 
@@ -818,9 +800,6 @@ def process(path: Path, chrome: Chrome, pdf: bool = False,
             seen.add((item["code"], item["message"]))
     result.issues += lint(result.diagram, result.output["geometry"], tokens)
     return result
-
-
-# ---------------------------------------------------- stamps
 
 
 def stamp_svg(svg: str, stamp: str, source: str, revision: str) -> bytes:
@@ -932,9 +911,6 @@ def stale_exports(result: Rendered) -> list[Issue]:
     return problems
 
 
-# ---------------------------------------------------- history and comments
-
-
 HISTORY = History(HISTORY_PATH, DiagramError)
 
 
@@ -972,9 +948,6 @@ def comment_place(c: dict[str, Any]) -> str:
 
 def print_comments(diagram: str | None, show_all: bool) -> None:
     COMMENTS.print(diagram, show_all, comment_place)
-
-
-# ---------------------------------------------------- patch
 
 
 def find_item(diagram: dict[str, Any], element: str) -> tuple[str, dict[str, Any]]:
@@ -1112,9 +1085,6 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
     raise DiagramError(f"unknown op {kind!r} (use set, add, remove or move)")
 
 
-# ---------------------------------------------------- commands
-
-
 def cmd_new(name: str, width: float, height: float) -> None:
     if not all(is_number(value) and value > 0 for value in (width, height)):
         raise DiagramError("canvas width and height must be positive and finite")
@@ -1161,6 +1131,8 @@ def cmd_check(names: list[str], as_json: bool, exports: bool) -> int:
 
 def cmd_render(name: str, png: str | None, dpi: float) -> int:
     path = diagram_path(name)
+    if not (is_number(dpi) and dpi > 0):
+        raise DiagramError("dpi must be a number above 0")
     out = Path(png) if png else RENDER_DIR / f"{path.stem}.png"
     with Chrome() as chrome:
         result = process(path, chrome, png_dpi=dpi)
@@ -1187,6 +1159,11 @@ def cmd_export(names: list[str], force: bool, stale: bool = False) -> int:
             report(result.name, result)
             if is_draft(result.diagram) and not force:
                 print(f"{result.name}: draft, not exported (manuscript figure unchanged)")
+                continue
+            if not NAME_RE.match(result.name):
+                print(f"{result.name}: not exported (invalid name; rename the file with "
+                      "lowercase letters, digits, - and _)")
+                failed = True
                 continue
             if "svgText" not in result.output or (result.errors and not force):
                 print(f"{result.name}: not exported (fix the errors or use --force)")
