@@ -211,8 +211,10 @@ class CommentStore:
                 entry = history.pop(mine[-1])
                 try:
                     self.revert(entry)
-                finally:
+                except Conflict:
                     self.history.save(history)
+                    raise
+                self.history.save(history)
                 return self.payload_unlocked(scope)
             if op == "purge":
                 self.purge(comments, history, request)

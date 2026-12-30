@@ -179,6 +179,18 @@ class SaveHistoryTests(PaperServer, Restore):
                     self.assertEqual(status, 200, result)
             self.assertEqual(path.read_bytes(), original)
 
+    def test_a_failed_comment_undo_can_be_tried_again(self) -> None:
+        with preserve(preview.COMMENTS_PATH, preview.HISTORY_PATH):
+            _, added = self.call("/__comments", {"op": "add", "doc": "manuscript", "comment": "Old text"})
+            identifier = added["comments"][-1]["id"]
+            self.call("/__comments", {"op": "update", "id": identifier, "comment": "New text"})
+            with self.refuse_replace(preview.COMMENTS_PATH, errno.EACCES):
+                status, result = self.call("/__comments", {"op": "undo"})
+            self.assertEqual(status, 500, result)
+            status, result = self.call("/__comments", {"op": "undo"})
+            self.assertEqual(status, 200, result)
+            self.assertEqual(result["comments"][-1]["comment"], "Old text")
+
     def test_a_damaged_table_or_diagram_history_is_set_aside_once(self) -> None:
         damaged = b'[{"kind": "file", "label": "cut sho'
         for kind in ("table", "diagram"):
