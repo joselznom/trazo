@@ -181,6 +181,25 @@ class RendererTests(unittest.TestCase):
         self.assertEqual(drawn.errors, [])
         self.assertIn(">yes</text>", drawn.output["svgText"])
 
+    def test_the_checks_skip_what_the_drawing_leaves_out(self):
+        crowded = {"kind": "box", "x": 5, "y": 5, "w": 20, "h": 15}
+        for name, content in (
+            ("a hidden shape", {"nodes": [{"id": "a", **crowded}, {"id": "b", **crowded, "x": 15, "hidden": True}]}),
+            ("a shape in a hidden panel", {"panels": [{"id": "p", "x": 0, "y": 0, "w": 9, "h": 9, "hidden": True}],
+                                           "nodes": [{"id": "a", **crowded, "panel": "p"}]}),
+            ("a shape in a hidden group", {"nodes": [{"id": "a", **crowded, "x": 45},
+                                                     {"id": "g", "kind": "group", "children": ["a"], "hidden": True}]}),
+            ("an arrow to a hidden shape", {"nodes": [
+                {"id": "a", **crowded, "w": 5}, {"id": "b", **crowded, "x": 15, "w": 5},
+                {"id": "c", **crowded, "x": 30, "w": 5, "hidden": True}],
+                "edges": [{"id": "ac", "from": "a.right", "to": "c.left"}]}),
+            ("a hidden fragment of SVG", {"raw": [{"id": "r", "svg": "<path/>", "hidden": True}]}),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.render(**content).issues, [])
+                shown = json.loads(json.dumps(content).replace('"hidden": true', '"hidden": false'))
+                self.assertNotEqual(self.render(**shown).issues, [])
+
 
 if __name__ == "__main__":
     unittest.main()

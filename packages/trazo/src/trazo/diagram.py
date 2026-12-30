@@ -620,57 +620,16 @@ def segment_hits_box(p: list[float], q: list[float], box: list[float]) -> bool:
     return lo < hi
 
 
-def concealed_ids(diagram: dict[str, Any]) -> set[str]:
-    """Ids omitted from the drawing: hidden, inside a hidden group or panel, or an edge into one."""
-    hidden: set[str] = set()
-    nodes = [n for n in diagram.get("nodes", []) if isinstance(n, dict)]
-    for collection in COLLECTIONS:
-        for item in diagram.get(collection, []):
-            if isinstance(item, dict) and item.get("hidden") is True and isinstance(item.get("id"), str):
-                hidden.add(item["id"])
-    changed = True
-    while changed:
-        changed = False
-        for node in nodes:
-            nid = node.get("id")
-            if not isinstance(nid, str):
-                continue
-            if node.get("kind") == "group" and nid in hidden:
-                for child in node.get("children") or []:
-                    if isinstance(child, str) and child not in hidden:
-                        hidden.add(child)
-                        changed = True
-            panel = node.get("panel")
-            if isinstance(panel, str) and panel in hidden and nid not in hidden:
-                hidden.add(nid)
-                changed = True
-    for edge in diagram.get("edges", []):
-        if not isinstance(edge, dict) or not isinstance(edge.get("id"), str):
-            continue
-        ends = []
-        for key in ("from", "to"):
-            spec = edge.get(key)
-            if isinstance(spec, str) and "." in spec:
-                ends.append(spec.split(".", 1)[0])
-        if edge.get("hidden") is True or any(end in hidden for end in ends):
-            hidden.add(edge["id"])
-    return hidden
-
-
-def lint(diagram: dict[str, Any], geometry: dict[str, Any], tokens: dict[str, Any]) -> list[Issue]:
+def lint(geometry: dict[str, Any], tokens: dict[str, Any]) -> list[Issue]:
     """Layout checks over the geometry measured by the renderer."""
     found: list[Issue] = []
-    hidden = concealed_ids(diagram)
     minimum = tokens["lint"]["min_font_pt"]
     tolerance = tokens["lint"]["embed_scale_tolerance"]
     canvas = [0.0, 0.0, geometry["canvas"]["width_mm"], geometry["canvas"]["height_mm"]]
     panels = {p["id"]: p["content"] for p in geometry["panels"]}
-    nodes = geometry["nodes"]
-    solid = [n for n in nodes if n["kind"] != "group"]
+    solid = [n for n in geometry["nodes"] if n["kind"] != "group" and not n["hidden"]]
     for node in solid:
         nid = node["id"]
-        if nid in hidden:
-            continue
         text = node.get("text")
         if text and text["overflow_x"] > TOLERANCE_MM:
             found.append(issue("error", "text-overflow", nid,
@@ -690,22 +649,18 @@ def lint(diagram: dict[str, Any], geometry: dict[str, Any], tokens: dict[str, An
                                f"node {nid!r} extends past the content area of panel "
                                f"{node['panel']!r}"))
     for i, a in enumerate(solid):
-        if a["id"] in hidden:
-            continue
         for b in solid[i + 1:]:
-            if b["id"] in hidden:
-                continue
             if overlap(a["box"], b["box"]) and not (contains(a["box"], b["box"])
                                                     or contains(b["box"], a["box"])):
                 found.append(issue("error", "overlap", a["id"],
                                    f"nodes {a['id']!r} and {b['id']!r} overlap"))
     for edge in geometry["edges"]:
-        if edge["id"] in hidden:
+        if edge["hidden"]:
             continue
         points = edge["points"]
         ends = {edge.get("from_id"), edge.get("to_id")}
         for node in solid:
-            if node["id"] in ends or node["id"] in hidden:
+            if node["id"] in ends:
                 continue
             if any(segment_hits_box(points[k], points[k + 1], node["box"])
                    for k in range(len(points) - 1)):
@@ -721,22 +676,21 @@ def lint(diagram: dict[str, Any], geometry: dict[str, Any], tokens: dict[str, An
                 found.append(issue("error", "outside-canvas", edge["id"],
                                    f"label of edge {edge['id']!r} extends past the canvas"))
             for node in solid:
-                if node["id"] not in ends and node["id"] not in hidden and overlap(label["box"], node["box"]):
+                if node["id"] not in ends and overlap(label["box"], node["box"]):
                     found.append(issue("error", "label-overlap", edge["id"],
                                        f"label of edge {edge['id']!r} overlaps node {node['id']!r}"))
     for panel in geometry["panels"]:
-        if panel["id"] in hidden:
+        if panel["hidden"]:
             continue
         embed = panel.get("embed")
         if embed and not embed["missing"] and abs(embed["scale"] - 1) > tolerance:
             found.append(issue("warning", "embed-scaled", panel["id"],
                                f"embed {embed['path']} is scaled to {embed['scale'] * 100:.1f}% "
                                "(its font sizes change); render the chart at the panel size"))
-    for raw in diagram.get("raw", []):
-        if raw.get("id") in hidden:
-            continue
-        found.append(issue("warning", "raw", raw.get("id"),
-                           f"raw SVG {raw.get('id')!r} bypasses the schema and lint"))
+    for raw in geometry["raw"]:
+        if not raw["hidden"]:
+            found.append(issue("warning", "raw", raw["id"],
+                               f"raw SVG {raw['id']!r} bypasses the schema and lint"))
     return found
 
 
@@ -786,7 +740,7 @@ def process(path: Path, chrome: Chrome, pdf: bool = False,
         if (item["code"], item["message"]) not in seen:
             result.issues.append(item)
             seen.add((item["code"], item["message"]))
-    result.issues += lint(result.diagram, result.output["geometry"], tokens)
+    result.issues += lint(result.output["geometry"], tokens)
     return result
 
 
