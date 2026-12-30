@@ -66,9 +66,7 @@ while True:
 
 class BrowserTests(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory(prefix="trazo-browser-test-")
-        self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="trazo-browser-test-")))
 
     def peer(self, mode):
         """Run the peer script as Chrome: Python, with the script as Chrome's
@@ -76,9 +74,7 @@ class BrowserTests(unittest.TestCase):
         path = self.root / "peer"
         path.write_text(f"MODE = {mode!r}\n" + PEER)
         for name, value in (("CHROME", sys.executable), ("chrome_flags", lambda: [str(path)])):
-            patcher = patch.object(browser, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(browser, name, value))
         return path
 
     @unittest.skipIf(os.name == "nt", "counts the descriptors in /dev/fd")

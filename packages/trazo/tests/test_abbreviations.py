@@ -8,7 +8,6 @@ import time
 import unittest
 import xml.etree.ElementTree as ET
 import zipfile
-from contextlib import ExitStack
 from pathlib import Path
 from unittest.mock import patch
 
@@ -164,17 +163,13 @@ class AbbreviationTests(unittest.TestCase):
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class AbbreviationCheckTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory()
-        self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name).resolve()
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         (self.root / "manuscript/main").mkdir(parents=True)
         self.source = self.root / "manuscript/main/paper.md"
         self.project = Project(self.root, merge(DEFAULTS, {"documents": {
             "manuscript": {"path": "manuscript/main"}}, "abbreviations": {"ignore": ["DNA"]}}), True)
-        stack = ExitStack()
-        self.addCleanup(stack.close)
         for module in (expand, frontmatter, submission_check, submission_fields):
-            stack.enter_context(patch.object(module, "PROJECT", self.project))
+            self.enterContext(patch.object(module, "PROJECT", self.project))
 
     def findings(self, text):
         self.source.write_text(text)
