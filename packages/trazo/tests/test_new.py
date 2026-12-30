@@ -2,6 +2,7 @@
 scripts/check-paper-create.py, run by `make test-template` (it needs uvx)."""
 
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -80,6 +81,17 @@ class NewTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "is inside the paper .*outer"):
             new.paper_create(self.root / "outer" / "notes" / "inner", kind="article", example=False, title="T")
         self.assertFalse((self.root / "outer" / "notes" / "inner").exists())
+
+    def test_git_hides_secrets_and_caches_but_no_research_file(self):
+        new.create(self.root / "paper", kind="article", example=False, title="T")
+        research = ["analysis/lib/stats.py", "data/raw/downloads/a.csv", "data/raw/sim.log", "data/build/a.csv",
+                    "data/env/rain.csv", "data/raw/cover/a.csv", "data/db.sqlite3", "models/parts/a.spec"]
+        hidden = [".env", ".pypirc", ".streamlit/secrets.toml", ".venv/bin/python", "env/bin/python", "output/manuscript.docx",
+                  "analysis/__pycache__/a.pyc", "analysis/.ipynb_checkpoints/a.ipynb", ".trazo/build/a.json"]
+        subprocess.run(["git", "init", "-q"], cwd=self.root / "paper", check=True)
+        done = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--stdin"], cwd=self.root / "paper",
+                              input="\n".join([*research, *hidden]), capture_output=True, text=True)
+        self.assertEqual(done.stdout.splitlines(), hidden, done.stderr)
 
     @unittest.skipIf(os.name == "nt", "Windows has no executable bits")
     def test_executables_get_all_three_x_bits(self):

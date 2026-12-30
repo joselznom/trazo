@@ -1,0 +1,80 @@
+# Others
+.vscode/
+.DS_Store
+templates/~$*.docx
+# Every output/ folder: Word files, figures/output/ and tables/output/ (rebuilt by every build).
+output/
+.cache/
+# Trazo build cache, build lock and live-preview review state (working state; keep .trazo/manifest.json tracked).
+.trazo/build/
+.trazo/locks/
+.trazo/review/
+# Temporary files of a trazo save killed before it finished (removed by the next save
+# of the same file after 10 minutes); not a pattern for other .tmp files.
+*.????????.tmp
+*.????????.swap
+
+# Compiled Python and C extensions
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+*.egg-info/
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+nosetests.xml
+coverage.xml
+*.cover
+*.py.cover
+.hypothesis/
+.pytest_cache/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# IPython
+profile_default/
+ipython_config.py
+
+# Marimo
+marimo/_static/
+marimo/_lsp/
+__marimo__/
+
+# SageMath parsed files
+*.sage.py
+
+# Environments; env/ only at the top, since data/env/ may hold environmental data
+.env
+.envrc
+.venv
+.pixi
+venv/
+/env/
+/ENV/
+env.bak/
+venv.bak/
+
+# Editors
+.spyderproject
+.spyproject
+.ropeproject
+tempCodeRunnerFile.py
+
+# Linters and type checkers
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
+
+# Credentials
+.pypirc
+.abstra/
+.streamlit/secrets.toml
