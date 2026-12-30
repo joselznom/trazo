@@ -100,8 +100,8 @@ Exports use the complete Markdown pipeline before selecting the object.
 `[paths] reference_doc` sets the Word style document, which must exist, and
 `[commands] pandoc` sets the Pandoc of Word builds, the HTML preview and
 exports. Both old and new Pandoc math options are supported automatically.
-SVG captions use standard SVG foreign content for styled text and equations; view them in a
-browser.
+SVG captions use standard SVG foreign content for styled text and
+equations; view them in a browser.
 
 **Edit source** opens the Markdown of a figure with multiple panels.
 **Edit caption** changes a single-image figure's original Markdown caption, as a
