@@ -237,7 +237,7 @@ def main(argv: list[str]) -> int:
     started = datetime.now(UTC)
     commit, dirty = git_state()
     meta = {"command": "run.py " + shlex.join(argv), "commit": commit, "dirty": dirty,
-            "started": started.isoformat(timespec="seconds"), "online": args.online,
+            "started": started.isoformat(timespec="seconds"), "online": args.online or bool(args.auto),
             "changed_from": args.changed_from, "changed_files": changed, "auto": args.auto}
     folder = BUILD / started.strftime("%Y%m%dT%H%M%SZ")
     try:

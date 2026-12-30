@@ -51,6 +51,7 @@ def chain(ctx: Context) -> None:
     assert {"setup_status", "preview_start", "build"} <= set(mcp.tools())
     status = mcp.call("setup_status").data
     assert status["next"] == "ok" and status["install"]["version"] == head.version, status
+    assert status["install"]["matches_plugin"] and status["uv"]["found"] and status["pandoc"]["found"], status
     assert mcp.close()[0] == 0
 
     # The release before is an older plugin than the install now.

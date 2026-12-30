@@ -130,7 +130,7 @@ class Claude:
                     resume: str | None = None, tag: str = "session") -> Session:
         """One `claude -p` run with what the config has installed. Without `allowed_tools` every tool call
         is denied in -p mode. A run that outlives `timeout` raises subprocess.TimeoutExpired,
-        and one whose result is an error raises SessionFailed."""
+        and one that ends with an error raises SessionFailed."""
         logs = self.sb.root / "logs"
         logs.mkdir(exist_ok=True)
         stamp = f"{tag}-{len(list(logs.iterdir()))}"
@@ -143,17 +143,19 @@ class Claude:
             argv += ["--allowedTools", *allowed_tools]  # variadic: last
         started = time.monotonic()
         try:
-            stdout = self.run(argv, cwd=cwd, timeout=timeout, check=False).stdout
+            done = self.run(argv, cwd=cwd, timeout=timeout, check=False)
         finally:  # a timeout too: the log may be kept as evidence
             log = debug.read_text(encoding="utf-8", errors="replace") if debug.exists() else ""
             if self.token in log:  # not expected; never leave it in a file that may be kept as evidence
                 debug.write_text(self.redact(log), encoding="utf-8")
                 log = self.redact(log)
         seconds = time.monotonic() - started
-        raw.write_text(stdout, encoding="utf-8")
-        session = claude_events.build_session(claude_events.parse_lines(stdout), raw, seconds)
+        raw.write_text(done.stdout, encoding="utf-8")
+        session = claude_events.build_session(claude_events.parse_lines(done.stdout), raw, seconds)
         session.connect_ms = claude_events.connect_ms(log)
-        if session.result.get("is_error"):
-            reason = session.result.get("result") or session.result.get("subtype")
+        result = session.result
+        if result.get("is_error") or (done.returncode and not result):
+            reason = (result.get("result") or "\n".join(result.get("errors", [])) or result.get("subtype")
+                      or f"exit {done.returncode} without a result\n{done.stderr[-500:]}")
             raise SessionFailed(f"claude session failed: {reason}\nlog: {raw}")
         return session

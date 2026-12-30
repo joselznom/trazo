@@ -165,12 +165,22 @@ class HostCase(unittest.TestCase):
 
 
 class FailedSessionTests(HostCase):
-    def test_a_session_refused_for_a_limit_fails_with_the_providers_words(self):
-        stdout = "\n".join(map(json.dumps, [INIT, success_result(is_error=True, result="You've hit your session limit · resets 3pm")]))
+    def failure(self, *events):
+        stdout = "\n".join(map(json.dumps, [INIT, *events]))
         with mock.patch.object(self.sb, "_run_in_own_group", side_effect=self.fake_run(stdout, code=1)):
             with self.assertRaises(SessionFailed) as raised:
                 self.host.run_session("p")
-        self.assertIn("hit your session limit", limits.usage_limit(str(raised.exception)))
+        return str(raised.exception)
+
+    def test_a_session_refused_for_a_limit_fails_with_the_providers_words(self):
+        words = "You've hit your session limit · resets 3pm"
+        while_running = {"type": "result", "subtype": "error_during_execution", "is_error": True, "errors": [words]}
+        for event in (success_result(is_error=True, result=words), while_running):
+            with self.subTest(subtype=event["subtype"]):
+                self.assertIn("hit your session limit", limits.usage_limit(self.failure(event)))
+
+    def test_a_session_that_dies_without_a_result_fails_with_its_stderr(self):
+        self.assertIn("stderr [secret]", self.failure())
 
 
 class RedactionTests(HostCase):
