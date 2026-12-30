@@ -87,11 +87,7 @@
     return { col, parent, siblings: parent ? parent.columns : spec.columns };
   }
   const isLeaf = (c) => c && !c.columns && !c.pivot;
-  function leafIds() {
-    const ids = [];
-    for (const row of (st.model ? st.model.header : [])) for (const c of row) if (c.kind === "leaf") ids.push(c);
-    return ids;
-  }
+  const leafIds = () => (st.model ? st.model.header : []).flat().filter((c) => c.kind === "leaf");
   function formats() { return { ...(st.shared.formats || {}), ...(spec.formats || {}) }; }
   const isLocal = (name) => !!(spec.formats && name in spec.formats);
   function uniqueId(base, taken) {
@@ -424,7 +420,7 @@
       title: "Table settings", onclick: (e) => { e.stopPropagation(); select({ kind: "table" }); } },
     h("b", { text: `${n ? n.num : "Table"}: ` }));
     cap.insertAdjacentHTML("beforeend", st.model.caption_html);
-    const ncols = st.model.header.reduce((s, row) => s + row.filter((c) => c.kind === "leaf").length, 0);
+    const ncols = leafIds().length;
     const thead = h("thead", null, st.model.header.map((row) => h("tr", null, row.map((c) => {
       const isSel = (sel.kind === "column" && sel.id === c.id) || (sel.kind === "group" && sel.id === c.id);
       const th = h("th", {
