@@ -194,7 +194,7 @@ help:
 	@echo "make lint            ruff, trazo's own rules, mypy, shellcheck, actionlint and the browser scripts"
 	@echo "make lint-js         only the browser scripts (needs Node); also lint-python, lint-shell, typecheck"
 	@echo "make typecheck-baseline, js-baseline  drop findings you fixed from the mypy and browser script baselines"
-	@echo "make test-lint       tests of the lint rules and baselines"
+	@echo "make test-lint       tests of the lint rules, the baselines and the commit message hook"
 	@echo "make test-package    trazo unit tests, a process per module (JOBS=N at a time, SHARD=I/N one part)"
 	@echo "make test-template   render the template (with and without the example), verify builds"
 	@echo "make test-update     update a v0.6.0 trazo new paper to HEAD, verify; trazo update between tags"
