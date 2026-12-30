@@ -1,7 +1,9 @@
 """Evidence must distinguish crash boundaries and must not hide changed Word content."""
 
+import contextlib
 import json
 import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -10,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from analyze_profiles import summarize  # noqa: E402
+from common import REPO, metadata  # noqa: E402
 from equivalence import normalized  # noqa: E402
 from faults import USER_FILES, clone, housekeeping, launch  # noqa: E402
 from fixture import create  # noqa: E402
@@ -79,6 +82,14 @@ class ProfileSummaryTests(unittest.TestCase):
                     "events": [{"start": start, "seconds": .5, "category": session, "label": ""} for start in starts]}))
             self.assertEqual([row["overlapping_span_seconds"] for row in summarize(folder)],
                              [{"cold-0": .5}, {"cold-1": .5}, {"warm-0": .5}, {"warm-0": .5}])
+
+
+class MetadataTests(unittest.TestCase):
+    def test_the_commit_is_the_measured_checkout_s_whatever_the_current_folder(self) -> None:
+        head = subprocess.run(["git", "-C", str(REPO), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              timeout=15, check=True).stdout.strip()
+        with tempfile.TemporaryDirectory() as directory, contextlib.chdir(directory):
+            self.assertEqual(metadata()["commit"], head)
 
 
 class NormalizationTests(unittest.TestCase):

@@ -160,6 +160,6 @@ def metadata() -> dict:
             "cpu": output(["sysctl", "-n", "machdep.cpu.brand_string"]) if sys.platform == "darwin" else platform.processor(),
             "memory_bytes": output(["sysctl", "-n", "hw.memsize"]) if sys.platform == "darwin" else "see platform",
             "python": sys.version, "pandoc": output(["pandoc", "--version"]).splitlines()[0],
-            "uv": output(["uv", "--version"]), "commit": output(["git", "rev-parse", "HEAD"]),
+            "uv": output(["uv", "--version"]), "commit": output(["git", "-C", str(SOURCE), "rev-parse", "HEAD"]),
             "renderer_sha256": hashlib.sha256((SOURCE / "trazo/assets/diagram/renderer.js").read_bytes()).hexdigest(),
             "clock": str(time.get_clock_info("perf_counter")), "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}

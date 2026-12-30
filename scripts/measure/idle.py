@@ -52,8 +52,6 @@ def main() -> None:
             browser.wait("performance.getEntriesByType('resource').some(e => e.name.endsWith('/__workspace'))")
             browser.evaluate("new Promise(r => setTimeout(r, 2000))")
             machine = common.metadata()
-            machine["commit"] = subprocess.check_output(
-                ["git", "-C", str(args.checkout), "rev-parse", "HEAD"], text=True, timeout=5).strip()
             machine["chrome"] = browser.version
             for index in range(args.samples):
                 before_cpu = cpu_seconds(info["pid"])
