@@ -74,25 +74,26 @@ class FullBuild(unittest.TestCase):
             root = self.copy(folder)
             (root / "scripts").mkdir()
             (root / "scripts/mark.py").write_text(
-                "import sys, zipfile\n"
+                "import os, sys, zipfile\n"
                 "with zipfile.ZipFile(sys.argv[1], 'a') as archive:\n"
                 "    assert b'trazo-indexes' not in archive.read('word/document.xml')\n"
-                "    archive.writestr('customXml/mark.txt', sys.argv[2])\n")
+                "    archive.writestr('customXml/mark.txt', os.environ['MODE'])\n")
             (root / "trazo.toml").write_text(
                 'version = "v0.0.0"\n[build.env]\nMODE = "canonical"\n'
-                '[[build.steps]]\nname = "mark"\nrun = ["scripts/mark.py", "{docx}", "marked"]\n'
+                '[[build.steps]]\nname = "mark"\nrun = ["scripts/mark.py", "{docx}"]\n'
                 'after = "docx"\ndocuments = ["manuscript"]\n')
             for flags in ([], ["--lot"]):
                 build = ("build", *flags)
                 self.run_in(root, *build)
                 with zipfile.ZipFile(root / "output/manuscript.docx") as archive:
-                    self.assertEqual(archive.read("customXml/mark.txt"), b"marked")
+                    self.assertEqual(archive.read("customXml/mark.txt"), b"canonical")
                     self.assertEqual(b"trazo-indexes" in archive.read("word/document.xml"), bool(flags))
                 with zipfile.ZipFile(root / "output/supplementary.docx") as archive:
                     self.assertNotIn("customXml/mark.txt", archive.namelist())
                 self.assertIn("[build] up to date", self.run_in(root, *build))
-                log = self.run_in(root, *build, "--env", "MODE=draft")
-                self.assertIn("[build] docx: manuscript", log)
+                self.run_in(root, *build, "--env", "MODE=draft")
+                with zipfile.ZipFile(root / "output/manuscript.docx") as archive:
+                    self.assertEqual(archive.read("customXml/mark.txt"), b"draft")
 
     @unittest.skipIf(os.name == "nt", "PATH folders with a linked pandoc")
     def test_the_word_hash_does_not_depend_on_where_pandoc_is_found(self):
