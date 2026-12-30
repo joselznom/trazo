@@ -190,7 +190,7 @@ class HandTableTests(PreviewBrowserTestCase):
         made, second = table.spec_path("my-new-table"), table.spec_path("my-new-table-2")
         self.keep_files(doc, made, table.output_path("my-new-table"), second, table.output_path("my-new-table-2"))
         self.open_new_table()
-        self.double_click(".te-dialog button", "Create table")
+        self.evaluate("document.querySelector('.te-dialog .primary').click()")
         self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('title')")
         self.evaluate("document.querySelector('[aria-label=\"Table title\"]').value = 'My new table'")
         self.double_click(".te-dialog button", "Create table")
