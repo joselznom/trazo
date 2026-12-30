@@ -2,7 +2,6 @@
 // The parts of the viewer are classic scripts loaded in the order of
 // trazo.preview.VIEWER_SCRIPTS; their top-level names are shared globals.
   if (!window.PreviewModel) throw new Error("preview-model.js did not load");  // see preview-page.js
-  // ---------------------------------------------------------------- Figures & Tables
   async function downloadExport(name, kind, ids, format, extra = {}) {
     const query = new URLSearchParams({ doc: name, kind, format });
     for (const id of Array.isArray(ids) ? ids : [ids]) query.append("id", id);
@@ -70,10 +69,7 @@
         e.stopPropagation();
         if (pill.getAttribute("aria-disabled") === "true") return;
         exportIndexes[kind.key] = !exportIndexes[kind.key];
-        const all = App.readPrefs(prefs).exportIndexes;
-        const others = all && typeof all === "object" && !Array.isArray(all)
-          ? Object.fromEntries(Object.entries(all).filter(([, v]) => v && typeof v === "object")) : {};
-        savePrefs({ exportIndexes: { ...others, [doc]: { ...exportIndexes } } });
+        savePrefs({ exportIndexes: { ...App.readPrefs(prefs).exportIndexes, [doc]: { ...exportIndexes } } });
         renderIndexes();
       });
       group.append(pill);
