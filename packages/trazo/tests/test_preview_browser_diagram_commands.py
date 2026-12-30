@@ -159,6 +159,18 @@ class DiagramCommandsTests(DiagramEditorTestCase):
         self.evaluate("DiagramEditor.commit('unlock', d => { delete d.edges[0].locked; }); DiagramEditor.run('delete')")
         self.assertEqual((list(self.items("nodes")), self.items("edges")), (["b"], {}))
 
+    def test_a_shape_can_be_pasted_into_a_diagram_without_a_list_of_nodes(self):
+        self.open_diagram("example")
+        self.select("a")
+        self.evaluate("DiagramEditor.run('copy')")
+        bare = diagram.diagram_path("bare")
+        self.keep_files(bare, *diagram.export_paths("bare"))
+        bare.write_text(json.dumps({"schema_version": 1, "canvas": {"width_mm": 89, "height_mm": 30}}), encoding="utf-8")
+        self.evaluate("location.hash = 'bare'")
+        self.wait_for("DiagramEditor.state.name === 'bare' && !!DiagramEditor.state.geo")
+        self.evaluate("DiagramEditor.run('paste')")
+        self.assertEqual(list(self.items("nodes")), ["a"])
+
 
 if __name__ == "__main__":
     unittest.main()

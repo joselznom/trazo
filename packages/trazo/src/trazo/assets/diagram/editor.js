@@ -403,6 +403,8 @@
       used.add(map[n.id]);
     }
     const panels = new Set((d.panels || []).map((p) => p.id));
+    d.nodes ||= [];
+    d.edges ||= [];
     for (const src of payload.nodes) {
       const n = clone(src);
       n.id = map[src.id];
@@ -411,10 +413,9 @@
         n.x = round2((n.x || 0) + offset);
         n.y = round2((n.y || 0) + offset);
       }
-      if (n.panel && !panels.has(n.panel)) delete n.panel;
+      if (!panels.has(n.panel)) delete n.panel;
       d.nodes.push(n);
     }
-    d.edges = d.edges || [];
     for (const src of payload.edges) {
       const e = clone(src);
       e.id = uniqueId(e.id, used);
