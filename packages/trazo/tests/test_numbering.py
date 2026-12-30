@@ -55,7 +55,7 @@ class DocumentNumbering(unittest.TestCase):
                 self.assertRegex(page, rf'href="#tbl:numbering">{prefix}{table_number}</a>')
                 self.assertIn(f"Bare reference: {prefix}1, {prefix}{table_number}.",
                               " ".join(visible.split()))
-                for kind, identifier in (("section", "numbering-contract"),
+                for kind, identifier in (("section", ["numbering-contract"]),
                                          ("figure", "fig:numbering"), ("table", "tbl:numbering")):
                     with self.subTest(kind=kind):
                         data, _, _ = preview_export.export(document, kind, identifier, "docx")
@@ -307,7 +307,7 @@ class BetweenDocuments(unittest.TestCase):
         self.assertEqual(self.watched("More text.\n\n"), ["supplementary"])
 
     def test_a_section_export_reads_the_supplementarys_numbers(self):
-        data, _, _ = preview_export.export("manuscript", "section", "cross", "docx")
+        data, _, _ = preview_export.export("manuscript", "section", ["cross"], "docx")
         self.assertIn(f"See fig.{NBSP}S1 and sec.{NBSP}S1.1.", docx_text(io.BytesIO(data)))
 
     def test_the_submission_check_lists_what_cannot_be_resolved(self):

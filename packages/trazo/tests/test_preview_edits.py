@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import _support
 
-from trazo import diagram, preview, preview_export
+from trazo import diagram, preview, preview_captions, preview_edits, preview_export
 
 
 class SourceEdits(unittest.TestCase):
@@ -42,6 +42,19 @@ class SourceEdits(unittest.TestCase):
         preview.change_figure_text({"op": "undo", "doc": "manuscript", "id": "fig:edit"})
         self.assertEqual(self.path.read_text(), original)
         self.assertTrue(changed["can_undo"])
+
+    def test_a_caption_after_code_or_quotes_that_pandoc_reads_as_text_is_edited(self):
+        figure = "![Título.](figures/output/diagrams/a.png){#fig:edit}"
+        for before, after in (("Comments open with `<!--` here.\n\n", ""),
+                              ("They said ``yes''.\n\n", "\n\nThey said ``no''.")):
+            for newline in ("\n", "\r\n"):
+                with self.subTest(before=before, newline=newline):
+                    original = (before + figure + after).replace("\n", newline)
+                    self.path.write_bytes(original.encode())
+                    state = preview.get_figure_text("manuscript", "fig:edit")
+                    preview.change_figure_text({"doc": "manuscript", "id": "fig:edit",
+                        "caption": "Más corto.", "base_sha256": state["sha256"]})
+                    self.assertEqual(self.path.read_bytes().decode(), original.replace("Título.", "Más corto."))
 
     def test_markdown_table_caption_preserves_source_and_guards_saves_and_undo(self):
         original = ("# Tables\n\n<!-- Table: Commented {#tbl:edit.v1} -->\n\n"
@@ -82,6 +95,23 @@ class SourceEdits(unittest.TestCase):
                     change("::: nested")
                 change("")
                 self.assertEqual(self.path.read_text(), original)
+
+    def test_a_table_caption_that_starts_with_code_is_shown_whole(self):
+        for marker in ("Table: ", ": ", "Table:", ":"):
+            for caption in ("`<!--` opens a comment.", "Opens a comment."):
+                text = marker + caption + " {#tbl:code}\n"
+                with self.subTest(text=text):
+                    self.assertEqual([text[start:end] for start, end in preview_edits.table_captions(text, "tbl:code")], [caption])
+
+    def test_a_table_note_keeps_windows_line_endings(self):
+        for after in ("\n\nAfter.\n", "\n", ""):
+            original = text = f"Table: Title. {{#tbl:note}}\n\n| A |\n|---|\n| 1 |{after}".replace("\n", "\r\n")
+            for note in ("One.\n\nTwo.", "Three.", ""):
+                text = preview_captions.with_table_note(text, "tbl:note", note)
+                with self.subTest(after=after, note=note):
+                    self.assertNotRegex(text, r"(?<!\r)\n|\r(?!\n)")
+                    self.assertIn(note.replace("\n", "\r\n"), text)
+            self.assertEqual(text, original)
 
     def test_markdown_table_note_is_removed_when_its_closing_fence_ends_in_other_whitespace(self):
         # One CRLF line in an LF file, a non-breaking space, a form feed: the note
@@ -170,7 +200,7 @@ class ObjectExports(unittest.TestCase):
         self.addCleanup(metadata.write_bytes, original)
         metadata.write_text(json.dumps({"title": "Export Document Title", "author": [
             {"name": "Structured Export Author", "affiliations": [{"name": "Export Institution"}]}]}))
-        for kind, identifier in (("section", "export-selected"), ("figure", "fig:export-second"),
+        for kind, identifier in (("section", ["export-selected"]), ("figure", "fig:export-second"),
                                  ("table", "tbl:export-second")):
             with self.subTest(kind=kind):
                 document, _ = self.docx(kind, identifier)
@@ -198,7 +228,7 @@ class ObjectExports(unittest.TestCase):
         self.assertEqual([b.get(f"{{{ns['w']}}}type") for b in breaks], ["page"])
 
     def test_section_table_and_figure_exports_preserve_numbers_and_docx_content(self):
-        section, xml = self.docx("section", "export-selected")
+        section, xml = self.docx("section", ["export-selected"])
         text = "".join(section.itertext())
         self.assertIn("Export selected", text)
         self.assertNotIn("Export first", text)

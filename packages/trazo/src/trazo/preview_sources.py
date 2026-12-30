@@ -8,7 +8,6 @@ The preview's paths and state stay in trazo.preview, and this code reads them fr
 there when it runs (preview.NAME), so patching them on trazo.preview reaches it.
 """
 
-import hashlib
 import json
 import os
 import time
@@ -16,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import preview_edit_review, preview_locate, source_publish
+from .dependencies import digest as sha256_of
 from .expand import Values, load_entries, resolve_include
 from .local_server import CHANGES, Conflict, NotFound
 from .local_server import RequestError as CommentError
@@ -23,15 +23,11 @@ from .portable import can_exchange
 from .review_storage import StoreError, keep_newest, quarantine, read_list, review_lock, write_json
 
 
-def sha256_of(data):
-    return hashlib.sha256(data).hexdigest()
-
-
 def source_path(file):
     """Resolve a repo-relative manuscript .md path to (path, canonical name).
 
-    Accepts only existing regular files under a document folder
-    (manuscript/main or manuscript/supplementary): no absolute paths, `..`, trailing slash,
+    Accepts only existing regular files in any of the documents' folders
+    (SOURCE_ROOTS): no absolute paths, `..`, trailing slash,
     symlinks, or names that differ in case from the directory entry. The
     canonical name (posix path relative to the repo) keys history and replies.
     """
@@ -170,8 +166,6 @@ def change_source(request):
     Every write sets WATCHER["written"] (trazo.preview), so a page holds its
     reload until the watcher has built it.
     """
-    if not isinstance(request, dict):
-        raise CommentError("request body must be a JSON object")
     op = request.get("op", "save")
     if op not in ("save", "undo"):
         raise CommentError(f"unknown op: {op!r}")
@@ -231,14 +225,12 @@ def change_source(request):
             # What this save wrote, not a re-read: the browser keeps this sha256 as
             # its base, so a write landing after the rename must make its next save a 409.
             return {**source_state(file, path, new, text), **reply}
-        data, text = read_source(path)
-        return source_state(file, path, data, text)
 
 
 def mark_written():
-    """A manuscript file was just written: pages hold their reload until the
-    watcher's `synced` is later (both in /__workspace). The watcher is woken
-    to build it at once."""
+    """A manuscript file was just written: pages hold their reload while
+    `building` (in /__workspace) is true. The watcher is woken to build it
+    at once."""
     from . import preview
     with preview.LOCK:
         preview.WATCHER["written"] = time.time()
@@ -288,8 +280,6 @@ def read_include_from(path_text, source_file):
 def locate_source(request):
     """Best source lines for a rendered paragraph: {file, text[, source]}."""
     from . import preview
-    if not isinstance(request, dict):
-        raise CommentError("request body must be a JSON object")
     text = request.get("text")
     source = request.get("source")
     if not isinstance(text, str) or not (source is None or isinstance(source, str)):

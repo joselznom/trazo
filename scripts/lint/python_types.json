@@ -122,7 +122,6 @@
   "Value of type \"set[Any]\" is not indexable  [index]": 1
  },
  "preview_locate.py": {
-  "Need type annotation for \"count\"  [var-annotated]": 1,
   "Need type annotation for \"current\" (hint: \"current: list[<type>] = ...\")  [var-annotated]": 1
  },
  "preview_sources.py": {
@@ -137,9 +136,6 @@
  },
  "project.py": {
   "Incompatible types in assignment (expression has type \"bool | str\", variable has type \"bool\")  [assignment]": 1
- },
- "review_comments.py": {
-  "Argument 1 to \"entry\" of \"CommentStore\" has incompatible type \"list[tuple[dict[str, Any], None]]\"; expected \"list[tuple[dict[str, Any], dict[str, Any] | None]]\"  [arg-type]": 1
  },
  "server.py": {
   "Argument 1 to \"escape\" has incompatible type \"object\"; expected \"str\"  [arg-type]": 1
@@ -178,7 +174,6 @@
   "Unsupported operand types for + (\"int\" and \"tuple[int, int, str]\")  [operator]": 1
  },
  "workspace.py": {
-  "Need type annotation for \"uses\" (hint: \"uses: dict[<type>, <type>] = ...\")  [var-annotated]": 1,
   "No overload variant of \"list\" matches argument type \"object\"  [call-overload]": 1
  }
 }

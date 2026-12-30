@@ -102,6 +102,34 @@ class TakeBlocksTests(unittest.TestCase):
         taken = take_blocks(base, current)
         self.assertEqual(take_blocks(taken, current), taken)
 
+    def test_a_block_added_at_the_end_of_a_file_is_still_no_edit_at_the_next_build(self):
+        for end in ("\n", "", "\r\n"):
+            for block in (FIGURE, TABLE, "$$ a = b $$\n"):
+                with self.subTest(end=end, block=block):
+                    base, current = f"Año.{end}", f"Año.\n\n{block}".replace("\n", end or "\n")
+                    self.assertEqual(pending(take_blocks(base, current), current), [])
+
+    def test_a_simple_table_added_with_windows_line_endings_is_no_part_of_an_edit(self):
+        table = "Left   Right\r\n-----  -----\r\n1      2\r\n"
+        self.assertEqual(pending("Año.\r\n", f"Años.\r\n\r\n{table}"), [("Año", "Años")])
+
+    def test_a_caption_that_touches_its_marker_or_table_stays_reviewed(self):
+        for marker in ("Table: ", "Table:", ": ", ":"):
+            for gap in ("", "\n"):
+                with self.subTest(marker=marker, gap=gap):
+                    base = f"{TABLE}{gap}{marker}`x` label\n"
+                    self.assertEqual(pending(base, base.replace("`x`", "Foo")), [("`x`", "Foo")])
+
+    def test_an_edit_under_a_dashed_heading_stays_pending(self):
+        for end in ("\n", "\r\n"):
+            with self.subTest(end=end):
+                base = "Results\n-------\nFirst sentence.\n".replace("\n", end)
+                self.assertEqual(pending(base, base.replace("First", "Second")), [("First", "Second")])
+
+    def test_a_block_joined_to_the_reviewed_text_keeps_the_line_endings_of_the_file(self):
+        figure = FIGURE.replace("\n", "\r\n")
+        self.assertEqual(take_blocks("Año.", f"Años.\r\n\r\n{figure}"), f"Año.\r\n\r\n{figure}")
+
     def test_a_new_file_keeps_its_prose_pending(self):
         found = pending("", f"# New\n\nText.\n\n{FIGURE}")
         self.assertEqual("".join(new for _, new in found).strip(), "# New\n\nText.")

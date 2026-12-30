@@ -16,12 +16,35 @@ from .citations import BIB_RE, BIBLIOGRAPHY, bibliography_keys
 from .local_server import RequestError
 
 NEW_CHIP_FIRST, NEW_CHIP_LAST = 0xE800, 0xEFFF
-FIELD = r"(?im)^\s*{}\s*=\s*[{{\"]+(.+?)[}}\"]+\s*,?\s*$"
+FIELD = re.compile(r"(?:%[^\n]*+|[^}%])*?([\w-]+)\s*=\s*")
+AFTER_BARE_VALUE = re.compile(r"[\s,}%#]")
+JOINED = re.compile(r"\s*#\s*")
 
 
-def _field(entry: str, name: str) -> str:
-    found = re.search(FIELD.format(name), entry)
-    return found[1].strip() if found else ""
+def _value(entry: str, start: int) -> tuple[str, int]:
+    """The field value that starts at `start`, without its delimiters, and where it ends."""
+    if not entry.startswith(("{", '"'), start):
+        bare = AFTER_BARE_VALUE.split(entry[start:], maxsplit=1)[0]
+        return bare, start + len(bare)
+    close, depth = "}" if entry[start] == "{" else '"', 0
+    for at, ch in enumerate(entry[start:], start):
+        depth += (ch == "{") - (ch == "}")
+        if ch == close and depth == 0 and at > start:
+            return entry[start + 1:at], at + 1
+    return "", len(entry)
+
+
+def _fields(entry: str) -> dict[str, str]:
+    """Each field of an entry as one line without braces."""
+    fields: dict[str, str] = {}
+    at = 0
+    while found := FIELD.match(entry, at):
+        value, at = _value(entry, found.end())
+        while joined := JOINED.match(entry, at):
+            part, at = _value(entry, joined.end())
+            value += part
+        fields.setdefault(found[1].lower(), " ".join(re.sub("[{}]", "", value).split()))
+    return fields
 
 
 def references() -> dict[str, list[dict[str, str]]]:
@@ -32,8 +55,8 @@ def references() -> dict[str, list[dict[str, str]]]:
     starts = list(BIB_RE.finditer(text))
     out = []
     for this, following in zip(starts, [*starts[1:], None]):
-        entry = text[this.end():following.start() if following else len(text)]
-        out.append({"key": this[1], "text": " ".join(filter(None, (_field(entry, "title"), _field(entry, "year"))))})
+        fields = _fields(text[this.end():following.start() if following else len(text)])
+        out.append({"key": this[1], "text": " ".join(filter(None, (fields.get("title"), fields.get("year"))))})
     return {"references": out}
 
 

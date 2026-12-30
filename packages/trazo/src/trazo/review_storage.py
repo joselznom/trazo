@@ -25,7 +25,7 @@ from .portable import lock, replace, sync, sync_folder, try_lock, unlock
 from .project import PROJECT
 
 ROOT = PROJECT.root
-# PREVIEW_REVIEW_DIR overrides the project review folder.
+SCRATCH_LOCK = ".trazo-scratch.lock"
 REVIEW_DIR = Path(os.environ.get("PREVIEW_REVIEW_DIR") or PROJECT.path("review"))
 LOCK_PATH = REVIEW_DIR / ".lock"
 _THREAD_LOCK = threading.Lock()
@@ -102,14 +102,14 @@ def remove_orphans(path: Path) -> None:
 
 @contextmanager
 def scratch_folder(parent: Path, prefix: str) -> Iterator[Path]:
-    """A temporary folder in `parent`, locked through its `.lock` file while in
-    use and removed after. The folders with `prefix` that killed users left
+    """A temporary folder in `parent`, locked through its SCRATCH_LOCK file while
+    in use and removed after. The folders with `prefix` that killed users left
     there are removed first, as remove_orphans does for files."""
     for leftover in parent.iterdir():
-        if leftover.name.startswith(prefix) and leftover.is_dir() and _abandoned(leftover, leftover / ".lock"):
+        if leftover.name.startswith(prefix) and leftover.is_dir() and _abandoned(leftover, leftover / SCRATCH_LOCK):
             shutil.rmtree(leftover, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix=prefix, dir=parent) as folder, \
-            open(Path(folder) / ".lock", "wb") as handle:
+            open(Path(folder) / SCRATCH_LOCK, "wb") as handle:
         try_lock(handle)
         yield Path(folder)
 
@@ -118,15 +118,13 @@ def _abandoned(candidate: Path, lock_file: Path | None = None) -> bool:
     """Whether `candidate` was left by a killed writer: older than
     ORPHAN_SECONDS (a live writer took its lock right after creating it) and
     its lock free: on `lock_file` for a folder, on the file itself otherwise.
-    A folder without a lock file comes from an earlier trazo."""
+    A folder without that file, or a file that cannot be read, may be the author's."""
     try:
         if time.time() - candidate.stat().st_mtime < ORPHAN_SECONDS:
             return False
         with open(lock_file or candidate, "rb") as handle:
             return try_lock(handle)
-    except FileNotFoundError:
-        return lock_file is not None and candidate.is_dir()
-    except OSError:  # unreadable: not trazo's to remove
+    except OSError:
         return False
 
 

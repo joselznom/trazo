@@ -5,14 +5,14 @@ there when it runs (preview.NAME), so patching them on trazo.preview reaches it.
 """
 
 import json
-import os
 import re
 
-from . import pandoc_run, preview_edit_review, processes, table
+from . import pandoc_run, preview_edit_review, processes, table, workspace
 from .expand import FENCE, ValuesError, expand_files
 from .frontmatter import MetadataUnavailable
 from .numbering import metadata_file
 from .pandoc_options import mathml_flag
+from .portable import replace
 from .review_storage import write_atomic
 
 
@@ -60,16 +60,6 @@ def doc_files(name):
                              "(one per file is required by the preview)")
         files.append({"file": rel, "title": titles[0] if titles else ""})
     return files
-
-
-def diagram_links():
-    from .workspace import diagram_links as links
-    return links()
-
-
-def table_spec_labels():
-    """Tables that "Edit table" opens in the table editor: tables/specs/<label>.json."""
-    return table.all_labels()
 
 
 def hand_table_labels():
@@ -121,11 +111,10 @@ def render(name, out_dir, *, for_counts=False):
             f'window.PREVIEW_TITLES = {json.dumps(preview.PROJECT.titles).replace("</", "<" + chr(92) + "/")};\n'
             f'window.PREVIEW_NUMBER_PREFIXES = {json.dumps(preview.PROJECT.number_prefixes).replace("</", "<" + chr(92) + "/")};\n'
             f'window.PREVIEW_TITLE_PREFIXES = {json.dumps(title_prefixes(preview.PROJECT)).replace("</", "<" + chr(92) + "/")};\n'
-            f'window.PREVIEW_DIAGRAMS = {json.dumps(diagram_links())};\n'
-            f'window.PREVIEW_TABLE_SPECS = {json.dumps(table_spec_labels())};\n'
+            f'window.PREVIEW_DIAGRAMS = {json.dumps(workspace.diagram_links())};\n'
+            f'window.PREVIEW_TABLE_SPECS = {json.dumps(table.all_labels())};\n'
             f'window.PREVIEW_TABLE_HAND = {json.dumps(hand_table_labels())};</script>\n'
             f'<script type="application/json" id="pv-edit-ids">{json.dumps(shown())}</script>\n'
-            '<script src="/__assets/app/app.js"></script>\n'
             f'<script src="/{preview.ASSET_URL}preview-model.js"></script>\n'
             + "".join(f'<script src="/{preview.ASSET_URL}{script}"></script>\n' for script in preview.VIEWER_SCRIPTS)
         ).encode("utf-8"))
@@ -168,7 +157,7 @@ def render(name, out_dir, *, for_counts=False):
                             content = content.replace('</body>', '<script type="application/json" id="pk-word-counts">' + snapshot + '</script></body>')
                             partial.write_text(content, encoding="utf-8")  # allow raw-write: a partial page, renamed when whole
                 if not error:
-                    os.replace(partial, page)
+                    replace(partial, page)
                     if seen:
                         seen()
         partial.unlink(missing_ok=True)

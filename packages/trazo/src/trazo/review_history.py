@@ -1,16 +1,17 @@
-"""Undo history of agent and editor changes, shared by `trazo diagram` and `trazo table`.
+"""Undo history of agent and editor changes, shared by `trazo diagram`, `trazo table`
+and the preview's comments.
 
 Each tool keeps its own JSON list in the review folder (diagram_history.json,
-table_history.json). An entry is {"time", "label", "kind", ...}. Kind "file"
-holds the file's previous text ("before"; None when the change created the
-file) and the sha256 of what was written ("after_sha"); undo restores
-"before" and refuses (dropping the entry) when the file changed since. Other
-kinds (the diagram comments) are reverted by the caller's `revert`. The
+table_history.json, the preview's history.json). An entry is {"time", "label",
+"kind", ...}. Kind "file" holds the file's previous text ("before"; None when
+the change created the file) and the sha256 of what was written ("after_sha");
+undo restores "before" and refuses (dropping the entry) when the file changed
+since. Other kinds (the comments) are reverted by the caller's `revert`. The
 newest HISTORY_LIMIT entries are kept, within HISTORY_BYTES.
 
-Read-modify-write happens under review_storage.review_lock(); `record`,
-`revert_file` and `publish` expect the caller to hold it; `write_file` and
-`undo` take it. A pending publication keeps the prior file's sha256 and the
+Read-modify-write happens under review_storage.review_lock(); `revert_file` and
+`publish` expect the caller to hold it; `write_file` and `undo` take it. A
+pending publication keeps the prior file's sha256 and the
 previous undo entry, so a failed replacement can be reconciled on the next read. The pending entry
 does not count against the limits, so a failed publication never evicts an older entry. A damaged
 history file is set aside unchanged as the manuscript's is (review_storage.quarantine): the operation
@@ -24,7 +25,6 @@ answer as HTTP 409.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 import threading
@@ -34,16 +34,13 @@ from pathlib import Path
 from typing import Any
 
 from . import source_publish
+from .dependencies import digest as sha256_bytes
 from .review_storage import ROOT, StoreError, keep_newest, quarantine, read_list, review_lock, write_atomic
 
 HISTORY_LIMIT = 200
 HISTORY_BYTES = 5_000_000
 
 Entry = dict[str, Any]
-
-
-def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def rel(path: Path) -> str:
@@ -59,12 +56,10 @@ def now() -> str:
 
 
 class History:
-    """One tool's history file; `kinds` are the entry kinds it keeps."""
+    """One tool's history file."""
 
-    def __init__(self, path: Path, kinds: tuple[str, ...] = ("file",),
-                 error: type[Exception] = RuntimeError) -> None:
+    def __init__(self, path: Path, error: type[Exception] = RuntimeError) -> None:
         self.path = path
-        self.kinds = kinds
         self.error = error  # raised (with a user-facing message) when undo is refused
         self._thread = threading.local()  # this thread's last publication warning
 
@@ -81,7 +76,7 @@ class History:
             quarantine(self.path, f"{self.path.name} (undo history)", exc)
         history: list[Entry] = []
         for entry in stored:
-            if not isinstance(entry, dict) or entry.get("kind") not in self.kinds:
+            if not isinstance(entry, dict) or entry.get("kind") not in ("file", "comments"):
                 continue
             pending = entry.get("pending")
             if isinstance(pending, dict):
@@ -106,12 +101,6 @@ class History:
         history = keep_newest(history, HISTORY_LIMIT, HISTORY_BYTES, lambda e: len(json.dumps(e, ensure_ascii=False)),
                               bool(history) and "pending" in history[-1])
         write_atomic(self.path, (json.dumps(history, ensure_ascii=False) + "\n").encode("utf-8"), durable=True)
-
-    def record(self, entry: Entry) -> None:
-        """Append one entry (the caller holds review_lock)."""
-        history = self.load()
-        history.append(entry)
-        self.save(history)
 
     @staticmethod
     def file_entry(path: Path, before: bytes | None, data: bytes, label: str) -> Entry:
@@ -187,7 +176,10 @@ class History:
     def _replace(self, path: Path, data: bytes, expected: bytes) -> source_publish.Publication:
         name = rel(path)  # publish() sweeps the parked files itself
         self._report(path, source_publish.sweep_orphans(path, name, self._known(path, expected)))
-        return source_publish.publish(path, data, expected, name)
+        result = source_publish.publish(path, data, expected, name)
+        if result.published:
+            self._report(path, result.kept)
+        return result
 
     def _collided(self, path: Path, result: source_publish.Publication, during: str) -> Exception:
         try:

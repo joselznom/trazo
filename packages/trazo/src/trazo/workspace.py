@@ -1,10 +1,10 @@
-"""Shared workspace state and catalog of document objects and their sources."""
+"""Shared workspace state and catalog of document objects and diagrams."""
 
 import json
 from html.parser import HTMLParser
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import unquote, urlparse
 
-from .dependencies import digest, fingerprint, snapshot
+from .dependencies import digest, snapshot
 from .project import ASSETS_DIR, PROJECT
 
 
@@ -22,11 +22,9 @@ def diagram_for(source):
 
 
 def diagram_links():
-    from . import diagram
+    from . import diagram, diagram_editor
     sources = {}
-    for path in diagram.all_diagrams():
-        if not diagram.NAME_RE.fullmatch(path.stem) or path.is_symlink():
-            continue
+    for path in diagram_editor.diagram_paths():
         for output in diagram.export_paths(path.stem):
             sources[diagram.rel(output)] = path.stem
     return {"sources": sources}
@@ -37,7 +35,6 @@ class Objects(HTMLParser):
         super().__init__()
         self.doc, self.items, self.current = doc, [], None
         self.stack, self.caption_depth = [], None
-        self.sources, self.composites = {}, set()
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
@@ -49,21 +46,13 @@ class Objects(HTMLParser):
         if not hidden and not nested and ((tag == "figure" and identifier.startswith("fig:"))
                                          or (tag == "table" and identifier.startswith("tbl:"))):
             self.current = {"doc": self.doc, "id": identifier,
-                            "kind": "figure" if tag == "figure" else "table", "src": "", "caption": ""}
+                            "kind": "figure" if tag == "figure" else "table", "caption": ""}
             self.items.append(self.current)
             item = self.current
-            self.sources[identifier] = []
-            if tag == "figure" and "subfigures" in attrs.get("class", "").split():
-                self.composites.add(identifier)
-        elif self.current is not None:
-            if tag == "img":
-                source = attrs.get("src", "")
-                self.sources[self.current["id"]].append(source)
-                if not self.current["src"]:
-                    self.current["src"] = source
-            elif (tag == "caption" and self.current["kind"] == "table") or (
-                    tag == "figcaption" and self.stack and self.stack[-1][2] is self.current):
-                self.caption_depth = len(self.stack)
+        elif self.current is not None and (
+                (tag == "caption" and self.current["kind"] == "table") or (
+                    tag == "figcaption" and self.stack and self.stack[-1][2] is self.current)):
+            self.caption_depth = len(self.stack)
         if tag not in {"area", "base", "br", "col", "embed", "hr", "img", "input",
                        "link", "meta", "param", "source", "track", "wbr"}:
             self.stack.append((tag, attrs, item))
@@ -84,7 +73,7 @@ class Objects(HTMLParser):
 
 def catalog():
     from . import diagram_editor, preview
-    objects, uses = [], {}
+    objects = []
     for doc in preview.DOCS:
         parser = Objects(doc)
         file = preview.OUT_DIR / (doc + ".html")
@@ -92,18 +81,9 @@ def catalog():
             parser.feed(file.read_text(encoding="utf-8"))
         for item in parser.items:
             item["caption"] = " ".join(item["caption"].split())
-            item["diagram"] = None if item["id"] in parser.composites else diagram_for(item["src"])
-            item["href"] = f"/{quote(doc)}.html#{quote(item['id'])}"
-            for name in {diagram_for(source) for source in parser.sources[item["id"]]} - {None}:
-                uses.setdefault(name, []).append(item)
         objects.extend(parser.items)
-    diagrams = []
-    for path in diagram_editor.diagram_paths():
-        state = diagram_editor.diagram_state(path)
-        state["uses"] = uses.get(path.stem, [])
-        state["href"] = "/diagrams#" + quote(path.stem)
-        diagrams.append(state)
-    return {"documents": PROJECT.titles, "objects": objects, "diagrams": diagrams,
+    return {"objects": objects,
+            "diagrams": [diagram_editor.diagram_state(path) for path in diagram_editor.diagram_paths()],
             "links": diagram_links()}
 
 
@@ -123,8 +103,7 @@ def status():
     return {"documents": docs, "comments": preview.comments_stamp(), "docx": preview.docx_status(),
             "outputs": outputs, "building": building,
             "diagrams": diagrams, "tables": tables, "catalog": revision, "inputs": inputs,
-            "review": review.revision(),
-            "assets": fingerprint(p for p in ASSETS_DIR.rglob("*") if p.is_file())}
+            "review": review.revision()}
 
 
 def get_route(path, query):

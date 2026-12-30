@@ -7,13 +7,14 @@ about the test.
 """
 
 import http.client
+import io
 import json
 import os
 import shutil
 import sys
 import threading
 import unittest
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager, nullcontext, redirect_stderr
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -185,6 +186,20 @@ class SpecWriters(Restore):
                 os.pwrite(fd, before.replace("{", '{"' + MARKER + '": 1, ', 1).encode(), 0)
                 self.assertEqual(self.call(read)[0], 200)  # the editor's next read keeps it
                 self.assertTrue(any(MARKER in k for k in self.kept()), path)
+
+    def test_a_late_write_that_the_next_save_keeps_is_reported(self) -> None:
+        if not portable.can_exchange(preview.REVIEW_DIR):
+            self.skipTest("no atomic exchange on this filesystem")
+        with TemporaryDirectory(dir=preview.REVIEW_DIR) as folder, redirect_stderr(io.StringIO()) as printed:
+            source = Path(folder) / "source.json"
+            source.write_bytes(b"first")
+            history = review_history.History(Path(folder) / "history.json")
+            with source.open("r+b", buffering=0) as other_program:
+                history.write_file(source, b"second", "save")
+                other_program.write(MARKER.encode())
+            history.write_file(source, b"third", "save")
+        self.assertEqual(self.kept(), [MARKER])
+        self.assertIn(f"trazo: kept text another program wrote to {review_history.rel(source)} at ", printed.getvalue())
 
     def test_a_late_write_to_the_shared_spec_is_kept_by_the_next_table_read(self) -> None:
         if not portable.can_exchange(self.diagram.parent):

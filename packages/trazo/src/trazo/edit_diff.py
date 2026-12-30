@@ -4,7 +4,7 @@
 lines, and returns each change as an Edit: its exact span in both texts,
 so accepting it rewrites the base and rejecting it rewrites the current
 text, and an id that stays the same while the text around it does.
-Changes a few words apart are one edit; changes of spacing alone are none,
+Changes at most one word apart are one edit; changes of spacing alone are none,
 unless they split or join paragraphs.
 
 `marked(current, edits)` is the current text with Pandoc spans the preview
@@ -111,8 +111,6 @@ def _significant(old: str, new: str) -> bool:
 def edits(base: str, current: str, name: str = "") -> list[Edit]:
     """The edits that turn `base` into `current`, in text order. `name` (the
     file's) goes into the ids, so edits in two files never share one."""
-    if base == current:
-        return []
     spans: list[list[int]] = []
     for b0, b1, c0, c1 in changes(base, current):
         if spans:
@@ -277,8 +275,7 @@ class Lines:
         line = self.lines[i]
         if not self.markable[i] or not line.strip():
             return None
-        prefix = BLOCK_PREFIX.match(line)
-        at = prefix.end() if prefix else 0
+        at = len(_prefix(line, BLOCK_PREFIX))
         if NO_BLOCK_MARK.match(line, at) or not line[at:].strip():
             return None
         position = self.starts[i] + at

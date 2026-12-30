@@ -101,6 +101,32 @@ A paper now carries much shorter agent instructions.
   motion, the **Accept** and **Reject** buttons follow the preview's style,
   **Go to** shows no empty tooltip, and the build status dot has its full size
   (#85).
+- A figure, table or equation added at the end of a chapter, after a short
+  paragraph, no longer shows as a pending deletion. Rejecting that deletion
+  wrote a second copy of it into the chapter (#86).
+- If the comments file cannot be written while you undo a comment change, you
+  can undo it again. Before, the undo was lost (#86).
+- A Word build no longer deletes a folder of yours beside the Word file when
+  its name starts with `.trazo-` (#86).
+- You can edit a figure or table caption that follows an inline `<!--` or
+  stands between two LaTeX-style quotes, and a table caption that starts with
+  code shows whole in its editor (#86).
+- Clicking a paragraph finds its source in a file with an unfinished
+  `!include` line, and no longer opens an example inside a code block (#86).
+- The `@` menu shows the title and year of every valid BibTeX entry, such as
+  one with a year without braces or a title over several lines, and ignores
+  commented-out lines (#86).
+- An edit to the text right under a heading that is underlined with dashes
+  shows as pending. Before, the preview took the two for a table and accepted
+  the edit by itself (#86).
+- In a file with Windows line endings, a new simple table is no longer part of
+  the pending edit beside it, and a table note is saved with the file's own
+  line endings (#86).
+- When a table or diagram save keeps text that another program wrote at the
+  same moment, trazo says where it kept it (#86).
+- `trazo review word` counts a passage moved with Track Changes once (#86).
+- On Windows, the preview tries again when the browser is reading the page
+  that a build replaces, instead of showing a build error (#86).
 
 ### Removed
 
@@ -114,6 +140,8 @@ A paper now carries much shorter agent instructions.
 - The copy of the preview drawn inside the chat (the MCP Apps view), with its
   two extra tools. The Claude and ChatGPT plugins already had it turned off:
   the preview opens in the browser, as before (#82).
+- Fields that no page read in the replies of the preview's `/__catalog` and
+  `/__workspace` (#86).
 
 ### Upgrade notes
 
@@ -139,6 +167,9 @@ A paper now carries much shorter agent instructions.
 - A paper created without the example keeps its old table labels. If its tables
   show "Group A" and "Group B" where your data says A and B, delete the `group`
   entry under `maps` in `tables/specs/_shared.json` (#81).
+- If a paper already shows a figure, table or equation at the end of a chapter
+  as a pending deletion that nobody made, accept that edit once to clear it.
+  Do not reject it (#86).
 
 ## v1.3.0 (2026-12-04)
 

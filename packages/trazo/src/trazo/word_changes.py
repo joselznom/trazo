@@ -137,12 +137,8 @@ def _comment_threads(archive: zipfile.ZipFile, document: ET.Element) -> tuple[li
 def _node_classes(node: dict[str, Any]) -> list[str]:
     if node.get("t") not in ("Span", "Div"):
         return []
-    content = node.get("c")
-    if isinstance(content, list) and content and isinstance(content[0], list) and len(content[0]) >= 2:
-        classes = content[0][1]
-        if isinstance(classes, list):
-            return [str(c) for c in classes]
-    return []
+    classes: list[str] = node["c"][0][1]
+    return classes
 
 
 def _strip_comment_nodes(node: Any) -> Any:
@@ -213,7 +209,6 @@ def extract(
     *,
     base_path: str | Path | None = None,
     all_comments: bool = False,
-    pandoc: list[str] | None = None,
 ) -> dict[str, Any]:
     """Inspect `docx_path` and optionally diff accepted text against `base_path`."""
     path = Path(docx_path)
@@ -228,10 +223,12 @@ def extract(
     except (zipfile.BadZipFile, ET.ParseError, OSError) as exc:
         raise WordError(f"cannot read {path}: {exc}") from exc
 
+    moved = {start.attrib.get(f"{W}name") for side in ("moveFrom", "moveTo")
+             for start in document.iter(f"{W}{side}RangeStart")}
     counts = {
         "insertions": len(document.findall(f".//{W}ins")),
         "deletions": len(document.findall(f".//{W}del")),
-        "moves": len(document.findall(f".//{W}moveFrom")) + len(document.findall(f".//{W}moveTo")),
+        "moves": len(moved) or max(len(document.findall(f".//{W}{side}")) for side in ("moveFrom", "moveTo")),
         "highlights": len(document.findall(f".//{W}highlight")),
         "total_comments": total_comments,
         "open_threads": sum(1 for t in threads if not t["resolved"]),
@@ -239,16 +236,16 @@ def extract(
     }
     shown_threads = threads if all_comments else [t for t in threads if not t["resolved"]]
 
-    pandoc_cmd = pandoc if pandoc is not None else PROJECT.command("pandoc")
-    tracked_lines = _tracked_markdown_lines(path, pandoc_cmd)
+    pandoc = PROJECT.command("pandoc")
+    tracked_lines = _tracked_markdown_lines(path, pandoc)
 
     diff_lines: list[str] = []
     if base_path is not None:
         base = Path(base_path)
         if not base.is_file():
             raise WordError(f"base file {base} does not exist")
-        base_md = _accepted_markdown(base, pandoc_cmd)
-        new_md = _accepted_markdown(path, pandoc_cmd)
+        base_md = _accepted_markdown(base, pandoc)
+        new_md = _accepted_markdown(path, pandoc)
         diff_lines = list(difflib.unified_diff(
             base_md, new_md, fromfile=base.name, tofile=path.name, n=1, lineterm="",
         ))

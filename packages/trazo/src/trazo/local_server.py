@@ -170,9 +170,6 @@ class GuardedHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
         super().end_headers()
 
-    def refuse(self, why: str) -> None:
-        self.send_json({"error": f"forbidden: {why}"}, 403)
-
     def untrusted(self, post: bool) -> str | None:
         """Why this request must be refused, or None.
 
@@ -212,16 +209,19 @@ class GuardedHandler(SimpleHTTPRequestHandler):
         """Refuse an untrusted request (403); True when it may proceed."""
         why = self.untrusted(post)
         if why:
-            self.refuse(why)
+            self.send_json({"error": f"forbidden: {why}"}, 403)
             return False
         return True
 
-    def json_body(self) -> Any:
-        """The parsed JSON request body; RequestError (or ValueError) when unusable."""
+    def json_body(self) -> dict[str, Any]:
+        """The JSON object of the request body; RequestError (or ValueError) when unusable."""
         length = int(self.headers.get("Content-Length") or 0)
         if not 0 < length <= MAX_BODY:
             raise RequestError("request body missing or too large")
-        return json.loads(self.rfile.read(length))
+        body = json.loads(self.rfile.read(length))
+        if not isinstance(body, dict):
+            raise RequestError("request body must be a JSON object")
+        return body
 
     def reply(self, produce: Callable[[], Any]) -> None:
         """Send produce()'s result as JSON; map errors to JSON statuses."""
@@ -247,12 +247,7 @@ class GuardedHandler(SimpleHTTPRequestHandler):
                 self.send_json(payload)
 
     def send_json(self, payload: Any, status: int = 200) -> None:
-        body = json.dumps(payload).encode()
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+        self.send_bytes(json.dumps(payload).encode(), "application/json", status)
 
     def send_bytes(self, body: bytes, content_type: str, status: int = 200) -> None:
         self.send_response(status)

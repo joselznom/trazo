@@ -62,7 +62,6 @@ from __future__ import annotations
 
 import argparse
 import base64
-import hashlib
 import json
 import math
 import re
@@ -77,6 +76,7 @@ from typing import Any
 
 from .browser import CHROME, CHROME_TIMEOUT, BrowserError, Chrome  # noqa: F401  # public re-exports
 from .build_lock import exclusive
+from .dependencies import digest as sha256_bytes
 from .dependencies import render_revision
 from .expand import PLACEHOLDER, ValuesError, load_values
 from .project import ASSETS_DIR, PROJECT
@@ -134,10 +134,6 @@ DiagramError = BrowserError  # compatibility for CLI and callers of the original
 
 def issue(level: str, code: str, element: str | None, message: str) -> Issue:
     return {"level": level, "code": code, "id": element, "message": message}
-
-
-def sha256_bytes(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
 
 
 def rel(path: Path) -> str:
@@ -975,7 +971,7 @@ def stale_exports(result: Rendered) -> list[Issue]:
 # ---------------------------------------------------- history and comments
 
 
-HISTORY = History(HISTORY_PATH, ("file", "comments"), DiagramError)
+HISTORY = History(HISTORY_PATH, DiagramError)
 
 
 def load_history() -> list[dict[str, Any]]:

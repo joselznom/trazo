@@ -279,10 +279,8 @@ def _holds_more(text: str, block: Block) -> bool:
     return len(following) - len(following.lstrip()) > len(prefix) - len(prefix.lstrip())
 
 
-def change_block(request: Any) -> dict[str, Any]:
+def change_block(request: dict[str, Any]) -> dict[str, Any]:
     """Write an edit of one block; see the module's docstring."""
-    if not isinstance(request, dict):
-        raise RequestError("request body must be a JSON object")
     _, file = source_path(request.get("file"))
     state = get_source(file)
     text = state["text"]

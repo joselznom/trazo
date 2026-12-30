@@ -16,17 +16,18 @@ from difflib import SequenceMatcher
 from typing import Literal, NamedTuple
 
 from .expand import TABLE_ROW, TABLE_RULE, fenced_lines
-from .preview_edits import RULE, closing, markdown_context
+from .preview_edits import CAPTION_MARK, RULE, closing, markdown_context
 
 BLANK_RUN = re.compile(r"\n(?:[ \t\r]*\n)+")
 SEPARATED = re.compile(r"\n[ \t\r]*\n[ \t\r]*$")
-CAPTION = re.compile(r" {0,3}(?:Table:|:)\s")
+CAPTION = re.compile(CAPTION_MARK)
+HEADING_RULE = re.compile(r" {0,3}-+")
 PIPE_RULE = re.compile(r" {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$")
 ATTRIBUTE = r"""(?:[#.][\w:.-]+|[\w.:-]+=(?:"[^"]*"|'[^']*'|[^\s{}"']+))"""
 ATTRIBUTE_LIST = rf"\{{\s*{ATTRIBUTE}(?:\s+{ATTRIBUTE})*\s*\}}"
 MATH = re.compile(rf"\$\$[\s\S]*?\$\$\s*(?:{ATTRIBUTE_LIST})?")
 ATTRIBUTES = re.compile(rf"\s*(?:{ATTRIBUTE_LIST})?")
-CAPTION_TEXT = re.compile(rf"( {{0,3}}(?:Table:|:)\s+)([\s\S]*?)(\s*{ATTRIBUTE_LIST})?")
+CAPTION_TEXT = re.compile(rf"({CAPTION_MARK}\s*)([\s\S]*?)(\s*{ATTRIBUTE_LIST})?")
 LABEL = re.compile(r"\{[^{}]*#((?:fig|tbl|eq):[^\s{}]+)")
 
 
@@ -73,7 +74,7 @@ def take_blocks(base: str, current: str) -> str:
                 out.append(Piece(old[prose[0]].text, prose.pop(0), None))
             out.append(Piece(_with_reviewed_caption(new[j], reviewed), None, j))
         out += [Piece(old[i].text, i, None) for i in prose]
-    return _joined(out)
+    return _joined(out, new, "\r\n" if "\r\n" in current else "\n")
 
 
 def _label(chunk: Chunk) -> str | None:
@@ -136,11 +137,17 @@ def _figure_caption_span(masked: str) -> tuple[int, int] | None:
     return lead + 2, lead + end
 
 
+def _under_a_header(line: str) -> bool:
+    """Whether `line` rules off a table's header row; dashes alone underline a heading."""
+    line = line.rstrip()
+    return RULE.match(line) is not None and not HEADING_RULE.fullmatch(line)
+
+
 def _table_rows(lines: list[str]) -> range | None:
     start = 0
     if CAPTION.match(lines[0]):
-        start = next((i - 1 if RULE.match(line) else i for i, line in enumerate(lines)
-                      if i and (TABLE_ROW.match(line) or RULE.match(line))), len(lines))
+        start = next((i - 1 if _under_a_header(line) else i for i, line in enumerate(lines)
+                      if i and (TABLE_ROW.match(line) or _under_a_header(line))), len(lines))
     end = next((i for i in range(start + 1, len(lines)) if CAPTION.match(lines[i])), len(lines))
     rows = lines[start:end]
     if not rows:
@@ -149,7 +156,7 @@ def _table_rows(lines: list[str]) -> range | None:
     if re.fullmatch(r"[-\s]+", rows[0]) and not headless:
         return None
     if (TABLE_ROW.match(rows[0]) or headless
-            or (len(rows) > 1 and (RULE.match(rows[1]) or PIPE_RULE.match(rows[1])))):
+            or (len(rows) > 1 and (_under_a_header(rows[1]) or PIPE_RULE.match(rows[1])))):
         return range(start, end)
     return None
 
@@ -185,12 +192,18 @@ def _with_caption_text(new: str, old: str) -> str:
     return new[:lead + mine.start(2)] + theirs[2] + new[lead + mine.end(2):]
 
 
-def _joined(pieces: list[Piece]) -> str:
+def _joined(taken: list[Piece], new: list[Chunk], newline: str) -> str:
     out = ""
-    for before, piece in zip([None, *pieces], pieces):
-        next_to = before is not None and any(
-            a is not None and b == a + 1 for a, b in ((before.old, piece.old), (before.new, piece.new)))
-        if out and not next_to and not SEPARATED.search(out):
-            out += "\n" if out.endswith("\n") else "\n\n"
+    for before, piece in zip([None, *taken], taken):
+        if before and not SEPARATED.search(out):
+            blank = "" if _touching(before, piece, new) else newline
+            out += blank if out.endswith("\n") else newline + blank
         out += piece.text
     return out
+
+
+def _touching(before: Piece, piece: Piece, new: list[Chunk]) -> bool:
+    """Whether the two follow each other in base or current with no blank line between them."""
+    if before.old is not None and piece.old == before.old + 1:
+        return True
+    return before.new is not None and piece.new == before.new + 1 and not SEPARATED.search(new[before.new].text)

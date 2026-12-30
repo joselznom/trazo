@@ -20,6 +20,15 @@ from .build_lock import Busy, build_lock, child_env
 from .local_server import CHANGES
 
 
+def fail_pages(message: str) -> None:
+    """Show `message` as the error of every page, which keeps its last good version."""
+    from . import preview
+    with preview.LOCK:
+        for state in preview.STATE.values():
+            state.update(ok=False, error=message, built=time.strftime("%H:%M:%S"))
+    CHANGES.notify()
+
+
 def render_spec_tables() -> bool:
     """Render spec tables, keeping the last page and reporting any failure in its status."""
     from . import preview
@@ -33,10 +42,7 @@ def render_spec_tables() -> bool:
     except Exception as exc:  # noqa: BLE001
         error = f"{type(exc).__name__}: {exc}"
     if error:
-        with preview.LOCK:
-            for state in preview.STATE.values():
-                state.update(ok=False, error=f"tables: {error}", built=time.strftime("%H:%M:%S"))
-        CHANGES.notify()
+        fail_pages(f"tables: {error}")
     print(f"[preview] tables: {error or 'rendered'}", flush=True)
     return not error
 
@@ -68,10 +74,7 @@ def regenerate_tables():
             error = "" if result.returncode == 0 else (
                 "tables: " + (lines[-1] if lines else f"exited with {result.returncode}"))
     if error:
-        with preview.LOCK:  # keep the last good page; show why the tables did not update
-            for state in preview.STATE.values():
-                state.update(ok=False, error=error, built=time.strftime("%H:%M:%S"))
-        CHANGES.notify()
+        fail_pages(error)
     print(f"[preview] tables: {'error' if error else 'regenerated'}", flush=True)
     return not error
 
@@ -153,15 +156,11 @@ def report_failure(exc: Exception, last: str = "") -> str:
     """Show an unexpected watcher failure on every page, which keeps its
     last good version (a PageFailed is already on its pages); print it
     unless it is `last`. The message."""
-    from . import preview
     if isinstance(exc, PageFailed):
         message = line = str(exc)
     else:
         message, line = f"preview watcher: {type(exc).__name__}: {exc}", f"watcher error: {exc!r}"
-        with preview.LOCK:
-            for state in preview.STATE.values():
-                state.update(ok=False, error=message, built=time.strftime("%H:%M:%S"))
-        CHANGES.notify()
+        fail_pages(message)
     if message != last:  # a lasting failure is printed once, not on every retry
         print(f"[preview] {line}", flush=True)
     return message
@@ -226,7 +225,7 @@ def build_and_watch(stop_event):
     preview.watch(stop_event=stop_event, previous=before, numbers=numbers, failure=failure)
 
 
-def watch(interval=0.5, stop_event=None, previous=None, numbers=None, failure=""):
+def watch(interval=0.5, *, stop_event, previous=None, numbers=None, failure=""):
     """Rebuild the pages on every change since `previous` (default: now),
     at once for one already made by the time it starts.
     `numbers`: what numbered() gave in the block that built them (default:
@@ -282,8 +281,6 @@ def watch(interval=0.5, stop_event=None, previous=None, numbers=None, failure=""
     while True:
         if at_once:
             at_once = False
-        elif stop_event is None:
-            time.sleep(0 if recheck else interval)
         elif stop_event.wait(0 if recheck else interval):
             return
         recheck = False

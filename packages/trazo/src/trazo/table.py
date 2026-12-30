@@ -1187,7 +1187,7 @@ class TableConflict(TableError):
     """A file or comment changed since it was read (undo refused; HTTP 409)."""
 
 
-HISTORY = History(HISTORY_PATH, ("file", "comments"), TableConflict)
+HISTORY = History(HISTORY_PATH, TableConflict)
 
 
 class SpecChanged(TableConflict):

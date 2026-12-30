@@ -41,10 +41,8 @@ def file_state(path: Path) -> dict[str, Any]:
             "mtime_ns": path.stat().st_mtime_ns}
 
 
-def save_diagram(name: str, request: Any) -> dict[str, Any]:
+def save_diagram(name: str, request: dict[str, Any]) -> dict[str, Any]:
     """Write a diagram if the file still has base_sha256; record history (see docstring)."""
-    if not isinstance(request, dict):
-        raise RequestError("request body must be a JSON object")
     diagram = request.get("diagram")
     if not isinstance(diagram, dict):
         raise RequestError("diagram must be a JSON object")

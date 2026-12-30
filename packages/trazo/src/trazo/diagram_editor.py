@@ -273,9 +273,7 @@ def export_status() -> dict[str, Any]:
     return EXPORT_JOB.status()
 
 
-def start_export(name: str, request: Any) -> dict[str, Any]:
-    if not isinstance(request, dict):
-        raise RequestError("request body must be a JSON object")
+def start_export(name: str, request: dict[str, Any]) -> dict[str, Any]:
     diagram_file(name)
     command = [sys.executable, "-m", "trazo", "diagram", "export", name]
     if not EXPORT_JOB.start(command, ROOT, EXPORT_TIMEOUT, name=name):

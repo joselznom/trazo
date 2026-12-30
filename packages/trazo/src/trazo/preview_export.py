@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from . import docx_indexes, pandoc_run
+from . import docx_indexes, pandoc_run, workspace
 from .browser import Chrome
 from .expand import expand_files
 from .local_server import NotFound, RequestError
@@ -87,11 +87,9 @@ def select(ast, kind, identifier, exclude=(), references=True):
     """
     blocks = ast["blocks"]
     if kind == "section":
-        identifiers = [identifier] if isinstance(identifier, str) else identifier
-        if not isinstance(identifiers, list) or not identifiers or any(
-                not isinstance(value, str) or not value for value in [*identifiers, *exclude]):
+        if not identifier:
             raise RequestError("choose at least one section")
-        wanted, dropped = set(identifiers), set(exclude)
+        wanted, dropped = set(identifier), set(exclude)
         if wanted & dropped:
             raise RequestError("a section cannot be both included and excluded")
         found, chosen, open_ = set(), [], []  # open_: (depth, included) per listed heading
@@ -114,15 +112,13 @@ def select(ast, kind, identifier, exclude=(), references=True):
         chosen = [b for b in walk(blocks) if b.get("t") == "Figure" and b["c"][0][0] == identifier]
         if len(chosen) != 1:
             raise NotFound("figure no longer exists; reload the viewer")
-    elif kind == "table":
+    else:
         # A table brings its note.
         found = [group[i:i + 2] for group in siblings(blocks) for i, b in enumerate(group)
                  if isinstance(b, dict) and b.get("t") == "Table" and b["c"][0][0] == identifier]
         if len(found) != 1:
             raise NotFound("table no longer exists; reload the viewer")
         chosen = [b for i, b in enumerate(found[0]) if i == 0 or is_note(b)]
-    else:
-        raise RequestError("choose a section, figure or table")
     cites = {c["citationId"] for n in walk(chosen) if n.get("t") == "Cite" for c in n["c"][0]}
     refs = [n for n in walk(blocks) if n.get("t") == "Div" and n["c"][0][0] == "refs"]
     if cites and refs and references:
@@ -293,16 +289,8 @@ def export(doc, kind, identifier, fmt, exclude=(), references=True, indexes=()):
     ast = select(document(doc), kind, identifier, exclude, references)
     # Prepare every selected diagram before reading any of its image/vector bytes.
     from . import diagram
-    names = set()
-    for node in walk(ast["blocks"]):
-        if node.get("t") == "Image":
-            source = urlparse(node["c"][2][0])
-            if source.scheme or source.netloc:
-                continue
-            path = (PROJECT.root / unquote(source.path)).resolve()
-            if path.parent == diagram.EXTERNAL_DIR.resolve() and diagram.NAME_RE.fullmatch(path.stem):
-                if (diagram.DIAGRAM_DIR / (path.stem + ".json")).is_file():
-                    names.add(path.stem)
+    names = {workspace.diagram_for(node["c"][2][0]) for node in walk(ast["blocks"])
+             if node.get("t") == "Image"} - {None}
     if names and diagram.cmd_export(sorted(names), False, stale=True):
         raise RequestError("diagram export failed; fix its check issues before downloading")
     if kind == "figure" and fmt in ("png", "pdf", "svg"):

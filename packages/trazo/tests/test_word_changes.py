@@ -85,6 +85,12 @@ class WordChangesTests(unittest.TestCase):
             '<w:commentRangeStart w:id="3"/><w:commentRangeEnd w:id="3"/>'
             '<w:r><w:commentReference w:id="3"/></w:r>'
             '</w:p>'
+        ) + "".join(  # one paragraph moved in Word, its mark included
+            f'<w:p><w:pPr><w:rPr><w:{side} w:id="{n}" w:author="Ana"/></w:rPr></w:pPr>'
+            f'<w:{side}RangeStart w:id="{n + 1}" w:author="Ana" w:name="move1"/>'
+            f'<w:{side} w:id="{n + 2}" w:author="Ana"><w:r><w:t>Moved.</w:t></w:r></w:{side}></w:p>'
+            f'<w:{side}RangeEnd w:id="{n + 1}"/>'
+            for side, n in (("moveFrom", 20), ("moveTo", 30))
         )
         comments = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -111,6 +117,7 @@ class WordChangesTests(unittest.TestCase):
         report = word_changes.extract(docx)
         self.assertEqual(report["counts"]["insertions"], 1)
         self.assertEqual(report["counts"]["deletions"], 1)
+        self.assertEqual(report["counts"]["moves"], 1)
         self.assertEqual(report["counts"]["highlights"], 1)
         self.assertEqual(report["counts"]["total_comments"], 3)
         self.assertEqual(report["counts"]["open_threads"], 1)

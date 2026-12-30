@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from . import edit_diff
 from .expand import FENCE
-from .raw_markdown import MARKER, RULE, SETEXT
+from .raw_markdown import MARKER, RULE
 
 # Text the alignment must not treat as prose. `atom` is what a chip stands for.
 PROTECTED = re.compile(r"""
@@ -126,8 +126,8 @@ def blocks_of(text: str, lines: edit_diff.Lines | None = None) -> list[Block]:
             i += 1
             continue
         at = lines.block_mark_at(lines.starts[i])
-        prose = (at is not None and lines.line_of(at) == i and not lines.hidden[at] and not NOT_TEXT.match(text, at)
-                 and not ITEM.match(text, at) and not RULE.fullmatch(lines.lines[i])
+        prose = (at is not None and lines.line_of(at) == i and not NOT_TEXT.match(text, at)
+                 and not ITEM.match(text, at)
                  and not RULE.fullmatch(text, at, lines.starts[i] + len(lines.lines[i])))
         listed = _listed(lines.lines[i], listed)
         # In a list a line like an item starts one. In a paragraph it goes on with the text.
@@ -136,7 +136,7 @@ def blocks_of(text: str, lines: edit_diff.Lines | None = None) -> list[Block]:
                and not edit_diff.FENCED_DIV.match(lines.lines[last + 1])
                and not (listed and _starts_item(lines.lines[last + 1]))):
             last += 1
-        if prose and not (last > i and SETEXT.fullmatch(lines.lines[i + 1])):
+        if prose:
             found.append((at, lines.starts[last] + len(lines.lines[last].rstrip("\r"))))
         i = last + 1
     return _keyed(text, found)

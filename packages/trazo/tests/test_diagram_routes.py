@@ -139,6 +139,12 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(self.call("/__diagrams/file/missing")[0], 404)
         self.assertEqual(self.call("/__diagrams/nope", {})[0], 404)
 
+    def test_a_body_that_is_no_object_is_refused(self):
+        for path in ("/__diagrams/file/example", "/__source", "/__table", "/__review"):
+            for body in ([1], "x", 5):
+                with self.subTest(path=path, body=body):
+                    self.assertEqual(self.call(path, body), (400, {"error": "request body must be a JSON object"}))
+
     def test_posts_must_be_json(self):
         self.assertEqual(self.call("/__diagrams/export/example", {}, "text/plain")[0], 403)
 

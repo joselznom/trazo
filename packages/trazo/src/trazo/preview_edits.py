@@ -20,6 +20,9 @@ def closing(text, start, left, right):
     return None
 
 
+COMMENT_OR_CODE = re.compile(r"<!--[\s\S]*?(?:-->|$)|(`+)(?!`)(?:(?!\n[ \t\r]*\n)[\s\S])*?(?<!`)\1(?!`)")
+
+
 def markdown_context(text):
     """Mask code and comments without changing source offsets."""
     masked, fence = [], None
@@ -35,9 +38,7 @@ def markdown_context(text):
             masked.append(" " * len(line) if fence else line)
     plain = "".join(masked)
     # Preserve offsets while hiding examples and commented-out images.
-    plain = re.sub(r"<!--[\s\S]*?(?:-->|$)", lambda m: " " * len(m[0]), plain)
-    plain = re.sub(r"(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)", lambda m: " " * len(m[0]), plain)
-    return plain
+    return COMMENT_OR_CODE.sub(lambda m: " " * len(m[0]), plain)
 
 
 def image_captions(text, identifier):
@@ -70,6 +71,10 @@ def image_captions(text, identifier):
             yield match.end(), end
 
 
+# As Pandoc reads it: the colon alone takes no punctuation after it.
+CAPTION_MARK = r""" {0,3}(?:Table:|:(?![-!"#%&'()*,./:;?@\[\\\]_{}]))"""
+
+
 def table_captions(text, identifier):
     """Caption paragraphs introduced by ``Table:`` or ``:`` with a table ID.
 
@@ -77,12 +82,14 @@ def table_captions(text, identifier):
     outside the editable span. Continuation lines belong to the same paragraph.
     """
     plain = markdown_context(text)
-    for match in re.finditer(r"(?m)^ {0,3}(?:Table:|:)\s+([^\n]*(?:\n(?!\s*\n)[^\n]+)*)", plain):
-        paragraph = match[1]
+    for match in re.finditer(rf"(?m)^({CAPTION_MARK})[^\n]*(?:\n(?!\s*\n)[^\n]+)*", plain):
+        start = match.end(1)
+        while text[start:start + 1].isspace():
+            start += 1
+        paragraph = plain[start:match.end()]
         attrs = re.search(r"\{([^{}]*)\}[ \t\r]*$", paragraph)
         if not attrs or not re.search(r"(?:^|\s)#" + re.escape(identifier) + r"(?:\s|$)", attrs[1]):
             continue
-        start = match.start(1)
         end = start + attrs.start()
         while end > start and text[end - 1].isspace():
             end -= 1
@@ -135,9 +142,7 @@ def locate_table(text, identifier):
         return None
     plain = markdown_context(text)
     found = blocks(plain)
-    at = next((i for i, (start, end) in enumerate(found) if start <= spans[0][0] < end), None)
-    if at is None:
-        return None
+    at = next(i for i, (start, end) in enumerate(found) if start <= spans[0][0] < end)
     # The caption follows its table when the block before it is a table, or in
     # the same block, right under the last row.
     joined = bool(plain[found[at][0]:spans[0][0]].strip(" \t:Table").strip())
@@ -154,7 +159,8 @@ def locate_table(text, identifier):
             body_start = offset = following[0] + len(first) + 1
             for line in plain[body_start:].splitlines(keepends=True):
                 if NOTE_CLOSE.match(line.rstrip("\n")):
+                    body = plain[body_start:offset]
                     return {"start": start, "end": end, "stop": offset + len(line.rstrip("\n")),
-                            "note": (body_start, max(body_start, offset - 1))}
+                            "note": (body_start, body_start + len(body.removesuffix("\n").removesuffix("\r")))}
                 offset += len(line)
     return {"start": start, "end": end, "stop": end, "note": None}

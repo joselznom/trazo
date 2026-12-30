@@ -46,8 +46,6 @@ def payload(scope=None, name=None):
 
 
 def change(request):
-    if not isinstance(request, dict):
-        raise RequestError("request body must be a JSON object")
     return store_for(request.get("scope")).change({k: v for k, v in request.items() if k != "scope"})
 
 
