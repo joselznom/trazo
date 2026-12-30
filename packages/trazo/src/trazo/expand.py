@@ -46,7 +46,10 @@ def load_entries(path=VALUES_PATH, check_inputs=True):
     path = Path(path)
     if not path.exists():
         raise ValuesError(f"values file not found: {path}; run {VALUES_HINT}")
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValuesError(f"values file {path} is not valid JSON: {exc}; run {VALUES_HINT}") from exc
     if check_inputs:
         for name, digest in payload.get("inputs", {}).items():
             source = Path(name) if Path(name).is_absolute() else ROOT / name

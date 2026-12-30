@@ -57,6 +57,11 @@ class SubstitutionTests(unittest.TestCase):
         with self.assertRaisesRegex(expand.ValuesError, ".trazo/trazo build"):
             expand.load_values(self.tmp / "absent.json")
 
+    def test_damaged_values_file_fails_with_its_name(self):
+        self.values_path.write_text("<<<<<<< HEAD\n{}\n", encoding="utf-8")
+        with self.assertRaisesRegex(expand.ValuesError, "values.json is not valid JSON"):
+            expand.load_values(self.values_path)
+
     def recorded_input(self):
         """An input whose digest the values file records."""
         source = self.tmp / "input.csv"
