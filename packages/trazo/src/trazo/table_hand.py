@@ -50,7 +50,7 @@ MD_TEXT = re.compile(r"([\\`_{}\[\]<>|#$@&])")
 STRIKEOUT = re.compile(r"~{2,}")
 CITATION = re.compile(r"(\[[^\[\]\n]*?(?<![\w.])-?@[\w:.#$%&+?<>~/-]+[^\[\]\n]*\](?!\())")
 # The start of a list or a div in a table cell: (1) a. i) : :::
-BLOCK_START = re.compile(r"^(\(?\w+)([.)])(?=\s)")
+BLOCK_START = re.compile(r"^(\(?\w+)([.)])(?=\s|$)")
 NUMBER = re.compile(r"^[-+−]?\d[\d.,]*%?$")
 
 

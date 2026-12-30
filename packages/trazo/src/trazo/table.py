@@ -138,7 +138,6 @@ ALIGNS = ("left", "center", "right")
 DEFAULT_MISSING = "–"
 # Markdown punctuation escaped in text that comes from data.
 MD_SPECIAL = re.compile(r"([\\`*_{}\[\]<>|#~^$@&])")
-LIST_START = re.compile(r"^(\d+)([.)])")
 
 
 class TableError(Exception):
@@ -185,7 +184,7 @@ def escape(text: str) -> str:
     text = MD_SPECIAL.sub(r"\\\1", " ".join(text.split()))
     if text[:1] in ("-", "+"):
         text = "\\" + text
-    return LIST_START.sub(r"\1\\\2", text)
+    return table_hand.BLOCK_START.sub(r"\1\\\2", text)
 
 
 def display_width(text: str) -> int:

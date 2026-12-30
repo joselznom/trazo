@@ -53,7 +53,7 @@ class RenderTests(Restore):
                                ("**bold*italic***", "**bold*italic***"), ("H~2~^+^", "H~2~^+^"),
                                ("* * *", r"\* \* \*"), ("[mail a@b](https://x.y)", r"\[mail a\@b\](https://x.y)"),
                                ("[@a; @b, p. 3]", "[@a; @b, p. 3]"), ("2 * 3 * 4", "2 * 3 * 4"),
-                               ("(1) one", r"(1\) one"), ("a. item", r"a\. item"), ("::: div", r"\::: div")):
+                               ("(1) one", r"(1\) one"), ("(1)", r"(1\)"), ("a. item", r"a\. item"), ("::: div", r"\::: div")):
             with self.subTest(typed=typed):
                 self.assertEqual(table_hand.cell_markdown(typed), written)
 

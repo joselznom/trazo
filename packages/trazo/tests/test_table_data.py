@@ -26,6 +26,10 @@ class PublishedTextTests(Restore):
     def test_invisible_characters_leave_the_columns_apart(self):
         self.assert_published_as_written(["✔\ufe0f", "zero\u200bwidth", "soft\u00adhyphen", "1\ufe0f\u20e3", "e\u0301"])
 
+    def test_a_list_marker_stays_text(self):
+        self.assert_published_as_written(
+            ["(1) OLS", "a. Low", "iv) Other", "(1)", "2.", "3. Third", "0.5", "1.5 mg", "- none"])
+
 
 if __name__ == "__main__":
     unittest.main()
