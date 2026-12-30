@@ -4,7 +4,7 @@ html.te-app, html.te-app body { height: 100%; margin: 0; }
 .te-app *, .te-app *::before, .te-app *::after { box-sizing: border-box; }
 html.te-app body { background: var(--pv-bg); color: var(--pv-ink); font: 13px/1.45 var(--pv-sans);
   display: flex; flex-direction: column; overflow: hidden; }
-.te-app button, .te-app input, .te-app select, .te-app textarea { font: inherit; color: inherit; }
+:where(.te-app) :is(button, input, select, textarea) { font: inherit; color: inherit; }
 .te-app button { cursor: pointer; }
 .te-app button:disabled { cursor: default; opacity: .45; }
 .te-app code, .te-mono { font-family: var(--pv-mono); font-size: 12px; }
