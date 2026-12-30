@@ -44,8 +44,8 @@
     `<span class="pv-mi-ic">${ICONS.pick}</span><span class="pv-mi-t">Choose sections…</span><kbd>${MOD}E</kbd><span class="pv-mi-s">Any combination, as one DOCX</span></button>` +
     `<div class="pv-mi-foot" hidden></div></div>` +
     `<div class="pv-export-panel" id="pv-export-panel" role="dialog" aria-labelledby="pv-export-title" hidden></div></div>` +
-    `<div class="pv-themebox"><button type="button" class="pv-icon-btn pv-theme" aria-haspopup="menu" aria-expanded="false" aria-controls="pv-theme-menu">${ICONS.theme}</button>` +
-    `<div class="pv-theme-menu" id="pv-theme-menu" role="menu" aria-label="Theme" hidden></div></div>` +
+    `<button type="button" class="pv-icon-btn pv-theme" aria-haspopup="menu" aria-expanded="false" aria-controls="pv-theme-menu">${ICONS.theme}</button>` +
+    `<div class="pv-theme-menu" id="pv-theme-menu" role="menu" aria-label="Theme" hidden></div>` +
     `<button type="button" class="pv-icon-btn" data-side="right" aria-label="Toggle review sidebar" aria-pressed="true" title="Toggle review sidebar ( ] )">${ICONS.right}</button>` +
     `</header>` +
     `<div class="pv-banners"></div>` +

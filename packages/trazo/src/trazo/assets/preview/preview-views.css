@@ -2,7 +2,7 @@
 /* ---------- Figures & Tables view ---------- */
 .pv-figs { padding: clamp(14px, 4cqw, 32px); width: var(--pv-figs-width, 100%); max-width: 1280px; margin: 0 auto; min-width: 0; zoom: var(--pv-figs-zoom, 1); }
 .pv-figs-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 18px; }
-.pv-figs-head h2 { margin: 0; font: 600 20px/1.3 var(--pv-sans); color: var(--pv-ink); }
+.pv-figs-head h2, .pv-subm-head h2 { margin: 0; font: 600 20px/1.3 var(--pv-sans); color: var(--pv-ink); overflow-wrap: anywhere; }
 .pv-figs-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .pv-figs-head .sum { color: var(--pv-ink-2); }
 .pv-figs-head .sum b { color: var(--pv-warn); font-weight: 600; }
@@ -36,8 +36,7 @@
 .pv-frow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-width: 0; }
 .pv-fhead { margin: 0; font-size: 14.5px; line-height: 1.4; color: var(--pv-ink); overflow-wrap: anywhere; }
 .pv-fhead > * { margin-right: 6px; vertical-align: baseline; }
-.pv-flabel { font-weight: 600; font-size: 14.5px; color: var(--pv-ink); }
-.pv-ftitle { font-weight: 600; }
+.pv-flabel, .pv-ftitle { font-weight: 600; }
 .pv-flabel:has(+ .pv-ftitle)::after { content: "."; }
 .pv-fkind { color: var(--pv-muted); font-size: 12px; }
 .pv-fcap { margin: 0; color: var(--pv-ink-2); font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -50,24 +49,21 @@
 .pv-cited { list-style: none; margin: 0; padding: 6px; background: var(--pv-bg); border-radius: 6px; display: flex; flex-direction: column; gap: 1px; }
 .pv-cited button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; color: var(--pv-ink-2); font-size: 12.5px; }
 .pv-cited button:hover { background: var(--pv-hover); color: var(--pv-accent); }
-.pv-cited .pv-where { flex: 1; min-width: 0; font-weight: 400; }
 .pv-nocite { margin: 0; color: var(--pv-warn); font-size: 12px; }
 .pv-fempty { padding: 32px 4px; color: var(--pv-muted); }
 
 /* ---------- Submission view ---------- */
 .pv-subm { padding: clamp(14px, 4cqw, 32px); max-width: 880px; margin: 0 auto; min-width: 0; color: var(--pv-ink); }
 .pv-subm-head { margin-bottom: 18px; }
-.pv-subm-head h2 { margin: 0; font: 600 20px/1.3 var(--pv-sans); color: var(--pv-ink); overflow-wrap: anywhere; }
 .pv-subm-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 6px; color: var(--pv-ink-2); }
 .pv-subm-meta a { color: var(--pv-accent); }
 .pv-subm-hint, .pv-subm-note { margin: 8px 0 0; color: var(--pv-muted); font-size: 13px; line-height: 1.5; }
-.pv-subm-sum { margin: 10px 0 0; }
+.pv-subm-sum { margin: 0; }
 .pv-subm-sum b, .pv-subm-card > h3 .n { font-weight: 600; }
 .pv-subm-sum .error, .pv-subm-card > h3 .n.error { color: var(--pv-err); }
 .pv-subm-sum .warn, .pv-subm-card > h3 .n.warn { color: var(--pv-warn); }
 .pv-subm-sum .ok { color: var(--pv-ok); }
 .pv-subm-sumrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 10px; }
-.pv-subm-sumrow .pv-subm-sum { margin: 0; }
 .pv-subm-card { margin-bottom: 16px; background: var(--pv-card); border: 1px solid var(--pv-line); border-radius: 8px; box-shadow: var(--pv-shadow-card); overflow: hidden; scroll-margin-top: 16px; }
 .pv-subm-card:focus { outline: none; }
 .pv-subm-card:focus-visible { outline: 2px solid var(--pv-focus); outline-offset: 2px; }

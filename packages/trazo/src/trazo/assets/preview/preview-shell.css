@@ -100,8 +100,6 @@ html.pv-app *, html.pv-app *::before, html.pv-app *::after { box-sizing: border-
 .pv-export-indexes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 8px; border-top: 1px solid var(--pv-line); }
 .pv-export-indexes-t { font-size: 12px; color: var(--pv-muted); }
 
-.pv-themebox { display: contents; }
-
 .pv-export-panel { width: 420px; max-width: calc(100vw - 16px); display: flex; flex-direction: column; overflow: hidden; }
 .pv-export-head { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid var(--pv-line); }
 .pv-export-title { display: flex; align-items: center; gap: 8px; }
