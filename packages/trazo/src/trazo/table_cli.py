@@ -243,13 +243,13 @@ def cmd_describe(label: str) -> int:
     return 0
 
 
-def cmd_patch(label: str | None, ops_file: str, shared: bool) -> int:
+def cmd_patch(label: str | None, ops_file: str) -> int:
     try:
         ops = json.loads(sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8"))
     except ValueError as exc:
         raise TableError(f"operations are not valid JSON: {exc}") from exc
     try:
-        summary = patch_shared(ops) if shared else patch(str(label), ops)
+        summary = patch_shared(ops) if label is None else patch(label, ops)
     except SpecInvalid as exc:
         for item in exc.issues:
             print(format_issue(item))
@@ -257,9 +257,9 @@ def cmd_patch(label: str | None, ops_file: str, shared: bool) -> int:
     if not summary:
         print("no change")
         return 0
-    target = rel(SHARED_PATH) if shared else rel(spec_path(str(label)))
+    target = rel(SHARED_PATH if label is None else spec_path(label))
     print(f"patched {target}: {'; '.join(summary)}")
-    print("rendered every table" if shared else f"rendered {rel(output_path(str(label)))}")
+    print("rendered every table" if label is None else f"rendered {rel(output_path(label))}")
     return 0
 
 
@@ -338,12 +338,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "patch":
             if len(args.args) != (1 if args.shared else 2):
                 parser.error("patch needs LABEL OPS, or --shared OPS")
-            if args.shared:
-                return cmd_patch(None, args.args[0], True)
-            return cmd_patch(args.args[0], args.args[1], False)
+            return cmd_patch(None if args.shared else args.args[0], args.args[-1])
         elif args.command == "undo":
-            if args.label:
-                spec_path(args.label)
             print(undo(args.label))
         elif args.command == "comments":
             COMMENTS.print(args.label, args.all)
