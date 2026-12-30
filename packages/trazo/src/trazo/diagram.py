@@ -84,7 +84,7 @@ from .project import ASSETS_DIR, PROJECT
 from .resources import local_file
 from .review_comments import CommentStore
 from .review_history import History, rel, sha256_bytes
-from .review_storage import REVIEW_DIR, StoreError, review_lock, write_atomic
+from .review_storage import REVIEW_DIR, StoreError, review_lock, set_path, write_atomic
 
 ROOT = PROJECT.root
 DIAGRAM_DIR = PROJECT.path("diagrams")
@@ -894,32 +894,6 @@ def leaf_nodes(diagram: dict[str, Any], item: dict[str, Any]) -> list[dict[str, 
     return leaves
 
 
-def set_path(target: Any, dotted: str, value: Any) -> None:
-    parts = dotted.split(".")
-    for part in parts[:-1]:
-        if isinstance(target, list) and part.isdigit() and int(part) < len(target):
-            target = target[int(part)]
-        elif isinstance(target, dict):
-            target = target.setdefault(part, {})
-        else:
-            raise DiagramError(f"cannot follow {dotted!r} at {part!r}")
-    last = parts[-1]
-    if isinstance(target, list):
-        if not last.isdigit() or int(last) >= len(target):
-            raise DiagramError(f"index {last!r} out of range in {dotted!r}")
-        if value is None:
-            target.pop(int(last))
-        else:
-            target[int(last)] = value
-    elif isinstance(target, dict):
-        if value is None:
-            target.pop(last, None)
-        else:
-            target[last] = value
-    else:
-        raise DiagramError(f"cannot set {dotted!r}")
-
-
 def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
     kind = op.get("op")
     if kind == "set":
@@ -931,7 +905,7 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
         for key, value in props.items():
             if key == "id":
                 raise DiagramError("ids are stable; remove and add the element to rename it")
-            set_path(target, key, value)
+            set_path(target, key.split("."), value, key, DiagramError)
         return f"set {op.get('id')}: {', '.join(props)}"
     if kind == "add":
         into = op.get("into")

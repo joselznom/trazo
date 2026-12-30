@@ -166,6 +166,33 @@ def keep_newest[T](entries: list[T], count: int, size: int, measure: Callable[[T
     return entries
 
 
+def set_path(target: Any, parts: list[str], value: Any, dotted: str, error: type[Exception]) -> None:
+    """Set the value at `parts` (keys, or indexes of a list) inside `target`; None
+    deletes it. Raises `error`, naming the whole path as `dotted`, when it leads nowhere."""
+    for part in parts[:-1]:
+        if isinstance(target, list) and part.isdigit() and int(part) < len(target):
+            target = target[int(part)]
+        elif isinstance(target, dict):
+            target = target.setdefault(part, {})
+        else:
+            raise error(f"cannot follow {dotted!r} at {part!r}")
+    last = parts[-1]
+    if isinstance(target, list):
+        if not last.isdigit() or int(last) >= len(target):
+            raise error(f"index {last!r} out of range in {dotted!r}")
+        if value is None:
+            target.pop(int(last))
+        else:
+            target[int(last)] = value
+    elif isinstance(target, dict):
+        if value is None:
+            target.pop(last, None)
+        else:
+            target[last] = value
+    else:
+        raise error(f"cannot set {dotted!r}")
+
+
 def write_json(path: Path, data: Any, *, durable: bool = False, **dump: Any) -> None:
     write_atomic(path, (json.dumps(data, ensure_ascii=False, **dump) + "\n").encode("utf-8"), durable=durable)
 
