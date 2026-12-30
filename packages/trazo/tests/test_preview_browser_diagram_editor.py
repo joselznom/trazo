@@ -2,29 +2,12 @@ import json
 import time
 import unittest
 
-from _preview_browser import PreviewBrowserTestCase
+from _diagram_editor import DiagramEditorTestCase
 
 from trazo import diagram, diagram_editor
 
 
-class DiagramEditorBrowserTests(PreviewBrowserTestCase):
-    def setUp(self):
-        super().setUp()
-        self.keep_files(diagram.diagram_path("example"), diagram.HISTORY_PATH, *diagram.export_paths("example"))
-        self.addCleanup(diagram_editor.shutdown)
-
-    def point(self, selector: str, fx: float = 0.5, fy: float = 0.5) -> tuple[float, float]:
-        x, y = self.evaluate(
-            f"(() => {{ const r = document.querySelector({json.dumps(selector)}).getBoundingClientRect();"
-            f" return [r.left + r.width * {fx}, r.top + r.height * {fy}]; }})()"
-        )
-        return float(x), float(y)
-
-    def click(self, selector: str, fx: float = 0.5, fy: float = 0.5) -> None:
-        x, y = self.point(selector, fx, fy)
-        self.mouse("mousePressed", x, y)
-        self.mouse("mouseReleased", x, y)
-
+class DiagramEditorBrowserTests(DiagramEditorTestCase):
     def test_pointer_move_before_geometry_loads_does_not_throw(self):
         self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
@@ -266,10 +249,6 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
             "raw": [],
         }
         second_path.write_text(json.dumps(second), encoding="utf-8")
-
-    def open_diagram(self, name: str) -> None:
-        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", f"/diagrams#{name}")}, self.session)
-        self.wait_for(f"window.DiagramEditor?.state?.name === {json.dumps(name)} && !!DiagramEditor.state.geo")
 
     def node_client_point(self, node_id: str) -> tuple[float, float]:
         x, y = self.evaluate(f"""(() => {{
