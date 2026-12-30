@@ -2,9 +2,8 @@
 
 The JSON source (schema_version 1, millimetres at print size, style tokens
 from .trazo/style/tokens.json) is rendered by trazo's assets/diagram/
-renderer.js in headless Chrome (TRAZO_CHROME or [diagrams] chrome in
-trazo.toml override where Chrome is found). One Chrome run renders, measures the text
-for lint and writes the exports; lint never estimates text widths in Python.
+renderer.js in headless Chrome (TRAZO_CHROME or [browser] chrome in
+trazo.toml override where Chrome is found), which also measures the text for lint.
 
     trazo diagram new NAME [--width 183|120|89] [--height MM]
     trazo diagram check NAME|--all [--json] [--exports]
@@ -25,8 +24,7 @@ area (below the label header). Groups may nest. Edge ends are anchors
 optional `locked` and `hidden` booleans. Locked elements stay in the figure;
 the editor will not move, resize or edit them (a locked panel or group locks
 its contents). Hidden elements are left out of the drawing, and so are the
-contents of a hidden group or panel and any edge that ends on a hidden
-element. `check` accepts both flags. Text is a string or a list of blocks
+contents of a hidden group or panel and any edge that ends on one. Text is a string or a list of blocks
 {"style", "t" | "runs", "space_before_pt", "align"}; runs may set bold,
 italic, sub, sup and color; "\\n" breaks a line. `export` writes
 figures/output/diagrams/NAME.{svg,pdf,png} (PNG at 600 dpi). Each export has a
@@ -37,9 +35,8 @@ and every embedded file; `check --exports` fails when an export
 is missing or its stamp differs. `check` exits non-zero on any error;
 `export` refuses to write when `check` has errors unless --force is given.
 A diagram with ``meta.draft`` true is still linted, but ``check --exports``
-warns instead of failing and ``export`` skips it unless ``--force``. Use
-that while the manuscript still points at a hand-authored figure of the
-same name.
+warns instead of failing and ``export`` skips it unless ``--force``: for a
+figure still drawn by hand.
 
 Patch operations (a JSON list, applied all-or-nothing, then validated):
     {"op": "set", "id": ID, "props": {"fill": "signal", "text.1.t": "New"}}
@@ -47,7 +44,8 @@ Patch operations (a JSON list, applied all-or-nothing, then validated):
         the id "@canvas" targets the canvas
     {"op": "add", "into": "nodes|edges|panels|raw", "item": {...}, "before": ID}
     {"op": "remove", "id": ID, "cascade": true}
-        cascade also removes edges attached to ID and drops it from groups
+        cascade also removes edges attached to ID, unless one is locked,
+        and drops it from groups
     {"op": "move", "id": ID, "dx": 2, "dy": -1}  or  {"op": "move", "id": ID, "x": 10, "y": 4}
 
 `new`, `patch` and `resolve` record history in .trazo/review/
@@ -76,46 +74,49 @@ from typing import Any
 
 from .browser import CHROME, CHROME_TIMEOUT, BrowserError, Chrome  # noqa: F401  # public re-exports
 from .build_lock import exclusive
+from .check_issues import Checked, Issue, format_issue, issue, report
 from .dependencies import digest as sha256_bytes
 from .dependencies import render_revision
 from .expand import PLACEHOLDER, ValuesError, load_values
 from .project import ASSETS_DIR, PROJECT
 from .resources import local_file
 from .review_comments import CommentStore
-from .review_history import History
-from .review_storage import REVIEW_DIR, StoreError, review_lock, write_atomic
-from .svg_export import DPI, FONT_DIR
+from .review_history import History, rel
+from .review_storage import REVIEW_DIR, StoreError, review_lock, set_path, write_atomic
 
 ROOT = PROJECT.root
 DIAGRAM_DIR = PROJECT.path("diagrams")
 EXTERNAL_DIR = PROJECT.path("diagram_output")
 TOKENS_PATH = PROJECT.path("figure_tokens")
+FONT_DIR = PROJECT.path("figure_fonts")
 RENDERER_PATH = ASSETS_DIR / "diagram" / "renderer.js"
 RENDER_DIR = PROJECT.path("build") / "diagrams"
 COMMENTS_PATH = REVIEW_DIR / "diagram_comments.json"
 HISTORY_PATH = REVIEW_DIR / "diagram_history.json"
 STAMP_KEY = "diagram-source-sha256"
 RENDER_STAMP_KEY = "diagram-render-sha256"
+DPI = 600
 RENDER_DPI = 300
 TOLERANCE_MM = 0.05
 
-NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
-ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*\Z")
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 ANCHOR_RE = re.compile(
-    r"^([A-Za-z0-9][A-Za-z0-9_-]*)\.(left|right|top|bottom|center)(?:@([0-9]*\.?[0-9]+))?$")
+    r"^([A-Za-z0-9][A-Za-z0-9_-]*)\.(left|right|top|bottom|center)(?:@([0-9]*\.?[0-9]+))?\Z")
 EMBED_DIR = PROJECT.relative("figure_embeds").rstrip("/")
-EMBED_RE = re.compile(r"^" + re.escape(EMBED_DIR) + r"/[A-Za-z0-9_.-]+\.svg$")
-IMAGE_RE = re.compile(r"^" + re.escape(PROJECT.relative("figures").rstrip("/")) + r"/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg)$")
+EMBED_RE = re.compile(r"^" + re.escape(EMBED_DIR) + r"/[A-Za-z0-9_.-]+\.svg\Z")
+IMAGE_RE = re.compile(r"^" + re.escape(PROJECT.relative("figures").rstrip("/")) + r"/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg)\Z")
 
 TOP_KEYS = {"schema_version", "canvas", "panels", "nodes", "edges", "raw", "meta"}
 CANVAS_KEYS = {"width_mm", "height_mm", "grid"}
 FLAGS = {"locked", "hidden"}
 PANEL_KEYS = {"id", "x", "y", "w", "h", "label", "title", "embed", "fit"} | FLAGS
 NODE_COMMON = {"id", "kind", "panel"} | FLAGS
+SHAPE_KEYS = {"x", "y", "w", "h", "text", "fill", "stroke", "padding", "align", "valign"}
 NODE_KEYS = {
-    "box": {"x", "y", "w", "h", "text", "fill", "stroke", "padding", "align", "valign", "radius"},
-    "pill": {"x", "y", "w", "h", "text", "fill", "stroke", "padding", "align", "valign"},
-    "text": {"x", "y", "w", "h", "text", "fill", "stroke", "padding", "align", "valign"},
+    "box": SHAPE_KEYS | {"radius"},
+    "pill": SHAPE_KEYS,
+    "text": SHAPE_KEYS,
     "image": {"x", "y", "w", "h", "src", "fit"},
     "group": {"children"},
 }
@@ -126,28 +127,7 @@ RUN_KEYS = {"t", "bold", "italic", "sub", "sup", "color"}
 COLLECTIONS = ("panels", "nodes", "edges", "raw")
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml"}
 
-Issue = dict[str, Any]
-
-
-DiagramError = BrowserError  # compatibility for CLI and callers of the original transport
-
-
-def issue(level: str, code: str, element: str | None, message: str) -> Issue:
-    return {"level": level, "code": code, "id": element, "message": message}
-
-
-def rel(path: Path) -> str:
-    try:
-        return path.resolve().relative_to(ROOT).as_posix()
-    except ValueError:
-        return str(path.resolve())
-
-
-def now() -> str:
-    return time.strftime("%Y-%m-%d %H:%M:%S")
-
-
-# ---------------------------------------------------- files
+DiagramError = BrowserError
 
 
 def diagram_path(name: str, allow_path: bool = True) -> Path:
@@ -191,9 +171,6 @@ def color_names(tokens: dict[str, Any]) -> set[str]:
     for group in ("contenders", "datasets", "outcomes"):
         names.update(tokens.get(group, {}))
     return names
-
-
-# ---------------------------------------------------- validation
 
 
 def is_number(value: Any) -> bool:
@@ -466,9 +443,6 @@ def validate(diagram: dict[str, Any], tokens: dict[str, Any]) -> list[Issue]:
     return Validator(diagram, tokens).run()
 
 
-# ---------------------------------------------------- values and assets
-
-
 def iter_strings(value: Any) -> Iterator[str]:
     if isinstance(value, str):
         yield value
@@ -486,8 +460,7 @@ def value_placeholders(diagram: dict[str, Any]) -> list[tuple[str, str]]:
     found: set[tuple[str, str]] = set()
     for collection in ("panels", "nodes", "edges"):
         for item in diagram.get(collection, []):
-            for text in iter_strings({k: v for k, v in item.items()
-                                      if k in ("text", "label", "title")}):
+            for text in iter_strings(item):
                 found.update(PLACEHOLDER.findall(text))
     return sorted(found)
 
@@ -555,10 +528,6 @@ def source_stamp(source: bytes, values: dict[str, str], hashes: dict[str, str | 
     return sha256_bytes(json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode("utf-8"))
 
 
-# ---------------------------------------------------- headless Chrome
-
-
-
 def font_faces(tokens: dict[str, Any]) -> str:
     return "\n".join(
         f"@font-face {{ font-family: '{f['family']}'; font-weight: {f['weight']}; "
@@ -616,9 +585,6 @@ def chrome_render(chrome: Chrome, payload: dict[str, Any], pdf: bool = False,
     return result
 
 
-# ---------------------------------------------------- lint
-
-
 def overlap(a: list[float], b: list[float]) -> float:
     w = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])
     h = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
@@ -653,57 +619,16 @@ def segment_hits_box(p: list[float], q: list[float], box: list[float]) -> bool:
     return lo < hi
 
 
-def concealed_ids(diagram: dict[str, Any]) -> set[str]:
-    """Ids omitted from the drawing: hidden, inside a hidden group or panel, or an edge into one."""
-    hidden: set[str] = set()
-    nodes = [n for n in diagram.get("nodes", []) if isinstance(n, dict)]
-    for collection in COLLECTIONS:
-        for item in diagram.get(collection, []):
-            if isinstance(item, dict) and item.get("hidden") is True and isinstance(item.get("id"), str):
-                hidden.add(item["id"])
-    changed = True
-    while changed:
-        changed = False
-        for node in nodes:
-            nid = node.get("id")
-            if not isinstance(nid, str):
-                continue
-            if node.get("kind") == "group" and nid in hidden:
-                for child in node.get("children") or []:
-                    if isinstance(child, str) and child not in hidden:
-                        hidden.add(child)
-                        changed = True
-            panel = node.get("panel")
-            if isinstance(panel, str) and panel in hidden and nid not in hidden:
-                hidden.add(nid)
-                changed = True
-    for edge in diagram.get("edges", []):
-        if not isinstance(edge, dict) or not isinstance(edge.get("id"), str):
-            continue
-        ends = []
-        for key in ("from", "to"):
-            spec = edge.get(key)
-            if isinstance(spec, str) and "." in spec:
-                ends.append(spec.split(".", 1)[0])
-        if edge.get("hidden") is True or any(end in hidden for end in ends):
-            hidden.add(edge["id"])
-    return hidden
-
-
-def lint(diagram: dict[str, Any], geometry: dict[str, Any], tokens: dict[str, Any]) -> list[Issue]:
+def lint(geometry: dict[str, Any], tokens: dict[str, Any]) -> list[Issue]:
     """Layout checks over the geometry measured by the renderer."""
     found: list[Issue] = []
-    hidden = concealed_ids(diagram)
     minimum = tokens["lint"]["min_font_pt"]
     tolerance = tokens["lint"]["embed_scale_tolerance"]
     canvas = [0.0, 0.0, geometry["canvas"]["width_mm"], geometry["canvas"]["height_mm"]]
     panels = {p["id"]: p["content"] for p in geometry["panels"]}
-    nodes = geometry["nodes"]
-    solid = [n for n in nodes if n["kind"] != "group"]
+    solid = [n for n in geometry["nodes"] if n["kind"] != "group" and not n["hidden"]]
     for node in solid:
         nid = node["id"]
-        if nid in hidden:
-            continue
         text = node.get("text")
         if text and text["overflow_x"] > TOLERANCE_MM:
             found.append(issue("error", "text-overflow", nid,
@@ -723,22 +648,18 @@ def lint(diagram: dict[str, Any], geometry: dict[str, Any], tokens: dict[str, An
                                f"node {nid!r} extends past the content area of panel "
                                f"{node['panel']!r}"))
     for i, a in enumerate(solid):
-        if a["id"] in hidden:
-            continue
         for b in solid[i + 1:]:
-            if b["id"] in hidden:
-                continue
             if overlap(a["box"], b["box"]) and not (contains(a["box"], b["box"])
                                                     or contains(b["box"], a["box"])):
                 found.append(issue("error", "overlap", a["id"],
                                    f"nodes {a['id']!r} and {b['id']!r} overlap"))
     for edge in geometry["edges"]:
-        if edge["id"] in hidden:
+        if edge["hidden"]:
             continue
         points = edge["points"]
         ends = {edge.get("from_id"), edge.get("to_id")}
         for node in solid:
-            if node["id"] in ends or node["id"] in hidden:
+            if node["id"] in ends:
                 continue
             if any(segment_hits_box(points[k], points[k + 1], node["box"])
                    for k in range(len(points) - 1)):
@@ -754,29 +675,25 @@ def lint(diagram: dict[str, Any], geometry: dict[str, Any], tokens: dict[str, An
                 found.append(issue("error", "outside-canvas", edge["id"],
                                    f"label of edge {edge['id']!r} extends past the canvas"))
             for node in solid:
-                if node["id"] not in ends and node["id"] not in hidden and overlap(label["box"], node["box"]):
+                if node["id"] not in ends and overlap(label["box"], node["box"]):
                     found.append(issue("error", "label-overlap", edge["id"],
                                        f"label of edge {edge['id']!r} overlaps node {node['id']!r}"))
     for panel in geometry["panels"]:
-        if panel["id"] in hidden:
+        if panel["hidden"]:
             continue
         embed = panel.get("embed")
         if embed and not embed["missing"] and abs(embed["scale"] - 1) > tolerance:
             found.append(issue("warning", "embed-scaled", panel["id"],
                                f"embed {embed['path']} is scaled to {embed['scale'] * 100:.1f}% "
                                "(its font sizes change); render the chart at the panel size"))
-    for raw in diagram.get("raw", []):
-        if raw.get("id") in hidden:
-            continue
-        found.append(issue("warning", "raw", raw.get("id"),
-                           f"raw SVG {raw.get('id')!r} bypasses the schema and lint"))
+    for raw in geometry["raw"]:
+        if not raw["hidden"]:
+            found.append(issue("warning", "raw", raw["id"],
+                               f"raw SVG {raw['id']!r} bypasses the schema and lint"))
     return found
 
 
-# ---------------------------------------------------- render pipeline
-
-
-class Rendered:
+class Rendered(Checked):
     """Result of validating and (when the schema is valid) rendering one diagram."""
 
     def __init__(self, path: Path) -> None:
@@ -784,45 +701,24 @@ class Rendered:
         self.name = path.stem
         self.issues: list[Issue] = []
         self.diagram: dict[str, Any] = {}
-        self.source = b""
         self.stamp = ""
         self.revision = ""
-        self.accepted_stamps: tuple[str, ...] = ()
         self.output: dict[str, Any] = {}
 
-    @property
-    def errors(self) -> list[Issue]:
-        return [i for i in self.issues if i["level"] == "error"]
 
-    @property
-    def warnings(self) -> list[Issue]:
-        return [i for i in self.issues if i["level"] == "warning"]
-
-
-def render_payload(diagram: dict[str, Any], source: bytes,
-                   tokens: dict[str, Any]) -> tuple[dict[str, Any], list[Issue], str]:
+def render_payload(diagram: dict[str, Any], tokens: dict[str, Any]) -> tuple[dict[str, Any], list[Issue], str]:
     """The renderer input {diagram, tokens, values, embeds, images}, value issues and stamp.
 
     The stamp hashes the canonical serialisation (dump_diagram) of the
     diagram, not the raw file bytes, so re-saving the same content with
     different JSON formatting (escapes, 1.0 vs 1) does not make exports stale.
     """
-    payload, problems, stamps = render_payload_stamps(diagram, source, tokens)
-    return payload, problems, stamps[0]
-
-
-def render_payload_stamps(diagram: dict[str, Any], source: bytes,
-                          tokens: dict[str, Any]) -> tuple[dict[str, Any], list[Issue], tuple[str, ...]]:
-    """As render_payload, with every stamp an export may carry: the canonical
-    one first (written by export), then the raw-bytes stamp of older exports."""
     values, problems = resolve_values(value_keys(diagram))
     problems = format_problems(diagram) + problems
     embeds, images, hashes = read_assets(diagram)
     payload = {"diagram": diagram, "tokens": tokens, "values": values,
                "embeds": embeds, "images": images}
-    canonical = source_stamp(dump_diagram(diagram), values, hashes)
-    legacy = source_stamp(source, values, hashes)
-    return payload, problems, (canonical, legacy) if legacy != canonical else (canonical,)
+    return payload, problems, source_stamp(dump_diagram(diagram), values, hashes)
 
 
 def process(path: Path, chrome: Chrome, pdf: bool = False,
@@ -830,12 +726,11 @@ def process(path: Path, chrome: Chrome, pdf: bool = False,
     """Validate, render and lint one diagram in a single Chrome tab."""
     result = Rendered(path)
     tokens = load_tokens()
-    result.diagram, result.source = read_diagram(path)
+    result.diagram, _ = read_diagram(path)
     result.issues = validate(result.diagram, tokens)
     if result.errors:
         return result
-    payload, problems, result.accepted_stamps = render_payload_stamps(result.diagram, result.source, tokens)
-    result.stamp = result.accepted_stamps[0]
+    payload, problems, result.stamp = render_payload(result.diagram, tokens)
     result.revision = render_revision(result.stamp, tokens)
     result.issues += problems
     result.output = chrome_render(chrome, payload, pdf=pdf, png_dpi=png_dpi)
@@ -844,17 +739,12 @@ def process(path: Path, chrome: Chrome, pdf: bool = False,
         if (item["code"], item["message"]) not in seen:
             result.issues.append(item)
             seen.add((item["code"], item["message"]))
-    result.issues += lint(result.diagram, result.output["geometry"], tokens)
+    result.issues += lint(result.output["geometry"], tokens)
     return result
 
 
-# ---------------------------------------------------- stamps
-
-
-def stamp_svg(svg: str, stamp: str, source: str, revision: str = "") -> bytes:
-    svg = svg.replace("<svg ", f'<svg data-{STAMP_KEY}="{stamp}" ', 1)
-    if revision:
-        svg = svg.replace("<svg ", f'<svg data-{RENDER_STAMP_KEY}="{revision}" ', 1)
+def stamp_svg(svg: str, stamp: str, source: str, revision: str) -> bytes:
+    svg = svg.replace("<svg ", f'<svg data-{RENDER_STAMP_KEY}="{revision}" data-{STAMP_KEY}="{stamp}" ', 1)
     header = f"<!-- Generated by trazo diagram from {source}; do not edit. -->\n"
     return (header + svg + "\n").encode("utf-8")
 
@@ -863,17 +753,16 @@ def png_chunk(kind: bytes, data: bytes) -> bytes:
     return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
 
 
-def stamp_png(png: bytes, stamp: str, revision: str = "") -> bytes:
+def stamp_png(png: bytes, stamp: str, revision: str) -> bytes:
     if png[:8] != b"\x89PNG\r\n\x1a\n" or png[12:16] != b"IHDR":
         raise DiagramError("Chrome returned an invalid PNG")
     end = 8 + 8 + struct.unpack(">I", png[8:12])[0] + 4
     stamps = png_chunk(b"tEXt", f"{STAMP_KEY}\0{stamp}".encode("ascii"))
-    if revision:
-        stamps += png_chunk(b"tEXt", f"{RENDER_STAMP_KEY}\0{revision}".encode("ascii"))
+    stamps += png_chunk(b"tEXt", f"{RENDER_STAMP_KEY}\0{revision}".encode("ascii"))
     return png[:end] + stamps + png[end:]
 
 
-def stamp_pdf(pdf: bytes, stamp: str, title: str, revision: str = "") -> bytes:
+def stamp_pdf(pdf: bytes, stamp: str, title: str, revision: str) -> bytes:
     """Append an incremental update whose Info dictionary carries the stamp."""
     starts = re.findall(rb"startxref\s+(\d+)\s+%%EOF", pdf)
     trailer_at = pdf.rfind(b"trailer")
@@ -883,8 +772,9 @@ def stamp_pdf(pdf: bytes, stamp: str, title: str, revision: str = "") -> bytes:
         raise DiagramError("cannot stamp the PDF (unexpected structure from Chrome)")
     number = int(size.group(1))
     body = pdf if pdf.endswith(b"\n") else pdf + b"\n"
-    keywords = f"{STAMP_KEY}:{stamp}" + (f" {RENDER_STAMP_KEY}:{revision}" if revision else "")
-    obj = (f"{number} 0 obj\n<< /Title ({title}) /Creator (trazo diagram) "
+    keywords = f"{STAMP_KEY}:{stamp} {RENDER_STAMP_KEY}:{revision}"
+    title_hex = ("\ufeff" + title).encode("utf-16-be").hex()
+    obj = (f"{number} 0 obj\n<< /Title <{title_hex}> /Creator (trazo diagram) "
            f"/Keywords ({keywords}) >>\nendobj\n").encode("ascii")
     xref_at = len(body) + len(obj)
     tail = (f"xref\n{number} 1\n{len(body):010d} 00000 n \ntrailer\n"
@@ -926,27 +816,24 @@ def is_draft(diagram: dict[str, Any]) -> bool:
     return isinstance(meta, dict) and meta.get("draft") is True
 
 
-def export_state(path, diagram=None, source=None, tokens=None):
-    """Freshness without Chrome; old source-only stamps remain accepted."""
+def export_state(path, diagram=None, tokens=None):
+    """Freshness without Chrome."""
     if diagram is None:
-        diagram, source = read_diagram(path)
+        diagram, _ = read_diagram(path)
     if is_draft(diagram):
         return "draft"
     tokens = tokens or load_tokens()
     if validate(diagram, tokens):
         return "error"
-    _, problems, stamps = render_payload_stamps(diagram, source, tokens)
+    _, problems, stamp = render_payload(diagram, tokens)
     if any(p["level"] == "error" for p in problems):
         return "error"
-    revision = render_revision(stamps[0], tokens)
+    revision = render_revision(stamp, tokens)
     paths = export_paths(path.stem)
     if any(not p.is_file() for p in paths):
         return "missing"
     for file in paths:
-        if read_stamp(file) not in stamps:
-            return "stale"
-        full = read_stamp(file, RENDER_STAMP_KEY)
-        if full is not None and full != revision:
+        if read_stamp(file) != stamp or read_stamp(file, RENDER_STAMP_KEY) != revision:
             return "stale"
     return "current"
 
@@ -959,62 +846,26 @@ def stale_exports(result: Rendered) -> list[Issue]:
     problems = []
     for path in export_paths(result.name):
         stamp = read_stamp(path)
-        full = read_stamp(path, RENDER_STAMP_KEY)
-        if (stamp not in (result.accepted_stamps or (result.stamp,))
-                or (full is not None and result.revision and full != result.revision)):
+        if stamp != result.stamp or read_stamp(path, RENDER_STAMP_KEY) != result.revision:
             state = "missing" if not path.exists() else "unstamped" if stamp is None else "stale"
             problems.append(issue("error", "stale-export", None,
                                   f"{rel(path)} is {state}; run `trazo diagram export {result.name}`"))
     return problems
 
 
-# ---------------------------------------------------- history and comments
-
-
 HISTORY = History(HISTORY_PATH, DiagramError)
-
-
-def load_history() -> list[dict[str, Any]]:
-    return HISTORY.load()
-
-
-def save_history(history: list[dict[str, Any]]) -> None:
-    HISTORY.save(history)
-
-
-def write_diagram(path: Path, data: bytes, label: str) -> None:
-    """Write a diagram atomically and record the previous text for undo."""
-    HISTORY.write_file(path, data, label)
-
-
 COMMENTS = CommentStore(
     COMMENTS_PATH, "diagram", HISTORY,
     targets=lambda request: {"diagram": request.get("diagram")})  # the editor checks targets
 
 
-def revert_comments(entry: dict[str, Any]) -> None:
-    """Undo a "comments" history entry; refuse if a comment changed since."""
-    COMMENTS.revert(entry, DiagramError)
-
-
 def undo() -> str:
     """Revert the last history entry; refuse (and drop it) if its target changed since."""
-    return HISTORY.undo(revert_comments)
-
-
-def resolve_comment(comment_id: str, reply: str) -> None:
-    COMMENTS.resolve(comment_id, reply, DiagramError)
+    return HISTORY.undo(lambda entry: COMMENTS.revert(entry, DiagramError))
 
 
 def comment_place(c: dict[str, Any]) -> str:
     return c.get("target") or ("point " + json.dumps(c.get("point")) if c.get("point") else "-")
-
-
-def print_comments(diagram: str | None, show_all: bool) -> None:
-    COMMENTS.print(diagram, show_all, comment_place)
-
-
-# ---------------------------------------------------- patch
 
 
 def find_item(diagram: dict[str, Any], element: str) -> tuple[str, dict[str, Any]]:
@@ -1038,35 +889,8 @@ def leaf_nodes(diagram: dict[str, Any], item: dict[str, Any]) -> list[dict[str, 
         if node.get("kind") != "group":
             leaves.append(node)
             continue
-        for child in reversed(node.get("children", [])):
-            stack.append(find_item(diagram, child)[1])
+        stack.extend(find_item(diagram, child)[1] for child in reversed(node.get("children", [])))
     return leaves
-
-
-def set_path(target: Any, dotted: str, value: Any) -> None:
-    parts = dotted.split(".")
-    for part in parts[:-1]:
-        if isinstance(target, list) and part.isdigit() and int(part) < len(target):
-            target = target[int(part)]
-        elif isinstance(target, dict):
-            target = target.setdefault(part, {})
-        else:
-            raise DiagramError(f"cannot follow {dotted!r} at {part!r}")
-    last = parts[-1]
-    if isinstance(target, list):
-        if not last.isdigit() or int(last) >= len(target):
-            raise DiagramError(f"index {last!r} out of range in {dotted!r}")
-        if value is None:
-            target.pop(int(last))
-        else:
-            target[int(last)] = value
-    elif isinstance(target, dict):
-        if value is None:
-            target.pop(last, None)
-        else:
-            target[last] = value
-    else:
-        raise DiagramError(f"cannot set {dotted!r}")
 
 
 def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
@@ -1080,7 +904,7 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
         for key, value in props.items():
             if key == "id":
                 raise DiagramError("ids are stable; remove and add the element to rename it")
-            set_path(target, key, value)
+            set_path(target, key.split("."), value, key, DiagramError)
         return f"set {op.get('id')}: {', '.join(props)}"
     if kind == "add":
         into = op.get("into")
@@ -1101,22 +925,27 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
         collection, item = find_item(diagram, element)
         diagram[collection].remove(item)
         if op.get("cascade"):
-            prefix = f"{element}."
-            diagram["edges"] = [e for e in diagram.get("edges", [])
-                                if not (str(e.get("from", "")).startswith(prefix)
-                                        or str(e.get("to", "")).startswith(prefix))]
             gone = {element}
             while gone:
+                edges = diagram.get("edges", [])
+                diagram["edges"] = [e for e in edges
+                                    if not {str(e.get(end, "")).split(".")[0] for end in ("from", "to")} & gone]
+                for edge in edges:
+                    if edge.get("locked") and edge not in diagram["edges"]:
+                        raise DiagramError(f"{edge.get('id')!r} is locked; unlock it to remove {element!r}")
                 for node in diagram.get("nodes", []):
                     if node.get("kind") == "group":
                         node["children"] = [c for c in node.get("children", []) if c not in gone]
                 gone = {n.get("id") for n in diagram.get("nodes", [])
                         if n.get("kind") == "group" and not n.get("children")}
                 diagram["nodes"] = [n for n in diagram.get("nodes", []) if n.get("id") not in gone]
-            if collection == "panels":
-                for node in diagram.get("nodes", []):
-                    if node.get("panel") == element:
-                        node.pop("panel")
+            for node in diagram["nodes"]:
+                if collection == "panels" and node.get("panel") == element:
+                    node.pop("panel")
+                    for axis in ("x", "y"):
+                        at, by = node.get(axis, 0), item.get(axis, 0)
+                        if node.get("kind") != "group" and is_number(at) and is_number(by):
+                            node[axis] = round(at + by, 4)
         return f"remove {element}"
     if kind == "move":
         element = str(op.get("id"))
@@ -1140,10 +969,8 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
         if not members:
             raise DiagramError(f"group {element!r} has no nodes to move")
         if absolute:
-            ox = min(m.get("x", 0) for m in members)
-            oy = min(m.get("y", 0) for m in members)
-            dx = values[0] - ox if "x" in op else 0
-            dy = values[1] - oy if "y" in op else 0
+            dx = values[0] - min(m.get("x", 0) for m in members) if "x" in op else 0
+            dy = values[1] - min(m.get("y", 0) for m in members) if "y" in op else 0
         else:
             dx, dy = values
         for member in members:
@@ -1151,22 +978,6 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
             member["y"] = round(member.get("y", 0) + dy, 4)
         return f"move {element}"
     raise DiagramError(f"unknown op {kind!r} (use set, add, remove or move)")
-
-
-# ---------------------------------------------------- commands
-
-
-def format_issue(item: Issue) -> str:
-    where = f" [{item['id']}]" if item.get("id") else ""
-    return f"  {item['level']}: {item['code']}{where}: {item['message']}"
-
-
-def report(result: Rendered) -> None:
-    for item in result.issues:
-        print(format_issue(item))
-    status = "FAIL" if result.errors else "ok"
-    print(f"{result.name}: {status} ({len(result.errors)} error(s), "
-          f"{len(result.warnings)} warning(s))")
 
 
 def cmd_new(name: str, width: float, height: float) -> None:
@@ -1178,7 +989,7 @@ def cmd_new(name: str, width: float, height: float) -> None:
     diagram = {"schema_version": 1,
                "canvas": {"width_mm": width, "height_mm": height, "grid": 1},
                "panels": [], "nodes": [], "edges": [], "raw": []}
-    write_diagram(path, dump_diagram(diagram), f"new {name}")
+    HISTORY.write_file(path, dump_diagram(diagram), f"new {name}")
     print(f"created {rel(path)} ({width:g} x {height:g} mm)")
 
 
@@ -1209,16 +1020,18 @@ def cmd_check(names: list[str], as_json: bool, exports: bool) -> int:
         if not results:
             print(f"no diagrams in {rel(DIAGRAM_DIR)}")
         for result in results:
-            report(result)
+            report(result.name, result)
     return 1 if any(r.errors for r in results) else 0
 
 
 def cmd_render(name: str, png: str | None, dpi: float) -> int:
     path = diagram_path(name)
+    if not (is_number(dpi) and dpi > 0):
+        raise DiagramError("dpi must be a number above 0")
     out = Path(png) if png else RENDER_DIR / f"{path.stem}.png"
     with Chrome() as chrome:
         result = process(path, chrome, png_dpi=dpi)
-    report(result)
+    report(result.name, result)
     if "png" not in result.output:
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -1238,7 +1051,7 @@ def cmd_export(names: list[str], force: bool, stale: bool = False) -> int:
     with Chrome() as chrome:
         for path in paths:
             result = process(path, chrome, pdf=True, png_dpi=DPI)
-            report(result)
+            report(result.name, result)
             if is_draft(result.diagram) and not force:
                 print(f"{result.name}: draft, not exported (manuscript figure unchanged)")
                 continue
@@ -1248,9 +1061,9 @@ def cmd_export(names: list[str], force: bool, stale: bool = False) -> int:
                 continue
             svg_path, pdf_path, png_path = export_paths(result.name)
             with review_lock():
-                current, source = read_diagram(path)
+                current, _ = read_diagram(path)
                 tokens = load_tokens()
-                _, _, stamp = render_payload(current, source, tokens)
+                _, _, stamp = render_payload(current, tokens)
                 if render_revision(stamp, tokens) != result.revision:
                     raise DiagramError(f"{result.name} changed during export; retry")
                 write_atomic(svg_path, stamp_svg(result.output["svgText"], result.stamp, rel(path), result.revision))
@@ -1260,7 +1073,7 @@ def cmd_export(names: list[str], force: bool, stale: bool = False) -> int:
     return 1 if failed else 0
 
 
-def describe_text(blocks: Any, lines: list[dict[str, Any]]) -> str:
+def describe_text(lines: list[dict[str, Any]]) -> str:
     rendered = " / ".join(line["text"] for line in lines)
     return f'"{rendered}"' if rendered else "(no text)"
 
@@ -1271,7 +1084,7 @@ def cmd_describe(name: str) -> int:
         result = process(path, chrome)
     d = result.diagram
     if not result.output:
-        report(result)
+        report(result.name, result)
         return 1
     geometry = result.output["geometry"]
     mm = lambda v: f"{v:.2f}"  # noqa: E731
@@ -1299,7 +1112,7 @@ def cmd_describe(name: str) -> int:
         if node.get("text"):
             lines = node["text"]["lines"]
             print(f"    text, {len(lines)} line(s), {', '.join(f'{s:g}' for s in node['fonts_pt'])} pt: "
-                  f"{describe_text(spec.get('text'), lines)}")
+                  f"{describe_text(lines)}")
     for edge in geometry["edges"]:
         spec = next(e for e in d["edges"] if e["id"] == edge["id"])
         route = " -> ".join(f"({mm(x)}, {mm(y)})" for x, y in edge["points"])
@@ -1316,9 +1129,8 @@ def cmd_describe(name: str) -> int:
 
 def cmd_patch(name: str, ops_file: str) -> int:
     path = diagram_path(name)
-    text = sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8")
     try:
-        ops = json.loads(text)
+        ops = json.loads(sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8"))
     except ValueError as exc:
         raise DiagramError(f"operations are not valid JSON: {exc}") from exc
     if isinstance(ops, dict):
@@ -1405,9 +1217,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "patch":
             return cmd_patch(args.name, args.ops)
         elif args.command == "comments":
-            print_comments(args.name, args.all)
+            COMMENTS.print(args.name, args.all, comment_place)
         elif args.command == "resolve":
-            resolve_comment(args.id, args.reply)
+            COMMENTS.resolve(args.id, args.reply, DiagramError)
             print(f"[{args.id}] review: reply added")
         elif args.command == "undo":
             print(undo())

@@ -36,10 +36,7 @@
   App.mountTheme(document.querySelector(".bar-right"));
   document.querySelector("#back").href = App.returnUrl || "/";
   /* Overlay colours (the editor chrome, never the figure). */
-  const C = {
-    sel: "#3166e8", selSoft: "#e9effd", hover: "#9db7f3", guide: "#f0447a", spacing: "#f0447a",
-    flash: "#e4572e", frame: "#a3aec0", frameSoft: "#c9d0dc", hint: "#7d889c", err: "#d1242f", warn: "#c47b00",
-  };
+  const C = { guide: "#f0447a", spacing: "#f0447a" };
 
   const $ = (sel) => document.querySelector(sel);
   const viewport = $("#viewport");
@@ -102,11 +99,9 @@
     styleClip: null,
     view: { zoom: 4, x: 40, y: 40, grid: true, guides: true },
     tool: "select",
-    tab: "inspect",
     geo: null,
-    boxes: {},
+    boxes: Object.create(null),
     issues: [],
-    timing: { render: 0, total: 0 },
     drag: null,
     editing: null,
     space: false,
@@ -167,10 +162,8 @@
   }
 
   function parentMap(d = S.diagram) {
-    const parent = {};
-    for (const n of d.nodes || []) {
-      if (n.kind === "group") for (const c of n.children || []) parent[c] = n.id;
-    }
+    const parent = Object.create(null);
+    for (const n of d.nodes || []) for (const c of n.children || []) parent[c] = n.id;
     return parent;
   }
 
@@ -187,19 +180,10 @@
   }
 
   function leafIds(id, d = S.diagram) {
-    const out = [];
-    const seen = new Set();
-    const stack = [id];
-    while (stack.length) {
-      const cur = stack.pop();
-      if (seen.has(cur)) continue;
-      seen.add(cur);
+    return [...subtreeIds(id, d)].filter((cur) => {
       const found = findItem(cur, d);
-      if (!found || found.coll !== "nodes") continue;
-      if (found.item.kind === "group") stack.push(...(found.item.children || []));
-      else out.push(cur);
-    }
-    return out;
+      return found && found.coll === "nodes" && found.item.kind !== "group";
+    });
   }
 
   /* Every node id below a group (groups included), plus the id itself. */
@@ -234,8 +218,7 @@
   }
 
   function boxOf(id) {
-    const b = S.boxes[id];
-    return b ? b.box : null;
+    return S.boxes[id]?.box || null;
   }
 
   function unionBox(boxes) {
@@ -248,45 +231,25 @@
     return [x0, y0, x1 - x0, y1 - y0];
   }
 
-  /* Locked or hidden on the item, or inherited from a parent group or panel. */
-  function flagOn(id, key, d = S.diagram) {
+  function isLocked(id, d = S.diagram) {
     const seen = new Set();
     const walk = (cur) => {
       if (!cur || seen.has(cur)) return false;
       seen.add(cur);
       const found = findItem(cur, d);
       if (!found) return false;
-      if (found.item[key]) return true;
+      if (found.item.locked) return true;
       if (found.item.panel && walk(found.item.panel)) return true;
       return walk(parentMap(d)[cur]);
     };
     return walk(id);
   }
 
-  function isLocked(id, d = S.diagram) {
-    return flagOn(id, "locked", d);
-  }
-
-  /* Matches renderer concealedIds: own flag, ancestor group, panel, or an edge into one. */
-  function isHidden(id, d = S.diagram) {
-    if (S.boxes[id] && S.boxes[id].hidden) return true;
-    if (flagOn(id, "hidden", d)) return true;
-    const found = findItem(id, d);
-    if (found && found.coll === "edges") {
-      return flagOn(anchorId(found.item.from), "hidden", d) || flagOn(anchorId(found.item.to), "hidden", d);
-    }
-    return false;
-  }
-
-  function panelAt(mm) {
-    for (const p of (S.geo && S.geo.panels) || []) {
-      const c = p.content;
-      if (mm[0] >= c[0] && mm[0] <= c[0] + c[2] && mm[1] >= c[1] && mm[1] <= c[1] + c[3]) return p;
-    }
-    return null;
-  }
+  const isHidden = (id) => !!S.boxes[id]?.hidden;
 
   /* ---------- commands ---------- */
+
+  let scrub = null; // the drag of a number's label under way: one step of undo
 
   function commit(label, mutate, opts = {}) {
     if (S.editing && !opts.base) finishTextEdit(true);
@@ -301,12 +264,13 @@
     const now = performance.now();
     const last = S.undo[S.undo.length - 1];
     const selAfter = opts.select || S.sel.slice();
-    if (opts.merge && last && last.label === label && now - last.time < MERGE_MS && !S.redo.length) {
+    const joins = scrub ? last?.scrub === scrub : opts.merge && now - last?.time < MERGE_MS;
+    if (joins && last.label === label && !S.redo.length) {
       last.after = after;
       last.time = now;
       last.selAfter = selAfter;
     } else {
-      S.undo.push({ label, before: base, after, time: now, selBefore: opts.selBefore || S.sel.slice(), selAfter });
+      S.undo.push({ label, scrub, before: base, after, time: now, selBefore: opts.selBefore || S.sel.slice(), selAfter });
       if (S.undo.length > 500) S.undo.shift();
     }
     S.redo = [];
@@ -334,6 +298,10 @@
     finishTextEdit(false);
     to.push(entry);
     S.sel = entry[selKey];
+    if ((S.blocked === "invalid" || S.blocked === "error") && S.gone !== S.name) {
+      S.blocked = null;
+      $("#banner").hidden = true;
+    }
     setDiagram(JSON.parse(entry[stateKey]));
     scheduleAutosave();
     toast(`${name}: ${entry.label}`);
@@ -346,11 +314,7 @@
     ids = ids.filter((id) => !isLocked(id, d));
     if (!ids.length) return false;
     const panels = new Set(ids.filter((id) => kindOf(id, d) === "panel"));
-    const leaves = new Set();
-    for (const id of ids) {
-      const k = kindOf(id, d);
-      if (k === "node") leafIds(id, d).forEach((l) => leaves.add(l));
-    }
+    const leaves = new Set(ids.flatMap((id) => leafIds(id, d)));
     for (const p of d.panels || []) {
       if (panels.has(p.id)) {
         p.x = round2(p.x + dx);
@@ -358,7 +322,7 @@
       }
     }
     for (const n of d.nodes || []) {
-      if (leaves.has(n.id) && !(n.panel && panels.has(n.panel))) {
+      if (leaves.has(n.id) && !panels.has(n.panel)) {
         n.x = round2((n.x || 0) + dx);
         n.y = round2((n.y || 0) + dy);
       }
@@ -395,6 +359,9 @@
       if (k === "node") subtreeIds(id, d).forEach((x) => removed.add(x));
       else if (k) removed.add(id);
     }
+    const groups = (d.nodes || []).filter((n) => n.kind === "group");
+    const emptied = (g) => !removed.has(g.id) && (g.children || []).every((c) => removed.has(c));
+    while (groups.some(emptied)) removed.add(groups.find(emptied).id);
     for (const p of d.panels || []) {
       if (!removed.has(p.id)) continue;
       for (const n of d.nodes || []) {
@@ -415,15 +382,7 @@
     if (blocked) return false;
     d.edges = (d.edges || []).filter((e) => !removed.has(e.id)
       && !removed.has(anchorId(e.from)) && !removed.has(anchorId(e.to)));
-    let gone = removed;
-    while (gone.size) {
-      for (const n of d.nodes) {
-        if (n.kind === "group") n.children = (n.children || []).filter((c) => !gone.has(c));
-      }
-      gone = new Set(d.nodes.filter((n) => n.kind === "group" && !n.children.length).map((n) => n.id));
-      d.nodes = d.nodes.filter((n) => !gone.has(n.id));
-      d.edges = d.edges.filter((e) => !gone.has(anchorId(e.from)) && !gone.has(anchorId(e.to)));
-    }
+    for (const g of groups) g.children = (g.children || []).filter((c) => !removed.has(c));
   }
 
   /* Nodes (with their subtrees) and the edges between them, as a clipboard. */
@@ -440,12 +399,14 @@
 
   function pasteInto(d, payload, offset) {
     const used = usedIds(d);
-    const map = {};
+    const map = Object.create(null);
     for (const n of payload.nodes) {
       map[n.id] = uniqueId(n.id, used);
       used.add(map[n.id]);
     }
     const panels = new Set((d.panels || []).map((p) => p.id));
+    d.nodes ||= [];
+    d.edges ||= [];
     for (const src of payload.nodes) {
       const n = clone(src);
       n.id = map[src.id];
@@ -454,10 +415,9 @@
         n.x = round2((n.x || 0) + offset);
         n.y = round2((n.y || 0) + offset);
       }
-      if (n.panel && !panels.has(n.panel)) delete n.panel;
+      if (!panels.has(n.panel)) delete n.panel;
       d.nodes.push(n);
     }
-    d.edges = d.edges || [];
     for (const src of payload.edges) {
       const e = clone(src);
       e.id = uniqueId(e.id, used);
@@ -516,19 +476,17 @@
 
   function render(diagram = S.diagram) {
     if (!diagram || !S.tokens) return;
-    const t0 = performance.now();
     let result;
     try {
       result = DiagramRenderer.render(diagram, {
         tokens: S.tokens, values: S.values, embeds: S.embeds, images: S.images });
     } catch (err) {
-      showBanner("error", `The renderer failed: ${err.message}`, []);
+      showBanner(`The renderer failed: ${err.message}`, []);
       return;
     }
-    const t1 = performance.now();
     S.geo = result.geometry;
     S.issues = result.issues;
-    S.boxes = {};
+    S.boxes = Object.create(null);
     for (const p of S.geo.panels) S.boxes[p.id] = { kind: "panel", box: p.box, content: p.content, hidden: !!p.hidden };
     for (const n of S.geo.nodes) S.boxes[n.id] = { kind: n.kind, box: n.box, content: n.content, hidden: !!n.hidden };
     for (const e of S.geo.edges) {
@@ -542,8 +500,6 @@
     layoutStage();
     drawOverlay();
     if (S.editing) hideEditedText();
-    S.timing = { render: t1 - t0, total: performance.now() - t0 };
-    $("#timing").textContent = `render ${S.timing.render.toFixed(1)} ms (with overlay ${S.timing.total.toFixed(1)} ms)`;
   }
 
   function layoutStage() {
@@ -598,7 +554,6 @@
         halo ? { stroke: "#fff", "stroke-width": 3 * px, "paint-order": "stroke", "stroke-linejoin": "round" } : {},
         attrs), overlay);
       t.textContent = text;
-      return t;
     };
     const fmt = (v) => String(round2(v));
     /* Frame title above the paper, as in design tools (hidden while an element tag sits there). */
@@ -657,9 +612,8 @@
       const b = boxOf(one);
       const hs = HANDLE_PX * px;
       for (const [name, fx, fy] of HANDLES) {
-        const r = s("rect", { x: b[0] + b[2] * fx - hs / 2, y: b[1] + b[3] * fy - hs / 2, width: hs, height: hs,
+        s("rect", { x: b[0] + b[2] * fx - hs / 2, y: b[1] + b[3] * fy - hs / 2, width: hs, height: hs,
           class: `handle h-${name}`, "data-handle": name, "vector-effect": "non-scaling-stroke" }, overlay);
-        r.dataset.handle = name;
       }
     }
     const drag = S.drag;
@@ -735,7 +689,7 @@
     const minimum = (S.tokens.lint && S.tokens.lint.min_font_pt) || 6;
     const scaleTol = (S.tokens.lint && S.tokens.lint.embed_scale_tolerance) || 0.005;
     const canvas = [0, 0, S.geo.canvas.width_mm, S.geo.canvas.height_mm];
-    const panels = {};
+    const panels = Object.create(null);
     for (const p of S.geo.panels) panels[p.id] = p;
     const solid = S.geo.nodes.filter((n) => n.kind !== "group" && !n.hidden);
     for (const node of solid) {
@@ -827,12 +781,12 @@
 
   /* Memoised per render: lintGeometry compares every pair of boxes, and the
      lint list, the canvas marks and the inspector all ask for it. */
-  let issuesMemo = { geo: null, server: null, sha: null, out: [] };
+  let issuesMemo = { geo: null, server: null, json: null, out: [] };
   function displayedIssues() {
-    if (issuesMemo.geo === S.geo && issuesMemo.server === S.serverIssues && issuesMemo.sha === S.disk.sha
+    if (issuesMemo.geo === S.geo && issuesMemo.server === S.serverIssues
         && issuesMemo.json === S.disk.json) return issuesMemo.out;
     const out = computeIssues();
-    issuesMemo = { geo: S.geo, server: S.serverIssues, sha: S.disk.sha, json: S.disk.json, out };
+    issuesMemo = { geo: S.geo, server: S.serverIssues, json: S.disk.json, out };
     return out;
   }
 
@@ -869,7 +823,6 @@
     const issues = S.diagram ? displayedIssues() : [];
     const errors = issues.filter((item) => item.level === "error").length;
     setTabBadge("lint", issues.length, errors ? "err" : "");
-    if (!root) return;
     if (!S.diagram) {
       root.replaceChildren();
       return;
@@ -913,21 +866,14 @@
   }
 
   function elementMap(diagram) {
-    const map = {};
-    if (!diagram) return map;
-    for (const coll of COLLECTIONS) {
-      for (const item of diagram[coll] || []) if (item && item.id) map[item.id] = JSON.stringify(item);
-    }
-    return map;
+    const items = COLLECTIONS.flatMap((coll) => diagram?.[coll] || []).filter((item) => item?.id);
+    return new Map(items.map((item) => [item.id, JSON.stringify(item)]));
   }
 
   function changedIds(before, after) {
     const a = elementMap(before);
     const b = elementMap(after);
-    const ids = new Set([...Object.keys(a), ...Object.keys(b)]);
-    const changed = [];
-    for (const id of ids) if (a[id] !== b[id]) changed.push(id);
-    return changed;
+    return [...new Set([...a.keys(), ...b.keys()])].filter((id) => a.get(id) !== b.get(id));
   }
 
   function flashIds(ids) {
@@ -940,27 +886,26 @@
   async function pollStatus(workspace, offline) {
     if (offline || !workspace?.diagrams) return;
     if (!S.name || S.saving || S.drag || S.editing || S.gone === S.name) return;
-    const data = workspace.diagrams;
-    const res = { status: data.diagrams[S.name] ? 200 : 404, ok: true, data };
-    if (res.status === 404) {
+    const { name, disk } = S;
+    const moved = () => S.name !== name || S.disk !== disk;
+    const state = workspace.diagrams.diagrams[name];
+    if (!state) {
       /* The file was deleted or renamed on disk: say so once and stop polling it. */
       S.gone = S.name;
       S.blocked = "error";
       updateStatus();
-      showBanner("error", `${PATHS.diagrams}/${S.name}.json no longer exists on disk.`,
+      showBanner(`${PATHS.diagrams}/${S.name}.json no longer exists on disk.`,
         ["It was deleted or renamed outside this page. Download this version to keep it."], [
           h("button", { type: "button", onclick: downloadMine }, "Download my version"),
           h("button", { type: "button", onclick: () => { location.hash = ""; } }, "All diagrams"),
         ]);
       return;
     }
-    if (!res.ok || !res.data || !res.data.diagrams) return;
-    if (S.onStatus) S.onStatus(res.data);
-    const state = res.data.diagrams[S.name];
-    if (!state) return;
+    if (S.onStatus) S.onStatus(workspace.diagrams);
     S.exportState = state.export_state;
     if (S.revision !== state.revision || S.inputs !== workspace.inputs) {
       if (await refreshInputs()) S.inputs = workspace.inputs;
+      if (moved()) return;
     }
     updateStatus();
     const sha = state.sha256;
@@ -972,13 +917,13 @@
       }
       return;
     }
-    const dirty = JSON.stringify(S.diagram) !== S.disk.json;
     const got = await api("GET", fileUrl());
-    if (!got.ok || !got.data || !got.data.diagram || S.saving || S.drag || S.editing) return;
-    if (got.data.sha256 === S.disk.sha) return;
-    if (!dirty) {
+    if (moved() || S.saving || S.drag || S.editing || S.blocked === "conflict") return;
+    if (!got.ok || !got.data.diagram || got.data.sha256 === disk.sha) return;
+    if (JSON.stringify(S.diagram) === disk.json) {
       const changed = changedIds(S.diagram, got.data.diagram);
-      await applyDiskVersion(got.data.diagram, got.data.sha256, { resetHistory: false });
+      await applyDiskVersion(got.data.diagram, got.data.sha256);
+      if (S.name !== name) return;
       flashIds(changed);
       toast(changed.length ? `Updated on disk: ${changed.slice(0, 4).join(", ")}` : "Reloaded from disk");
       return;
@@ -1005,7 +950,6 @@
     ["se", 1, 1], ["s", 0.5, 1], ["sw", 0, 1], ["w", 0, 0.5]];
   const ANCHOR_SIDES = ["left", "right", "top", "bottom", "center"];
 
-  /* Anchor dots on a node or panel box: left, right, top, bottom, center. */
   function anchorPoints(id) {
     const b = boxOf(id);
     if (!b || b[2] < 0 || b[3] < 0) return [];
@@ -1029,7 +973,7 @@
     const tol = 10 / S.view.zoom;
     let best = null;
     for (const [id, info] of Object.entries(S.boxes)) {
-      if (id === exceptId || !info.box || info.kind === "edge" || info.hidden || isHidden(id)) continue;
+      if (id === exceptId || !info.box || info.kind === "edge" || info.hidden) continue;
       if (!inBox(info.box, p, tol)) continue;
       for (const a of anchorPoints(id)) {
         const dist = Math.hypot(p[0] - a.x, p[1] - a.y);
@@ -1089,15 +1033,8 @@
       }, overlay);
     });
     if (!drag && (edge.route || "orthogonal") === "orthogonal" && pts.length >= 2) {
-      let best = 0;
-      let bestLen = -1;
-      for (let i = 1; i < pts.length; i++) {
-        const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-        if (len > bestLen) {
-          bestLen = len;
-          best = i - 1;
-        }
-      }
+      const lengths = pts.slice(1).map((end, i) => Math.hypot(end[0] - pts[i][0], end[1] - pts[i][1]));
+      const best = lengths.indexOf(Math.max(...lengths));
       const mid = [(pts[best][0] + pts[best + 1][0]) / 2, (pts[best][1] + pts[best + 1][1]) / 2];
       s("circle", {
         cx: mid[0], cy: mid[1], r: r * 0.9, class: "waypoint add", "data-role": "waypoint-add",
@@ -1114,10 +1051,15 @@
   }
 
   function putWaypoint(edge, index, point, creating) {
-    const wps = (edge.waypoints || []).map((pt) => pt.slice());
-    if (creating) wps.push(point);
-    else wps[index] = point;
-    edge.waypoints = wps;
+    edge.waypoints ??= [];
+    edge.waypoints.splice(index, creating ? 0 : 1, point);
+  }
+
+  function newWaypointIndex({ id, waypoints = [] }, p) {
+    const { points } = S.boxes[id];
+    const dists = points.slice(1).map((end, i) => segDist(p, points[i], end));
+    const before = points.slice(0, dists.indexOf(Math.min(...dists)) + 1);
+    return waypoints.filter(([x, y]) => before.some((q) => q[0] === x && q[1] === y)).length;
   }
 
   function resizable() {
@@ -1196,7 +1138,7 @@
   function hitTest(p) {
     if (!S.geo) return null;
     const tol = HIT_PX / S.view.zoom;
-    const vis = (x) => !x.hidden && !isHidden(x.id);
+    const vis = (x) => !x.hidden;
     for (const e of S.geo.edges.filter(vis).reverse()) {
       const pts = e.points || [];
       for (let i = 1; i < pts.length; i++) if (segDist(p, pts[i - 1], pts[i]) <= tol) return e.id;
@@ -1378,7 +1320,7 @@
     if (e.button !== 0) return;
     const p = clientToMm(e);
     const role = e.target.dataset && e.target.dataset.role;
-    if (role === "comment" && window.DiagramComments) {
+    if (role === "comment") {
       showTab("comments");
       DiagramComments.focus(e.target.dataset.comment);
       return;
@@ -1389,9 +1331,7 @@
       const target = leaf ? chainOf(leaf)[0] : null;
       if (target) select([target]);
       setTool("select");
-      if (window.DiagramComments) {
-        DiagramComments.pin(target ? { target } : { point: [round2(p[0]), round2(p[1])] });
-      }
+      DiagramComments.pin(target ? { target } : { point: [round2(p[0]), round2(p[1])] });
       return;
     }
     if (S.tool && S.tool !== "select") {
@@ -1403,7 +1343,7 @@
     if (role === "anchor") {
       const a = anchorPoints(e.target.dataset.id).find((x) => x.side === e.target.dataset.side);
       if (a) {
-        S.drag = { type: "connect", from: a, cursor: p, target: null };
+        S.drag = { type: "connect", from: a, cursor: p, target: null, sx: e.clientX, sy: e.clientY };
         viewport.setPointerCapture(e.pointerId);
         e.preventDefault();
         return;
@@ -1414,9 +1354,8 @@
       return;
     }
     if (role === "edge-end") {
-      const edge = findItem(e.target.dataset.edge);
-      const pts = edge && S.boxes[edge.item.id] && S.boxes[edge.item.id].points;
-      const origin = pts && pts.length ? (e.target.dataset.end === "from" ? pts[0] : pts[pts.length - 1]) : p;
+      const { points } = S.boxes[e.target.dataset.edge];
+      const origin = e.target.dataset.end === "from" ? points[0] : points[points.length - 1];
       S.drag = { type: "reconnect", edgeId: e.target.dataset.edge, end: e.target.dataset.end,
         origin: { x: origin[0], y: origin[1] }, cursor: p, anchor: null, base: JSON.stringify(S.diagram) };
       viewport.setPointerCapture(e.pointerId);
@@ -1425,9 +1364,8 @@
     }
     if (role === "waypoint" || role === "waypoint-add") {
       S.drag = { type: "waypoint", edgeId: e.target.dataset.edge,
-        index: role === "waypoint" ? Number(e.target.dataset.index) : 0,
-        creating: role === "waypoint-add", base: JSON.stringify(S.diagram),
-        moved: false, x: p[0], y: p[1], sx: e.clientX, sy: e.clientY };
+        index: role === "waypoint" ? Number(e.target.dataset.index) : newWaypointIndex(findItem(e.target.dataset.edge).item, p),
+        creating: role === "waypoint-add", base: JSON.stringify(S.diagram), sx: e.clientX, sy: e.clientY };
       viewport.setPointerCapture(e.pointerId);
       e.preventDefault();
       return;
@@ -1436,13 +1374,13 @@
     if (handle && resizable()) {
       const id = resizable();
       S.drag = { type: "resize", id, handle, start: p, box0: boxOf(id).slice(), base: JSON.stringify(S.diagram),
-        targets: snapTargets([id]), moved: false };
+        targets: snapTargets([id]) };
       viewport.setPointerCapture(e.pointerId);
       return;
     }
     const leaf = hitTest(p);
     if (!leaf) {
-      S.drag = { type: "marquee", start: p, additive: e.shiftKey, before: e.shiftKey ? S.sel.slice() : [] };
+      S.drag = { type: "marquee", start: p, before: e.shiftKey ? S.sel.slice() : [] };
       if (!e.shiftKey) select([]);
       viewport.setPointerCapture(e.pointerId);
       return;
@@ -1461,7 +1399,7 @@
     const ids = S.sel.filter((id) => !isLocked(id));
     if (!ids.length) return;
     S.drag = { type: "move", start: p, ids, base: JSON.stringify(S.diagram), box0: unionBox(ids.map(boxOf)),
-      moved: false, sx: e.clientX, sy: e.clientY, click: { chain, at, wasSelected: wasSelected && !e.shiftKey } };
+      sx: e.clientX, sy: e.clientY, click: { chain, at, wasSelected: wasSelected && !e.shiftKey } };
     viewport.setPointerCapture(e.pointerId);
   });
 
@@ -1497,14 +1435,13 @@
         const b = boxOf(id);
         return b && b[0] >= r[0] && b[1] >= r[1] && b[0] + b[2] <= r[0] + r[2] && b[1] + b[3] <= r[1] + r[3];
       });
-      S.sel = drag.additive ? [...new Set([...drag.before, ...inside])] : inside;
+      S.sel = [...new Set([...drag.before, ...inside])];
       drawOverlay();
       updateSelInfo();
       return;
     }
     if (drag.type === "move") {
-      if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_START_PX) return;
-      drag.moved = true;
+      if (!dragStarted(drag, e)) return;
       let dx = p[0] - drag.start[0];
       let dy = p[1] - drag.start[1];
       drag.guides = [];
@@ -1521,6 +1458,7 @@
       return;
     }
     if (drag.type === "connect") {
+      if (!dragStarted(drag, e)) return;
       drag.cursor = p;
       drag.target = bestAnchor(p, drag.from.id);
       drawOverlay();
@@ -1534,17 +1472,12 @@
       return;
     }
     if (drag.type === "waypoint") {
-      if (!drag.moved && !drag.creating
-          && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_START_PX) return;
-      drag.moved = true;
-      const pt = snapPoint(p, e.altKey);
-      drag.x = pt[0];
-      drag.y = pt[1];
-      draftRender((d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, pt, drag.creating));
+      if (!dragStarted(drag, e)) return;
+      drag.point = snapPoint(p, e.altKey);
+      draftRender((d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, drag.point, drag.creating));
       return;
     }
     if (drag.type === "resize") {
-      drag.moved = true;
       const [x0, y0, w0, h0] = drag.box0;
       let l = x0;
       let t = y0;
@@ -1572,6 +1505,10 @@
     }
   });
 
+  function dragStarted(drag, e) {
+    return drag.moved ||= Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) >= DRAG_START_PX;
+  }
+
   let draftFrame = 0;
   function draftRender(mutate) {
     const draft = JSON.parse(S.drag.base);
@@ -1593,17 +1530,17 @@
       cancelAnimationFrame(draftFrame);
       draftFrame = 0;
     }
+    /* Browsers send click and dblclick only while the pressed handle is in the page. */
+    if ((drag.type === "connect" || drag.type === "waypoint") && !drag.moved) return;
     if (drag.type === "move") {
       if (drag.moved) {
-        S.diagram = JSON.parse(drag.base);
         const label = drag.ids.length > 1 ? `move ${drag.ids.length} items` : `move ${drag.ids[0]}`;
-        if (!commit(label, (d) => applyMove(d, drag.ids, drag.dx, drag.dy), { base: drag.base })) render();
+        commit(label, (d) => applyMove(d, drag.ids, drag.dx, drag.dy), { base: drag.base });
       } else if (drag.click.wasSelected && drag.click.at < drag.click.chain.length - 1) {
         select([drag.click.chain[drag.click.at + 1]]);
       }
-    } else if (drag.type === "resize" && drag.moved && drag.box) {
-      S.diagram = JSON.parse(drag.base);
-      if (!commit(`resize ${drag.id}`, (d) => applyBox(d, drag.id, drag.box), { base: drag.base })) render();
+    } else if (drag.type === "resize" && drag.box) {
+      commit(`resize ${drag.id}`, (d) => applyBox(d, drag.id, drag.box), { base: drag.base });
     } else if (drag.type === "marquee") {
       updateUi();
     } else if (drag.type === "create") {
@@ -1612,27 +1549,25 @@
       setTool("select");
       if (drag.kind === "panel") addPanel(drawn ? r.slice(0, 2) : drag.start, drawn ? r : null);
       else addNode(drag.kind, drawn ? r.slice(0, 2) : drag.start, drawn ? r : null, true);
-    } else if (drag.type === "connect" && drag.target && drag.target.id !== drag.from.id) {
-      const from = drag.from;
-      const target = drag.target;
+    } else if (drag.type === "connect" && drag.target) {
+      const { from, target } = drag;
       const newId = uniqueId(`e-${from.id}-${target.id}`, usedIds());
       commit("add edge", (d) => {
         d.edges = d.edges || [];
         d.edges.push({ id: newId, from: from.spec, to: target.spec });
       }, { select: [newId] });
     } else if (drag.type === "reconnect") {
-      const spec = drag.anchor && drag.anchor.spec;
-      S.diagram = JSON.parse(drag.base);
-      if (spec) {
-        if (!commit(`reconnect ${drag.edgeId}`, (d) => { findItem(drag.edgeId, d).item[drag.end] = spec; },
-          { base: drag.base })) render();
-      } else render();
-    } else if (drag.type === "waypoint" && drag.moved) {
-      const point = [round2(drag.x), round2(drag.y)];
-      S.diagram = JSON.parse(drag.base);
-      if (!commit(drag.creating ? `add waypoint to ${drag.edgeId}` : `move waypoint of ${drag.edgeId}`,
-        (d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, point, drag.creating),
-        { base: drag.base })) render();
+      if (drag.anchor) {
+        commit(`reconnect ${drag.edgeId}`, (d) => { findItem(drag.edgeId, d).item[drag.end] = drag.anchor.spec; },
+          { base: drag.base });
+      } else {
+        S.diagram = JSON.parse(drag.base);
+        render();
+      }
+    } else if (drag.type === "waypoint") {
+      commit(drag.creating ? `add waypoint to ${drag.edgeId}` : `move waypoint of ${drag.edgeId}`,
+        (d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, drag.point, drag.creating),
+        { base: drag.base });
     }
     drawOverlay();
   }
@@ -1675,34 +1610,24 @@
 
   viewport.addEventListener("dblclick", (e) => {
     if (!S.diagram || !S.geo || S.editing) return;
-    const role = e.target.dataset && e.target.dataset.role;
+    const { role, id, edge, index } = document.elementFromPoint(e.clientX, e.clientY)?.dataset ?? {};
     const p = clientToMm(e);
-    if ((role === "waypoint" || role === "waypoint-add") && isLocked(e.target.dataset.edge)) return toast("Locked", "lock");
     if (role === "waypoint") {
-      const edgeId = e.target.dataset.edge;
-      const index = Number(e.target.dataset.index);
-      commit(`remove waypoint of ${edgeId}`, (d) => {
-        const edge = findItem(edgeId, d).item;
-        edge.waypoints = (edge.waypoints || []).filter((_, i) => i !== index);
-        if (!edge.waypoints.length) delete edge.waypoints;
+      if (isLocked(edge)) return toast("Locked", "lock");
+      return commit(`remove waypoint of ${edge}`, (d) => {
+        const { item } = findItem(edge, d);
+        item.waypoints.splice(Number(index), 1);
+        if (!item.waypoints.length) delete item.waypoints;
       });
-      return;
     }
-    if (role === "waypoint-add") {
-      const edgeId = e.target.dataset.edge;
-      const point = snapPoint(p, e.altKey);
-      commit(`add waypoint to ${edgeId}`, (d) => putWaypoint(findItem(edgeId, d).item, 0, point, true));
-      return;
-    }
-    const leaf = hitTest(p);
+    const leaf = edge ?? (role === "anchor" ? id : hitTest(p));
     const found = leaf && findItem(leaf);
-    if (found && found.coll === "edges") {
+    if (found?.coll === "edges") {
       if (isLocked(leaf)) return toast("Locked", "lock");
-      const point = snapPoint(p, e.altKey);
-      commit(`add waypoint to ${leaf}`, (d) => putWaypoint(findItem(leaf, d).item, 0, point, true));
-      return;
+      return commit(`add waypoint to ${leaf}`, (d) => putWaypoint(findItem(leaf, d).item,
+        newWaypointIndex(found.item, p), snapPoint(p, e.altKey), true));
     }
-    if (found && found.coll === "nodes" && TEXT_KINDS.has(found.item.kind)) startTextEdit(leaf);
+    if (found?.coll === "nodes" && TEXT_KINDS.has(found.item.kind)) startTextEdit(leaf);
   });
 
   viewport.addEventListener("wheel", (e) => {
@@ -1741,7 +1666,7 @@
     return {
       form: "blocks",
       blocks: text.map((b) => ({ style: b.style || "node-body", hasStyle: "style" in b,
-        runs: typeof b.t === "string" ? [{ t: b.t }] : (b.runs || []).map(clone),
+        source: b, runs: typeof b.t === "string" ? [{ t: b.t }] : (b.runs || []).map(clone),
         props: Object.fromEntries(Object.entries(b).filter(([k]) => !["style", "t", "runs"].includes(k))) })),
     };
   }
@@ -1811,15 +1736,18 @@
     const { blocks, form } = blocksOf(found.item);
     const ed = h("div", { class: "text-editor", contenteditable: "true", spellcheck: "false" });
     blocks.forEach((b, i) => {
-      const div = h("div", { dataset: { style: b.style, index: String(i), hasStyle: b.hasStyle ? "1" : "" } });
+      const div = h("div", { dataset: { style: b.style, index: String(i) } });
       div.append(...b.runs.flatMap(runNodes));
-      if (!div.childNodes.length) div.append(h("br"));
+      // The last line break of a line of text does not show: an empty line needs one more.
+      if (!div.childNodes.length || String(b.runs.at(-1)?.t).endsWith("\n")) div.append(h("br"));
+      b.shown = div.innerHTML;
       ed.append(div);
     });
     stage.appendChild(ed);
     const bar = formatBar(ed);
     stage.appendChild(bar);
-    S.editing = { id, el: ed, bar, form, blocks, auto: found.item.kind === "text" && found.item.w === undefined };
+    S.editing = { id, el: ed, bar, form, blocks, auto: found.item.kind === "text" && found.item.w === undefined,
+      untouched: JSON.stringify(editorText(ed, { form, blocks })) };
     positionEditor();
     hideEditedText();
     drawOverlay();
@@ -1833,12 +1761,9 @@
       if (S.editing && S.editing.el === ed && document.activeElement !== ed) finishTextEdit(true);
     }, 0));
     ed.focus();
-    const range = document.createRange();
-    range.selectNodeContents(ed);
-    if (!selectAll) range.collapse(false);
     const sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
+    sel.selectAllChildren(ed);
+    if (!selectAll) sel.collapseToEnd();
     updateUi();
   }
 
@@ -1893,10 +1818,8 @@
       div.style.marginTop = `${before * PT * z}px`;
       if (props.align) div.style.textAlign = props.align;
     }
-    if (S.editing.bar) {
-      S.editing.bar.style.left = `${c[0] * z}px`;
-      S.editing.bar.style.top = `${c[1] * z - 44}px`;
-    }
+    S.editing.bar.style.left = `${c[0] * z}px`;
+    S.editing.bar.style.top = `${c[1] * z - 44}px`;
   }
 
   /* Floating format bar over the text being edited. Buttons act on mousedown
@@ -1914,13 +1837,11 @@
   }
 
   function refreshFormatBar() {
-    const bar = S.editing && S.editing.bar;
-    if (!bar) return;
+    const { bar } = S.editing;
     for (const [cmd] of FORMATS) {
       let on = false;
       try { on = document.queryCommandState(cmd); } catch (err) { on = false; }
-      const b = bar.querySelector(`.fmt-${cmd}`);
-      if (b) b.classList.toggle("on", on);
+      bar.querySelector(`.fmt-${cmd}`).classList.toggle("on", on);
     }
   }
   document.addEventListener("selectionchange", () => { if (S.editing) refreshFormatBar(); });
@@ -1973,7 +1894,7 @@
     const walk = (node, f, top) => {
       for (const child of node.childNodes) {
         if (child.nodeType === Node.TEXT_NODE) {
-          push(child.nodeValue.replace(/\u00a0/g, " "), f);
+          push(child.nodeValue, f);
           continue;
         }
         if (child.nodeType !== Node.ELEMENT_NODE) continue;
@@ -2005,29 +1926,31 @@
         if (tag === "SUB" || child.style.verticalAlign === "sub") { g.sub = true; delete g.sup; }
         if (tag === "SUP" || child.style.verticalAlign === "super") { g.sup = true; delete g.sub; }
         if (child.dataset.color) g.color = child.dataset.color;
-        if (tag === "DIV" || tag === "P") {
-          push("\n", f);
-          walk(child, g, false);
-        } else {
-          walk(child, g, false);
-        }
+        if (tag === "DIV" || tag === "P") push("\n", f);
+        walk(child, g, false);
       }
     };
     walk(ed, {}, true);
-    return out.map((b) => ({ el: b.el, runs: b.runs.filter((r) => r.t) }))
-      .filter((b) => b.runs.some((r) => r.t.trim()));
+    return out.map((b) => ({ el: b.el, runs: b.runs.filter((r) => r.t) }));
   }
 
   function editorText(ed, editing) {
     const used = new Set();
-    const blocks = readEditor(ed).map((b) => {
+    const isBlank = (b) => !b.runs.some((r) => r.t.trim());
+    // Undefined for a block that the author changed.
+    const sourceOf = (b) => {
+      const original = editing.blocks[b.el?.dataset.index];
+      return original && original.shown === b.el.innerHTML ? original.source : undefined;
+    };
+    const blocks = readEditor(ed).filter((b) => !isBlank(b) || sourceOf(b)).map((b) => {
+      const source = sourceOf(b);
       const ds = b.el ? b.el.dataset : {};
       const style = ds.style || (editing.blocks[0] && editing.blocks[0].style) || "node-body";
-      const index = ds.index !== undefined && ds.index !== "" ? Number(ds.index) : -1;
-      const original = editing.blocks[index];
+      const original = editing.blocks[ds.index];
       const block = {};
-      const firstUse = original && !used.has(index);
-      if (firstUse) used.add(index);
+      const firstUse = original && !used.has(original);
+      if (firstUse) used.add(original);
+      if (firstUse && source) return source;
       if (style !== "node-body" || !original || original.hasStyle || editing.form === "blocks") block.style = style;
       const runs = b.runs.map((r) => {
         const run = { t: r.t };
@@ -2043,9 +1966,7 @@
     if (!blocks.length) return undefined;
     if (editing.form === "string" && blocks.length === 1 && Object.keys(blocks[0]).length === 1
         && typeof blocks[0].t === "string") return blocks[0].t;
-    if (editing.form !== "blocks") {
-      for (const b of blocks) if (b.style === "node-body" && editing.form === "string") delete b.style;
-    }
+    if (editing.form === "string") for (const b of blocks) if (b.style === "node-body") delete b.style;
     return blocks;
   }
 
@@ -2055,10 +1976,10 @@
     S.editing = null;
     const text = keep ? editorText(editing.el, editing) : null;
     editing.el.remove();
-    if (editing.bar) editing.bar.remove();
+    editing.bar.remove();
     if (keep && !commit(`edit text ${editing.id}`, (d) => {
       const found = findItem(editing.id, d);
-      if (!found) return false;
+      if (!found || JSON.stringify(text) === editing.untouched) return false;
       if (text === undefined) delete found.item.text;
       else found.item.text = text;
     })) {
@@ -2083,7 +2004,6 @@
   }
 
   function paste(payload = S.clipboard, label = "paste") {
-    if (!payload) return;
     if (payload === S.clipboard) S.pasteCount += 1;
     const offset = Math.max(2, 2 * gridStep()) * (payload === S.clipboard ? S.pasteCount : 1);
     let added = [];
@@ -2094,20 +2014,18 @@
   }
 
   function duplicate() {
-    const payload = copyPayload(S.sel);
-    if (payload) paste(payload, "duplicate");
+    paste(copyPayload(S.sel), "duplicate");
   }
 
   function deleteSelection() {
     const ids = S.sel.filter((id) => !isLocked(id));
-    if (!ids.length) return S.sel.length ? toast("Locked", "lock") : undefined;
+    if (!ids.length) return toast("Locked", "lock");
     if (!commit(ids.length > 1 ? `delete ${ids.length} items` : `delete ${ids[0]}`,
       (d) => deleteIds(d, ids), { select: [] })) toast("A locked edge is attached; nothing was deleted");
   }
 
   function group() {
     const ids = selNodes();
-    if (ids.length < 2) return toast("Select two or more nodes to group");
     if (ids.some((id) => isLocked(id))) return toast("Locked", "lock");
     const parent = parentMap();
     const parents = new Set(ids.map((id) => parent[id] || null));
@@ -2116,8 +2034,7 @@
     let gid = null;
     commit("group", (d) => {
       gid = uniqueId("group", usedIds(d));
-      const order = d.nodes.map((n) => n.id);
-      const children = ids.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      const children = d.nodes.map((n) => n.id).filter((id) => ids.includes(id));
       d.nodes.push({ id: gid, kind: "group", children });
       if (owner) {
         const p = findItem(owner, d).item;
@@ -2131,19 +2048,13 @@
 
   function ungroup() {
     const groups = selNodes().filter((id) => findItem(id).item.kind === "group");
-    if (!groups.length) return toast("Select a group to ungroup");
     if (groups.some((id) => isLocked(id))) return toast("Locked", "lock");
-    let freed = [];
+    const freed = groups.flatMap((id) => findItem(id).item.children).filter((id) => !groups.includes(id));
     commit("ungroup", (d) => {
-      const parent = parentMap(d);
       for (const gid of groups) {
-        const g = findItem(gid, d).item;
-        freed = freed.concat(g.children);
-        if (parent[gid]) {
-          const p = findItem(parent[gid], d).item;
-          const at = p.children.indexOf(gid);
-          p.children.splice(at, 1, ...g.children);
-        }
+        const { children } = findItem(gid, d).item;
+        const parent = d.nodes.find((n) => n.children?.includes(gid));
+        if (parent) parent.children.splice(parent.children.indexOf(gid), 1, ...children);
         d.nodes = d.nodes.filter((n) => n.id !== gid);
       }
     });
@@ -2152,7 +2063,6 @@
 
   function reorder(front) {
     const leaves = new Set(selNodes().flatMap((id) => [...subtreeIds(id)]));
-    if (!leaves.size) return;
     commit(front ? "bring to front" : "send to back", (d) => {
       const moving = d.nodes.filter((n) => leaves.has(n.id));
       const rest = d.nodes.filter((n) => !leaves.has(n.id));
@@ -2175,8 +2085,8 @@
   }
 
   function pasteStyle() {
-    if (!S.styleClip || !S.sel.length) return;
-    const ids = S.sel.slice();
+    const ids = S.sel.filter((id) => !isLocked(id));
+    if (!ids.length) return toast("Locked", "lock");
     commit("paste style", (d) => ids.forEach((id) => applyStyle(d, id, S.styleClip)));
   }
 
@@ -2185,34 +2095,29 @@
   function presetBoxes(name, width, height) {
     const gap = 3;
     const cell = (x, y, w, h) => [round2(x), round2(y), round2(Math.max(MIN_SIZE_MM, w)), round2(Math.max(MIN_SIZE_MM, h))];
-    if (name === "1x2") {
-      const w = (width - gap) / 2;
-      return [cell(0, 0, w, height), cell(w + gap, 0, w, height)];
-    }
-    if (name === "2x1") {
-      const h = (height - gap) / 2;
-      return [cell(0, 0, width, h), cell(0, h + gap, width, h)];
-    }
-    if (name === "2x2") {
-      const w = (width - gap) / 2;
-      const h = (height - gap) / 2;
-      return [cell(0, 0, w, h), cell(w + gap, 0, w, h), cell(0, h + gap, w, h), cell(w + gap, h + gap, w, h)];
-    }
-    const h = (height - gap) / 2;
     const w = (width - gap) / 2;
-    return [cell(0, 0, width, h), cell(0, h + gap, w, h), cell(w + gap, h + gap, w, h)];
+    const h = (height - gap) / 2;
+    return {
+      "1x2": [cell(0, 0, w, height), cell(w + gap, 0, w, height)],
+      "2x1": [cell(0, 0, width, h), cell(0, h + gap, width, h)],
+      "2x2": [cell(0, 0, w, h), cell(w + gap, 0, w, h), cell(0, h + gap, w, h), cell(w + gap, h + gap, w, h)],
+      "1+2": [cell(0, 0, width, h), cell(0, h + gap, w, h), cell(w + gap, h + gap, w, h)],
+    }[name];
   }
 
   function relabelPanels(d) {
-    readingOrder(d.panels || []).forEach((p, i) => {
-      p.label = i < 26 ? String.fromCharCode(65 + i) : `P${i + 1}`;
-    });
+    const panels = readingOrder(d.panels || []);
+    const lockedLabels = panels.filter((p) => p.locked).map((p) => p.label);
+    const labels = panels.map((_, i) => (i < 26 ? String.fromCharCode(65 + i) : `P${i + 1}`)).filter((l) => !lockedLabels.includes(l));
+    for (const p of panels) if (!p.locked) p.label = labels.shift();
   }
 
   function applyPreset(name) {
-    let extra = 0;
+    const { canvas, panels = [] } = S.diagram;
+    const boxes = presetBoxes(name, canvas.width_mm, canvas.height_mm);
+    const extra = panels.length - boxes.length;
+    if (extra >= 0 && readingOrder(panels).slice(0, boxes.length).every((p) => p.locked)) return toast("Locked", "lock");
     commit(`layout ${name}`, (d) => {
-      const boxes = presetBoxes(name, d.canvas.width_mm, d.canvas.height_mm);
       d.panels = d.panels || [];
       const ordered = readingOrder(d.panels);
       while (ordered.length < boxes.length) {
@@ -2221,24 +2126,21 @@
         d.panels.push(panel);
         ordered.push(panel);
       }
-      extra = Math.max(0, ordered.length - boxes.length);
       boxes.forEach((box, i) => {
         const panel = ordered[i];
-        [panel.x, panel.y, panel.w, panel.h] = box;
+        if (!panel.locked) [panel.x, panel.y, panel.w, panel.h] = box;
       });
       relabelPanels(d);
     });
-    if (extra) toast(`${extra} extra panel${extra > 1 ? "s were" : " was"} left in place`);
+    if (extra > 0) toast(`${extra} extra panel${extra > 1 ? "s were" : " was"} left in place`);
   }
 
-  function addPanel(mm, size) {
-    const g = gridStep();
-    const snap = (v) => round2(Math.round(v / g) * g);
+  function addPanel([x, y], size) {
     const id = uniqueId("panel", usedIds());
     commit("add panel", (d) => {
       d.panels = d.panels || [];
       d.panels.push({
-        id, x: snap(mm[0]), y: snap(mm[1]),
+        id, x, y,
         w: round2(size ? size[2] : Math.min(40, d.canvas.width_mm)),
         h: round2(size ? size[3] : Math.min(30, d.canvas.height_mm)),
       });
@@ -2246,13 +2148,11 @@
     }, { select: [id] });
   }
 
-  function addNode(kind, mm, size, editAfter) {
-    const g = gridStep();
-    const snap = (v) => round2(Math.round(v / g) * g);
+  function addNode(kind, [x, y], size, editAfter) {
     let id = null;
     commit(`add ${kind}`, (d) => {
       id = uniqueId(kind, usedIds(d));
-      const at = { id, kind, x: snap(mm[0]), y: snap(mm[1]) };
+      const at = { id, kind, x, y };
       let node;
       if (kind === "box") {
         node = Object.assign(at, { w: 30, h: 15, fill: "field", text: [{ style: "node-title", t: "Box" }] });
@@ -2265,7 +2165,7 @@
         node.w = round2(size[2]);
         if (kind !== "text") node.h = round2(size[3]);
       }
-      const panel = panelAt(mm);
+      const panel = S.geo?.panels.find((p) => !p.hidden && inBox(p.content, [x, y], 0));
       if (panel) {
         node.panel = panel.id;
         node.x = round2(node.x - panel.box[0]);
@@ -2352,7 +2252,8 @@
     }
     if (!$("#menu").hidden && !isTyping(e)) hideMenu();
     if (isTyping(e) || S.editing) return;
-    if (e.code === "Space" && !e.target.closest("button, a, [role='button']")) {
+    const button = e.target.closest("button, a, [role='button']");
+    if (e.code === "Space" && !button) {
       S.space = true;
       viewport.classList.add("space");
       e.preventDefault();
@@ -2381,7 +2282,7 @@
     else if (!mod && e.shiftKey && c === "Digit1") action = "zoomFit";
     else if (!mod && e.shiftKey && c === "Digit2") action = "zoomSelection";
     else if (!mod && e.key === "?") action = "help";
-    else if (!mod && e.key === "Enter") action = "editText";
+    else if (!mod && e.key === "Enter" && !button) action = "editText";
     else if (mod && c === "Quote") return e.preventDefault(), toggleGrid();
     else if (!mod && !e.altKey && !e.shiftKey && c === "KeyL") return e.preventDefault(), toggleLayers();
     else if (mod && c === "Semicolon") return e.preventDefault(), toggleGuides();
@@ -2436,8 +2337,8 @@
     drawOverlay();
   }
   const LAYERS_KEY = "diagram-editor-layers";
-  function toggleLayers(show) {
-    const on = show === undefined ? document.body.classList.contains("no-layers") : show;
+  function toggleLayers() {
+    const on = document.body.classList.contains("no-layers");
     document.body.classList.toggle("no-layers", !on);
     setToggle("#opt-layers", on);
     try { localStorage.setItem(LAYERS_KEY, on ? "1" : "0"); } catch (err) { /* storage blocked */ }
@@ -2449,7 +2350,7 @@
     document.body.classList.toggle("no-layers", !on);
     setToggle("#opt-layers", on);
   })();
-  $("#opt-layers").addEventListener("click", () => toggleLayers());
+  $("#opt-layers").addEventListener("click", toggleLayers);
   $("#opt-grid").addEventListener("click", toggleGrid);
   $("#opt-guides").addEventListener("click", toggleGuides);
 
@@ -2503,6 +2404,7 @@
       Icons.node(icon, 16), h("span", {}, label), h("kbd", {}, keys));
     const sub = (text) => h("div", { class: "sub-label" }, text);
     const hasSel = S.sel.length > 0;
+    const at = snapPoint(mm);
     menu.replaceChildren(...[
       ...(hasSel ? [item("editText"), item("copy"), item("duplicate"), h("hr"),
         item("group"), item("ungroup"), item("front"), item("back"), h("hr"),
@@ -2512,12 +2414,11 @@
         h("hr")] : []),
       item("paste"),
       sub("Add here"),
-      custom("box", "Box", () => addNode("box", mm, null, true), "B"),
-      custom("pill", "Pill", () => addNode("pill", mm, null, true), "P"),
-      custom("text", "Text", () => addNode("text", mm, null, true), "T"),
-      custom("panel", "Panel", () => addPanel(mm), "F"),
+      custom("box", "Box", () => addNode("box", at, null, true), "B"),
+      custom("pill", "Pill", () => addNode("pill", at, null, true), "P"),
+      custom("text", "Text", () => addNode("text", at, null, true), "T"),
+      custom("panel", "Panel", () => addPanel(at), "F"),
       custom("comment", S.sel.length === 1 ? `Comment on ${S.sel[0]}` : "Comment at this point", () => {
-        if (!window.DiagramComments) return;
         DiagramComments.pin(S.sel.length === 1 ? { target: S.sel[0] } : { point: [round2(mm[0]), round2(mm[1])] });
       }, "C"),
       h("hr"), item("zoomFit"), item("zoomSelection"), item("zoomPhysical"),
@@ -2613,7 +2514,7 @@
      is accepted when typing. Arrow keys step (Shift = 10 steps). */
   function numberField(label, value, onCommit, opts = {}) {
     const shown = value === undefined || value === null ? "" : String(round2(value));
-    const step = Number(opts.step || 0.1);
+    const step = 0.1;
     const input = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", value: shown,
       readonly: opts.readonly, placeholder: opts.placeholder || "", "data-field": opts.field || label,
       "aria-label": opts.title || label });
@@ -2647,27 +2548,33 @@
     });
     const lab = h("span", { class: "lab", title: opts.title || label }, label);
     if (!opts.readonly && value !== undefined && value !== null) {
+      let scrubbed = false;
       lab.style.cursor = "ew-resize";
+      lab.addEventListener("click", (e) => { if (scrubbed) e.preventDefault(); });
       lab.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         lab.setPointerCapture(e.pointerId);
+        holdRedraws();
+        scrubbed = false;
         const x0 = e.clientX;
         const v0 = Number(value);
-        const scrub = step * (e.shiftKey ? 10 : 1);
+        const stride = step * (e.shiftKey ? 10 : 1);
+        scrub = {};
         let last = v0;
         const move = (ev) => {
-          const v = round2(v0 + Math.round((ev.clientX - x0) / 3) * scrub);
+          const v = round2(v0 + Math.round((ev.clientX - x0) / 3) * stride);
           if (v === last || !accept(v)) return;
           last = v;
+          scrubbed = true;
           input.value = String(v);
           onCommit(v);
         };
-        const up = () => {
-          lab.removeEventListener("pointermove", move);
-          lab.removeEventListener("pointerup", up);
-        };
         lab.addEventListener("pointermove", move);
-        lab.addEventListener("pointerup", up);
+        lab.addEventListener("lostpointercapture", () => {
+          lab.removeEventListener("pointermove", move);
+          scrub = null;
+          releaseRedraws();
+        }, { once: true });
       });
     }
     return h("label", { class: `num${opts.readonly ? " ro" : ""}` }, lab, input,
@@ -2680,7 +2587,7 @@
 
   function textInput(value, onCommit, opts = {}) {
     const input = h("input", { type: "text", class: `input${opts.mono ? " mono" : ""}`, value: value || "",
-      readonly: opts.readonly, placeholder: opts.placeholder || "", "data-field": opts.field, title: opts.title || "" });
+      readonly: opts.readonly, placeholder: opts.placeholder || "", "data-field": opts.field });
     if (!opts.readonly) {
       input.addEventListener("change", () => onCommit(input.value));
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
@@ -2701,17 +2608,10 @@
 
   function selectBox(options, current, onPick, fieldName) {
     return h("select", { class: "select", "data-field": fieldName, onchange: (e) => onPick(e.target.value || undefined) },
-      options.map((o) => h("option", { value: o.value, selected: (current || "") === o.value }, o.label)));
+      options.map((o) => h("option", { value: o.value, disabled: o.disabled, selected: (current || "") === o.value }, o.label)));
   }
 
-  function colorNames() {
-    const t = S.tokens;
-    const names = Object.keys(t.roles);
-    for (const g of ["contenders", "datasets", "outcomes"]) names.push(...Object.keys(t[g] || {}));
-    return names;
-  }
-
-  function swatches(current, onPick, allowNone = true) {
+  function swatches(current, onPick) {
     const colors = DiagramRenderer.colorTable(S.tokens);
     const t = S.tokens;
     const groups = [["Roles", Object.keys(t.roles)], ["Contenders", Object.keys(t.contenders || {})],
@@ -2728,17 +2628,19 @@
     return h("div", {}, now, ...groups.filter(([, names]) => names.length).map(([label, names], gi) =>
       h("div", { class: "swatch-group" }, h("span", { class: "lab" }, label),
         h("div", { class: "swatches" },
-          gi === 0 && allowNone ? h("button", { type: "button", class: `swatch none${current === undefined ? " on" : ""}`,
+          gi === 0 ? h("button", { type: "button", class: `swatch none${current === undefined ? " on" : ""}`,
             title: "none", onclick: () => onPick(undefined) }) : null,
           ...names.map(sw)))));
   }
 
+  const MIXED = "\u0000";
   function strokeSelect(current, onPick, allowNone = true) {
-    const options = allowNone ? [{ value: "", label: "None" }] : [];
+    const options = current === null ? [{ value: MIXED, label: "Mixed", disabled: true }] : [];
+    if (allowNone) options.push({ value: "", label: "None" });
     for (const [name, st] of Object.entries(S.tokens.strokes)) {
       options.push({ value: name, label: `${name} · ${st.width_pt} pt${st.dash_pt ? " · dashed" : ""}${st.marker ? " · arrow" : ""}` });
     }
-    return selectBox(options, current === null ? "\u0000" : current, onPick, "stroke");
+    return selectBox(options, current === null ? MIXED : current, onPick, "stroke");
   }
 
   function styleSelect(current, onPick) {
@@ -2747,10 +2649,13 @@
     current, (v) => v && onPick(v));
   }
 
+  const toggleFlag = (item, key) => setProp(item.id, key, item[key] ? undefined : true,
+    `${item[key] ? "un" : ""}${key === "locked" ? "lock" : "hide"} ${item.id}`);
+
   function flagButtons(item) {
     const flag = (key, onIcon, offIcon, onTitle, offTitle) => h("button", {
       type: "button", class: `icon-btn small toggle${item[key] ? " on" : ""}`, title: item[key] ? onTitle : offTitle,
-      onclick: () => setProp(item.id, key, item[key] ? undefined : true, `${item[key] ? "un" : ""}${key === "locked" ? "lock" : "hide"} ${item.id}`),
+      onclick: () => toggleFlag(item, key),
     }, ic(item[key] ? onIcon : offIcon));
     return h("div", { class: "flags" },
       flag("locked", "lock", "unlock", "Unlock", "Lock"),
@@ -2765,11 +2670,11 @@
 
   function layerRows() {
     const parent = parentMap();
-    const byPanel = {};
+    const byPanel = Object.create(null);
     const loose = [];
     for (const n of S.diagram.nodes || []) {
       if (parent[n.id]) continue;
-      if (n.panel) (byPanel[n.panel] = byPanel[n.panel] || []).push(n);
+      if (n.panel) (byPanel[n.panel] ??= []).push(n);
       else loose.push(n);
     }
     const rows = [];
@@ -2793,8 +2698,8 @@
   }
 
   function renderLayers() {
+    if (panelPressed) return void heldRedraws.add(renderLayers);
     const root = $("#layers");
-    if (!root) return;
     if (!S.diagram) {
       root.replaceChildren();
       $("#layer-count").textContent = "";
@@ -2810,7 +2715,7 @@
         title: item[key] ? `${key === "locked" ? "Unlock" : "Show"}` : title,
         onclick: (e) => {
           e.stopPropagation();
-          setProp(r.id, key, item[key] ? undefined : true, `${item[key] ? "un" : ""}${key === "locked" ? "lock" : "hide"} ${r.id}`);
+          toggleFlag(item, key);
         } }, ic(item[key] ? onIcon : offIcon, 15));
       const name = r.kind === "panel" && item.label ? `${r.id}  ·  ${item.label}${item.title ? ` ${item.title}` : ""}` : r.id;
       return h("div", {
@@ -2839,7 +2744,6 @@
   }
 
   function showTab(name) {
-    S.tab = name;
     const panes = { inspect: "inspector", lint: "lint", comments: "comments" };
     for (const [tab, id] of Object.entries(panes)) {
       const el = document.getElementById(id);
@@ -2859,50 +2763,58 @@
     badge.className = `badge${cls ? ` ${cls}` : ""}`;
   }
 
+  function putProp(d, id, key, value) {
+    const { item } = findItem(id, d);
+    if (value === undefined) delete item[key];
+    else item[key] = value;
+  }
+
+  function refuseLocked() {
+    toast("Locked", "lock");
+    renderInspector();
+  }
+
   function setProp(id, key, value, label) {
-    if (key !== "locked" && key !== "hidden" && isLocked(id)) {
-      toast("Locked", "lock");
-      renderInspector();
-      return;
-    }
-    commit(label || `set ${key} of ${id}`, (d) => {
-      const item = findItem(id, d).item;
-      if (value === undefined) delete item[key];
-      else item[key] = value;
-    }, { merge: true });
+    if (key !== "locked" && key !== "hidden" && isLocked(id)) return refuseLocked();
+    commit(label || `set ${key} of ${id}`, (d) => putProp(d, id, key, value), { merge: true });
   }
 
   /* ---------- align and distribute ---------- */
 
   function alignable() {
-    return S.sel.filter((id) => {
-      const f = findItem(id);
-      return f && f.coll !== "edges" && f.coll !== "raw" && !isLocked(id) && boxOf(id);
-    });
+    return S.sel.filter((id) => ["node", "panel"].includes(kindOf(id)) && !isLocked(id) && boxOf(id)
+      && !chainOf(id).slice(0, -1).some((parent) => S.sel.includes(parent)));
+  }
+
+  function distributable() {
+    return alignable().filter((id) => !leafIds(id).some((leaf) => S.sel.includes(findItem(leaf).item.panel)));
+  }
+
+  function moveAlong(d, id, i, by) {
+    const delta = round2(by);
+    if (delta) applyMove(d, [id], i ? 0 : delta, i ? delta : 0);
   }
 
   function alignSelection(mode) {
     const ids = alignable();
     if (ids.length < 2) return;
     const all = unionBox(ids.map(boxOf));
+    const i = ["left", "center", "right"].includes(mode) ? 0 : 1;
+    const along = { left: 0, top: 0, center: 0.5, middle: 0.5, right: 1, bottom: 1 }[mode];
+    const isPanel = (id) => kindOf(id) === "panel";
     commit(`align ${mode}`, (d) => {
-      for (const id of ids) {
+      const align = (id) => {
         const b = boxOf(id);
-        let dx = 0;
-        let dy = 0;
-        if (mode === "left") dx = all[0] - b[0];
-        if (mode === "center") dx = all[0] + all[2] / 2 - (b[0] + b[2] / 2);
-        if (mode === "right") dx = all[0] + all[2] - (b[0] + b[2]);
-        if (mode === "top") dy = all[1] - b[1];
-        if (mode === "middle") dy = all[1] + all[3] / 2 - (b[1] + b[3] / 2);
-        if (mode === "bottom") dy = all[1] + all[3] - (b[1] + b[3]);
-        if (Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6) applyMove(d, [id], round2(dx), round2(dy));
-      }
+        moveAlong(d, id, i, all[i] + all[i + 2] * along - (b[i] + b[i + 2] * along));
+      };
+      ids.filter(isPanel).forEach(align);
+      render(d);
+      ids.filter((id) => !isPanel(id)).forEach(align);
     });
   }
 
   function distributeSelection(axis) {
-    const ids = alignable();
+    const ids = distributable();
     if (ids.length < 3) return;
     const i = axis === "x" ? 0 : 1;
     const items = ids.map((id) => ({ id, b: boxOf(id) })).sort((a, b) => a.b[i] - b.b[i]);
@@ -2912,8 +2824,7 @@
     commit(`distribute ${axis === "x" ? "horizontally" : "vertically"}`, (d) => {
       let at = start;
       for (const x of items) {
-        const delta = round2(at - x.b[i]);
-        if (Math.abs(delta) > 1e-6) applyMove(d, [x.id], axis === "x" ? delta : 0, axis === "x" ? 0 : delta);
+        moveAlong(d, x.id, i, at - x.b[i]);
         at += x.b[i + 2] + gap;
       }
     });
@@ -2921,13 +2832,14 @@
 
   function alignTools(count) {
     const b = (icon, title, fn, off) => h("button", { type: "button", class: "icon-btn", title, disabled: off, onclick: fn }, ic(icon));
+    const align = (icon, title, mode) => b(icon, title, () => alignSelection(mode));
     return section("Align", null, h("div", { class: "align-row" },
-      b("alignL", "Align left", () => alignSelection("left")),
-      b("alignC", "Align centres horizontally", () => alignSelection("center")),
-      b("alignR", "Align right", () => alignSelection("right")),
-      b("alignT", "Align top", () => alignSelection("top")),
-      b("alignM", "Align middles", () => alignSelection("middle")),
-      b("alignB", "Align bottom", () => alignSelection("bottom")),
+      align("alignL", "Align left", "left"),
+      align("alignC", "Align centres horizontally", "center"),
+      align("alignR", "Align right", "right"),
+      align("alignT", "Align top", "top"),
+      align("alignM", "Align middles", "middle"),
+      align("alignB", "Align bottom", "bottom"),
       b("distH", "Distribute horizontally (3 or more)", () => distributeSelection("x"), count < 3),
       b("distV", "Distribute vertically (3 or more)", () => distributeSelection("y"), count < 3)));
   }
@@ -2963,25 +2875,30 @@
       ic(i.level === "error" ? "error" : "warning", 15), h("span", {}, i.message))));
   }
 
-  let inspectorPressed = false;
-  let inspectorDirty = false;
+  /* Browsers send a click only when the pressed element is still in the page at the release. */
+  let panelPressed = false;
+  const heldRedraws = new Set();
+  function holdRedraws() {
+    panelPressed = true;
+  }
+  function releaseRedraws() {
+    if (!panelPressed) return;
+    setTimeout(() => {
+      panelPressed = false;
+      for (const redraw of heldRedraws) redraw();
+      heldRedraws.clear();
+    }, 0);
+  }
+  $("#layers").addEventListener("mousedown", (e) => {
+    if (e.target.closest(".layer")) holdRedraws();
+  });
   $("#inspector").addEventListener("mousedown", (e) => {
     if (!e.target.closest("button")) return;
-    inspectorPressed = true;
+    holdRedraws();
     if (S.editing) e.preventDefault();
   });
-  const releaseInspector = () => {
-    if (!inspectorPressed) return;
-    setTimeout(() => {
-      inspectorPressed = false;
-      if (inspectorDirty) {
-        inspectorDirty = false;
-        renderInspector();
-      }
-    }, 0);
-  };
-  window.addEventListener("mouseup", releaseInspector);
-  window.addEventListener("blur", releaseInspector);
+  window.addEventListener("mouseup", releaseRedraws);
+  window.addEventListener("blur", releaseRedraws);
   $("#inspector").addEventListener("click", (e) => {
     if (S.editing && e.target.closest("button")) finishTextEdit(true);
   }, true);
@@ -3003,11 +2920,7 @@
   });
 
   function renderInspector() {
-    if (inspectorPressed) {
-      inspectorDirty = true;
-      return;
-    }
-    inspectorDirty = false;
+    if (panelPressed) return void heldRedraws.add(renderInspector);
     const box = $("#inspector");
     const tabbing = !!S.pendingFocus;
     const focused = S.pendingFocus || (box.contains(document.activeElement) ? document.activeElement.dataset.field : null);
@@ -3034,6 +2947,7 @@
   function inspectDocument(box) {
     const c = S.diagram.canvas;
     const d = S.diagram;
+    const setCanvas = (key, name) => (v) => commit(`canvas ${name}`, (x) => { x.canvas[key] = v; }, { merge: true });
     box.append(
       section(null, null, h("div", { class: "title-row" }, h("span", { class: "kind-ic" }, ic("file", 18)),
         h("div", { class: "names" }, h("b", {}, S.name), h("span", {}, `${PATHS.diagrams}/${S.name}.json`))),
@@ -3050,9 +2964,9 @@
           : `Export writes SVG, PDF and PNG to ${PATHS.diagram_output}/ for the manuscript.`)),
       section("Canvas", null,
         h("div", { class: "fields three" },
-          numberField("W", c.width_mm, (v) => commit("canvas width", (x) => { x.canvas.width_mm = v; }), { positive: true, field: "cw", title: "Width (mm)", unit: false }),
-          numberField("H", c.height_mm, (v) => commit("canvas height", (x) => { x.canvas.height_mm = v; }), { positive: true, field: "ch", title: "Height (mm)", unit: false }),
-          numberField("G", c.grid, (v) => commit("canvas grid", (x) => { x.canvas.grid = v; }), { positive: true, field: "cg", title: "Grid step (mm)", unit: false })),
+          numberField("W", c.width_mm, setCanvas("width_mm", "width"), { positive: true, field: "cw", title: "Width (mm)", unit: false }),
+          numberField("H", c.height_mm, setCanvas("height_mm", "height"), { positive: true, field: "ch", title: "Height (mm)", unit: false }),
+          numberField("G", c.grid, setCanvas("grid", "grid"), { positive: true, field: "cg", title: "Grid step (mm)", unit: false })),
         h("div", { style: { marginTop: "8px" } }, segmented(Object.entries(S.tokens.widths_mm || {}).map(([name, w]) => (
           { value: String(w), label: `${w} mm`, title: `${name} column` })), String(c.width_mm),
         (v) => commit("canvas width", (x) => { x.canvas.width_mm = Number(v); }), "cwidth"))),
@@ -3088,20 +3002,16 @@
     box.append(section(null, null, h("div", { class: "title-row" }, h("span", { class: "kind-ic" }, ic("duplicate", 18)),
       h("div", { class: "names" }, h("b", {}, `${items.length} selected`),
         h("span", {}, items.slice(0, 3).map((x) => x.item.id).join(", ") + (items.length > 3 ? "…" : ""))))));
-    box.append(alignTools(alignable().length));
+    box.append(alignTools(distributable().length));
     if (nodes.length) {
-      const fills = new Set(nodes.map((n) => n.fill));
-      box.append(section("Fill", null, swatches(fills.size === 1 ? [...fills][0] : null, (v) =>
-        commit("set fill", (d) => nodes.forEach((n) => {
-          const it = findItem(n.id, d).item;
-          if (v === undefined) delete it.fill; else it.fill = v;
-        })))));
-      const strokes = new Set(nodes.map((n) => n.stroke));
-      box.append(section("Stroke", null, strokeSelect(strokes.size === 1 ? [...strokes][0] : null, (v) =>
-        commit("set stroke", (d) => nodes.forEach((n) => {
-          const it = findItem(n.id, d).item;
-          if (v === undefined) delete it.stroke; else it.stroke = v;
-        })))));
+      const shared = (key) => (nodes.every((n) => n[key] === nodes[0][key]) ? nodes[0][key] : null);
+      const setAll = (key) => (v) => {
+        const ids = nodes.map((n) => n.id).filter((id) => !isLocked(id));
+        if (!ids.length) return refuseLocked();
+        commit(`set ${key}`, (d) => ids.forEach((id) => putProp(d, id, key, v)));
+      };
+      box.append(section("Fill", null, swatches(shared("fill"), setAll("fill"))));
+      box.append(section("Stroke", null, strokeSelect(shared("stroke"), setAll("stroke"))));
     }
     box.append(section("Arrange", null, h("div", { class: "row-buttons" },
       h("button", { type: "button", class: "btn small", disabled: !ACTIONS.group.can(), onclick: () => run("group") }, ic("group", 14), "Group"),
@@ -3110,14 +3020,18 @@
     if (issues) box.append(issues);
   }
 
+  function positionFields(item) {
+    return ["x", "y"].map((key) => numberField(key.toUpperCase(), item[key], (v) => setProp(item.id, key, v), { field: key }));
+  }
+
   function inspectNode(box, item) {
     const id = item.id;
     const geo = boxOf(id) || [0, 0, 0, 0];
     if (item.kind === "group") {
       box.append(section("Layout", null,
         h("div", { class: "fields" },
-          numberField("X", geo[0], (v) => commit(`move ${id}`, (d) => applyMove(d, [id], v - geo[0], 0)), { field: "x" }),
-          numberField("Y", geo[1], (v) => commit(`move ${id}`, (d) => applyMove(d, [id], 0, v - geo[1])), { field: "y" }),
+          numberField("X", geo[0], (v) => commit(`move ${id}`, (d) => applyMove(d, [id], v - boxOf(id)[0], 0), { merge: true }), { field: "x" }),
+          numberField("Y", geo[1], (v) => commit(`move ${id}`, (d) => applyMove(d, [id], 0, v - boxOf(id)[1]), { merge: true }), { field: "y" }),
           numberField("W", geo[2], () => {}, { readonly: true, field: "w" }),
           numberField("H", geo[3], () => {}, { readonly: true, field: "h" })),
         h("p", { class: "note" }, `Absolute position. Children: ${item.children.join(", ")}.`)));
@@ -3126,11 +3040,10 @@
     const auto = item.kind === "text";
     box.append(section("Layout", item.panel ? `relative to ${item.panel}` : null,
       h("div", { class: "fields" },
-        numberField("X", item.x, (v) => setProp(id, "x", v), { field: "x" }),
-        numberField("Y", item.y, (v) => setProp(id, "y", v), { field: "y" }),
-        numberField("W", auto && item.w === undefined ? undefined : item.w, (v) => setProp(id, "w", v),
+        positionFields(item),
+        numberField("W", item.w, (v) => setProp(id, "w", v),
           { positive: true, field: "w", placeholder: auto ? `auto ${round2(geo[2])}` : "" }),
-        numberField("H", auto && item.h === undefined ? undefined : item.h, (v) => setProp(id, "h", v),
+        numberField("H", item.h, (v) => setProp(id, "h", v),
           { positive: true, field: "h", placeholder: auto ? `auto ${round2(geo[3])}` : "" })),
       item.kind === "box" ? h("div", { class: "fields", style: { marginTop: "6px" } },
         numberField("R", item.radius !== undefined ? item.radius : S.tokens.shapes.box.radius_mm,
@@ -3193,8 +3106,7 @@
   function inspectPanel(box, item) {
     const id = item.id;
     box.append(section("Layout", null, h("div", { class: "fields" },
-      numberField("X", item.x, (v) => setProp(id, "x", v), { field: "x" }),
-      numberField("Y", item.y, (v) => setProp(id, "y", v), { field: "y" }),
+      positionFields(item),
       numberField("W", item.w, (v) => setProp(id, "w", v), { positive: true, field: "w" }),
       numberField("H", item.h, (v) => setProp(id, "h", v), { positive: true, field: "h" }))));
     box.append(section("Heading", null,
@@ -3285,11 +3197,22 @@
 
   const API = "/__diagrams/";
 
-  const api = (method, url, body) => App.api(API + url, body, method);
+  async function api(method, url, body) {
+    try {
+      return await App.api(API + url, body, method);
+    } catch (err) {
+      return { ok: false, status: 0, data: { error: String(err) } };
+    }
+  }
+  const reason = (res) => res.data?.error || `HTTP ${res.status}`;
+  const issueLines = (res) => (res.data.issues || []).map((i) => `${i.id ? `[${i.id}] ` : ""}${i.message}`);
   const fileUrl = (name = S.name) => `file/${encodeURIComponent(name)}`;
 
   const { exportDiagram, exportAfterSave } = DiagramExport({ S, $, api, save, updateStatus, toast, showBanner, isDraft,
     hasErrors: () => displayedIssues().some((i) => i.level === "error"), output: PATHS.diagram_output });
+
+  const { showConflict, downloadMine } = DiagramConflict({ S, h, api, fileUrl, folder: PATHS.diagrams, reason, issueLines,
+    conflict, showBanner, toast, written, finishTextEdit, applyDiskVersion, scheduleAutosave });
 
   function scheduleAutosave() {
     clearTimeout(S.saveTimer);
@@ -3298,19 +3221,22 @@
     S.saveTimer = setTimeout(() => save(true), AUTOSAVE_MS);
   }
 
-  function downloadMine() {
-    const blob = new Blob([JSON.stringify(S.diagram, null, 2) + "\n"], { type: "application/json" });
-    const a = h("a", { href: URL.createObjectURL(blob), download: `${S.name}.mine.json` });
-    document.body.append(a);
-    a.click();
-    a.remove();
+  /* The file holds `json` now. True when the answer came with a warning. */
+  function written(data, json) {
+    S.disk = { sha: data.sha256, json };
+    S.blocked = null;
+    S.conflict = null;
+    $("#banner").hidden = true;
+    scheduleCheck();
+    exportAfterSave();
+    return warned(data);
   }
 
   async function save(auto) {
     if (!S.diagram) return;
     clearTimeout(S.saveTimer);
     if (S.editing || S.drag) {
-      if (auto) S.saveTimer = setTimeout(() => save(true), AUTOSAVE_MS);
+      S.saveTimer = setTimeout(() => save(true), AUTOSAVE_MS);
       return;
     }
     if (S.blocked === "conflict") {
@@ -3329,32 +3255,24 @@
     }
     S.saving = true;
     updateStatus();
-    let res;
-    try {
-      res = await api("POST", fileUrl(), {
-        diagram: JSON.parse(json), base_sha256: S.disk.sha, autosave: auto, client: S.clientId });
-    } catch (err) {
-      res = { status: 0, data: { error: String(err) } };
-    }
+    const res = await api("POST", fileUrl(), {
+      diagram: JSON.parse(json), base_sha256: S.disk.sha, autosave: auto, client: S.clientId });
     S.saving = false;
     if (res.status === 200) {
-      S.disk = { sha: res.data.sha256, json };
-      S.blocked = null;
-      $("#banner").hidden = true;
-      if (!warned(res.data) && !auto) toast("Saved");
-      scheduleCheck();
-      exportAfterSave();
+      if (!written(res.data, json) && !auto) toast("Saved");
     } else if (res.status === 409) {
       S.blocked = "conflict";
       S.conflict = res.data;
       showConflict();
+    } else if (JSON.stringify(S.diagram) !== json) {
+      S.blocked = null;
+      scheduleAutosave();
     } else if (res.status === 422) {
       S.blocked = "invalid";
-      showBanner("error", "Not saved: the server says the diagram is invalid. Undo the last change or fix it; nothing was written.",
-        (res.data.issues || []).map((i) => `${i.id ? `[${i.id}] ` : ""}${i.message}`));
+      showBanner("Not saved: the server says the diagram is invalid. Undo the last change or fix it; nothing was written.", issueLines(res));
     } else {
       S.blocked = "error";
-      showBanner("error", `Not saved: ${(res.data && res.data.error) || `HTTP ${res.status}`}. The next edit retries.`, []);
+      showBanner(`Not saved: ${reason(res)}. The next edit retries.`, []);
     }
     updateStatus();
     if (S.savePending) {
@@ -3363,68 +3281,13 @@
     }
   }
 
-  function showConflict() {
-    conflict(`${PATHS.diagrams}/${S.name}.json`, S.conflict, { keepMine, loadTheirs, downloadMine });
-  }
-
-  async function keepMine() {
-    const sha = S.conflict && S.conflict.sha256;
-    if (!sha || !S.diagram) return;
-    const json = JSON.stringify(S.diagram);
-    const res = await api("POST", fileUrl(), {
-      diagram: JSON.parse(json), base_sha256: sha, autosave: false, client: S.clientId, label: "keep mine" });
-    if (res.status === 200) {
-      S.disk = { sha: res.data.sha256, json };
-      S.blocked = null;
-      S.conflict = null;
-      $("#banner").hidden = true;
-      toast("Kept your version");
-      warned(res.data);
-      updateStatus();
-      scheduleCheck();
-      exportAfterSave();
-    } else if (res.status === 409) {
-      S.blocked = "conflict";
-      S.conflict = res.data;
-      showConflict();
-    } else if (res.status === 422) {
-      showBanner("error", "Keep mine was refused: the diagram is invalid. Nothing was written.",
-        (res.data.issues || []).map((i) => `${i.id ? `[${i.id}] ` : ""}${i.message}`));
-    } else {
-      showBanner("error", `Keep mine failed: ${(res.data && res.data.error) || `HTTP ${res.status}`}`, []);
-    }
-  }
-
-  async function loadTheirs() {
-    const res = await api("GET", fileUrl());
-    if (res.ok && res.data && res.data.diagram) {
-      S.conflict = null;
-      await applyDiskVersion(res.data.diagram, res.data.sha256, { resetHistory: false });
-      toast("Loaded the version on disk");
-    } else {
-      showBanner("error", `Could not load the file: ${(res.data && res.data.error) || res.status}`, []);
-    }
-  }
-
-  async function reloadFromDisk() {
-    const r = await api("GET", fileUrl());
-    if (r.ok && r.data.diagram) applyDiskVersion(r.data.diagram, r.data.sha256, { resetHistory: false });
-  }
-
-  /* Adopt a version from disk (initial load, reload; live reload hooks in here). */
-  function applyDiskVersion(diagram, sha, opts = {}) {
+  function applyDiskVersion(diagram, sha) {
     finishTextEdit(false);
     S.disk = { sha, json: JSON.stringify(diagram) };
     S.blocked = null;
+    S.conflict = null;
     $("#banner").hidden = true;
-    if (opts.resetHistory !== false) {
-      S.undo = [];
-      S.redo = [];
-      S.sel = [];
-      S.geo = null;
-      S.boxes = {};
-      S.hover = null;
-    } else if (S.diagram) {
+    if (S.diagram) {
       S.undo.push({ label: "load from disk", before: JSON.stringify(S.diagram), after: S.disk.json,
         time: performance.now(), selBefore: S.sel.slice(), selAfter: [] });
       S.redo = [];
@@ -3485,12 +3348,15 @@
   }
 
   function clearDiagram() {
+    finishTextEdit(false);
     S.name = null;
     S.diagram = null;
     S.geo = null;
-    S.boxes = {};
+    S.boxes = Object.create(null);
     S.hover = null;
     S.sel = [];
+    S.undo = [];
+    S.redo = [];
     window.dispatchEvent(new Event("diagramchange"));
     paper.replaceChildren();
     overlay.replaceChildren();
@@ -3501,15 +3367,17 @@
     updateStatus();
   }
 
+  let navigation = 0;
   async function openDiagram(name) {
-    finishTextEdit(false);
+    const mine = navigation;
     clearDiagram();
     document.body.classList.remove("is-landing");
     $("#landing").hidden = true;
     $("#banner").hidden = true;
     const r = await api("GET", fileUrl(name));
+    if (mine !== navigation) return;
     if (!r.ok) {
-      showLanding(`Cannot open ${name}: ${(r.data && r.data.error) || r.status}`);
+      showLanding(`Cannot open ${name}: ${reason(r)}`);
       return;
     }
     if (!r.data.diagram || typeof r.data.diagram !== "object") {
@@ -3521,31 +3389,35 @@
     document.title = `${name} · Diagram editor`;
     $("#docname").textContent = name;
     await applyDiskVersion(r.data.diagram, r.data.sha256);
+    if (mine !== navigation) return;
     window.dispatchEvent(new Event("diagramchange"));
     zoomFit();
     revealSwitch(viewport);
   }
 
-  const { renderLanding } = DiagramLanding({ S, $, h, api, fileUrl, segmented, toast, revealSwitch, paths: PATHS });
+  const { renderLanding, cannotStart } = DiagramLanding({ S, $, h, api, fileUrl, segmented, toast, revealSwitch, paths: PATHS });
 
   async function showLanding(message) {
-    finishTextEdit(false);
+    const mine = navigation;
     document.title = "Diagram editor";
     document.body.classList.add("is-landing");
     setTool("select");
     clearDiagram();
-    await renderLanding(message);
+    const list = await api("GET", "list");
+    if (mine === navigation) renderLanding(list, message);
   }
 
   let routing = 0;
   async function route() {
     const name = decodeURIComponent(location.hash.slice(1));
     if (S.editing) finishTextEdit(true);
+    const mine = ++navigation;
     if (name === S.name && S.diagram) return;
     routing++;
     try {
       if (S.diagram) {
         await save(false);
+        if (mine !== navigation) return;
         // A failed or still-running save must not clear the only local copy.
         if (S.saving || S.drag || JSON.stringify(S.diagram) !== S.disk.json) {
           history.replaceState(null, "", `#${encodeURIComponent(S.name)}`);
@@ -3553,8 +3425,7 @@
           return;
         }
       }
-      if (!name) await showLanding();
-      else await openDiagram(name);
+      await (name ? openDiagram(name) : showLanding());
     } finally {
       routing--;
     }
@@ -3584,25 +3455,28 @@
     viewport.classList.toggle("narrow", r.width < 520);
   }
   new ResizeObserver(onViewportResize).observe(viewport);
-  window.addEventListener("hashchange", route);
 
   async function boot() {
     const [tokens, values] = await Promise.all([api("GET", "tokens"), api("GET", "values")]);
+    if (!tokens.ok) return cannotStart(reason(tokens));
     S.tokens = tokens.data;
     S.values = (values.data && values.data.values) || {};
     const embeds = await api("GET", "embeds");
     S.embedCatalog = embeds.ok && Array.isArray(embeds.data) ? embeds.data : [];
     const style = document.createElement("style");
     style.id = "pk-figure-fonts";
-    style.textContent = DiagramRenderer.fontFaceCss(S.tokens, "/__fonts/");
-    document.head.appendChild(style);
-    await DiagramRenderer.fontsReady(S.tokens);
+    try {
+      style.textContent = DiagramRenderer.fontFaceCss(S.tokens, "/__fonts/");
+      document.head.appendChild(style);
+      await DiagramRenderer.fontsReady(S.tokens);
+    } catch (err) {
+      return cannotStart(String(err));
+    }
+    window.addEventListener("hashchange", route);
     await route().finally(() => App.watch(pollStatus));
   }
 
-  /* For scripted checks in headless Chrome. */
-  window.DiagramEditor = { state: S, run, commit, render, select, save, zoomTo, setZoom, startTextEdit, finishTextEdit,
-    toMm: clientToMm, applyDiskVersion, toast, showTab, setTabBadge, setTool, zoomSelection };
+  window.DiagramEditor = { state: S, svg: s, run, commit, select, save, startTextEdit, finishTextEdit, toast, showTab, setTabBadge };
 
   boot();
 })();

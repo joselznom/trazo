@@ -100,12 +100,13 @@ from pathlib import Path
 from typing import Any
 
 from .build_lock import exclusive
+from .check_issues import Checked, Issue, issue
 from .dependencies import file_digest
 from .local_server import NotFound, RequestError
 from .project import PROJECT
 from .review_comments import CommentStore
 from .review_history import History, rel
-from .review_storage import REVIEW_DIR, holds_text, review_lock, write_atomic
+from .review_storage import REVIEW_DIR, holds_text, review_lock, set_path, write_atomic
 
 ROOT = PROJECT.root
 SPEC_DIR = PROJECT.path("table_specs")
@@ -139,15 +140,9 @@ DEFAULT_MISSING = "–"
 MD_SPECIAL = re.compile(r"([\\`*_{}\[\]<>|#~^$@&])")
 LIST_START = re.compile(r"^(\d+)([.)])")
 
-Issue = dict[str, Any]
-
 
 class TableError(Exception):
     """A user-facing failure; the message is printed and the exit code is 1."""
-
-
-def issue(level: str, code: str, where: str | None, message: str) -> Issue:
-    return {"level": level, "code": code, "id": where, "message": message}
 
 
 # -------------------------------------------------- values and formats
@@ -479,7 +474,7 @@ class Leaf:
         self.mark: str | None = None  # a superscript after the header (spec marks)
 
 
-class Table:
+class Table(Checked):
     """A spec checked against its data and rendered; see build()."""
 
     def __init__(self, label: str) -> None:
@@ -509,14 +504,6 @@ class Table:
         self.markdown: str | None = None
         self.issues: list[Issue] = []
         self.filled = False  # cells computed (the editor can draw the table)
-
-    @property
-    def errors(self) -> list[Issue]:
-        return [i for i in self.issues if i["level"] == "error"]
-
-    @property
-    def warnings(self) -> list[Issue]:
-        return [i for i in self.issues if i["level"] == "warning"]
 
     def error(self, where: str | None, message: str, code: str = "reference") -> None:
         self.issues.append(issue("error", code, where, message))
@@ -1086,29 +1073,6 @@ def find_column(columns: list[Any], dotted: str) -> tuple[list[Any], int]:
     raise TableError(f"no column {dotted!r}")
 
 
-def set_key(target: Any, parts: list[str], value: Any, dotted: str) -> None:
-    for part in parts[:-1]:
-        if isinstance(target, list) and part.isdigit() and int(part) < len(target):
-            target = target[int(part)]
-        elif isinstance(target, dict):
-            target = target.setdefault(part, {})
-        else:
-            raise TableError(f"cannot follow {dotted!r} at {part!r}")
-    last = parts[-1]
-    if isinstance(target, list) and last.isdigit() and int(last) < len(target):
-        if value is None:
-            target.pop(int(last))
-        else:
-            target[int(last)] = value
-    elif isinstance(target, dict):
-        if value is None:
-            target.pop(last, None)
-        else:
-            target[last] = value
-    else:
-        raise TableError(f"cannot set {dotted!r}")
-
-
 def apply_op(spec: dict[str, Any], op: dict[str, Any]) -> str:
     kind = op.get("op")
     columns = spec.setdefault("columns", [])
@@ -1129,9 +1093,9 @@ def apply_op(spec: dict[str, Any], op: dict[str, Any]) -> str:
                 raise TableError(f"set {path}: name a key of the column (e.g. {path}.header)")
             if rest == ["id"]:
                 raise TableError("column ids are stable; remove and add the column to rename it")
-            set_key(at, rest, op["value"], path)
+            set_path(at, rest, op["value"], path, TableError)
         else:
-            set_key(spec, parts, op["value"], path)
+            set_path(spec, parts, op["value"], path, TableError)
         return f"set {path}"
     if kind == "add":
         into, item = op.get("into"), op.get("item")
@@ -1288,7 +1252,7 @@ def patch_shared(ops: Any, base_sha256: str | None = None,
                     or path.split(".")[0] not in ("formats", "maps") or path.count(".") < 1):
                 raise TableError("shared patches are set ops on formats.<name> or "
                                  "maps.<field>.<value>")
-            set_key(shared, path.split("."), op["value"], path)
+            set_path(shared, path.split("."), op["value"], path, TableError)
             summary.append(f"set {path}")
         problems = Checker().shared(shared)
         if problems:

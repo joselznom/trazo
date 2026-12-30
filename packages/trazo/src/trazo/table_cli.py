@@ -16,6 +16,7 @@ from typing import Any
 from . import table as _table
 from . import table_hand
 from .build_lock import exclusive
+from .check_issues import format_issue, report
 from .project import PROJECT
 from .review_storage import StoreError, write_atomic
 from .table import (
@@ -26,9 +27,7 @@ from .table import (
     SHARED_PATH,
     SPEC_DIR,
     Checker,
-    Issue,
     SpecInvalid,
-    Table,
     TableError,
     all_labels,
     build,
@@ -48,19 +47,6 @@ from .table import (
 )
 
 TABLE_DOC = _table.__doc__ or ""
-
-
-def format_issue(item: Issue) -> str:
-    where = f" [{item['id']}]" if item.get("id") else ""
-    return f"  {item['level']}: {item['code']}{where}: {item['message']}"
-
-
-def report(table: Table) -> None:
-    for item in table.issues:
-        print(format_issue(item))
-    status = "FAIL" if table.errors else "ok"
-    print(f"{table.label}: {status} ({len(table.errors)} error(s), "
-          f"{len(table.warnings)} warning(s))")
 
 
 def labels_of(names: list[str]) -> list[str]:
@@ -83,7 +69,7 @@ def cmd_check(names: list[str], as_json: bool, outputs: bool) -> int:
         if not tables:
             print(f"no tables in {rel(SPEC_DIR)}")
         for table in tables:
-            report(table)
+            report(table.label, table)
     return 1 if any(t.errors for t in tables) else 0
 
 
@@ -93,7 +79,7 @@ def cmd_render(names: list[str]) -> int:
     for label in labels_of(names):
         table = build(label)
         if table.markdown is None:
-            report(table)
+            report(table.label, table)
             print(f"{label}: not rendered (fix the errors)")
             failed = True
             continue
@@ -169,7 +155,7 @@ def cmd_describe(label: str) -> int:
         print(table.markdown or "", end="")
         return 0
     if not table.fields:
-        report(table)
+        report(table.label, table)
         return 1
     data = table.data
     stale = any(i["code"] == "stale-data" for i in table.issues)
@@ -244,9 +230,8 @@ def cmd_describe(label: str) -> int:
 
 
 def cmd_patch(label: str | None, ops_file: str, shared: bool) -> int:
-    text = sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8")
     try:
-        ops = json.loads(text)
+        ops = json.loads(sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8"))
     except ValueError as exc:
         raise TableError(f"operations are not valid JSON: {exc}") from exc
     try:

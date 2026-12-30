@@ -79,7 +79,7 @@ from .background import CommandJob
 from .dependencies import render_revision
 from .diagram_save import diagram_file, file_state, save_diagram
 from .expand import ValuesError, load_values
-from .local_server import Conflict, NotFound, RequestError
+from .local_server import Busy, Conflict, NotFound, RequestError
 from .project import ASSETS_DIR, PROJECT
 from .review_comments import CommentStore
 from .review_storage import review_lock
@@ -97,17 +97,16 @@ DIAGRAM_ASSETS = ASSETS_DIR / "diagram"
 EDITOR_PAGE = DIAGRAM_ASSETS / "editor.html"
 
 
-class Busy(RequestError):
-    """The shared Chrome is in use for too long (HTTP 503)."""
-
-    status = 503
-
-
-# ---------------------------------------------------------------- diagrams
-
-
 def diagram_paths() -> list[Path]:
     return [p for p in dg.all_diagrams() if dg.NAME_RE.match(p.stem) and not p.is_symlink()]
+
+
+def get_tokens() -> dict[str, Any]:
+    tokens = dg.load_tokens()
+    for name in ("fonts", "lint", "roles", "shapes", "strokes", "text_styles"):
+        if not isinstance(tokens, dict) or not isinstance(tokens.get(name), dict):
+            raise ValueError(f"it has no '{name}' object")
+    return tokens
 
 
 def list_diagrams() -> list[dict[str, Any]]:
@@ -119,14 +118,13 @@ def get_diagram(name: str) -> dict[str, Any]:
     with review_lock():
         dg.HISTORY.sweep(path)
     data = path.read_bytes()
-    state = file_state(path)
     text = data.decode("utf-8", "replace")
     try:
         parsed: Any | None = json.loads(text)
         error = None
     except ValueError as exc:
         parsed, error = None, str(exc)
-    return {**state, "text": text, "diagram": parsed, "parse_error": error}
+    return {**file_state(path), "sha256": dg.sha256_bytes(data), "text": text, "diagram": parsed, "parse_error": error}
 
 
 def get_payload(name: str) -> dict[str, Any]:
@@ -141,7 +139,7 @@ def get_payload(name: str) -> dict[str, Any]:
     issues = dg.validate(diagram, tokens)
     if issues:
         return {"name": name, "sha256": dg.sha256_bytes(source), "payload": None, "issues": issues}
-    payload, problems, stamp = dg.render_payload(diagram, source, tokens)
+    payload, problems, stamp = dg.render_payload(diagram, tokens)
     return {"name": name, "sha256": dg.sha256_bytes(source), "payload": payload,
             "revision": render_revision(stamp, tokens),
             "font_url": FONT_URL,
@@ -188,20 +186,17 @@ def status() -> dict[str, Any]:
 def diagram_state(path):
     state = file_state(path)
     try:
-        diagram, source = dg.read_diagram(path)
+        diagram, _ = dg.read_diagram(path)
         tokens = dg.load_tokens()
         if dg.validate(diagram, tokens):
             raise ValueError("invalid diagram")
-        _, _, stamp = dg.render_payload(diagram, source, tokens)
+        _, _, stamp = dg.render_payload(diagram, tokens)
         state["revision"] = render_revision(stamp, tokens)
         state["draft"] = dg.is_draft(diagram)
-        state["export_state"] = dg.export_state(path, diagram, source, tokens)
+        state["export_state"] = dg.export_state(path, diagram, tokens)
     except (ValueError, TypeError, KeyError, OSError, dg.DiagramError) as exc:
         state.update(revision=state["sha256"], export_state="error", error=str(exc))
     return state
-
-
-# ---------------------------------------------------------------- check (shared Chrome)
 
 
 class SharedChrome:
@@ -245,13 +240,9 @@ class SharedChrome:
             self.last_used = time.monotonic()
             self.lock.release()
 
-    def reap(self, stop_event=None) -> None:
-        """Close Chrome after CHROME_IDLE seconds without a check (runs forever)."""
-        while True:
-            if stop_event is None:
-                time.sleep(15)
-            elif stop_event.wait(15):
-                return
+    def reap(self, stop_event: threading.Event) -> None:
+        """Close Chrome after CHROME_IDLE seconds without a check, until `stop_event` is set."""
+        while not stop_event.wait(15):
             if self.lock.acquire(blocking=False):
                 try:
                     if self.chrome is not None and time.monotonic() - self.last_used > CHROME_IDLE:
@@ -261,9 +252,6 @@ class SharedChrome:
 
 
 CHECKER = SharedChrome()
-
-
-# ---------------------------------------------------------------- export
 
 
 EXPORT_JOB = CommandJob("export", "messages", 200, name=None)
@@ -279,9 +267,6 @@ def start_export(name: str, request: dict[str, Any]) -> dict[str, Any]:
     if not EXPORT_JOB.start(command, ROOT, EXPORT_TIMEOUT, name=name):
         raise Conflict(f"an export is already running ({export_status()['name']})")
     return export_status()
-
-
-# ---------------------------------------------------------------- comments
 
 
 def comment_targets(request: dict[str, Any]) -> dict[str, Any]:
@@ -306,9 +291,6 @@ def comment_targets(request: dict[str, Any]) -> dict[str, Any]:
 COMMENTS = CommentStore(dg.COMMENTS_PATH, "diagram", dg.HISTORY, comment_targets)
 
 
-# ---------------------------------------------------------------- HTTP
-
-
 Route = Callable[[], Any]
 
 
@@ -328,7 +310,7 @@ def get_route(path: str, query: dict[str, list[str]]) -> Route | None:
         return None
     route = path[len(PREFIX):]
     fixed: dict[str, Route] = {
-        "tokens": dg.load_tokens, "values": all_values, "list": list_diagrams,
+        "tokens": get_tokens, "values": all_values, "list": list_diagrams,
         "embeds": list_embeds, "export": export_status}
     if route in fixed:
         return fixed[route]

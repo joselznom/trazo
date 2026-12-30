@@ -282,8 +282,8 @@ image still needs updating. Export, a workspace DOCX build, and downloads
 prepare stale diagrams first, preserving no-op builds and `meta.draft`
 figures. Value, style,
 font and embedded-file changes refresh the open editor without replacing
-unsaved edits. Existing source stamps stay valid; new exports also record
-font content in a render stamp. UI themes never affect scientific exports.
+unsaved edits. An export records a stamp of its source and one of its fonts;
+it is current only when both match. UI themes never affect scientific exports.
 
 Workspace DOCX builds run `[commands] values` and `figures` before preparing
 diagrams, then `docx`. `build --prepare=all` runs every stage before the

@@ -1,7 +1,7 @@
 /* Diagram renderer: figures/diagrams/<name>.json -> SVG in millimetres.
  *
- * One renderer for the browser editor and for export (headless Chrome via
- * scripts/diagram.py). Plain browser JavaScript, no build step.
+ * One renderer for the browser editor and for export (`trazo diagram` runs it
+ * in headless Chrome). Plain browser JavaScript, no build step.
  *
  *   DiagramRenderer.fontFaceCss(tokens, fontBaseUrl) -> @font-face rules
  *   await DiagramRenderer.fontsReady(tokens)
@@ -33,8 +33,8 @@
     return String(Math.round(n * 1000) / 1000);
   }
 
-  function el(doc, name, attrs, parent) {
-    const node = doc.createElementNS(SVG_NS, name);
+  function el(name, attrs, parent) {
+    const node = document.createElementNS(SVG_NS, name);
     for (const [key, value] of Object.entries(attrs || {})) {
       if (value === null || value === undefined) continue;
       node.setAttribute(key, typeof value === "number" ? fmt(value) : String(value));
@@ -44,7 +44,7 @@
   }
 
   function colorTable(tokens) {
-    const table = Object.assign({}, tokens.roles);
+    const table = { ...tokens.roles };
     for (const group of ["contenders", "datasets", "outcomes"]) {
       for (const [name, entry] of Object.entries(tokens[group] || {})) table[name] = entry.color;
     }
@@ -77,13 +77,12 @@
     if (!measureCtx) measureCtx = document.createElement("canvas").getContext("2d");
     measureCtx.font = `${font.italic ? "italic " : ""}${font.weight} ${MEASURE_PX}px "${tokens.fonts.family}"`;
     const width = measureCtx.measureText(text).width / MEASURE_PX * font.size;
-    return width + font.letterSpacing * Array.from(text).length;
+    return width + font.letterSpacing * [...text].length;
   }
 
   /* ---------- text ---------- */
 
   function normalizeBlocks(text) {
-    if (text === undefined || text === null) return [];
     const blocks = typeof text === "string" ? [{ t: text }] : text;
     return blocks.map((block) => ({
       style: block.style || "node-body",
@@ -95,10 +94,7 @@
 
   function substitute(text, ctx, nodeId) {
     return text.replace(VALUE_KEY, (match, key) => {
-      if (Object.prototype.hasOwnProperty.call(ctx.values, key)) {
-        ctx.usedValues.add(key);
-        return ctx.values[key];
-      }
+      if (Object.hasOwn(ctx.values, key)) return ctx.values[key];
       ctx.issue("error", "unknown-value", nodeId, `unknown value key {{v:${key}}}`);
       return match;
     });
@@ -110,17 +106,12 @@
     const script = run.sub || run.sup;
     const size = script ? base * t.lint.script_scale : base;
     const weight = run.bold ? Math.max(style.weight, t.fonts.weights.semibold) : style.weight;
-    let color = style.color;
-    if (run.color !== undefined) color = run.color;
-    if (!(color in ctx.colors)) {
-      ctx.issue("error", "unknown-token", nodeId, `unknown colour token '${color}'`);
-    }
     return {
       size,
       sizePt: size / PT,
       weight,
       italic: !!(run.italic || style.italic),
-      fill: ctx.colors[color] || "#ff00ff",
+      fill: fillColor(run.color === undefined ? style.color : run.color, ctx, nodeId),
       letterSpacing: (style.letter_spacing_em || 0) * size,
       shift: run.sub ? SUB_SHIFT * base : run.sup ? -SUP_SHIFT * base : 0,
     };
@@ -230,7 +221,6 @@
   }
 
   function drawText(parent, layout, contentBox, node, ctx) {
-    const doc = parent.ownerDocument;
     const shiftY = node.valign === "middle" ? (contentBox.h - layout.height) / 2
       : node.valign === "bottom" ? contentBox.h - layout.height : 0;
     const lines = [];
@@ -241,19 +231,19 @@
       const chunks = line.words.flatMap((w) => w.chunks);
       if (chunks.length) {
         const last = chunks[chunks.length - 1];
-        chunks[chunks.length - 1] = Object.assign({}, last, { text: last.text.replace(/ +$/, "") });
+        chunks[chunks.length - 1] = { ...last, text: last.text.replace(/ +$/, "") };
       }
       const baseFont = runFont(style, {}, ctx, node.id);
-      const text = el(doc, "text", {
+      const text = el("text", {
         x, y, "font-size": size, "font-weight": style.weight, fill: baseFont.fill,
         "letter-spacing": baseFont.letterSpacing || null, style: "white-space: pre",
       }, parent);
       let shift = 0;
-      let current = null;
+      let current = {};
       for (const chunk of chunks) {
         const f = chunk.font;
         const key = [f.size, f.weight, f.italic, f.fill, f.shift].join("|");
-        if (!current || current.key !== key) {
+        if (current.key !== key) {
           const attrs = {};
           if (Math.abs(f.size - size) > 1e-9) attrs["font-size"] = f.size;
           if (f.weight !== style.weight) attrs["font-weight"] = f.weight;
@@ -264,16 +254,11 @@
             shift = f.shift;
           }
           if (f.letterSpacing !== baseFont.letterSpacing) attrs["letter-spacing"] = f.letterSpacing;
-          current = { key, node: Object.keys(attrs).length ? el(doc, "tspan", attrs, text) : text };
+          current = { key, node: Object.keys(attrs).length ? el("tspan", attrs, text) : text };
         }
-        current.node.appendChild(doc.createTextNode(chunk.text));
+        current.node.appendChild(document.createTextNode(chunk.text));
       }
-      lines.push({
-        x, baseline: y, width: line.width,
-        top: y - ctx.tokens.fonts.cap_height_em * size,
-        bottom: y + ctx.tokens.fonts.descender_em * size,
-        text: chunks.map((c) => c.text).join(""),
-      });
+      lines.push({ text: chunks.map((c) => c.text).join("") });
     }
     return lines;
   }
@@ -323,13 +308,10 @@
     }
     const f = m[3] !== undefined ? parseFloat(m[3]) : 0.5;
     const [x, y, w, h] = box;
-    switch (m[2]) {
-      case "left": return { id: m[1], side: "left", x, y: y + h * f, dir: [-1, 0] };
-      case "right": return { id: m[1], side: "right", x: x + w, y: y + h * f, dir: [1, 0] };
-      case "top": return { id: m[1], side: "top", x: x + w * f, y, dir: [0, -1] };
-      case "bottom": return { id: m[1], side: "bottom", x: x + w * f, y: y + h, dir: [0, 1] };
-      default: return { id: m[1], side: "center", x: x + w / 2, y: y + h / 2, dir: null };
-    }
+    const [fx, fy, dir] = {
+      left: [0, f, [-1, 0]], right: [1, f, [1, 0]], top: [f, 0, [0, -1]], bottom: [f, 1, [0, 1]], center: [0.5, 0.5, null],
+    }[m[2]];
+    return { id: m[1], side: m[2], x: x + w * fx, y: y + h * fy, dir };
   }
 
   function centerDir(from, to) {
@@ -362,7 +344,7 @@
       }
       out.push(q);
       const a = out[out.length - 2];
-      horizontal = Math.abs(a.y - q.y) <= EPS ? false : true;
+      horizontal = Math.abs(a.y - q.y) > EPS;
     }
     return out.filter((p, i) => i === 0 || Math.hypot(p.x - out[i - 1].x, p.y - out[i - 1].y) > EPS);
   }
@@ -394,13 +376,15 @@
 
   function prefixIds(svg, prefix) {
     const ids = new Set();
-    for (const node of svg.querySelectorAll("[id]")) {
+    const nodes = [svg, ...svg.querySelectorAll("*")];
+    for (const node of nodes) {
+      if (!node.id) continue;
       ids.add(node.id);
       node.id = prefix + node.id;
     }
-    const fix = (text) => text.replace(/url\(\s*#([^)\s]+)\s*\)/g, (m, id) =>
+    const fix = (text) => text.replace(/url\(\s*(["']?)#([^)"'\s]+)\1\s*\)/g, (m, quote, id) =>
       ids.has(id) ? `url(#${prefix}${id})` : m);
-    for (const node of svg.querySelectorAll("*")) {
+    for (const node of nodes) {
       for (const attr of Array.from(node.attributes)) {
         if ((attr.localName === "href") && attr.value.startsWith("#") && ids.has(attr.value.slice(1))) {
           node.setAttributeNS(attr.namespaceURI, attr.name, "#" + prefix + attr.value.slice(1));
@@ -410,15 +394,31 @@
       }
       if (node.localName === "style") node.textContent = fix(node.textContent);
     }
+    return ids;
   }
 
-  /* Rewrite each rule so it matches only inside `scope`; at-rules are dropped. */
-  function scopeCss(css, scope) {
+  const AT_STATEMENT = /\s*@(?:"[^"]*"|'[^']*'|\([^)]*\)|[^;{"'(])*;/y;
+
+  // Strings and [attributes] match whole, so that nothing inside them reads as an id or a comma.
+  const SELECTOR_TOKEN = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\[(?:"[^"]*"|'[^']*'|[^\]"'])*\]|#((?:\\[\da-f]{1,6}\s?|\\.|[\w\u0080-\uffff-])+)|\\.|\s*,\s*|[()]/gi;
+  const ID_ATTRIBUTE = /^\[\s*(id(?=\s*=)|(?:\*?\||xlink\\:)?href)\s*(\$?=)\s*(["']?)(#?)([^"'\]]+?)\3\s*\]$/;
+  const unescapeCss = (text) => text.replace(/\\(?:([\da-f]{1,6})\s?|(.))/gi, (m, hex, char) =>
+    char || String.fromCodePoint(Math.min(parseInt(hex, 16), 0x10ffff)));
+
+  /* Rewrite each rule so it matches only inside `scope`, with the ids that prefixIds() renamed;
+   * at-rules are dropped. */
+  function scopeCss(css, scope, ids, prefix) {
     const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
     let out = "";
     let dropped = 0;
     let i = 0;
     while (i < text.length) {
+      AT_STATEMENT.lastIndex = i;
+      if (AT_STATEMENT.test(text)) {
+        dropped++;
+        i = AT_STATEMENT.lastIndex;
+        continue;
+      }
       const open = text.indexOf("{", i);
       if (open < 0) break;
       let depth = 1;
@@ -431,24 +431,35 @@
       const prelude = text.slice(i, open).trim();
       if (prelude.startsWith("@")) dropped++;
       else if (prelude) {
-        const selectors = prelude.split(",").map((s) => `${scope} ${s.trim()}`).join(", ");
-        out += `${selectors} {${text.slice(open + 1, j - 1)}}\n`;
+        let nested = 0;
+        const selectors = prelude.replace(SELECTOR_TOKEN, (m, id) => {
+          if (m === "(") nested++;
+          else if (m === ")") nested--;
+          else if (m.trim() === "," && !nested) return `, ${scope} `;
+          const [, name, op, , hash, ref = id] = ID_ATTRIBUTE.exec(m) || [];
+          const own = ref && unescapeCss(ref);
+          if (!ids.has(own) || (name && (name === "id") === !!hash)) return m;
+          const renamed = CSS.escape(prefix + own);
+          return name ? `[${name}${op}"${hash}${renamed}"]` : `#${renamed}`;
+        });
+        out += `${scope} ${selectors} {${text.slice(open + 1, j - 1)}}\n`;
       }
       i = j;
     }
     return { css: out, dropped };
   }
 
+  function drawMissing(parent, { x, y, w, h }, ctx) {
+    el("rect", { x, y, width: w, height: h, fill: "none", stroke: ctx.colors.signal,
+      "stroke-width": 0.3, "stroke-dasharray": "1 1" }, parent);
+  }
+
   function placeEmbed(parent, panel, box, ctx) {
-    const doc = parent.ownerDocument;
-    const info = { path: panel.embed, missing: false, natural_mm: null, placed_mm: null, scale: null };
     const text = ctx.embeds[panel.embed];
     const placeholder = (message) => {
-      el(doc, "rect", { x: box.x, y: box.y, width: box.w, height: box.h, fill: "none",
-        stroke: ctx.colors.signal, "stroke-width": 0.3, "stroke-dasharray": "1 1" }, parent);
+      drawMissing(parent, box, ctx);
       ctx.issue("error", "missing-embed", panel.id, message);
-      info.missing = true;
-      return info;
+      return { path: panel.embed, missing: true, scale: null };
     };
     if (typeof text !== "string") return placeholder(`embed not found: ${panel.embed}`);
     const parsed = new DOMParser().parseFromString(text, "image/svg+xml");
@@ -465,27 +476,26 @@
     }
     if (!nw || !nh) return placeholder(`embed has no usable size: ${panel.embed}`);
     if (vb.length !== 4) {
-      svg.setAttribute("viewBox", `0 0 ${parseFloat(svg.getAttribute("width"))} ${parseFloat(svg.getAttribute("height"))}`);
+      svg.setAttribute("viewBox", `0 0 ${fmt(nw / UNIT_MM.px)} ${fmt(nh / UNIT_MM.px)}`);
     }
     const scale = (panel.fit || "contain") === "none" ? 1 : Math.min(box.w / nw, box.h / nh);
     const w = nw * scale;
     const h = nh * scale;
-    prefixIds(svg, `${panel.id}--`);
-    svg.setAttribute("data-embed-scope", panel.id);
+    const prefix = `${panel.id}--`;
+    const ids = prefixIds(svg, prefix);
     for (const style of Array.from(svg.getElementsByTagNameNS(SVG_NS, "style"))) {
-      const scoped = scopeCss(style.textContent, `[data-embed-scope="${panel.id}"]`);
+      const scoped = scopeCss(style.textContent, `[data-embed-scope="${panel.id}"]`, ids, prefix);
       style.textContent = scoped.css;
       if (scoped.dropped) {
         ctx.issue("warning", "embed-style", panel.id,
           `dropped ${scoped.dropped} @-rule(s) from the <style> of ${panel.embed}`);
       }
     }
-    const nested = doc.importNode(svg, true);
+    const nested = document.importNode(svg, true);
     for (const [k, v] of Object.entries({ x: box.x, y: box.y, width: w, height: h })) nested.setAttribute(k, fmt(v));
     nested.setAttribute("data-embed", panel.embed);
-    parent.appendChild(nested);
-    Object.assign(info, { natural_mm: [nw, nh], placed_mm: [box.x, box.y, w, h], scale });
-    return info;
+    el("g", { "data-embed-scope": panel.id }, parent).appendChild(nested);
+    return { path: panel.embed, missing: false, scale };
   }
 
   /* Ids left out of the SVG: hidden, inside a hidden group or panel, or an edge into one. */
@@ -494,26 +504,16 @@
     for (const coll of ["panels", "nodes", "edges", "raw"]) {
       for (const item of diagram[coll] || []) if (item && item.hidden && item.id) hidden.add(item.id);
     }
-    const nodes = diagram.nodes || [];
-    let changed = true;
-    while (changed) {
-      changed = false;
-      for (const node of nodes) {
-        if (node.kind === "group" && hidden.has(node.id)) {
-          for (const child of node.children || []) {
-            if (!hidden.has(child)) { hidden.add(child); changed = true; }
-          }
-        }
-        if (node.panel && hidden.has(node.panel) && !hidden.has(node.id)) {
-          hidden.add(node.id);
-          changed = true;
-        }
+    let known;
+    do {
+      known = hidden.size;
+      for (const node of diagram.nodes || []) {
+        if (node.panel && hidden.has(node.panel)) hidden.add(node.id);
+        if (node.kind === "group" && hidden.has(node.id)) for (const child of node.children || []) hidden.add(child);
       }
-    }
+    } while (hidden.size > known);
     for (const edge of diagram.edges || []) {
-      const from = String(edge.from || "").split(".")[0];
-      const to = String(edge.to || "").split(".")[0];
-      if (edge.hidden || hidden.has(from) || hidden.has(to)) hidden.add(edge.id);
+      if ([edge.from, edge.to].some((end) => hidden.has(String(end || "").split(".")[0]))) hidden.add(edge.id);
     }
     return hidden;
   }
@@ -521,7 +521,6 @@
   /* ---------- render ---------- */
 
   function render(diagram, options) {
-    const doc = options.document || document;
     const tokens = options.tokens;
     const issues = [];
     const ctx = {
@@ -530,35 +529,35 @@
       values: options.values || {},
       embeds: options.embeds || {},
       images: options.images || {},
-      usedValues: new Set(),
       issue(level, code, id, message) { issues.push({ level, code, id: id || null, message }); },
     };
     const W = diagram.canvas.width_mm;
     const H = diagram.canvas.height_mm;
-    const svg = el(doc, "svg", {
+    const svg = el("svg", {
       xmlns: SVG_NS, viewBox: `0 0 ${fmt(W)} ${fmt(H)}`, width: `${fmt(W)}mm`, height: `${fmt(H)}mm`,
       "font-family": fontFamilyAttr(tokens),
     });
-    const defs = el(doc, "defs", {}, svg);
-    el(doc, "rect", { width: W, height: H, fill: ctx.colors.paper }, svg);
+    const defs = el("defs", {}, svg);
+    el("rect", { width: W, height: H, fill: ctx.colors.paper }, svg);
     const geometry = { canvas: { width_mm: W, height_mm: H }, panels: [], nodes: [], edges: [], raw: [] };
-    const panelOrigin = {};
-    const boxes = {};
+    const panelOrigin = Object.create(null);
+    const boxes = Object.create(null);
     const concealed = concealedIds(diagram);
-    const scratch = el(doc, "g", {});
+    const scratch = el("g", {});
     const mount = (id) => (concealed.has(id) ? scratch : svg);
 
     for (const panel of diagram.panels || []) {
-      const g = el(doc, "g", { "data-id": panel.id, "data-role": "panel" }, mount(panel.id));
+      const g = el("g", { "data-id": panel.id, "data-role": "panel" }, mount(panel.id));
       panelOrigin[panel.id] = [panel.x, panel.y];
       boxes[panel.id] = [panel.x, panel.y, panel.w, panel.h];
-      const hasHeader = !!(panel.label || panel.title);
+      const hasHeader = panel.label || panel.title;
       const header = hasHeader ? tokens.shapes.panel.header_mm : 0;
       if (hasHeader) {
         const label = { id: panel.id, text: [] };
         if (panel.label) label.text.push({ style: "panel-label", t: panel.label });
-        const labelLayout = layoutText(label, { x: panel.x, y: panel.y, w: panel.w, h: header }, true, ctx);
-        drawText(g, labelLayout, { x: panel.x, y: panel.y, w: panel.w, h: header }, label, ctx);
+        const labelBox = { x: panel.x, y: panel.y, w: panel.w, h: header };
+        const labelLayout = layoutText(label, labelBox, true, ctx);
+        drawText(g, labelLayout, labelBox, label, ctx);
         if (panel.title) {
           const title = { id: panel.id, text: [{ style: "panel-title", t: panel.title }] };
           const tx = panel.x + (panel.label ? labelLayout.maxLine + 1.2 : 0);
@@ -568,9 +567,8 @@
           const box = { x: tx, y: panel.y + (panel.label ? dy : 0), w: panel.w, h: header };
           drawText(g, layoutText(title, box, true, ctx), box, title, ctx);
         }
-        el(doc, "line", Object.assign({ x1: panel.x, y1: panel.y + tokens.shapes.panel.rule_offset_mm,
-          x2: panel.x + panel.w, y2: panel.y + tokens.shapes.panel.rule_offset_mm },
-        strokeAttrs("rule", ctx, panel.id)), g);
+        const y = panel.y + tokens.shapes.panel.rule_offset_mm;
+        el("line", { x1: panel.x, y1: y, x2: panel.x + panel.w, y2: y, ...strokeAttrs("rule", ctx, panel.id) }, g);
       }
       const content = { x: panel.x, y: panel.y + header, w: panel.w, h: panel.h - header };
       const entry = { id: panel.id, box: [panel.x, panel.y, panel.w, panel.h],
@@ -587,7 +585,7 @@
         groups.push(node);
         continue;
       }
-      const [ox, oy] = node.panel && panelOrigin[node.panel] ? panelOrigin[node.panel] : [0, 0];
+      const [ox, oy] = panelOrigin[node.panel || ""] || [0, 0];
       if (node.panel && !panelOrigin[node.panel]) {
         ctx.issue("error", "unknown-id", node.id, `unknown panel '${node.panel}'`);
       }
@@ -609,38 +607,32 @@
         content.h = layout ? layout.height : 0;
       }
       boxes[node.id] = [x, y, w, h];
-      const g = el(doc, "g", { "data-id": node.id, "data-kind": node.kind }, mount(node.id));
+      const g = el("g", { "data-id": node.id, "data-kind": node.kind }, mount(node.id));
       const fill = fillColor(node.fill, ctx, node.id);
       const stroke = strokeAttrs(node.stroke, ctx, node.id);
       const entry = { id: node.id, kind: node.kind, panel: node.panel || null, box: [x, y, w, h],
-        content: [content.x, content.y, content.w, content.h], text: null, fonts_pt: [], image: null,
+        content: [content.x, content.y, content.w, content.h], text: null, fonts_pt: [],
         hidden: concealed.has(node.id) };
       if (node.kind === "box" || node.kind === "pill" || (node.kind === "text" && (fill || node.stroke))) {
         const r = node.kind === "pill" ? h / 2
           : node.kind === "box" ? (node.radius !== undefined ? node.radius : tokens.shapes.box.radius_mm) : 0;
-        el(doc, "rect", Object.assign({ x, y, width: w, height: h, rx: r || null,
-          fill: fill || "none" }, stroke), g);
+        el("rect", { x, y, width: w, height: h, rx: r || null, fill: fill || "none", ...stroke }, g);
       } else if (node.kind === "image") {
         const href = ctx.images[node.src];
         if (typeof href === "string") {
-          const image = el(doc, "image", { x, y, width: w, height: h,
+          const image = el("image", { x, y, width: w, height: h,
             preserveAspectRatio: node.fit === "fill" ? "none" : "xMidYMid meet" }, g);
           image.setAttributeNS(XLINK_NS, "xlink:href", href);
           image.setAttribute("href", href);
         } else {
-          el(doc, "rect", { x, y, width: w, height: h, fill: "none", stroke: ctx.colors.signal,
-            "stroke-width": 0.3, "stroke-dasharray": "1 1" }, g);
+          drawMissing(g, { x, y, w, h }, ctx);
           ctx.issue("error", "missing-image", node.id, `image not found: ${node.src}`);
         }
-        entry.image = { src: node.src, missing: typeof href !== "string" };
       }
       if (layout) {
-        const lines = drawText(g, layout, content, node, ctx);
-        const widest = lines.reduce((m, l) => Math.max(m, l.width), 0);
         entry.text = {
-          lines,
-          height: layout.height,
-          overflow_x: Math.max(0, widest - content.w),
+          lines: drawText(g, layout, content, node, ctx),
+          overflow_x: Math.max(0, layout.maxLine - content.w),
           overflow_y: Math.max(0, layout.height - content.h),
         };
         entry.fonts_pt = layout.fontsPt;
@@ -670,7 +662,7 @@
     for (const group of groups) {
       geometry.nodes.push({ id: group.id, kind: "group", panel: group.panel || null,
         box: groupBox(group.id) || [0, 0, 0, 0], children: group.children || [],
-        content: null, text: null, fonts_pt: [], image: null, hidden: concealed.has(group.id) });
+        content: null, text: null, fonts_pt: [], hidden: concealed.has(group.id) });
     }
 
     const markers = new Set();
@@ -681,8 +673,7 @@
       const to = anchorPoint(edge.to, boxes, ctx, edge.id);
       if (!from || !to || !token) {
         if (!token) ctx.issue("error", "unknown-token", edge.id, `unknown stroke token '${strokeName}'`);
-        geometry.edges.push({ id: edge.id, from: edge.from, to: edge.to, points: [], label: null,
-          hidden: concealed.has(edge.id) });
+        geometry.edges.push({ id: edge.id, points: [], label: null, hidden: concealed.has(edge.id) });
         continue;
       }
       const startDir = from.dir || centerDir(from, to);
@@ -692,30 +683,26 @@
       if ((edge.route || "orthogonal") === "orthogonal") points = orthogonal(points, startDir, endDir);
       const gap = edge.gap || token.gap_mm || [0, 0];
       points = shorten(points, gap[0], gap[1]);
-      const g = el(doc, "g", { "data-id": edge.id, "data-kind": "edge" }, mount(edge.id));
-      const attrs = Object.assign({ d: points.map((p, i) => `${i ? "L" : "M"}${fmt(p.x)},${fmt(p.y)}`).join(" "),
-        fill: "none" }, strokeAttrs(strokeName, ctx, edge.id));
+      const g = el("g", { "data-id": edge.id, "data-kind": "edge" }, mount(edge.id));
+      const attrs = { d: points.map((p, i) => `${i ? "L" : "M"}${fmt(p.x)},${fmt(p.y)}`).join(" "),
+        fill: "none", ...strokeAttrs(strokeName, ctx, edge.id) };
       if (token.marker === "arrow") {
         const markerId = `arrow-${token.color}`;
         if (!markers.has(markerId)) {
           markers.add(markerId);
-          const marker = el(doc, "marker", { id: markerId, viewBox: "0 0 10 10", refX: 9, refY: 5,
+          const marker = el("marker", { id: markerId, viewBox: "0 0 10 10", refX: 9, refY: 5,
             markerWidth: 8, markerHeight: 8, orient: "auto" }, defs);
-          el(doc, "path", { d: "M0,0 L10,5 L0,10 z", fill: ctx.colors[token.color] }, marker);
+          el("path", { d: "M0,0 L10,5 L0,10 z", fill: ctx.colors[token.color] }, marker);
         }
         attrs["marker-end"] = `url(#${markerId})`;
       }
-      el(doc, "path", attrs, g);
+      el("path", attrs, g);
       let labelGeom = null;
       if (edge.label) {
-        let best = 0;
-        for (let i = 1; i < points.length; i++) {
-          const len = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-          const prev = Math.hypot(points[best + 1].x - points[best].x, points[best + 1].y - points[best].y);
-          if (len > prev) best = i - 1;
-        }
+        const lengths = points.slice(1).map((p, i) => Math.hypot(p.x - points[i].x, p.y - points[i].y));
+        const best = lengths.reduce((top, len, i) => (len > lengths[top] ? i : top), 0);
         const a = points[best];
-        const b = points[best + 1];
+        const b = points[best + 1] || a;
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         const label = { id: edge.id, text: typeof edge.label === "string"
           ? [{ style: "edge-label", t: edge.label }] : edge.label, align: "center" };
@@ -729,24 +716,23 @@
         drawText(g, relaid, box, label, ctx);
         labelGeom = { box: [box.x, box.y, box.w, box.h], fonts_pt: relaid.fontsPt };
       }
-      geometry.edges.push({ id: edge.id, from: edge.from, to: edge.to,
-        from_id: from.id, to_id: to.id, points: points.map((p) => [p.x, p.y]), label: labelGeom,
+      geometry.edges.push({ id: edge.id, from_id: from.id, to_id: to.id,
+        points: points.map((p) => [p.x, p.y]), label: labelGeom,
         hidden: concealed.has(edge.id) });
     }
 
     for (const raw of diagram.raw || []) {
-      const g = el(doc, "g", { "data-id": raw.id, "data-kind": "raw" }, mount(raw.id));
+      const g = el("g", { "data-id": raw.id, "data-kind": "raw" }, mount(raw.id));
       const parsed = new DOMParser().parseFromString(
         `<g xmlns="${SVG_NS}" xmlns:xlink="${XLINK_NS}">${raw.svg}</g>`, "image/svg+xml");
       if (parsed.getElementsByTagName("parsererror").length) {
         ctx.issue("error", "bad-raw", raw.id, "raw SVG fragment is not well-formed");
       } else {
-        for (const child of Array.from(parsed.documentElement.childNodes)) g.appendChild(doc.importNode(child, true));
+        for (const child of Array.from(parsed.documentElement.childNodes)) g.appendChild(document.importNode(child, true));
       }
       geometry.raw.push({ id: raw.id, hidden: concealed.has(raw.id) });
     }
 
-    geometry.values_used = [...ctx.usedValues].sort();
     const svgText = new XMLSerializer().serializeToString(svg);
     const visibleIssues = issues.filter((item) => !item.id || !concealed.has(item.id));
     return { svg, svgText, geometry, issues: visibleIssues };

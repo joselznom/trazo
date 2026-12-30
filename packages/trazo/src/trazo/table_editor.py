@@ -51,7 +51,7 @@ from typing import Any
 
 from . import build_lock, table_hand
 from . import table as tb
-from .local_server import Conflict, NotFound, RequestError, Unprocessable
+from .local_server import Busy, Conflict, NotFound, RequestError, Unprocessable
 from .project import ASSETS_DIR, PROJECT
 
 SAVE_LOCK_WAIT = 20  # seconds, as the preview's own preparation waits (trazo.preview_inputs)
@@ -67,12 +67,6 @@ def spec_file(label: Any) -> str:
     if not tb.spec_path(label).is_file():
         raise NotFound(f"no table spec named {label}")
     return label
-
-
-class Busy(RequestError):
-    """Another build of the project held the build lock (HTTP 503)."""
-
-    status = 503
 
 
 def rendering(route: Callable[[Any], Any]) -> Callable[[Any], Any]:

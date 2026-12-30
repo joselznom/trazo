@@ -22,7 +22,7 @@ import check  # noqa: E402
 import risk  # noqa: E402
 
 MODULES_WITHOUT_ANNOTATIONS = 42
-RENDERER_SHA256 = "41dd04c3e8a95b79c8a404fb97a51f0b5a25e902f0b100adde44ee06023e0599"
+RENDERER_SHA256 = "9c146f73d9d9c7fad4b1ec8ba7719c8ba4c8d8de6442f7066f1c81326ec19f93"
 
 
 def tracked(*patterns: str) -> list[str]:

@@ -2,29 +2,12 @@ import json
 import time
 import unittest
 
-from _preview_browser import PreviewBrowserTestCase
+from _diagram_editor import DiagramEditorTestCase
 
-from trazo import diagram, diagram_editor
+from trazo import diagram
 
 
-class DiagramEditorBrowserTests(PreviewBrowserTestCase):
-    def setUp(self):
-        super().setUp()
-        self.keep_files(diagram.diagram_path("example"), diagram.HISTORY_PATH, *diagram.export_paths("example"))
-        self.addCleanup(diagram_editor.shutdown)
-
-    def point(self, selector: str, fx: float = 0.5, fy: float = 0.5) -> tuple[float, float]:
-        x, y = self.evaluate(
-            f"(() => {{ const r = document.querySelector({json.dumps(selector)}).getBoundingClientRect();"
-            f" return [r.left + r.width * {fx}, r.top + r.height * {fy}]; }})()"
-        )
-        return float(x), float(y)
-
-    def click(self, selector: str, fx: float = 0.5, fy: float = 0.5) -> None:
-        x, y = self.point(selector, fx, fy)
-        self.mouse("mousePressed", x, y)
-        self.mouse("mouseReleased", x, y)
-
+class DiagramEditorBrowserTests(DiagramEditorTestCase):
     def test_pointer_move_before_geometry_loads_does_not_throw(self):
         self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
@@ -58,12 +41,7 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
     def test_undo_while_editing_new_node_text_does_not_throw(self):
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
-        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.open_diagram("example")
         self.click('button[data-tool="text"]')
         self.click("#viewport", 0.45, 0.45)
         self.wait_for("!!document.querySelector('.text-editor')")
@@ -89,12 +67,7 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
               return origFetch(url, options);
             };
           })();"""}, self.session)
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
-        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.open_diagram("example")
         self.wait_for("window.__checkHeld === true")
         self.evaluate("DiagramEditor.startTextEdit('a', true)")
         self.wait_for("!!document.querySelector('.text-editor')")
@@ -111,12 +84,7 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
     def test_inspector_non_commit_button_while_editing_commits_text_first(self):
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
-        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.open_diagram("example")
         self.evaluate("DiagramEditor.startTextEdit('a', true)")
         self.wait_for("!!document.querySelector('.text-editor')")
         self.chrome.call("Input.insertText", {"text": "DRAFT"}, self.session)
@@ -134,6 +102,123 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         node = self.evaluate("DiagramEditor.state.diagram.nodes.find((n) => n.id === 'a')")
         self.assertEqual(node["text"], "DRAFT")
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
+
+    def test_a_new_bend_goes_where_the_line_already_passes(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["nodes"][0]["y"], spec["nodes"][1]["y"] = 2, 16
+        spec["edges"][0]["waypoints"] = [[50, 16]]
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_checked_diagram("example")
+        bends = "DiagramEditor.state.diagram.edges[0].waypoints"
+        to_client = """(([x, y]) => { const r = document.querySelector('#paper').getBoundingClientRect();
+          const z = DiagramEditor.state.view.zoom; return [r.left + x * z, r.top + y * z]; })"""
+        self.evaluate("DiagramEditor.select(['ab'])")
+        self.wait_for("!!document.querySelector('#overlay [data-role=waypoint-add]')")
+        with self.subTest("the + handle, on the stretch before the bend"):
+            handle = self.evaluate(f"{to_client}(['cx', 'cy'].map((k) =>"
+                                   " Number(document.querySelector('#overlay [data-role=waypoint-add]').getAttribute(k))))")
+            target = self.evaluate(f"{to_client}([42, 4])")
+            self.mouse("mousePressed", *handle)
+            self.mouse("mouseMoved", *target)
+            self.mouse("mouseReleased", *target)
+            self.assertEqual(self.evaluate(bends), [[42, 4], [50, 16]])
+        with self.subTest("a double click between two bends"):
+            self.mouse_double_click(*self.evaluate(f"{to_client}([46, 4])"))
+            self.assertEqual(self.evaluate(bends), [[42, 4], [46, 4], [50, 16]])
+
+    def test_a_double_click_reaches_what_the_pressed_handle_covers(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["edges"][0].update({"from": "a.center", "waypoints": [[42, 4], [50, 26]]})
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_checked_diagram("example")
+        with self.subTest("a bend"):
+            self.evaluate("DiagramEditor.select(['ab'])")
+            self.mouse_double_click(*self.point("#overlay [data-role=waypoint]"))
+            self.assertEqual(self.evaluate("DiagramEditor.state.diagram.edges[0].waypoints"), [[50, 26]])
+        with self.subTest("the anchor at the centre of a box, where an edge starts"):
+            centre = self.node_client_point("a")
+            self.evaluate("DiagramEditor.select(['a'])")
+            self.assertEqual(self.evaluate(f"document.elementFromPoint(...{list(centre)}).dataset.role"), "anchor")
+            self.mouse_double_click(*centre)
+            self.assertEqual(self.evaluate("DiagramEditor.state.editing?.id"), "a")
+
+    def test_ungrouping_a_group_and_the_group_inside_it_frees_every_node(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["nodes"] += [{**spec["nodes"][0], "id": "c", "y": 23, "h": 5},
+                          {"id": "inner", "kind": "group", "children": ["b", "c"]},
+                          {"id": "outer", "kind": "group", "children": ["a", "inner"]}]
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        for selection in (["outer", "inner"], ["inner", "outer"]):
+            with self.subTest(selection=selection):
+                self.evaluate(f"DiagramEditor.select({selection}); DiagramEditor.run('ungroup')")
+                self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.id)"), ["a", "b", "c"])
+                self.assertEqual(sorted(self.evaluate("DiagramEditor.state.sel")), ["a", "b", "c"])
+                self.evaluate("DiagramEditor.run('undo')")
+
+    def test_ids_that_every_javascript_object_has_work_like_the_others(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["panels"] = [{"id": "valueOf", "x": 50, "y": 0, "w": 39, "h": 30}]
+        spec["nodes"][0]["id"], spec["edges"][0]["from"] = "constructor", "constructor.right"
+        spec["nodes"][1].update(panel="valueOf", x=5)
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        self.assertEqual(self.evaluate("[...document.querySelectorAll('#layers .lid')].map((n) => n.textContent)"),
+                         ["valueOf", "b", "constructor", "ab"])
+        x, y = self.node_client_point("constructor")
+        self.mouse("mousePressed", x + 30, y)
+        self.mouse("mouseReleased", x + 30, y)
+        self.assertEqual(self.evaluate("DiagramEditor.state.sel"), ["constructor"])
+
+    def test_groups_and_raw_items_with_such_ids_can_be_selected(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["nodes"].append({"id": "toString", "kind": "group", "children": ["a"]})
+        spec["edges"][0]["from"] = "toString.right"
+        spec["raw"] = [{"id": "constructor", "svg": "<circle cx='10' cy='10' r='2'/>"}]
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        self.assertEqual(self.evaluate("DiagramEditor.state.boxes.toString.box"),
+                         self.evaluate("DiagramEditor.state.boxes.a.box"))
+        for element in ("toString", "constructor"):
+            self.evaluate(f"DiagramEditor.select(['{element}'])")
+            self.assertEqual(self.evaluate("DiagramEditor.state.sel"), [element])
+
+    def test_the_text_editor_changes_only_what_the_author_types(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        texts = ["5\u00a0mm", [{"t": "A\n"}, {"t": ""}, {"t": "\u00a0"}, {"t": "B"}]]
+        for node, text in zip(spec["nodes"], texts, strict=True):
+            node["text"] = text
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        for node_id in ("a", "b"):
+            self.evaluate(f"DiagramEditor.startTextEdit('{node_id}')")
+            self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.text)"), texts)
+        self.assertEqual(self.evaluate("DiagramEditor.state.undo.length"), 0)
+        for node_id in ("a", "b"):
+            self.evaluate(f"DiagramEditor.startTextEdit('{node_id}')")
+            self.chrome.call("Input.insertText", {"text": " wide"}, self.session)
+            self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.text)"),
+                         ["5\u00a0mm wide", [*texts[1][:-1], {"style": "node-body", "t": "B wide"}]])
+        self.evaluate("DiagramEditor.startTextEdit('b'); getSelection().selectAllChildren(document.querySelector('.text-editor').lastChild);"
+                      " document.execCommand('delete')")
+        self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes[1].text"), texts[1][:-1])
+        self.evaluate("DiagramEditor.startTextEdit('b'); getSelection().selectAllChildren(document.querySelector('.text-editor').firstChild);"
+                      " document.execCommand('delete')")
+        self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes[1].text"), texts[1][1:-1])
+        self.evaluate("DiagramEditor.run('undo'); DiagramEditor.startTextEdit('b'); getSelection().collapse(document.querySelector('.text-editor div').firstChild, 1)")
+        self.chrome.call("Input.insertText", {"text": "+"}, self.session)
+        self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes[1].text[0].t"), "A+\n")
 
     def test_switching_diagrams_while_load_is_in_flight_does_not_leak_text_edit(self):
         second_path = diagram.diagram_path("example2")
@@ -158,12 +243,7 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
               return origFetch(url, options);
             };
           })();"""}, self.session)
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
-        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.open_diagram("example")
         self.evaluate("location.hash = 'example2'")
         self.wait_for("window.__secondHeld === true")
 
@@ -184,24 +264,6 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.assertEqual(disk_first["nodes"][0]["text"], "Input")
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
-    def prepare_second_diagram(self):
-        second_path = diagram.diagram_path("second")
-        self.keep_files(second_path, *diagram.export_paths("example"), *diagram.export_paths("second"))
-        self.addCleanup(diagram_editor.shutdown)
-        second = {
-            "schema_version": 1,
-            "canvas": {"width_mm": 120, "height_mm": 60, "grid": 1},
-            "panels": [],
-            "nodes": [{"id": "only_second", "kind": "box", "x": 80, "y": 35, "w": 30, "h": 15, "text": "Second"}],
-            "edges": [],
-            "raw": [],
-        }
-        second_path.write_text(json.dumps(second), encoding="utf-8")
-
-    def open_diagram(self, name: str) -> None:
-        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", f"/diagrams#{name}")}, self.session)
-        self.wait_for(f"window.DiagramEditor?.state?.name === {json.dumps(name)} && !!DiagramEditor.state.geo")
-
     def node_client_point(self, node_id: str) -> tuple[float, float]:
         x, y = self.evaluate(f"""(() => {{
           const box = DiagramEditor.state.boxes[{json.dumps(node_id)}].box;
@@ -210,21 +272,6 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
           return [rect.left + v.x + (box[0] + box[2] / 2) * v.zoom, rect.top + v.y + (box[1] + box[3] / 2) * v.zoom];
         }})()""")
         return float(x), float(y)
-
-    def hold_fetch(self, needle: str, flag: str, release: str) -> None:
-        self.evaluate(f"""(() => {{
-          const orig = window.fetch;
-          window[{json.dumps(flag)}] = false;
-          let go;
-          window[{json.dumps(release)}] = () => {{ if (go) go(); }};
-          window.fetch = (url, options) => {{
-            if (String(url).includes({json.dumps(needle)})) {{
-              window[{json.dumps(flag)}] = true;
-              return new Promise((resolve) => {{ go = () => resolve(orig(url, options)); }});
-            }}
-            return orig(url, options);
-          }};
-        }})()""")
 
     def js_errors(self):
         return self.evaluate("window.__trazoTestErrors.filter((e) => !e.resource)")

@@ -9,7 +9,7 @@
 - Anti-framing (X-Frame-Options: DENY, CSP frame-ancestors 'none') and
   Cache-Control: no-store on every response; no CORS headers.
 - JSON replies that map RequestError (400), NotFound (404), Conflict (409),
-  Unprocessable (422) and StoreError (500) to statuses.
+  Unprocessable (422), Busy (503) and StoreError (500) to statuses.
 - Held replies (Changes): a request may wait, for a bounded time, until
   what it reports changes; closing a server answers every held request.
 """
@@ -64,6 +64,12 @@ class Unprocessable(RequestError):
     """Well-formed but invalid content, e.g. schema issues in `extra` (HTTP 422)."""
 
     status = 422
+
+
+class Busy(RequestError):
+    """Something the request needs stayed in use for too long (HTTP 503)."""
+
+    status = 503
 
 
 def seconds(value: str | None, name: str) -> float | None:
