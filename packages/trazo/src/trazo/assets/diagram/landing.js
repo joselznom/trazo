@@ -49,9 +49,9 @@
         else toast((res.data && res.data.error) || `HTTP ${res.status}`, "error");
       } },
       h("div", { class: "new-head" }, Icons.node("plus", 18), "New diagram"),
-      h("div", {}, h("span", { class: "lab", style: { display: "block", fontSize: "11px", color: "var(--text-3)", marginBottom: "3px" } }, "Name"), nameInput),
-      h("div", {}, h("span", { class: "lab", style: { display: "block", fontSize: "11px", color: "var(--text-3)", marginBottom: "3px" } }, "Width (mm)"), width),
-      h("div", {}, h("span", { class: "lab", style: { display: "block", fontSize: "11px", color: "var(--text-3)", marginBottom: "3px" } }, "Height (mm)"), height),
+      h("div", {}, h("span", { class: "lab" }, "Name"), nameInput),
+      h("div", {}, h("span", { class: "lab" }, "Width (mm)"), width),
+      h("div", {}, h("span", { class: "lab" }, "Height (mm)"), height),
       h("button", { type: "submit", class: "btn primary" }, "Create"));
       const landing = $("#landing");
       landing.replaceChildren(h("div", { class: "wrap" },
