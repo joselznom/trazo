@@ -46,6 +46,7 @@ POST /__table/convert              {op: check|convert|undo, doc, id} Make editab
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
@@ -96,22 +97,14 @@ def errors_to_http(run: Callable[[], Any]) -> Any:
         raise RequestError(str(exc)) from exc
 
 
-def open_comments() -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for c in tb.COMMENTS.load():
-        if c.get("status") == "open":
-            counts[c.get("table")] = counts.get(c.get("table"), 0) + 1
-    return counts
-
-
 def list_tables() -> list[dict[str, Any]]:
-    counts = open_comments()
+    counts = Counter(c.get("table") for c in tb.COMMENTS.load() if c.get("status") == "open")
     out = []
     for label in tb.all_labels():
         table = tb.build(label)
         spec = table.spec if isinstance(table.spec, dict) else {}
         out.append({"label": label, "title": spec.get("title", ""), "data": spec.get("data"),
-                    "status": tb.status_of(table), "open_comments": counts.get(label, 0),
+                    "status": tb.status_of(table), "open_comments": counts[label],
                     "kind": "hand" if table.hand else "spec"})
     return out
 
