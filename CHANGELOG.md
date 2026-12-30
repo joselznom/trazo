@@ -69,6 +69,9 @@ A paper now carries much shorter agent instructions.
 - When the trazo install on your computer is damaged, the plugin says that
   trazo is not set up and asks the agent to run setup. Before, it said that
   trazo was too old and asked for an update (#83).
+- The paper's README and the `import-word-edits` skill no longer send you to
+  the Diff tab, which is gone. They point to the changes marked in the
+  preview's text and to **Edits** above the page (#84).
 
 ### Removed
 
