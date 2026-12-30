@@ -281,7 +281,7 @@ def report(manuscript_counts=None, fields=False):
         edit_meta() if keywords else f"Add keywords to {meta['file']}", **meta_keywords)
 
     declared = {}  # path -> the (start, end) of its decl- sections
-    included: set[Path] = set()  # resolved files whose text all goes into a section with a placeholder
+    reported_with_declaration: set[Path] = set()
     items = group("declarations", "Declarations")
     for path, name, editable in files:
         text = texts[path]
@@ -303,7 +303,7 @@ def report(manuscript_counts=None, fields=False):
             na = re.fullmatch(r"not applicable\.?", words, re.IGNORECASE)
             mark = PLACEHOLDER.search(body)
             if mark:
-                included.update(child.resolve() for child in included_files(path, section, text))
+                reported_with_declaration.update(child.resolve() for child in included_files(path, section, text))
             status, detail = (("error", expansion_error) if expansion_error else ("error", "Empty") if not words
                               else ("error", "Contains a placeholder") if mark
                               else ("info", FORM) if form else ("ok", "Not applicable" if na else "Filled"))
@@ -318,7 +318,7 @@ def report(manuscript_counts=None, fields=False):
     items = group("placeholders", "Placeholders")
     metadata_path = PROJECT.path("metadata")
     for path, name, editable in [*files, (metadata_path, titled, False)]:
-        if path.resolve() in included:
+        if path.resolve() in reported_with_declaration:
             continue
         if path not in texts:
             if not path.is_file():

@@ -138,8 +138,8 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(agents.main(["--check"]), 0, err.getvalue())
 
     def test_sync_refuses_to_replace_a_skill_the_author_wrote(self):
-        for skill in ("comments", "journal-submission"):  # a project skill's name, a trazo skill's
-            with self.subTest(skill=skill):
+        for origin, skill in (("project", "comments"), ("trazo", "journal-submission")):
+            with self.subTest(origin=origin):
                 notes = self.targets[1] / skill / "notes.txt"
                 notes.parent.mkdir(parents=True)
                 notes.write_text("the author's\n")
