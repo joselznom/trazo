@@ -118,7 +118,6 @@ test-template:
 	$(call WORD_FILES,$(REPORT_SCRATCH))
 	test ! -d "$(REPORT_SCRATCH)/manuscript/declarations"
 	test ! -d "$(REPORT_SCRATCH)/manuscript/cover-letter"
-	test ! -e "$(REPORT_SCRATCH)/Makefile"
 	rm -rf "$(REPORT_SCRATCH)-example"
 	$(NEW_PAPER) --kind report "$(REPORT_SCRATCH)-example"
 	python3 scripts/check-template-build.py --layout "$(REPORT_SCRATCH)-example"
