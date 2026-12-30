@@ -200,7 +200,7 @@ help:
 	@echo "make fuzz            run Bombadil UI fuzz suites (FUZZ_TIME=45s, FUZZ_TARGET=preview|diagram|table)"
 	@echo "make acceptance      acceptance n1 + n2 (CHANGED_FROM=<ref> limits it; ACCEPTANCE_ARGS=--online makes the seed)"
 	@echo "make acceptance-auto  automatic acceptance: AUTO=push|tag (pre-push runs it); cached"
-	@echo "make test-linux      test-package and test-template in a Debian container (needs Docker)"
+	@echo "make test-linux      test-package, test-template and test-update in a Debian container (needs Docker)"
 	@echo "make template-agents refresh template/.agents and template/.claude skills"
 	@echo "make template-diagrams  re-export template/figures/diagrams"
 	@echo "make template-reference rewrite template/.trazo/templates/reference_universal.docx"
