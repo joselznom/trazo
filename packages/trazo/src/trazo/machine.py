@@ -277,8 +277,7 @@ def resolve_pandoc(configured: list[str]) -> tuple[list[str], str]:
     the default ["pandoc"] runs from PATH ("PATH") and, when PATH has none,
     as the full path of the Pandoc `trazo setup` unpacked ("data folder")
     or that machine.json records ("machine file"). Where is "" when no
-    Pandoc is found; the command is then the default, so running it fails
-    as before."""
+    Pandoc is found; the command is then the default, whose run fails."""
     if list(configured) != DEFAULT_PANDOC:
         return list(configured), "project setting"
     path, where = resolve_tool("pandoc")

@@ -1,9 +1,9 @@
 """MCP server for the desktop apps (Claude, ChatGPT): `trazo mcp`.
 
 JSON-RPC 2.0 over stdio, one message per line (the MCP stdio transport).
-It answers initialize at once and builds nothing at start. Every tool takes
-`project`, the absolute path of the paper folder, because the app decides
-the process's working folder.
+It answers initialize at once and builds nothing at start. The tools that
+work on an existing paper take `project`, the absolute path of its folder,
+because the app decides the process's working folder.
 
 trazo reads its project once, on import (trazo.project.PROJECT), so
 SUBPROCESS_TOOLS run `python -P -m trazo` in the project folder
@@ -39,9 +39,9 @@ SUBPROCESS_TOOLS = ("build", "check", "doctor", "paper_create", "paper_update", 
 
 
 def setup_status(args):
-    """The setup report. Stricter than plugin/session-start.sh, which checks
-    only the install and its version: `next` is "setup" also without uv or
-    Pandoc (unless the project sets commands.pandoc) or machine.json. When
+    """The setup report. Stricter than plugin/session-start.sh: `next` is
+    "setup" also without uv or Pandoc (unless the project sets
+    commands.pandoc) or when machine.json cannot be read. When
     the install or the latest release (trazo.updates, asked every time) is
     newer than the plugin, `next` is "plugin": setup would install the older
     trazo. Once the rest is current, "paper" when the project's template is

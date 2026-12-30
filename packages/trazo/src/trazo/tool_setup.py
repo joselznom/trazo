@@ -9,8 +9,8 @@
                          paper whose template is older than this trazo's
 
 The Pandoc archive (a zip, or a .tar.gz on Linux) is the official release
-asset for this platform, pinned below by version and sha256 (record 002);
-Chrome is Chrome for Testing's headless shell (record 009). Each is
+asset for this platform, pinned below by version and sha256;
+Chrome is Chrome for Testing's headless shell. Each is
 downloaded to a temporary file in the
 data folder, checked, unpacked into <data>/pandoc/<version>/ or
 <data>/chrome/<version>/ and deleted; temporary folders an interrupted run
@@ -82,7 +82,7 @@ PANDOC_ASSETS = {
 }
 CHROME_VERSION = "156.0.8078.73"  # Chrome for Testing's stable channel on 2026-10-29
 CHROME_URL = "https://storage.googleapis.com/chrome-for-testing-public/{version}/{platform}/{name}"
-# The headless shell (record 009). Chrome for Testing publishes no digests:
+# The headless shell. Chrome for Testing publishes no digests:
 # sizes and sha256 are those of the zips as downloaded on 2026-10-29 (Linux
 # on 2026-10-31). There is no Linux arm64 build.
 CHROME_ASSETS = {
