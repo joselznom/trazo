@@ -24,7 +24,7 @@
     pos[view] = scroller.scrollTop;
     view = v;
     undoLabel = undoId = null;
-    if (push) history.pushState({ view: v }, "", v === "doc" ? Trazo.path() : `?view=${v}`);
+    if (push) history.pushState({ view: v }, "", v === "doc" ? location.pathname : `?view=${v}`);
     fab.hidden = true;
     applyView();
     App.reveal(v === "doc" ? docView : v === "figures" ? figsView : submissionView);
@@ -53,7 +53,7 @@
       target = section && (section.querySelector("h1, h2") || section);
     }
     if (!target || !page.contains(target)) return false;
-    history.replaceState(null, "", Trazo.path());
+    history.replaceState(null, "", location.pathname);
     scrollToEl(target, !!(at || id));
     flash(target);
     return true;
@@ -67,8 +67,8 @@
   // A row of the Submission view on another document's page asked for its
   // place (and source line) here; see goToItem().
   let handoff = null;
-  try { handoff = JSON.parse(sget("preview-open-source:" + Trazo.path())); } catch (e) { handoff = null; }
-  sdel("preview-open-source:" + Trazo.path());
+  try { handoff = JSON.parse(sget("preview-open-source:" + location.pathname)); } catch (e) { handoff = null; }
+  sdel("preview-open-source:" + location.pathname);
   const handoffEl = handoff && view === "doc" ? landOnPlace(handoff) : null;
   // Restore the scroll position after a live reload (unless the address or
   // a Submission row asks for a place); the section in view then decides
@@ -145,7 +145,7 @@
     sset(scrollKey("submission"), String(pos.submission));
     if (cur && tab === "source") {
       const b = buffers.get(cur);
-      sset("preview-src:" + Trazo.path(), JSON.stringify({
+      sset("preview-src:" + location.pathname, JSON.stringify({
         file: cur, sel: editor2.getSelection(), scroll: editor2.getScroll(), dirty: !!b && isDirty(b) }));
     }
   });
@@ -190,8 +190,7 @@
         const wrote = () => App.writes() !== all.writes;
         const how = view === "doc" ? await updatePage(wrote) : "reload";
         if (how === "done" || how === "partial") { loaded[doc] = versions[doc]; blocksHeld = how === "partial"; }
-        // Also with the caret in the text: it comes back (restoreCaret). An MCP App
-        // view's page may stay after all, so the next poll goes on.
+        // Also with the caret in the text: it comes back (restoreCaret).
         else if (how === "reload" && !wrote() && !hasUnsaved() && App.reload(() => !hasUnsaved())) { polling = false; return; }
       }
       hold.hidden = !(busy && (versions[doc] !== loaded[doc] || blocksHeld || (view !== "doc" && stale)));

@@ -110,11 +110,10 @@
   // A reload the page cannot avoid (preview-update.js) may come with the caret in
   // a paragraph with nothing unsaved: the page comes back writing there, at the
   // same place, if the block (its file and key, which a numbered label is not)
-  // reads the same. Kept as the page goes (pagehide, which an MCP App view also
-  // sends when it swaps frames), and only for a reload. The caret's place is
-  // counted in the text as writing has it: writing drops the line break after a
-  // hard break, which flatText would read as a space.
-  const caretKey = "preview-caret:" + Trazo.path();
+  // reads the same. Kept as the page goes, and only for a reload. The caret's
+  // place is counted in the text as writing has it: writing drops the line break
+  // after a hard break, which flatText would read as a space.
+  const caretKey = "preview-caret:" + location.pathname;
   const bare = (text) => text.replace(/\s+/g, "");
   window.addEventListener("pagehide", () => { if (App.reloading()) keepCaret(); });
   function keepCaret() {

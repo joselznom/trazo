@@ -32,9 +32,7 @@
   }
   function applyTheme() {
     const root = document.documentElement, chosen = theme();
-    // "auto" follows the host app's theme in an MCP App view, else the system's.
-    const mode = chosen.mode === "auto" && window.TRAZO_VIEW?.theme ? window.TRAZO_VIEW.theme : chosen.mode;
-    for (const [key, value, fallback] of [["theme", mode, "auto"], ["palette", chosen.palette, "coral"]]) {
+    for (const [key, value, fallback] of [["theme", chosen.mode, "auto"], ["palette", chosen.palette, "coral"]]) {
       if (value === fallback) root.removeAttribute("data-" + key); else root.setAttribute("data-" + key, value);
     }
     window.dispatchEvent(new Event("trazo-theme"));
@@ -69,14 +67,10 @@
     }).catch(() => {});
   }
   window.addEventListener("pageshow", () => { reloadPending = false; });
-  // An MCP App view reloads once the new page's bundle came, and not at all if the
-  // author declines to leave unsaved work meanwhile: this page may stay.
   function reload(canReload = () => true) {
     if (reloadPending || !canReload()) return false;
     reloadPending = true;
-    Promise.resolve((window.TRAZO_VIEW || location).reload()).finally(() => {
-      if (window.TRAZO_VIEW) reloadPending = false;
-    });
+    location.reload();
     return true;
   }
 
@@ -96,7 +90,7 @@
   // One request at a time. Between workspace scans a preview page asks for document
   // state, and the server holds that request until the state changes or the next scan
   // is due (trazo.preview_status); catalogs and input fingerprints keep their one-second
-  // cadence. Host tool calls and document names colliding with status metadata use workspace only.
+  // cadence. Document names colliding with status metadata use workspace only.
   const listeners = new Map();
   let timer = null, polling = false, again = false, latest = null, workspaceAt = 0, digest = "", leaving = false;
   // Leaving the page aborts the held request: that is no lost server.
@@ -112,7 +106,7 @@
     if (polling || !listeners.size) return;
     clearTimeout(timer);
     polling = true;
-    const fast = !window.TRAZO_VIEW && [...listeners.values()].some(Boolean)
+    const fast = [...listeners.values()].some(Boolean)
       && !["comments", "docx", "synced", "building", "digest", "server"].some(name => Object.hasOwn(latest?.documents || {}, name));
     let failed = false;
     const asked = writes;
@@ -210,20 +204,13 @@
 
   function safeReturn(value) {
     if (!value || !value.startsWith("/") || value.startsWith("//")) return null;
-    // A preview MCP App view has no origin of its own to resolve against.
-    const origin = window.TRAZO_VIEW ? "http://trazo.invalid" : location.origin;
-    try { const url = new URL(value, origin); return url.origin === origin ? url.pathname + url.search + url.hash : null; }
+    try { const url = new URL(value, location.origin); return url.origin === location.origin ? url.pathname + url.search + url.hash : null; }
     catch (e) { return null; }
   }
-  // The page's path and query: in an MCP App view the page
-  // lives in a srcdoc frame, whose location cannot hold them.
-  const pagePath = () => window.TRAZO_VIEW?.path ?? location.pathname;
-  const pageSearch = () => window.TRAZO_VIEW?.search ?? location.search;
-  const returnUrl = safeReturn(new URLSearchParams(pageSearch()).get("return"));
-  // Moves to a fragment without a history entry; absolute, since a srcdoc
-  // frame would resolve a bare "#x" against the view's URL.
-  const replaceHash = (hash) => location.replace(`${location.href.split("#")[0]}#${hash}`);
-  function editorLink(path, name, from = pagePath() + pageSearch() + location.hash) {
+  const returnUrl = safeReturn(new URLSearchParams(location.search).get("return"));
+  // Moves to a fragment without a history entry.
+  const replaceHash = (hash) => location.replace(`#${hash}`);
+  function editorLink(path, name, from = location.pathname + location.search + location.hash) {
     return `${path}?return=${encodeURIComponent(safeReturn(from) || "/")}#${encodeURIComponent(name)}`;
   }
   // The theme button: the page's own, or a new one appended to `host`.
@@ -341,5 +328,5 @@
     load: (scope, name) => api(`/__review?scope=${scope}${name == null ? "" : "&name=" + encodeURIComponent(name)}`),
     change: (scope, body) => api("/__review", { ...body, scope }),
   };
-  window.Trazo = { api, watch, el, commentDeletion, plainClick, readPrefs, savePrefs, theme, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes, path: pagePath, search: pageSearch, replaceHash, applyTheme };
+  window.Trazo = { api, watch, el, commentDeletion, plainClick, readPrefs, savePrefs, theme, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes, replaceHash };
 })();

@@ -107,7 +107,7 @@ class ShellTests(PreviewBrowserTestCase):
         self.open()
         peers = []
         for path, ready in (("/supplementary.html", ".pv-bs-label"),
-                            ("/tables", "#te-theme"), ("/diagrams", "#home")):
+                            ("/tables", "thead th"), ("/diagrams", "#home")):
             target = self.chrome.call("Target.createTarget", {
                 "url": "about:blank", "browserContextId": self.context})["targetId"]
             session = self.chrome.call("Target.attachToTarget", {

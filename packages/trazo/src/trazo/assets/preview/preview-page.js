@@ -21,7 +21,7 @@
   const doc = window.PREVIEW_DOC;
   const DOCS = window.PREVIEW_TITLES || { manuscript: "Manuscript", supplementary: "Supplementary" };
   const docNames = Object.keys(DOCS);
-  const params = new URLSearchParams(Trazo.search());
+  const params = new URLSearchParams(location.search);
   const squash = Model.squash;
   const titleOf = Model.titleOf;
 
@@ -59,7 +59,7 @@
   // The blocks as built, before the viewer adds to them (labels included):
   // what an in-place update compares a new build with (preview-update.js).
   const built = Model.blocks(page);
-  let shownBlocks = { sections: built.sections, groups: built.groups.map((group) => group.map((el) => ({ el, key: Model.blockKey(el) }))) };
+  let shownBlocks = { sections: built.sections, groups: built.groups.map((group) => group.map((el) => ({ el, key: el.outerHTML }))) };
   // Labels, units, figures and citations of this document (see preview-model.js).
   const model = Model.analyse(page, doc);
   const { units, topSections, refsSection } = model;
@@ -157,7 +157,7 @@
     for (const img of $$("figure img", page)) {
       const name = Model.diagramOf(Model.srcOf(img));
       if (!name) continue;
-      const from = Trazo.path() + Trazo.search() + "#" + img.closest("figure").id;
+      const from = location.pathname + location.search + "#" + img.closest("figure").id;
       img.after(h("div", { class: "pv-diagram" },
         h("a", { href: diagramHref(name, from), title: diagramTitle(name), text: "Edit diagram" })));
     }

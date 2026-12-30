@@ -156,12 +156,12 @@
 
   // ---------------------------------------------------------------- state
   const viewFromUrl = () => {
-    const requested = new URLSearchParams(Trazo.search()).get("view");
+    const requested = new URLSearchParams(location.search).get("view");
     return requested === "figures" || (requested === "submission" && isArticle) ? requested : "doc";
   };
   let view = viewFromUrl();
   const pos = { doc: 0, figures: 0, submission: 0 };
-  const scrollKey = (v) => "preview-scroll:" + Trazo.path() + (v !== "doc" ? `?view=${v}` : "");
+  const scrollKey = (v) => "preview-scroll:" + location.pathname + (v !== "doc" ? `?view=${v}` : "");
   const mqNarrow = window.matchMedia("(max-width: 899px)");
   const S = {
     left: prefs.left !== false, right: prefs.right !== false, narrow: mqNarrow.matches, drawer: null,

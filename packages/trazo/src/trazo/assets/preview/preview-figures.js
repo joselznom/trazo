@@ -254,7 +254,7 @@
       button.addEventListener("click", () => editFigureCaption(it)); acts.append(button);
     }
     acts.append(exportButtons(it.doc, it.kind, it.id, it.src, it.el.querySelectorAll("img").length === 1));
-    if (isDiagram(it)) acts.append(h("a", { class: "pv-btn sm", href: diagramHref(it.diagram, Trazo.path() + Trazo.search() + "#" + it.id), title: diagramTitle(it.diagram), text: "Edit diagram" }));
+    if (isDiagram(it)) acts.append(h("a", { class: "pv-btn sm", href: diagramHref(it.diagram, location.pathname + location.search + "#" + it.id), title: diagramTitle(it.diagram), text: "Edit diagram" }));
     acts.append(h("button", { type: "button", class: "pv-btn sm ghost", "data-a": "cited", "aria-expanded": String(open), "aria-controls": listId,
       disabled: !it.cites.length, text: `Cited in (${it.cites.length}) ${open ? "▴" : "▾"}` }));
     const ul = h("ul", { class: "pv-cited", id: listId, hidden: !open });

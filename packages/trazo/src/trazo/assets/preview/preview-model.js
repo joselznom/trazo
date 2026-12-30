@@ -102,9 +102,7 @@
 
   // Figures (<figure id="fig:...">) and tables (<table id="tbl:...">), as
   // the cross-reference pass writes them; the caption starts with "Figure 1." etc.
-  // An image's own path: an MCP App view shows it as a data:
-  // URL and keeps the path in data-trazo-src.
-  const srcOf = (img) => img.dataset.trazoSrc || img.getAttribute("src") || "";
+  const srcOf = (img) => img.getAttribute("src") || "";
   function diagramOf(src) {
     let path;
     try { path = decodeURIComponent(src).replace(/^(?:\.\/|\/)/, "").split(/[?#]/)[0]; }
@@ -218,17 +216,6 @@
       [...parent.children].filter((el) => el.tagName !== "SECTION" && el.tagName !== "SCRIPT"));
     return { sections, groups };
   }
-  // What a block reads as, to compare builds: an MCP App view has its images
-  // inlined and their paths in data-trazo-src.
-  function blockKey(el) {
-    if (!el.querySelector("[data-trazo-src]")) return el.outerHTML;
-    const copy = el.cloneNode(true);
-    for (const img of copy.querySelectorAll("[data-trazo-src]")) {
-      img.setAttribute(img.localName === "img" ? "src" : "href", img.dataset.trazoSrc);
-      img.removeAttribute("data-trazo-src");
-    }
-    return copy.outerHTML;
-  }
 
   // Everything the viewer needs to know about one document body.
   function analyse(root, doc) {
@@ -243,5 +230,5 @@
     return analyse(new DOMParser().parseFromString(html, "text/html").body, doc);
   }
 
-  window.PreviewModel = { squash, label, sections, titleOf, outline, items, citations, crossCitations, analyse, parse, diagramOf, srcOf, blocks, blockKey };
+  window.PreviewModel = { squash, label, sections, titleOf, outline, items, citations, crossCitations, analyse, parse, diagramOf, srcOf, blocks };
 })();
