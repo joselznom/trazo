@@ -37,7 +37,6 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--app); }
 body { display: grid; grid-template-rows: var(--bar-h) 1fr; }
-[hidden] { display: none !important; }
 .ic { display: block; flex: none; }
 
 button { font: inherit; color: inherit; cursor: pointer; }

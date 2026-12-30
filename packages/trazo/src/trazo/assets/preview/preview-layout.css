@@ -49,7 +49,6 @@
   position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 7px 10px 7px 12px;
   border: 1px solid color-mix(in srgb, var(--pv-ok-dot) 45%, transparent); border-radius: 8px; background: var(--pv-add-bg); color: var(--pv-ink); font: 13px/1.4 var(--pv-sans);
 }
-.pv-edit-banner[hidden] { display: none; }
 .pv-banners:has(.pv-edit-banner:not([hidden])) { padding-bottom: 8px; }
 .pv-edit-banner .msg { flex: 1; min-width: 200px; }
 .pv-edit-banner .msg b { color: var(--pv-add-ink); font-weight: 600; }
