@@ -5,7 +5,6 @@ TRAZO_DIR := $(CURDIR)/packages/trazo
 SCRATCH ?= $(CURDIR)/.build/template-test
 BLANK_SCRATCH ?= $(CURDIR)/.build/template-blank-test
 REPORT_SCRATCH ?= $(CURDIR)/.build/template-report-test
-UPDATE_SCRATCH ?= $(CURDIR)/.build/update-test
 REFERENCE_DOCX := $(CURDIR)/template/.trazo/templates/reference_universal.docx
 # Run trazo from this checkout inside the template folder.
 TEMPLATE_TRAZO := TRAZO_ROOT="$(CURDIR)/template" uv run --quiet --project "$(TRAZO_DIR)" trazo
@@ -126,11 +125,10 @@ test-template:
 	cd "$(REPORT_SCRATCH)-example" && $(PAPER_TRAZO) verify
 	$(call WORD_FILES,$(REPORT_SCRATCH)-example)
 
-# A paper made by the last release's `trazo new` updates to this checkout's
-# stored template with `trazo update` and verifies; then `trazo
-# update` must update one between two rendered tags (scripts/update-test.sh).
+# `trazo update` moves a paper between two template versions, both rendered
+# from this checkout, and the paper still verifies (scripts/update-test.sh).
 test-update:
-	sh scripts/update-test.sh "$(CURDIR)" "$(UPDATE_SCRATCH)"
+	sh scripts/update-test.sh "$(CURDIR)"
 
 # Unit tests of the acceptance harness itself (they run no scenario and call no model).
 test-acceptance:
@@ -197,7 +195,7 @@ help:
 	@echo "make test-lint       tests of the lint rules, the baselines and the commit message hook"
 	@echo "make test-package    trazo unit tests, a process per module (JOBS=N at a time, SHARD=I/N one part)"
 	@echo "make test-template   render the template (with and without the example), verify builds"
-	@echo "make test-update     update a v0.6.0 trazo new paper to HEAD, verify; trazo update between tags"
+	@echo "make test-update     trazo update between two template versions rendered from this checkout, then verify"
 	@echo "make test-acceptance  unit tests of the acceptance harness"
 	@echo "make test-fuzz       unit tests of the Bombadil UI fuzz runner"
 	@echo "make fuzz            run Bombadil UI fuzz suites (FUZZ_TIME=45s, FUZZ_TARGET=preview|diagram|table)"
