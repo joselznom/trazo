@@ -109,7 +109,7 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         spec["nodes"][0]["y"], spec["nodes"][1]["y"] = 2, 16
         spec["edges"][0]["waypoints"] = [[50, 16]]
         path.write_text(json.dumps(spec), encoding="utf-8")
-        self.open_diagram("example")
+        self.open_checked_diagram("example")
         bends = "DiagramEditor.state.diagram.edges[0].waypoints"
         to_client = """(([x, y]) => { const r = document.querySelector('#paper').getBoundingClientRect();
           const z = DiagramEditor.state.view.zoom; return [r.left + x * z, r.top + y * z]; })"""
@@ -132,7 +132,7 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         spec = json.loads(path.read_text(encoding="utf-8"))
         spec["edges"][0].update({"from": "a.center", "waypoints": [[42, 4], [50, 26]]})
         path.write_text(json.dumps(spec), encoding="utf-8")
-        self.open_diagram("example")
+        self.open_checked_diagram("example")
         with self.subTest("a bend"):
             self.evaluate("DiagramEditor.select(['ab'])")
             self.mouse_double_click(*self.point("#overlay [data-role=waypoint]"))

@@ -17,6 +17,11 @@ class DiagramEditorTestCase(PreviewBrowserTestCase):
         self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", f"/diagrams#{name}")}, self.session)
         self.wait_for(f"window.DiagramEditor?.state?.name === {json.dumps(name)} && !!DiagramEditor.state.geo")
 
+    def open_checked_diagram(self, name: str) -> None:
+        """Also wait for the first check, which follows the redraws of opening: a redraw during a press loses a double click."""
+        self.open_diagram(name)
+        self.wait_for("document.querySelector('#lint .source-note')?.textContent.includes('Checked on disk')")
+
     def point(self, selector: str, fx: float = 0.5, fy: float = 0.5) -> tuple[float, float]:
         x, y = self.evaluate(
             f"(() => {{ const r = document.querySelector({json.dumps(selector)}).getBoundingClientRect();"
