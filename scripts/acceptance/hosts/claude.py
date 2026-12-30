@@ -155,5 +155,5 @@ class Claude:
         session.connect_ms = claude_events.connect_ms(log)
         if session.result.get("is_error"):
             reason = session.result.get("result") or session.result.get("subtype")
-            raise SessionFailed(f"claude session failed: {reason}\nlog: {raw}", session.trace)
+            raise SessionFailed(f"claude session failed: {reason}\nlog: {raw}")
         return session

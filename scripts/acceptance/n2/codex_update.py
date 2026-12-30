@@ -80,9 +80,9 @@ def hook_retrust(ctx: Context) -> None:
     (hook,) = codex.hook_list(sb)
     assert hook["key"] == old_hook["key"] and hook["trustStatus"] == "modified", hook
 
-    stale = codex.session(sb, None, ASK_OK, cwd=sb.work)  # Skip here: no usable login
+    stale = codex.session(sb, ASK_OK, cwd=sb.work)  # Skip here: no usable login
     assert stale.hook_notes == [], f"a modified hook still ran: {stale.hook_notes}"
     codex.trust_hooks(sb)
-    fresh = codex.session(sb, None, ASK_OK, cwd=sb.work)
+    fresh = codex.session(sb, ASK_OK, cwd=sb.work)
     assert fresh.hook_notes and "not set up" in fresh.hook_notes[0], fresh.hook_notes
     ctx.evidence.note("session proof: no hook note while modified, the 'not set up' note after trusting again")

@@ -123,11 +123,6 @@ class TrustTests(unittest.TestCase):
         listing = {"data": [{"hooks": [{"pluginId": "a@b", "key": 1}, {"pluginId": "trazo@trazo", "key": 2}]}]}
         self.assertEqual(codex_appserver.hooks_of(listing, "trazo@trazo"), [{"pluginId": "trazo@trazo", "key": 2}])
 
-    def test_the_approval_covers_one_plugin_server_only(self):
-        (edit,) = codex_appserver.approve_edit("trazo@trazo", "trazo")["edits"]
-        self.assertEqual(edit["keyPath"], "plugins")  # the id has an "@": written as a table, like the hooks
-        self.assertEqual(edit["value"], {"trazo@trazo": {"mcp_servers": {"trazo": {"default_tools_approval_mode": "approve"}}}})
-
 
 def jwt(exp: float) -> str:
     body = base64.urlsafe_b64encode(json.dumps({"exp": exp}).encode()).decode().rstrip("=")
@@ -204,7 +199,7 @@ class SessionOutcomeTests(unittest.TestCase):
         self.sessions = Path(tmp.name, "sessions")
         for patch in (mock.patch.dict(os.environ, {"CODEX_HOME": str(real)}), mock.patch.object(codex, "SESSIONS", self.sessions),
                       mock.patch.object(codex, "codex_bin", return_value="/usr/bin/codex"),
-                      mock.patch.object(codex, "mcp_tools", return_value=["setup_status"])):
+                      mock.patch.object(codex, "mcp_state", return_value=codex.McpState(["setup_status"], None))):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -220,7 +215,7 @@ class SessionOutcomeTests(unittest.TestCase):
         else:
             run = mock.patch.object(Sandbox, "_run_in_own_group", return_value=outcome)
         with run:
-            return codex.session(self.sb, None, "p", cwd=self.sb.work)
+            return codex.session(self.sb, "p", cwd=self.sb.work)
 
     def finished(self, stdout, code=0, stderr=""):
         return subprocess.CompletedProcess([], code, stdout, stderr)
@@ -241,7 +236,7 @@ class SessionOutcomeTests(unittest.TestCase):
         with self.assertRaises(SessionFailed) as raised:
             self.session(self.finished(self.stream(completed=False)))
         self.assertIn("cut short", str(raised.exception))
-        self.assert_clean(str(raised.exception), raised.exception.trace.raw_path.read_text())
+        self.assert_clean(str(raised.exception))
 
     def test_a_failed_turn_keeps_its_clean_message(self):
         failure = jsonl({"type": "turn.failed", "error": {"message": f"401 {SECRETS['id_token']}"}})
@@ -257,8 +252,7 @@ class SessionOutcomeTests(unittest.TestCase):
             self.session(error)
         cause = raised.exception.__cause__  # the exception that travels on: sb.run raises a redacted copy
         self.assertIsInstance(cause, subprocess.TimeoutExpired)
-        self.assert_clean(str(raised.exception), cause, cause.cmd, cause.stdout, cause.stderr,
-                          raised.exception.trace.raw_path.read_text())
+        self.assert_clean(str(raised.exception), cause, cause.cmd, cause.stdout, cause.stderr)
 
     def write_rollout(self):
         """What Codex leaves in its home while a session runs: a hook note and an echoed credential."""
@@ -276,7 +270,7 @@ class SessionOutcomeTests(unittest.TestCase):
                 raise outcome
             return outcome
         with mock.patch.object(Sandbox, "_run_in_own_group", side_effect=run):
-            return codex.session(self.sb, None, "p", cwd=self.sb.work)
+            return codex.session(self.sb, "p", cwd=self.sb.work)
 
     def assert_rollout_clean(self):
         kept = self.rollout.read_text(encoding="utf-8")
