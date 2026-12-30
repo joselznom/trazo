@@ -83,7 +83,7 @@ from .expand import PLACEHOLDER, ValuesError, load_values
 from .project import ASSETS_DIR, PROJECT
 from .resources import local_file
 from .review_comments import CommentStore
-from .review_history import History, rel, sha256_bytes
+from .review_history import History, rel
 from .review_storage import REVIEW_DIR, StoreError, review_lock, set_path, write_atomic
 
 ROOT = PROJECT.root
