@@ -93,7 +93,7 @@ class SetupStatusTests(ToolFolderCase):
         chrome = fake_tool(self.folder / "tools", "chrome", "Chromium 140")
         with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
             self.assertEqual(mcp.setup_status({"project": str(self.folder)})["chrome"],
-                             {"found": True, "path": str(chrome), "where": "project setting"})
+                             {"found": True, "path": str(chrome.resolve()), "where": "project setting"})
 
     def test_an_older_plugin_says_plugin(self):
         # Another app's newer plugin installed 0.10.0; setup from this 0.5.0 plugin would downgrade it.

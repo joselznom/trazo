@@ -90,7 +90,7 @@ class MentionTests(WritingCase):
           };
         })()""")
         self.type(" @smi")
-        self.wait_for("window.cutOff")
+        self.wait_for("window.cutOff && referencesAsked === null")
         self.type("t")
         self.assertEqual(self.menu(), ["smith2020"])
 
