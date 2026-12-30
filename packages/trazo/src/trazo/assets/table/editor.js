@@ -337,8 +337,8 @@
       : warns ? `Check: ${warns} warning${warns > 1 ? "s" : ""}` : "Check: ok";
     $("#te-idot").className = dot;
     const undo = $("#te-undo");
-    undo.disabled = !(st && st.undo);
-    undo.title = st && st.undo ? `Undo: ${st.undo} (⌘Z)` : "Nothing to undo";
+    undo.disabled = !st?.undo;
+    undo.title = st?.undo ? `Undo: ${st.undo} (⌘Z)` : "Nothing to undo";
     const hidden = st ? hiddenCount() : 0;
     const hb = $("#te-hidden");
     hb.textContent = `${showHidden ? "Hide" : "Show"} hidden (${hidden})`;
@@ -377,7 +377,7 @@
   }
   function openTable(t) {
     setDrawer(false);
-    if (t.label !== label) location.hash = t.label;
+    location.hash = t.label;
   }
 
   // ---------------------------------------------------------------- the table
@@ -422,7 +422,7 @@
     cap.insertAdjacentHTML("beforeend", st.model.caption_html);
     const ncols = leafIds().length;
     const thead = h("thead", null, st.model.header.map((row) => h("tr", null, row.map((c) => {
-      const isSel = (sel.kind === "column" && sel.id === c.id) || (sel.kind === "group" && sel.id === c.id);
+      const isSel = ["column", "group"].includes(sel.kind) && sel.id === c.id;
       const th = h("th", {
         colspan: c.colspan > 1 ? c.colspan : null, rowspan: c.rowspan > 1 ? c.rowspan : null, scope: "col",
         class: [c.kind !== "leaf" ? "te-grp" : alignClass(c.align), c.rowspan > 1 ? "te-span2" : "",
@@ -481,7 +481,7 @@
     if (focusKey) {
       const target = focusKey === "caption" ? cap : $$("th, td", table).find((el) =>
         `${el.tagName}:${el.dataset.id}:${el.dataset.row || ""}:${el.dataset.block || ""}` === focusKey);
-      if (target) target.focus({ preventScroll: true });
+      target?.focus({ preventScroll: true });
     }
   }
   $("#te-page").addEventListener("focusin", (e) => {
@@ -610,7 +610,7 @@
 
   // ---------------------------------------------------------------- undo and keys
   async function undo() {
-    if (!st || !st.undo) { flash("Nothing to undo"); return; }
+    if (!st?.undo) { flash("Nothing to undo"); return; }
     clearTimeout(saveTimer); clearTimeout(previewTimer);
     pending.clear();
     await queue;
@@ -618,9 +618,14 @@
     if (r.ok) {
       blocked = null;
       banner(r.data.warning, "err");
-      accept(r.data);
+      if (r.data.deleted) {
+        list = list.filter((t) => t.label !== label);
+        location.replace("#");
+      } else {
+        accept(r.data);
+        setSave(`Saved · ${st.file}`);
+      }
       flash(r.data.undone.replace(/^undone: /, "Undone: ").replace(/; next undo: .*$/, ""));
-      setSave(`Saved · ${st.file}`);
       loadList();
     } else {
       failed(r.data, "Undo failed");
@@ -759,7 +764,7 @@
     setSave("Loading…");
     if (!label) {
       if (list.length) { location.replace(`#${list[0].label}`); return; }
-      $("#te-page").replaceChildren(h("div", { class: "te-empty", text: "No tables yet. Press + New table to make one." }));
+      clearTable("No tables yet. Press + New table to make one.");
       setSave("No table selected");
       return;
     }

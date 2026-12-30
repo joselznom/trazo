@@ -130,6 +130,20 @@ class TableStateTests(PreviewBrowserTestCase):
                 path.write_bytes(good)
                 self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")
 
+    def test_undoing_the_creation_of_a_table_opens_another_one(self):
+        fresh = table.spec_path("fresh")
+        self.keep_files(fresh)
+        table.HISTORY.write_file(fresh, table.dump_spec(table.table_hand.new_spec("Fresh.", None)), "new fresh")
+        self.open_table()
+        self.evaluate("location.hash = '#fresh'")
+        self.wait_for("document.querySelector('.te-cap')?.textContent.includes('Fresh.') && !document.querySelector('#te-undo').disabled")
+        self.evaluate("document.querySelector('#te-undo').click()")
+        self.wait_for("document.querySelector('.te-flash')")
+        self.assertEqual(self.evaluate("document.querySelector('.te-flash').textContent"), "Undone: new fresh")
+        self.wait_for("location.hash === '#cohorts' && document.querySelector('.te-cap')?.textContent.includes('Cohorts.')")
+        self.assertNotIn("fresh", self.evaluate("document.querySelector('#te-list').textContent"))
+        self.assertFalse(fresh.exists())
+
     def test_the_table_loads_once_the_server_answers(self):
         self.fail_fetches("/__catalog", "/__table")
         self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/tables#results")}, self.session)

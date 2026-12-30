@@ -33,7 +33,9 @@ POST /__table/shared               {base_sha256, ops, label?, hidden?} set ops o
                                      table is rendered; 422 when a clean table would get
                                      errors. Returns the state of `label` (or {}).
 POST /__table/undo                 {label, hidden?} reverts this table's last spec (or
-                                     its shared) change; 409 when the file changed since
+                                     its shared) change; 409 when the file changed since.
+                                     Returns {undone, deleted: true} when that change
+                                     created the table
 GET  /__table/sections             {documents: [{doc, title, sections: [{file, line, title}]}]}
 POST /__table/new                  {title, file, line, rows?} a table typed by hand: writes
                                      its spec (rows: pasted cells, the first row the
@@ -233,7 +235,10 @@ def undo_table(request: dict[str, Any]) -> dict[str, Any]:
     message = errors_to_http(lambda: tb.undo(label))
     if message == "nothing to undo":
         raise RequestError("nothing to undo")
-    return {**table_state(label, bool(request.get("hidden"))), "undone": message, **warned()}
+    undone = {"undone": message, **warned()}
+    if not tb.spec_path(label).is_file():
+        return {**undone, "deleted": True}
+    return {**table_state(label, bool(request.get("hidden"))), **undone}
 
 
 def sections() -> dict[str, Any]:
