@@ -2786,28 +2786,30 @@
   /* ---------- align and distribute ---------- */
 
   function alignable() {
+    const isSelected = (id) => S.sel.includes(id);
+    const movesWithContainer = (id) => chainOf(id).slice(0, -1).some(isSelected)
+      || leafIds(id).some((leaf) => isSelected(findItem(leaf).item.panel));
     return S.sel.filter((id) => {
       const f = findItem(id);
-      return f && f.coll !== "edges" && f.coll !== "raw" && !isLocked(id) && boxOf(id);
+      return f && f.coll !== "edges" && f.coll !== "raw" && !isLocked(id) && boxOf(id) && !movesWithContainer(id);
     });
+  }
+
+  function moveAlong(d, id, i, by) {
+    const delta = round2(by);
+    if (delta) applyMove(d, [id], i ? 0 : delta, i ? delta : 0);
   }
 
   function alignSelection(mode) {
     const ids = alignable();
     if (ids.length < 2) return;
     const all = unionBox(ids.map(boxOf));
+    const i = ["left", "center", "right"].includes(mode) ? 0 : 1;
+    const along = { left: 0, top: 0, center: 0.5, middle: 0.5, right: 1, bottom: 1 }[mode];
     commit(`align ${mode}`, (d) => {
       for (const id of ids) {
         const b = boxOf(id);
-        let dx = 0;
-        let dy = 0;
-        if (mode === "left") dx = all[0] - b[0];
-        if (mode === "center") dx = all[0] + all[2] / 2 - (b[0] + b[2] / 2);
-        if (mode === "right") dx = all[0] + all[2] - (b[0] + b[2]);
-        if (mode === "top") dy = all[1] - b[1];
-        if (mode === "middle") dy = all[1] + all[3] / 2 - (b[1] + b[3] / 2);
-        if (mode === "bottom") dy = all[1] + all[3] - (b[1] + b[3]);
-        if (Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6) applyMove(d, [id], round2(dx), round2(dy));
+        moveAlong(d, id, i, all[i] + all[i + 2] * along - (b[i] + b[i + 2] * along));
       }
     });
   }
@@ -2823,8 +2825,7 @@
     commit(`distribute ${axis === "x" ? "horizontally" : "vertically"}`, (d) => {
       let at = start;
       for (const x of items) {
-        const delta = round2(at - x.b[i]);
-        if (Math.abs(delta) > 1e-6) applyMove(d, [x.id], axis === "x" ? delta : 0, axis === "x" ? 0 : delta);
+        moveAlong(d, x.id, i, at - x.b[i]);
         at += x.b[i + 2] + gap;
       }
     });
