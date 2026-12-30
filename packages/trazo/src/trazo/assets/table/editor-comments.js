@@ -74,11 +74,13 @@
       }
       return true;
     }
-    let sending = false;
+    // One request at a time for the drafts of the table on screen.
+    let sending = null;
     function sendOnce(body, message) {
-      if (sending) return false;
-      sending = true;
-      return commentOp(body, message).finally(() => { sending = false; });
+      const drafts = cdrafts;
+      if (sending === drafts) return false;
+      sending = drafts;
+      return commentOp(body, message).finally(() => { if (sending === drafts) sending = null; });
     }
     // The last comment change of this table (⌘Z here undoes table edits).
     const undoComment = (expect) => commentOp({ op: "undo", ...(expect ? { expect } : {}) }, "Undone");
@@ -121,9 +123,9 @@
         const send = async () => {
           const raw = ta.value;
           if (!raw.trim()) return;
-          const body = { op: "add", comment: raw };
+          const body = { op: "add", comment: raw }, drafts = cdrafts;
           if (E.composeFor) body.target = E.composeFor;
-          if (await sendOnce(body, "Comment added") && cdrafts.new === raw) { delete cdrafts.new; E.renderPanel(); }
+          if (await sendOnce(body, "Comment added") && drafts === cdrafts && drafts.new === raw) { delete drafts.new; E.renderPanel(); }
         };
         const ta = draftField("new", "", "Comment for the agent…", "New comment", send);
         out.push(h("div", { class: "te-compose" }, h("div", { class: "te-to" }, "New comment on ", h("code", { text: E.targetText(E.composeFor) })),
@@ -152,12 +154,12 @@
         if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
       };
       const submit = async () => {
-        const raw = cdrafts[key] ?? (mode === "edit" ? c.comment : ""), value = raw.trim();
+        const drafts = cdrafts, raw = drafts[key] ?? (mode === "edit" ? c.comment : ""), value = raw.trim();
         const body = mode === "edit" ? (value && value !== c.comment ? { op: "update", id: c.id, comment: value } : null)
           : value ? { op: "reply", id: c.id, by: "author", text: value, status: "open" } : null;
         if (body && !await sendOnce(body, mode === "edit" ? "Comment edited" : "Reply sent; the comment is open for the agent again")) return;
         // Text typed while the request was pending belongs to the next edit.
-        if ((cdrafts[key] ?? raw) === raw && cedit && cedit.id === c.id && cedit.mode === mode) close();
+        if (drafts === cdrafts && (drafts[key] ?? raw) === raw && cedit && cedit.id === c.id && cedit.mode === mode) close();
       };
       const acts = h("div", { class: "te-cacts" });
       const btn = (text, onclick, cls, title) => acts.append(h("button", { type: "button", class: `pv-btn sm${cls ? " " + cls : ""}`, text, title, onclick }));

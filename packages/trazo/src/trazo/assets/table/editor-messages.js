@@ -6,7 +6,7 @@
   "use strict";
   const T = (window.TableEditor = window.TableEditor || {});
   T.messages = function (h, unsaved) {
-    const $ = (s) => document.querySelector(s);
+    const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
     function setSave(text, error) {
       const el = $("#te-save");
       el.textContent = text;
@@ -40,11 +40,53 @@
         h("button", { type: "button", class: "te-icon", "aria-label": "Dismiss", text: "✕", onclick: () => banner(null) }));
       el.hidden = false;
     }
-    const notSaved = (content) => banner(content, "err unsaved");
-    // After a save: `warning` is trouble after the file was written.
-    function saved(data, noticeAtEdit) {
-      const el = $("#te-banner");
-      if (el.firstChild === noticeAtEdit && !el.matches(".err:not(.unsaved)")) banner(null);
+    // The text fields in the save under way, in the last save that failed, and all
+    // those whose text was refused and not saved since.
+    let sent = [], lost = [];
+    const refused = new Set();
+    function sending(ops, { typed, shared }) {
+      sent = typed ? ops.map((op) => (shared ? "shared:" : "") + op.path) : [];
+      setSave("Saving…");
+    }
+    function notSaved(content) {
+      lost = sent;
+      banner(content, "err unsaved");
+    }
+    // The issues of a refused save: beside the field each one names, else in the banner.
+    function clearFieldErrors() {
+      $$(".te-fielderr").forEach((e) => e.remove());
+      $$(".te-in.bad").forEach((e) => e.classList.remove("bad"));
+    }
+    function showIssues(issues, message) {
+      if (!refused.size) clearFieldErrors();
+      sent.forEach((path) => refused.add(path));
+      const rest = [], rows = new Set();
+      for (const it of issues) {
+        const field = it.id && $$("[data-ids]").find((el) => el.dataset.ids.split(" ").includes(it.id));
+        if (field) {
+          field.classList.add("bad");
+          const row = field.closest(".te-row") || field.parentElement;
+          if (!rows.has(row)) row.querySelectorAll(".te-fielderr").forEach((e) => e.remove());  // of an earlier save
+          rows.add(row);
+          row.append(h("div", { class: "te-fielderr", text: it.message }));
+        } else rest.push(it);
+      }
+      if (rest.length || !issues.length) {
+        notSaved(h("div", null, h("b", { text: message || "Not saved" }),
+          rest.length ? h("ul", null, rest.map((it) => h("li", { text: it.message }))) : null));
+      }
+    }
+    // After a save: the notice of a failed one goes when the author made this edit after
+    // reading it, or when this edit is of the same text fields. The errors beside the
+    // fields stay until those fields are saved or drawn again. `warning` is trouble
+    // after the file was written.
+    function saved(data, noticeAtEdit, file) {
+      sent.forEach((path) => refused.delete(path));
+      if (!$(".te-in.bad")) refused.clear();
+      if (!refused.size) clearFieldErrors();
+      setSave(refused.size ? "Not saved: fix the errors" : `Saved · ${file}`, refused.size > 0);
+      const el = $("#te-banner"), again = el.matches(".unsaved") && lost.length && lost.every((path) => sent.includes(path));
+      if ((again || el.firstChild === noticeAtEdit) && !el.matches(".err:not(.unsaved)")) banner(null);
       if (data.warning) banner(data.warning, "err");
     }
     // A 409. `kept`: another program wrote the file during the save, and these copies hold the edits.
@@ -63,6 +105,6 @@
       banner(data.warning, "err");
       flash(data.undone.replace(/^undone: /, "Undone: ").replace(/; next undo: .*$/, ""));
     }
-    return { setSave, flash, banner, notSaved, saved, conflict, failed, undone };
+    return { setSave, sending, showIssues, flash, banner, notSaved, saved, conflict, failed, undone };
   };
 })();

@@ -59,30 +59,37 @@
     }
 
     // ------------------------------------------------------------ rows and columns
-    async function addRow(block) {
-      let id;
+    let adding = null;  // the row or column that the last click is adding: {list, at, id}
+    // Add what `make` returns for the place after `at`, selected at the click, or after
+    // what an earlier click on the same place adds. Returns its id once saved.
+    async function addAfter(list, at, ids, make) {
+      const earlier = adding && adding.list === list && adding.at === at ? adding : null;
+      const mine = adding = { list, at, id: null };
       const saved = await E.save(() => {
-        const ids = body().map((item) => item.id), at = selectedRow();
-        id = freshId(block ? "b" : "r", ids);
-        const before = at ? ids[ids.indexOf(at) + 1] || null : null;
-        return [{ op: "row-add", id, before, ...(block ? { block: "Block" } : {}) }];
+        const now = ids(), i = now.indexOf(earlier && now.includes(earlier.id) ? earlier.id : at);
+        const op = make(i >= 0 && now[i + 1] ? now[i + 1] : null);
+        mine.id = op.id || op.item.id;
+        return [op];
       });
-      if (!saved) return;
+      if (adding === mine) adding = null;
+      return saved ? mine.id : null;
+    }
+    async function addRow(block) {
+      const ids = () => body().map((item) => item.id);
+      const id = await addAfter("rows", selectedRow(), ids, (before) => (
+        { op: "row-add", id: freshId(block ? "b" : "r", ids()), before, ...(block ? { block: "Block" } : {}) }));
+      if (!id) return;
       if (block) { E.select({ kind: "block", id }); return; }
       const item = E.st.model && E.st.model.body.find((b) => b.key && b.key.row === id);
       if (item && item.cells.length) E.select({ kind: "cell", id: item.cells[0].id, row: item.row });
     }
     async function addColumn() {
-      let id;
-      const saved = await E.save(() => {
+      const top = E.sel.id ? E.leafPath(E.sel.id).split(".")[0] : null;
+      const id = await addAfter("columns", top, () => E.spec.columns.map((c) => c.id), (before) => {
         const taken = E.spec.columns.flatMap((c) => (c.columns || [c]).map((x) => x.id));
-        id = freshId("c", taken);
-        const top = E.sel.id && E.leafPath(E.sel.id).split(".")[0];
-        const i = E.spec.columns.findIndex((c) => c.id === top);
-        const before = i >= 0 && E.spec.columns[i + 1] ? E.spec.columns[i + 1].id : null;
-        return [{ op: "add", into: "columns", item: { id, header: `Column ${taken.length + 1}` }, before }];
+        return { op: "add", into: "columns", item: { id: freshId("c", taken), header: `Column ${taken.length + 1}` }, before };
       });
-      if (saved) E.select({ kind: "column", id });
+      if (id) E.select({ kind: "column", id });
     }
     function removeRow() {
       const id = selectedRow();
@@ -91,10 +98,12 @@
       E.save([{ op: "row-remove", row: id }]);
     }
     async function moveRow(step) {
-      const id = selectedRow(), ids = body().map((item) => item.id), i = ids.indexOf(id);
-      if (i < 0 || i + step < 0 || i + step >= ids.length) return;
-      const leaf = E.sel.id;
-      await E.save([{ op: "row-move", row: id, before: step < 0 ? ids[i - 1] : ids[i + 2] || null }]);
+      const id = selectedRow(), leaf = E.sel.id;
+      await E.save(() => {
+        const ids = body().map((item) => item.id), i = ids.indexOf(id);
+        if (i < 0 || !ids[i + step]) return [];
+        return [{ op: "row-move", row: id, before: (step < 0 ? ids[i - 1] : ids[i + 2]) || null }];
+      });
       // A cell is selected by its position: follow the row to its new one.
       const item = E.st.model && E.st.model.body.find((b) => b.key && b.key.row === id);
       if (item) E.select({ kind: "cell", id: leaf, row: item.row });

@@ -294,9 +294,20 @@ A paper now carries much shorter agent instructions.
   column a valid id of its own (#89).
 - `trazo table describe` prints the errors of a table typed by hand, not only
   how many there are (#89).
-- In the table editor, the notice of a failed save closes when a later save
-  succeeds, a table's note is shown as plain text, not as a warning, and the
-  table's number is updated as soon as the document is built (#89).
+- In the table editor, a table's note is shown as plain text, not as a warning,
+  and the table's number is updated as soon as the document is built (#89).
+- In the table editor, what you type while the page waits to open another table
+  is saved, and a comment being sent no longer stops or clears the same comment
+  on another table (#89).
+- Quick clicks in the table editor add up while an earlier edit is still being
+  saved: moves, new rows and columns, row keys, values shown and rules (#89).
+- The notice of a failed save in the table editor closes when you save that
+  field again, or make an edit after the notice appears. A refused field keeps its
+  error until you correct it (#89).
+- If your last edit in the table editor cannot be saved, opening another table
+  keeps the page and tells you. Before, the edit was lost (#89).
+- `trazo table patch` refuses a path such as `maps.site.name.A` when two fields
+  fit it. The shared file also takes the whole `maps` (#89).
 
 ### Removed
 

@@ -69,14 +69,14 @@
         const rules = E.spec.highlight || [];
         const mine = rules.map((r, i) => [r, i]).filter(([r]) => r.column === sel.id);
         out.push(h("div", { class: "te-sec" }, h("h4", { text: "Bold the best value" }), mine.map(([r, i]) => ruleRow(r, i, false)),
-          mine.length ? null : btn("+ Bold the best value", () => saveRules([...rules, newRule(sel.id)]))));
+          mine.length ? null : btn("+ Bold the best value", () => saveRules((now) => [...now, newRule(sel.id)]))));
       }
       const sibs = at.siblings, i = sibs.indexOf(col);
       const acts = [
         h("button", { type: "button", class: "pv-btn sm", text: "← Move", disabled: i === 0 ? "" : null,
-          onclick: () => E.save([{ op: "move", column: path, before: sibs[i - 1].id }]) }),
+          onclick: () => moveColumn(path, -1) }),
         h("button", { type: "button", class: "pv-btn sm", text: "Move →", disabled: i === sibs.length - 1 ? "" : null,
-          onclick: () => E.save([{ op: "move", column: path, before: sibs[i + 2] ? sibs[i + 2].id : null }]) }),
+          onclick: () => moveColumn(path, 1) }),
       ];
       if (parent && !parent.pivot) acts.push(btn("Ungroup", () => ungroup(parent)));
       if (!parent && E.isLeaf(sibs[i + 1])) acts.push(btn("Group with next", () => groupWithNext(col, sibs[i + 1])));
@@ -84,10 +84,22 @@
       out.push(h("div", { class: "te-sec te-acts" }, acts, E.hand ? null : btn("Ask the agent to change this column", () => E.ask("change-column"))));
       return out;
     }
-    function ungroup(group) {
-      const ops = group.columns.map((c) => ({ op: "add", into: "columns", item: c, before: group.id }));
-      ops.push({ op: "remove", column: group.id });
-      E.save([...ops, ...remapColumnRules(group.columns.map((c) => [`${group.id}.${c.id}`, c.id]))]);
+    // Edits of columns read the table as the edits queued before them left it.
+    function moveColumn(path, step) {
+      E.save(() => {
+        const at = E.colAt(path), i = at ? at.siblings.indexOf(at.col) : -1;
+        if (i < 0 || !at.siblings[i + step]) return [];
+        const next = at.siblings[step < 0 ? i - 1 : i + 2];
+        return [{ op: "move", column: path, before: next ? next.id : null }];
+      });
+    }
+    function ungroup({ id }) {
+      E.save(() => {
+        const at = E.colAt(id);
+        if (!at) return [];
+        return [...at.col.columns.map((c) => ({ op: "add", into: "columns", item: c, before: id })), { op: "remove", column: id },
+          ...remapColumnRules(at.col.columns.map((c) => [`${id}.${c.id}`, c.id]))];
+      });
       E.sel = { kind: "table" };
     }
     // Rules and marks that name a column follow it when it moves into or out
@@ -105,17 +117,23 @@
       return ops;
     }
     function groupWithNext(a, b) {
-      const id = E.uniqueId("group", E.spec.columns.map((c) => c.id));
-      E.save([{ op: "add", into: "columns", before: a.id, item: { id, header: "Group", columns: [a, b] } },
-        { op: "remove", column: a.id }, { op: "remove", column: b.id },
-        ...remapColumnRules([[a.id, `${id}.${a.id}`], [b.id, `${id}.${b.id}`]])]);
-      E.sel = { kind: "column", id: `${id}.${a.id}` };
+      E.save(() => {
+        const id = E.uniqueId("group", E.spec.columns.map((c) => c.id));
+        const both = [a, b].map((c) => E.colAt(c.id));
+        if (!both.every(Boolean)) return [];
+        E.sel = { kind: "column", id: `${id}.${a.id}` };
+        return [{ op: "add", into: "columns", before: a.id, item: { id, header: "Group", columns: both.map((at) => at.col) } },
+          { op: "remove", column: a.id }, { op: "remove", column: b.id },
+          ...remapColumnRules([[a.id, `${id}.${a.id}`], [b.id, `${id}.${b.id}`]])];
+      });
     }
     function removeColumn(path) {
-      const spec = E.spec;
-      const ids = [...new Set([...(spec.highlight || []), ...(spec.emphasis || []), ...(spec.marks || [])].map((rule) => rule.column))];
-      const removed = ids.filter((id) => E.leafPath(id) === path || E.leafPath(id).startsWith(`${path}.`));
-      E.save([{ op: "remove", column: path }, ...remapColumnRules(removed.map((id) => [id, null]))]);
+      E.save(() => {
+        const spec = E.spec;
+        const ids = [...new Set([...(spec.highlight || []), ...(spec.emphasis || []), ...(spec.marks || [])].map((rule) => rule.column))];
+        const removed = ids.filter((id) => E.leafPath(id) === path || E.leafPath(id).startsWith(`${path}.`));
+        return [{ op: "remove", column: path }, ...remapColumnRules(removed.map((id) => [id, null]))];
+      });
       E.sel = { kind: "table" };
     }
     function groupProps() {
@@ -129,15 +147,20 @@
         } })));
       if (col.pivot) {
         out.push(ctx("Columns per value", `One group of columns per ${col.pivot}`, E.advanced ? h("code", { text: col.id }) : null));
-        const all = distinct(col.pivot), chosen = col.values || all;
-        const items = [...chosen, ...all.filter((v) => !chosen.includes(v))].map((v) => ({ value: v, text: E.plain(mapped(col.pivot, v)), code: v, off: !chosen.includes(v) }));
-        const setValues = (vals) => E.save([{ op: "set", path: `columns.${col.id}.values`, value: vals }]);
+        const all = distinct(col.pivot), shown = () => (E.colAt(col.id) || at).col.values || all;
+        const listed = () => [...shown(), ...all.filter((v) => !shown().includes(v))];
+        const items = listed().map((v) => ({ value: v, text: E.plain(mapped(col.pivot, v)), code: v, off: !shown().includes(v) }));
+        const setValues = (change) => E.save(() => {
+          const now = E.colAt(col.id);
+          if (!now || now.col.pivot !== col.pivot) return [];  // these are the values of another field
+          return [{ op: "set", path: `columns.${col.id}.values`, value: change() }];
+        });
         out.push(h("div", { class: "te-sec" },
           ...adv(row("Pivot field", selectCtl(fieldNames().filter((f) => fieldType(f) === "string").map((f) => [f, f]), col.pivot,
             (v) => E.save([{ op: "set", path: `columns.${col.id}.pivot`, value: v }, { op: "set", path: `columns.${col.id}.values`, value: null }]), "Pivot field"))),
-          row("Values", orderList(items, (next) => setValues(next.filter((x) => !x.off).map((x) => x.value)),
+          row("Values", orderList(items, (change) => setValues(() => change(listed()).filter((x) => shown().includes(x))),
             (it) => h("input", { type: "checkbox", checked: it.off ? null : "", "aria-label": `Show ${it.value}`, onclick: (e) => e.stopPropagation(),
-              onchange: (e) => setValues(items.filter((x) => (x === it ? e.target.checked : !x.off)).map((x) => x.value)) })), true),
+              onchange: ({ target: { checked } }) => setValues(() => listed().filter((x) => (x === it.value ? checked : shown().includes(x)))) })), true),
           row("Columns", children)));
       } else {
         out.push(ctx("Group", col.header, E.advanced ? h("code", { text: col.id }) : null));
@@ -148,9 +171,9 @@
       const sibs = E.spec.columns, i = sibs.indexOf(col);
       out.push(h("div", { class: "te-sec te-acts" },
         h("button", { type: "button", class: "pv-btn sm", text: "← Move", disabled: i === 0 ? "" : null,
-          onclick: () => E.save([{ op: "move", column: col.id, before: sibs[i - 1].id }]) }),
+          onclick: () => moveColumn(col.id, -1) }),
         h("button", { type: "button", class: "pv-btn sm", text: "Move →", disabled: i === sibs.length - 1 ? "" : null,
-          onclick: () => E.save([{ op: "move", column: col.id, before: sibs[i + 2] ? sibs[i + 2].id : null }]) }),
+          onclick: () => moveColumn(col.id, 1) }),
         col.pivot ? null : btn("Ungroup", () => ungroup(col)),
         btn(col.pivot ? "Delete these columns" : "Delete group", () => removeColumn(col.id), "te-danger")));
       return out;

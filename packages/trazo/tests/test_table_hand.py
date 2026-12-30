@@ -90,6 +90,8 @@ class RenderTests(Restore):
                                ({"body": [{"id": "r1"}, {"id": "r1", "block": "x"}]}, "duplicate row id"),
                                ({"body": [{"id": "r1", "cells": {"study": 3}}]}, "must be text"),
                                ({"body": [{"id": "b1", "block": "only"}]}, "no rows"),
+                               ({"columns": [{"id": "g", "header": "G", "columns": [{"id": i, "header": i}]} for i in "ab"]},
+                                "duplicate column id 'g'"),
                                ({"columns": [{"id": "a", "field": "x", "header": "A"}]}, "unknown key 'field'")):
             with self.subTest(message=message):
                 errors = table.build(write(**extra)).errors

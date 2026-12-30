@@ -94,7 +94,6 @@ import hashlib
 import json
 import math
 import re
-import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -106,6 +105,7 @@ from .project import PROJECT
 from .review_comments import CommentStore
 from .review_history import History, rel
 from .review_storage import REVIEW_DIR, holds_text, review_lock, set_path, write_atomic
+from .table_grid import display_width, pad
 
 ROOT = PROJECT.root
 SPEC_DIR = PROJECT.path("table_specs")
@@ -183,12 +183,6 @@ def escape(text: str) -> str:
     if text[:1] in ("-", "+"):
         text = "\\" + text
     return table_hand.BLOCK_START.sub(r"\1\\\2", text)
-
-
-def display_width(text: str) -> int:
-    """Columns the text takes in a monospaced grid (wide characters count 2)."""
-    return sum(0 if unicodedata.category(ch) in ("Mn", "Me", "Cf") else
-               2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
 
 
 # -------------------------------------------------- files
@@ -947,7 +941,7 @@ def cell_line(widths: list[int], cells: list[tuple[int, int, str]]) -> str:
     out = "|"
     for start, end, text in cells:
         room = sum(widths[start:end]) + 3 * (end - start - 1)
-        out += f" {text}{' ' * (room - display_width(text))} |"
+        out += f" {pad(text, room)} |"
     return out
 
 
@@ -1218,9 +1212,9 @@ def patch_shared(ops: Any, base_sha256: str | None = None,
         for op in ops:
             path = op.get("path")
             if (op.get("op") != "set" or not isinstance(path, str) or "value" not in op
-                    or not path.startswith(("formats.", "maps."))):
-                raise TableError("shared patches are set ops on formats.<name> or "
-                                 "maps.<field>.<value>")
+                    or not (path == "maps" or path.startswith(("formats.", "maps.")))):
+                raise TableError("shared patches are set ops on formats.<name>, "
+                                 "maps.<field>.<value> or the whole maps")
             set_path(shared, path.split(".", 2), op["value"], path, TableError)
             summary.append(f"set {path}")
         problems = Checker().shared(shared)

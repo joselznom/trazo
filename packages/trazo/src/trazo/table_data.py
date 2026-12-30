@@ -13,8 +13,8 @@ DATA_KEYS = {"schema_version", "generator", "inputs", "values", "records"}
 
 def not_finite(value: Any) -> bool:
     """Whether a value is NaN or infinite, or holds such a number (json.dumps writes both)."""
-    if isinstance(value, dict):
-        return any(map(not_finite, value.values()))
+    if isinstance(value, (dict, list)):
+        return any(map(not_finite, value.values() if isinstance(value, dict) else value))
     return isinstance(value, float) and not math.isfinite(value)
 
 
@@ -60,11 +60,13 @@ def digest(spec: Any) -> str | None:
 
 
 def check_maps(ops: list[dict[str, Any]], tables: Iterable[Table]) -> None:
-    """Refuse maps.site.name.A when the data has no field 'site': the dot may belong to the field."""
+    """Refuse maps.site.name.A unless 'site' is the only field it can name: the dot may belong to 'site.name'."""
     paths = [str(op.get("path")).split(".", 2) for op in ops]
     dotted = [parts for parts in paths if parts[0] == "maps" and "." in parts[-1]]
     fields = {field for table in tables for field in table.fields} if dotted else set()
     for parts in dotted:
-        if fields and parts[1] not in fields:
-            raise TableError(f"set {'.'.join(parts)}: the data has no field {parts[1]!r}; "
-                             "for a field with a dot in its name, set the whole 'maps' of the table")
+        path = ".".join(parts)
+        found = sorted(field for field in fields if path.startswith(f"maps.{field}."))
+        if found != [parts[1]]:
+            why = f"the fields {', '.join(map(repr, found))} fit it" if len(found) > 1 else f"the data has no field {parts[1]!r}"
+            raise TableError(f"set {path}: {why}; for a field with a dot in its name, set the whole 'maps'")

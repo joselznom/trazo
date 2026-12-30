@@ -51,7 +51,7 @@ CITATION = re.compile(r"(\[[^\[\]\n]*?(?<![\w.])-?@[\w:.#$%&+?<>~/-]+[^\[\]\n]*\
 # What Pandoc takes as the marker of a numbered list at the start of a cell: (1) a. iv)
 # Not "Dr." or "p. 12": those are abbreviations, which it keeps on one line with the next word.
 ROMAN = r"m*(?:cm)?d?(?:cd)?c*(?:xc)?l?(?:xl)?x*(?:ix)?v?(?:iv)?i*"
-BLOCK_START = re.compile(rf"^(?!p\. \d|\(\w+\.)(\(?(?:\d+|[A-Za-z]|(?=\w){ROMAN}|(?=\w){ROMAN.upper()}))([.)])(?=\s|$)")
+BLOCK_START = re.compile(rf"^(?!p\. [0-9]|\(\w+\.)(\(?(?:\d+|[A-Za-z]|(?=\w){ROMAN}|(?=\w){ROMAN.upper()}))([.)])(?=\s|$)")
 TABLE_LABEL = re.compile(r"#tbl:([\w-]+)")
 NUMBER = re.compile(r"^[-+−]?\d[\d.,]*%?$")
 
@@ -134,8 +134,9 @@ def check_columns(checker: Checker, columns: Any) -> set[str]:
             continue
         for child in col["columns"]:
             leaf(child, where)
-    checker.unique(leaves, "columns")
-    return {c["id"] for c in leaves}
+    ids = {c["id"] for c in leaves}
+    checker.unique(leaves if len(ids) < len(leaves) else columns, "columns")
+    return ids
 
 
 def check_body(checker: Checker, body: Any, leaves: set[str]) -> None:

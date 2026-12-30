@@ -50,6 +50,7 @@
   let editing = false;      // a header or label is being edited on the table
   const pending = new Map();  // path -> value ("shared:" prefix: _shared.json)
   let saveTimer = null, previewTimer = null, queue = Promise.resolve();
+  let noticeAtTyping = null, failures = 0;
   let busy = 0, blocked = null, lastStatus = null, lastCatalog = null;
   let stateVersion = 0;     // discard polls started before a load or save completed
   let editVersion = 0;      // also protect typing and queued edits from old GETs/previews
@@ -57,7 +58,7 @@
   App.mountTheme($(".te-top"), { themeButton: $("#te-theme") });
 
   // ---------------------------------------------------------------- messages
-  const { setSave, flash, banner, notSaved, saved, conflict, failed, undone } = T.messages(h, () => busy || pending.size);
+  const { setSave, sending, showIssues, flash, banner, notSaved, saved, conflict, failed, undone } = T.messages(h, () => busy || pending.size);
 
   // ---------------------------------------------------------------- spec helpers
   // Spec path of a leaf of the model: <id>, <group>.<leaf>, or <pivot>.<leaf>
@@ -183,18 +184,19 @@
   }
 
   // ---------------------------------------------------------------- saving
-  // `ops` may be a function: an edit that rewrites a whole map or list reads
-  // the state left by the edits queued before it.
+  // `ops` may be a function: it reads the state left by the edits queued before.
+  // `opts.typed`: text fields, typed under `opts.notice`.
   function save(ops, opts) {
     opts = opts || {};
-    const noticeAtEdit = $("#te-banner").firstChild;
+    const noticeAtEdit = opts.typed ? opts.notice : $("#te-banner").firstChild;
     queue = queue.then(async () => {
       if (blocked) return refuse();
       const list = typeof ops === "function" ? ops() : ops;
+      if (!list.length) return true;
       const { sha256 } = opts.shared ? st.shared : st;
       const body = { label, base_sha256: sha256, ops: list, hidden: showHidden };
       busy += 1;
-      setSave("Saving…");
+      sending(list, opts);
       let r;
       try {
         r = await api(opts.shared ? "/__table/shared" : "/__table", body);
@@ -202,10 +204,8 @@
         busy -= 1;
       }
       if (r.ok) {
-        clearFieldErrors();
         accept(r.data);
-        setSave(`Saved · ${opts.shared ? st.shared.file : st.file}`);
-        saved(r.data, noticeAtEdit);
+        saved(r.data, noticeAtEdit, opts.shared ? st.shared.file : st.file);
         loadList();
         return true;
       } else if (r.status === 409) {
@@ -222,6 +222,9 @@
     }).catch((error) => {
       setSave("Not saved: network or server error", true);
       notSaved(`Could not save this edit: ${error.message}. Edit the field again to retry.`);
+    }).then((ok) => {
+      failures += ok ? 0 : 1;
+      return ok;
     });
     return queue;
   }
@@ -237,6 +240,7 @@
   }
   function setPending(path, value) {
     editVersion += 1;
+    if (!pending.size) noticeAtTyping = $("#te-banner").firstChild;
     pending.set(path, value);
     if (blocked) refuse(); else setSave("Editing…");
     clearTimeout(saveTimer);
@@ -257,8 +261,9 @@
     clearTimeout(saveTimer);
     if (!pending.size || blocked) return queue;
     const { ops, shared } = takePending();
-    if (ops.length) save(ops);
-    if (shared.length) save(shared, { shared: true });
+    const typed = { typed: true, notice: noticeAtTyping };
+    if (ops.length) save(ops, typed);
+    if (shared.length) save(shared, { ...typed, shared: true });
     return queue;
   }
   async function livePreview() {
@@ -277,28 +282,6 @@
       st = { ...st, model: r.data.model };
       renderTable();
       P.updateSample();
-    }
-  }
-
-  // ---------------------------------------------------------------- issues
-  function clearFieldErrors() {
-    $$(".te-fielderr").forEach((e) => e.remove());
-    $$(".te-in.bad").forEach((e) => e.classList.remove("bad"));
-  }
-  function showIssues(issues, message) {
-    clearFieldErrors();
-    const rest = [];
-    for (const it of issues) {
-      const field = it.id && $$("[data-ids]").find((el) => el.dataset.ids.split(" ").includes(it.id));
-      if (field) {
-        field.classList.add("bad");
-        const row = field.closest(".te-row") || field.parentElement;
-        row.append(h("div", { class: "te-fielderr", text: it.message }));
-      } else rest.push(it);
-    }
-    if (rest.length || !issues.length) {
-      notSaved(h("div", null, h("b", { text: message || "Not saved" }),
-        rest.length ? h("ul", null, rest.map((it) => h("li", { text: it.message }))) : null));
     }
   }
 
@@ -742,10 +725,24 @@
     $("#te-panel").replaceChildren();
     $("#te-page").replaceChildren(h("div", { class: "te-empty", text: message }));
   }
+  // Save everything typed so far, also what is typed while a save is on its way.
+  async function settle() {
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && field.closest("#te-page, #te-panel")) field.blur();
+    const saves = flush();
+    await saves;
+    if (!blocked && (editing || pending.size || queue !== saves)) await settle();
+  }
   async function route() {
+    const before = failures;
+    await settle();
     const next = decodeURIComponent(location.hash.slice(1));
-    await flush();
     if (next === label && st) return;
+    if (st && failures !== before) {
+      history.replaceState(null, "", `#${label}`);
+      flash("Your last edit is not saved. Open the table again to leave without it.");
+      return;
+    }
     label = next;
     sel = { kind: "table" };
     Cm.reset();
