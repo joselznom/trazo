@@ -3,8 +3,9 @@
 // `trazo table patch` operations sent with the spec's sha256; the server
 // validates, saves, records history and renders the Markdown. The table is
 // drawn from the server's render model, so each cell knows its leaf id and
-// row. Numbers are never edited here, only how they are shown. The panels,
-// comments and editing on the table are in the other editor-*.js files.
+// row. The numbers of a table from the data are not edited here, only how they
+// are shown. The panels, comments and editing on the table are in the other
+// editor-*.js files.
 (function () {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);
@@ -114,11 +115,7 @@
     const cell = item && item.cells.find((c) => c.id === sel.id);
     return cell ? { item, cell } : null;
   }
-  function hiddenCount() {
-    let n = 0;
-    for (const c of spec.columns) for (const leaf of (c.columns || [c])) if (leaf.hidden) n += 1;
-    return n;
-  }
+  const hiddenCount = () => spec.columns.flatMap((c) => c.columns || [c]).filter((c) => c.hidden).length;
   // Client copy of the server's set op, for live previews only.
   function setPath(target, path, value) {
     let parts = path.split(".");
