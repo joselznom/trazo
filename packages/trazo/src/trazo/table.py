@@ -68,6 +68,7 @@ Patch operations (a JSON list, applied all-or-nothing, then checked):
     {"op": "set", "path": "columns.score.mean.header", "value": "Mean"}
         segments after "columns" are column ids, then keys; other paths are
         plain keys ("title", "rows.order.site", "formats.ci", "maps.group.A");
+        a map's value may hold dots, a field with one needs the whole "maps";
         null deletes the key
     {"op": "add", "into": "columns" | "columns.<group or pivot id>", "item": {...}, "before": ID}
     {"op": "remove", "column": ID}          ID is <id> or <group>.<leaf>
@@ -79,8 +80,7 @@ without errors would get some, and renders every table. `new`, `patch` and
 comment changes record history in .trazo/review/table_history.json; `undo`
 reverts the newest entry (with LABEL: the newest change of that spec, or a
 shared edit made from its editor) and refuses if the file or comment changed
-since. The preview's table editor (/tables, trazo.table_editor) uses the
-same functions.
+since.
 
 Table editor comments live in .trazo/review/table_comments.json:
 {id, table, target?, comment, status, replies, created}, target {"column":
@@ -1051,7 +1051,7 @@ def apply_op(spec: dict[str, Any], op: dict[str, Any]) -> str:
         path = op.get("path")
         if not isinstance(path, str) or not path or "value" not in op:
             raise TableError("set needs a 'path' and a 'value' (null deletes)")
-        parts = path.split(".")
+        parts = path.split(".", 2 if path.startswith("maps.") else -1)
         if parts[0] == "columns" and len(parts) > 1:
             siblings, at, rest = columns, None, parts[1:]
             while rest and isinstance(siblings, list) and any(
@@ -1178,7 +1178,6 @@ def patch(label: str, ops: Any, base_sha256: str | None = None) -> list[str]:
 
     Refuses (SpecInvalid) a result with errors other than stale data, and
     (SpecChanged) a spec whose sha256 is not base_sha256 when one is given.
-    The CLI and the editor's POST /__table both call this.
     """
     ops = as_ops(ops)
     path = spec_path(label)
@@ -1220,10 +1219,10 @@ def patch_shared(ops: Any, base_sha256: str | None = None,
         for op in ops:
             path = op.get("path")
             if (op.get("op") != "set" or not isinstance(path, str) or "value" not in op
-                    or path.split(".")[0] not in ("formats", "maps") or path.count(".") < 1):
+                    or not path.startswith(("formats.", "maps."))):
                 raise TableError("shared patches are set ops on formats.<name> or "
                                  "maps.<field>.<value>")
-            set_path(shared, path.split("."), op["value"], path, TableError)
+            set_path(shared, path.split(".", 2), op["value"], path, TableError)
             summary.append(f"set {path}")
         problems = Checker().shared(shared)
         if problems:

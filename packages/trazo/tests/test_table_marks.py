@@ -1,5 +1,6 @@
 """Table marks (a, *, †) and the label cells the editor renames in place."""
 
+import json
 import unittest
 
 import _support  # noqa: F401  (sets TRAZO_ROOT first)
@@ -74,6 +75,13 @@ class LabelTests(Restore):
         cell = table.render_model(table.build("results", data))["body"][1]["cells"][0]
         self.assertEqual(cell["label"], {"field": "cohort", "value": "site1", "text": "site1",
                                          "shared": False})
+
+    def test_a_value_with_dots_is_renamed_through_its_path(self):
+        rename = [{"op": "set", "path": "maps.site.St. John", "value": "Saint John"}]
+        table.patch("results", rename)
+        table.patch_shared(rename)
+        for path in (table.spec_path("results"), table.SHARED_PATH):
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["maps"]["site"], {"St. John": "Saint John"})
 
 
 if __name__ == "__main__":
