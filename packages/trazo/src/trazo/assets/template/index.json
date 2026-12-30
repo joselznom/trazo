@@ -1,20 +1,13 @@
 {
  "format": 1,
  "template": "v1.3.0",
- "src_path": "https://github.com/joselznom/trazo",
  "copier": "9.19.1",
- "placeholders": {
-  "title": "PKTITLEqz7Wx3Vb",
-  "project_name": "pkprojectqz7wx3vb"
- },
  "skip_if_exists": [
   "manuscript/metadata.yaml",
   "manuscript/main/05-abbreviations.md"
  ],
  "variants": {
   "article-example": {
-   "kind": "article",
-   "example": true,
    "files": {
     ".agents/skills/audit-ai-writing/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".agents/skills/audit-ai-writing/SKILL.md": "51c987f7c8534879eb4b904edd196baaaddde432c2a0cda8d071ea4869de78d9",
@@ -22,7 +15,7 @@
     ".agents/skills/comments/SKILL.md": "57a7cba267fafca510edfb3c98e4c903ac029f2f366e17a2c2688853f1affd87",
     ".agents/skills/comments/agents/openai.yaml": "4e9124728bd06e9d276fa6e6b90e0fa720d5535622b6907b7fcd1dec469592ef",
     ".agents/skills/import-word-edits/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
-    ".agents/skills/import-word-edits/SKILL.md": "b5f04efcee62d88ec0eb6be0712e4ac264a12459a5e9b0f3a1a277a933cf3bea",
+    ".agents/skills/import-word-edits/SKILL.md": "46a1649347b7e5db24487f20ce21be8003e77f2ae11a9dcc4fb82a326edd47ea",
     ".agents/skills/journal-submission/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".agents/skills/journal-submission/SKILL.md": "e71e83db2c8d3fd2c5d9c46caa0437b6a9c6b184caf0ec7a3fb1098446a4a1d3",
     ".agents/skills/paper-figure-generation/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
@@ -36,7 +29,7 @@
     ".claude/skills/comments/SKILL.md": "57a7cba267fafca510edfb3c98e4c903ac029f2f366e17a2c2688853f1affd87",
     ".claude/skills/comments/agents/openai.yaml": "4e9124728bd06e9d276fa6e6b90e0fa720d5535622b6907b7fcd1dec469592ef",
     ".claude/skills/import-word-edits/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
-    ".claude/skills/import-word-edits/SKILL.md": "b5f04efcee62d88ec0eb6be0712e4ac264a12459a5e9b0f3a1a277a933cf3bea",
+    ".claude/skills/import-word-edits/SKILL.md": "46a1649347b7e5db24487f20ce21be8003e77f2ae11a9dcc4fb82a326edd47ea",
     ".claude/skills/journal-submission/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".claude/skills/journal-submission/SKILL.md": "e71e83db2c8d3fd2c5d9c46caa0437b6a9c6b184caf0ec7a3fb1098446a4a1d3",
     ".claude/skills/paper-figure-generation/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
@@ -57,7 +50,7 @@
     ".trazo/trazo.cmd": "11c78fd724499d55e9bf9f660cb0e1f65b1c18002a57eb80062c442fc19c4cd1",
     "AGENTS.md": "dcd244f678553f84555bf4f5376261d89777077b5f03b13a78713b55c8ba64e0",
     "CLAUDE.md": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
-    "README.md": "cb5bc382bcaeac0b1842c98f5ee7bc46eb6a6fa3d5a6c8dbcf6c170266c99a26",
+    "README.md": "4e54640fd523849f1edc6dbfb70bbf43c78d885afd44d05d45eeaf8c337d0456",
     "analysis/build_values.py": "66845bb24c04b946ca6750b42b146c9b29511ef43bf9e2f0f7b030aeff7d71e5",
     "bibliography/csl/ieee.csl": "b4c7619fc16c45a31e4cc3271eab94ffe83192d3b4c7fc729470a3b459448de3",
     "bibliography/references.bib": "5093be56390024872b41cf747d5da7302ec5cc0ebdb0ffbc626aa70108be3004",
@@ -121,8 +114,6 @@
    }
   },
   "article-blank": {
-   "kind": "article",
-   "example": false,
    "files": {
     ".agents/skills/audit-ai-writing/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".agents/skills/audit-ai-writing/SKILL.md": "51c987f7c8534879eb4b904edd196baaaddde432c2a0cda8d071ea4869de78d9",
@@ -130,7 +121,7 @@
     ".agents/skills/comments/SKILL.md": "57a7cba267fafca510edfb3c98e4c903ac029f2f366e17a2c2688853f1affd87",
     ".agents/skills/comments/agents/openai.yaml": "4e9124728bd06e9d276fa6e6b90e0fa720d5535622b6907b7fcd1dec469592ef",
     ".agents/skills/import-word-edits/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
-    ".agents/skills/import-word-edits/SKILL.md": "b5f04efcee62d88ec0eb6be0712e4ac264a12459a5e9b0f3a1a277a933cf3bea",
+    ".agents/skills/import-word-edits/SKILL.md": "46a1649347b7e5db24487f20ce21be8003e77f2ae11a9dcc4fb82a326edd47ea",
     ".agents/skills/journal-submission/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".agents/skills/journal-submission/SKILL.md": "e71e83db2c8d3fd2c5d9c46caa0437b6a9c6b184caf0ec7a3fb1098446a4a1d3",
     ".agents/skills/paper-figure-generation/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
@@ -144,7 +135,7 @@
     ".claude/skills/comments/SKILL.md": "57a7cba267fafca510edfb3c98e4c903ac029f2f366e17a2c2688853f1affd87",
     ".claude/skills/comments/agents/openai.yaml": "4e9124728bd06e9d276fa6e6b90e0fa720d5535622b6907b7fcd1dec469592ef",
     ".claude/skills/import-word-edits/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
-    ".claude/skills/import-word-edits/SKILL.md": "b5f04efcee62d88ec0eb6be0712e4ac264a12459a5e9b0f3a1a277a933cf3bea",
+    ".claude/skills/import-word-edits/SKILL.md": "46a1649347b7e5db24487f20ce21be8003e77f2ae11a9dcc4fb82a326edd47ea",
     ".claude/skills/journal-submission/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".claude/skills/journal-submission/SKILL.md": "e71e83db2c8d3fd2c5d9c46caa0437b6a9c6b184caf0ec7a3fb1098446a4a1d3",
     ".claude/skills/paper-figure-generation/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
@@ -165,7 +156,7 @@
     ".trazo/trazo.cmd": "11c78fd724499d55e9bf9f660cb0e1f65b1c18002a57eb80062c442fc19c4cd1",
     "AGENTS.md": "dcd244f678553f84555bf4f5376261d89777077b5f03b13a78713b55c8ba64e0",
     "CLAUDE.md": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
-    "README.md": "e469a52e4d3ff037b968e9953fb351bb2a981aee295a4049514584f51cea2c5a",
+    "README.md": "d14aaf4bae87159fe759f87f53284d580bcb8d72d76f2ba8f10e1f96082ca0ae",
     "analysis/build_values.py": "0c4733048d43251d46d9969cbeccf1a048dbf8d80024dea31790e8bac4b98f6b",
     "bibliography/csl/ieee.csl": "b4c7619fc16c45a31e4cc3271eab94ffe83192d3b4c7fc729470a3b459448de3",
     "bibliography/references.bib": "9c0e35430c3ce283ddf9e6e5056e46b86114bec2a0948d8602fe897716aec2e0",
@@ -223,8 +214,6 @@
    }
   },
   "report-example": {
-   "kind": "report",
-   "example": true,
    "files": {
     ".agents/skills/audit-ai-writing/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".agents/skills/audit-ai-writing/SKILL.md": "51c987f7c8534879eb4b904edd196baaaddde432c2a0cda8d071ea4869de78d9",
@@ -232,7 +221,7 @@
     ".agents/skills/comments/SKILL.md": "57a7cba267fafca510edfb3c98e4c903ac029f2f366e17a2c2688853f1affd87",
     ".agents/skills/comments/agents/openai.yaml": "4e9124728bd06e9d276fa6e6b90e0fa720d5535622b6907b7fcd1dec469592ef",
     ".agents/skills/import-word-edits/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
-    ".agents/skills/import-word-edits/SKILL.md": "b5f04efcee62d88ec0eb6be0712e4ac264a12459a5e9b0f3a1a277a933cf3bea",
+    ".agents/skills/import-word-edits/SKILL.md": "46a1649347b7e5db24487f20ce21be8003e77f2ae11a9dcc4fb82a326edd47ea",
     ".agents/skills/journal-submission/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".agents/skills/journal-submission/SKILL.md": "e71e83db2c8d3fd2c5d9c46caa0437b6a9c6b184caf0ec7a3fb1098446a4a1d3",
     ".agents/skills/paper-figure-generation/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
@@ -246,7 +235,7 @@
     ".claude/skills/comments/SKILL.md": "57a7cba267fafca510edfb3c98e4c903ac029f2f366e17a2c2688853f1affd87",
     ".claude/skills/comments/agents/openai.yaml": "4e9124728bd06e9d276fa6e6b90e0fa720d5535622b6907b7fcd1dec469592ef",
     ".claude/skills/import-word-edits/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
-    ".claude/skills/import-word-edits/SKILL.md": "b5f04efcee62d88ec0eb6be0712e4ac264a12459a5e9b0f3a1a277a933cf3bea",
+    ".claude/skills/import-word-edits/SKILL.md": "46a1649347b7e5db24487f20ce21be8003e77f2ae11a9dcc4fb82a326edd47ea",
     ".claude/skills/journal-submission/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".claude/skills/journal-submission/SKILL.md": "e71e83db2c8d3fd2c5d9c46caa0437b6a9c6b184caf0ec7a3fb1098446a4a1d3",
     ".claude/skills/paper-figure-generation/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
@@ -267,7 +256,7 @@
     ".trazo/trazo.cmd": "11c78fd724499d55e9bf9f660cb0e1f65b1c18002a57eb80062c442fc19c4cd1",
     "AGENTS.md": "dcd244f678553f84555bf4f5376261d89777077b5f03b13a78713b55c8ba64e0",
     "CLAUDE.md": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
-    "README.md": "2b084f82d98a26b50d1d7fdaf53958cc8a7b0262f7f511dda2ee3c12218be2c2",
+    "README.md": "af0d5107c23b1fa6be7bdc94fc0e9311461a89728a3174702a73aeb8404d93b1",
     "analysis/build_values.py": "66845bb24c04b946ca6750b42b146c9b29511ef43bf9e2f0f7b030aeff7d71e5",
     "bibliography/csl/ieee.csl": "b4c7619fc16c45a31e4cc3271eab94ffe83192d3b4c7fc729470a3b459448de3",
     "bibliography/references.bib": "5093be56390024872b41cf747d5da7302ec5cc0ebdb0ffbc626aa70108be3004",
@@ -325,8 +314,6 @@
    }
   },
   "report-blank": {
-   "kind": "report",
-   "example": false,
    "files": {
     ".agents/skills/audit-ai-writing/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".agents/skills/audit-ai-writing/SKILL.md": "51c987f7c8534879eb4b904edd196baaaddde432c2a0cda8d071ea4869de78d9",
@@ -334,7 +321,7 @@
     ".agents/skills/comments/SKILL.md": "57a7cba267fafca510edfb3c98e4c903ac029f2f366e17a2c2688853f1affd87",
     ".agents/skills/comments/agents/openai.yaml": "4e9124728bd06e9d276fa6e6b90e0fa720d5535622b6907b7fcd1dec469592ef",
     ".agents/skills/import-word-edits/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
-    ".agents/skills/import-word-edits/SKILL.md": "b5f04efcee62d88ec0eb6be0712e4ac264a12459a5e9b0f3a1a277a933cf3bea",
+    ".agents/skills/import-word-edits/SKILL.md": "46a1649347b7e5db24487f20ce21be8003e77f2ae11a9dcc4fb82a326edd47ea",
     ".agents/skills/journal-submission/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".agents/skills/journal-submission/SKILL.md": "e71e83db2c8d3fd2c5d9c46caa0437b6a9c6b184caf0ec7a3fb1098446a4a1d3",
     ".agents/skills/paper-figure-generation/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
@@ -348,7 +335,7 @@
     ".claude/skills/comments/SKILL.md": "57a7cba267fafca510edfb3c98e4c903ac029f2f366e17a2c2688853f1affd87",
     ".claude/skills/comments/agents/openai.yaml": "4e9124728bd06e9d276fa6e6b90e0fa720d5535622b6907b7fcd1dec469592ef",
     ".claude/skills/import-word-edits/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
-    ".claude/skills/import-word-edits/SKILL.md": "b5f04efcee62d88ec0eb6be0712e4ac264a12459a5e9b0f3a1a277a933cf3bea",
+    ".claude/skills/import-word-edits/SKILL.md": "46a1649347b7e5db24487f20ce21be8003e77f2ae11a9dcc4fb82a326edd47ea",
     ".claude/skills/journal-submission/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
     ".claude/skills/journal-submission/SKILL.md": "e71e83db2c8d3fd2c5d9c46caa0437b6a9c6b184caf0ec7a3fb1098446a4a1d3",
     ".claude/skills/paper-figure-generation/.generated-by-sync-agent-workflows": "15058d0e6bedb6a75b79297f4bf09fc463a1eed59a618abe569567a322b77ff4",
@@ -369,7 +356,7 @@
     ".trazo/trazo.cmd": "11c78fd724499d55e9bf9f660cb0e1f65b1c18002a57eb80062c442fc19c4cd1",
     "AGENTS.md": "dcd244f678553f84555bf4f5376261d89777077b5f03b13a78713b55c8ba64e0",
     "CLAUDE.md": "336cc4fbf19beaada7ccf9986414fa91851a8d7a07dfb3ccbe800a69eed0ab49",
-    "README.md": "7feea1192d3b940eff16559279c326aff40bc514b538ea2f5b75c36962c248ef",
+    "README.md": "c21e591afd574b39357eec24be0c3a1e81b5b80d0938983d4ff19a27dc34f1fa",
     "analysis/build_values.py": "0c4733048d43251d46d9969cbeccf1a048dbf8d80024dea31790e8bac4b98f6b",
     "bibliography/csl/ieee.csl": "b4c7619fc16c45a31e4cc3271eab94ffe83192d3b4c7fc729470a3b459448de3",
     "bibliography/references.bib": "9c0e35430c3ce283ddf9e6e5056e46b86114bec2a0948d8602fe897716aec2e0",
