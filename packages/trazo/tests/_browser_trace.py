@@ -136,7 +136,7 @@ PAGE_SCRIPT = """
   })();
 """
 
-# What the page shows at a failed wait, beyond the original diagnostics.
+# What the page shows at a failed wait, beyond what `what_the_page_waits_for` reads itself.
 PAGE_STATE = """({
   now: Math.round(performance.now()),
   visibility: document.visibilityState,

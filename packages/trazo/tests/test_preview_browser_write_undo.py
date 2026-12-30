@@ -9,10 +9,13 @@ from trazo import preview
 
 
 class WriteUndoTests(UndoCase):
-    def broken(self):
+    def after_first_sentence(self):
         self.build(TEXT)
         self.write_in("sentence")
         self.caret_after("One sentence.")
+
+    def broken(self):
+        self.after_first_sentence()
         self.enter()
         self.saved_now()
         self.assertEqual(self.source(), "One sentence.\n\nTwo sentences here.\n\nNext paragraph.\n")
@@ -40,9 +43,7 @@ class WriteUndoTests(UndoCase):
         self.assertEqual(self.source(), TEXT)
 
     def test_text_typed_before_enter_stays_on_the_page_and_saves_on_leaving(self):
-        self.build(TEXT)
-        self.write_in("sentence")
-        self.caret_after("One sentence.")
+        self.after_first_sentence()
         self.type(" Extra.")
         self.enter()
         self.saved_now()
@@ -80,7 +81,7 @@ class WriteUndoTests(UndoCase):
     def test_cmd_z_splits_a_joined_paragraph_again(self):
         self.build(TEXT)
         self.write_in("Next")
-        self.caret_before_next()
+        self.caret_before("Next")
         self.key("Backspace", 8)
         self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here. Next paragraph.') && !saves")
         self.assertEqual(self.source(), "One sentence. Two sentences here. Next paragraph.\n")
@@ -99,14 +100,8 @@ class WriteUndoTests(UndoCase):
         self.assertEqual(self.source(), TEXT)
 
     def test_a_paste_of_two_paragraphs_goes_back_piece_by_piece(self):
-        self.build(TEXT)
-        self.write_in("sentence")
-        self.caret_after("One sentence.")
-        self.evaluate("""(() => {
-          const data = new DataTransfer();
-          data.setData('text/plain', ' First piece.\\n\\nSecond piece.');
-          document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-        })()""")
+        self.after_first_sentence()
+        self.paste(" First piece.\n\nSecond piece.")
         self.saved_now()
         self.assertIn("Second piece. Two sentences here.", self.paragraphs())
         for _ in range(3):
@@ -142,9 +137,7 @@ class WriteUndoTests(UndoCase):
         self.assertEqual(self.source(), text)
 
     def test_two_breaks_go_back_and_come_again(self):
-        self.build(TEXT)
-        self.write_in("sentence")
-        self.caret_after("One sentence.")
+        self.after_first_sentence()
         self.enter()
         self.settled()
         self.caret_after("Two")
@@ -189,9 +182,7 @@ class WriteUndoTests(UndoCase):
         self.assertEqual(self.source(), "One sentence.\n\nTwo sentences here.\n\nNext paragraph.\n")
 
     def test_steps_go_back_in_the_order_they_were_made_whatever_order_they_saved_in(self):
-        self.build(TEXT)
-        self.write_in("sentence")
-        self.caret_after("One sentence.")
+        self.after_first_sentence()
         with self.held("change_block"):
             self.enter()
             self.caret_after("Two sentences here.")
@@ -208,9 +199,7 @@ class WriteUndoTests(UndoCase):
         self.assertEqual(self.source(), TEXT)
 
     def test_a_new_paragraph_taken_back_keeps_the_key_its_neighbour_got_meanwhile(self):
-        self.build(TEXT)
-        self.write_in("sentence")
-        self.caret_after("One sentence.")
+        self.after_first_sentence()
         with self.held("change_block"):
             self.enter()
             self.caret_after("Two sentences here.")
@@ -280,7 +269,7 @@ class WriteUndoTests(UndoCase):
         self.select_word("paragraph")
         with self.held("change_format"):
             self.chord("b", 66)
-            self.caret_before_next()
+            self.caret_before("Next")
             self.key("Backspace", 8)
         self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here. Next paragraph.')")
         self.settled()

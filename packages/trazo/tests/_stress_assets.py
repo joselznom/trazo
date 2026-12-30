@@ -57,7 +57,7 @@ def _ci(rng, centre: float, spread: float) -> dict:
     return {"est": est, "low": round(est - half, 4), "high": round(est + half, 4)}
 
 
-def _groups(rng, n: int) -> tuple[list, dict]:
+def _groups(rng) -> tuple[list, dict]:
     records = []
     for site in ("internal", "external", "saopaulo", "tokyo"):
         for group in GROUPS:
@@ -93,7 +93,7 @@ def _long(rng, n: int, words) -> tuple[list, dict]:
     return records, spec
 
 
-def _wide(rng, n: int) -> tuple[list, dict]:
+def _wide(rng) -> tuple[list, dict]:
     records = [{"method": method, "cohort": cohort, "auc": _ci(rng, 0.75, 0.15), "brier": round(rng.uniform(0.05, 0.3), 4)}
                for method in METHODS for cohort in COHORTS]
     spec = {"rows": {"keys": ["method"], "order": {"method": list(METHODS)}},
@@ -106,7 +106,7 @@ def _wide(rng, n: int) -> tuple[list, dict]:
     return records, spec
 
 
-def _missing(rng, n: int) -> tuple[list, dict]:
+def _missing(rng) -> tuple[list, dict]:
     records = []
     for method in METHODS:
         for visit in VISITS:
@@ -121,14 +121,13 @@ def _missing(rng, n: int) -> tuple[list, dict]:
     return records, spec
 
 
-KINDS = {"groups": _groups, "long": _long, "wide": _wide, "missing": _missing}
+KINDS = {"groups": _groups, "wide": _wide, "missing": _missing}
 
 
 def table(root: Path, label: str, kind: str, rng, words, title: str, legend: str, note: str,
-          rows: int = 200) -> None:
+          rows: int) -> None:
     """Write tables/specs/<label>.json and tables/output/data/<label>.json."""
-    maker = KINDS[kind]
-    records, spec = (maker(rng, rows, words) if kind == "long" else maker(rng, rows))
+    records, spec = _long(rng, rows, words) if kind == "long" else KINDS[kind](rng)
     data = {"schema_version": 1, "generator": "stress_fixture.py", "inputs": {},
             "values": {"n": sum(r.get("patients", 0) for r in records) or len(records)}, "records": records}
     spec = {"schema_version": 1, "data": label, "title": title, "legend": legend, **spec}

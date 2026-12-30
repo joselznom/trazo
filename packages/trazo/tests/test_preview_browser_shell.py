@@ -16,15 +16,9 @@ class ShellTests(PreviewBrowserTestCase):
     def test_viewer_scripts_load_without_errors(self):
         # The parts share their globals: one that uses a later part's name
         # while loading throws here.
-        self.chrome.call("Page.enable", None, self.session)
-        self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
-          window.scriptErrors = [];
-          addEventListener('error', e => scriptErrors.push(`${e.message} (${e.filename}:${e.lineno})`));
-          addEventListener('unhandledrejection', e => scriptErrors.push(String(e.reason)));"""}, self.session)
         for query in ("", "?view=figures"):
             with self.subTest(query=query):
-                self.open(query)
-                self.assertEqual(self.evaluate("scriptErrors"), [])
+                self.open(query)  # tearDown fails on a page error
 
     def test_a_resize_while_the_scripts_load_raises_nothing(self):
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
@@ -33,7 +27,7 @@ class ShellTests(PreviewBrowserTestCase):
         self.open()  # tearDown fails on a page error
 
     def test_without_the_model_script_only_the_reload_note_shows(self):
-        self.expected_page_error = ""
+        self.expected_page_error = "preview-model.js did not load"
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace('<script src="/__assets/preview/preview-model.js"></script>', ""))
         self.chrome.call("Page.navigate", {"url": self.url}, self.session)
@@ -53,7 +47,6 @@ class ShellTests(PreviewBrowserTestCase):
     def test_initial_shell_waits_without_disabling_native_transitions(self):
         from trazo import server
         self.open()
-        self.chrome.call("Page.enable", None, self.session)
         decorate = server.decorate_page
         get = preview.Handler.do_GET
         for native in (False, True):
@@ -187,9 +180,7 @@ class ShellTests(PreviewBrowserTestCase):
                       "area.value = 'Keep this new draft'; "
                       "area.dispatchEvent(new Event('input', {bubbles: true}))")
         # A new section: a build the page cannot take in place.
-        page.write_text(page.read_text().replace("</section>", '</section><section class="level1" id="more"><h1>More</h1></section>', 1))
-        with preview.LOCK:
-            preview.STATE["manuscript"]["version"] += 1
+        self.new_build("</section>", '</section><section class="level1" id="more"><h1>More</h1></section>')
         self.wait_for("!document.querySelector('.pv-hold').hidden")
         self.assertEqual(self.evaluate("performance.timeOrigin"), before["time"])
         self.assertEqual(self.evaluate("document.querySelector('.pv-editor textarea').value"), "Keep this new draft")
@@ -238,7 +229,6 @@ class ShellTests(PreviewBrowserTestCase):
             self.wait_for(f"performance.timeOrigin !== {origin} && document.readyState === 'complete'")
 
     def test_a_build_between_serving_the_page_and_its_first_status_still_reaches_it(self):
-        page = preview.OUT_DIR / "manuscript.html"
         # The page's status requests wait in the browser until released, so
         # the next build lands after it was served and before it polls.
         hold = self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
@@ -253,10 +243,7 @@ class ShellTests(PreviewBrowserTestCase):
         try:
             self.chrome.call("Page.navigate", {"url": self.url}, self.session)
             self.wait_for("document.readyState === 'complete' && document.body?.innerText.includes('Another paragraph.')")
-            page.write_text(page.read_text().replace("Another paragraph.", "Next build."))
-            with preview.LOCK:
-                preview.STATE["manuscript"]["version"] += 1
-                version = preview.STATE["manuscript"]["version"]
+            version = self.new_build("Another paragraph.", "Next build.")
             self.evaluate("window.released = true")
             self.wait_for(f"document.body?.innerText.includes('Next build.') && loaded?.manuscript === {version}")
         finally:
@@ -273,7 +260,6 @@ class ShellTests(PreviewBrowserTestCase):
         self.assertTrue(before["label"] and before["count"])
         # After the reload the server does not answer yet: what shows comes
         # from the previous page.
-        self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
           (() => {
             const fetch = window.fetch;
@@ -286,8 +272,7 @@ class ShellTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate(shown), before)
 
     def test_sidebar_controls_remain_inside_tablet_viewport(self):
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 800, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(800)
         self.open()
         self.evaluate("document.fonts.ready")
         bounds = self.evaluate("""(() => {

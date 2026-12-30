@@ -30,7 +30,7 @@ esac
 """
 
 
-@unittest.skipUnless(platform.system() == "Darwin" and SETUP_SH.is_file(), "setup.sh is macOS only")
+@unittest.skipUnless(platform.system() == "Darwin" and SETUP_SH.is_file(), "the fakes stand in for macOS tools")
 class SetupScriptTests(unittest.TestCase):
     """plugin/scripts/setup.sh with a fake curl and xcode-select: a copy whose
     /usr/bin/curl and /usr/bin/xcode-select are the fakes (the real ones are

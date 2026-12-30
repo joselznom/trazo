@@ -125,35 +125,32 @@ class SourceEdits(unittest.TestCase):
                 self.assertEqual(self.path.read_bytes().decode(), table + "\nAfter.\n")
 
     def test_generated_caption_uses_the_spec_with_locked_values(self):
-        for label, kind in (("cohorts", "spec"),):
-            with self.subTest(kind=kind):
-                state = preview.get_table_caption("supplementary", "tbl:" + label)
-                self.assertEqual(state["kind"], kind)
-                path = _support.ROOT / state["file"]
-                original = path.read_bytes()
-                self.addCleanup(path.write_bytes, original)
-                # A spec has a note below the table.
-                self.assertEqual({f["key"] for f in state["fields"]}, {"title", "legend", "note"})
-                legend = next(f for f in state["fields"] if f["key"] == "legend")
-                self.assertIn("160", [s.get("shown") for s in legend["segments"]])
-                saved = preview.change_table_caption({"doc": "supplementary", "id": "tbl:" + label,
-                    "base_sha256": state["sha256"],
-                    "changes": {"title": "**Updated** title.", "legend": "All {n} patients."}})
-                self.assertIn(b"All {n} patients.", path.read_bytes())
-                self.assertTrue(saved["can_undo"])
-                with self.assertRaises(preview.Conflict):
-                    preview.change_table_caption({"doc": "supplementary", "id": "tbl:" + label,
-                        "base_sha256": state["sha256"], "changes": {"title": "Stale"}})
-                with self.assertRaises(preview.CommentError):
-                    preview.change_table_caption({"doc": "supplementary", "id": "tbl:" + label,
-                        "base_sha256": saved["sha256"], "changes": {"columns": "Invalid"}})
-                written = path.read_bytes()
-                with self.assertRaises(preview.CommentError):
-                    preview.change_table_caption({"doc": "supplementary", "id": "tbl:" + label,
-                        "base_sha256": saved["sha256"], "changes": {"legend": "Unknown {not_a_value}."}})
-                self.assertEqual(path.read_bytes(), written)
-                preview.change_table_caption({"op": "undo", "doc": "supplementary", "id": "tbl:" + label})
-                self.assertEqual(path.read_bytes(), original)
+        state = preview.get_table_caption("supplementary", "tbl:cohorts")
+        self.assertEqual(state["kind"], "spec")
+        path = _support.ROOT / state["file"]
+        original = path.read_bytes()
+        self.addCleanup(path.write_bytes, original)
+        self.assertEqual({f["key"] for f in state["fields"]}, {"title", "legend", "note"})
+        legend = next(f for f in state["fields"] if f["key"] == "legend")
+        self.assertIn("160", [s.get("shown") for s in legend["segments"]])
+        saved = preview.change_table_caption({"doc": "supplementary", "id": "tbl:cohorts",
+            "base_sha256": state["sha256"],
+            "changes": {"title": "**Updated** title.", "legend": "All {n} patients."}})
+        self.assertIn(b"All {n} patients.", path.read_bytes())
+        self.assertTrue(saved["can_undo"])
+        with self.assertRaises(preview.Conflict):
+            preview.change_table_caption({"doc": "supplementary", "id": "tbl:cohorts",
+                "base_sha256": state["sha256"], "changes": {"title": "Stale"}})
+        with self.assertRaises(preview.CommentError):
+            preview.change_table_caption({"doc": "supplementary", "id": "tbl:cohorts",
+                "base_sha256": saved["sha256"], "changes": {"columns": "Invalid"}})
+        written = path.read_bytes()
+        with self.assertRaises(preview.CommentError):
+            preview.change_table_caption({"doc": "supplementary", "id": "tbl:cohorts",
+                "base_sha256": saved["sha256"], "changes": {"legend": "Unknown {not_a_value}."}})
+        self.assertEqual(path.read_bytes(), written)
+        preview.change_table_caption({"op": "undo", "doc": "supplementary", "id": "tbl:cohorts"})
+        self.assertEqual(path.read_bytes(), original)
 
 
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")

@@ -6,19 +6,19 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 import zipfile
-from contextlib import ExitStack, redirect_stdout
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 import _support
+from _submission_project import SubmissionProject
 
-from trazo import counts, dependencies, expand, frontmatter, numbering, preview, preview_export
-from trazo.project import DEFAULTS, ConfigError, Project, merge
+from trazo import counts, dependencies, expand, preview, preview_export
+from trazo.project import DEFAULTS, ConfigError
 
 
-class SubmissionTests(unittest.TestCase):
+class SubmissionTests(SubmissionProject, unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -41,27 +41,14 @@ class SubmissionTests(unittest.TestCase):
             "@article{second, author={Beta, B}, title={Second source}, journal={Journal}, year={2021}}\n")
         shutil.copy(_support.ROOT / "bibliography/csl/ieee.csl", self.root / "bibliography/ieee.csl")
 
-    def write(self, name, text):
-        path = self.root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, newline="\n")  # LF on Windows too: edits keep a file's bytes
-        return path
-
-    def project(self, extra=None):
-        config = merge(DEFAULTS, {"paths": {"csl": "bibliography/ieee.csl"}})
-        return Project(self.root, merge(config, extra or {}), True)
-
     def bind(self, project):
-        stack = ExitStack()
-        self.addCleanup(stack.close)
-        for module in (expand, frontmatter, numbering, preview, preview_export, dependencies):
-            stack.enter_context(patch.object(module, "PROJECT", project))
-        stack.enter_context(patch.object(preview, "ROOT", self.root))
-        stack.enter_context(patch.object(preview, "DOCS", project.documents))
-        stack.enter_context(patch.object(preview, "FILE_HISTORY_PATH", self.root / "notes/file_history.json"))
+        super().bind(project)
+        self.enterContext(patch.object(preview_export, "PROJECT", project))
+        self.enterContext(patch.object(preview, "FILE_HISTORY_PATH", self.root / "notes/file_history.json"))
         roots = tuple(str(folder.relative_to(self.root)) for name in project.documents
                       for folder in project.document_roots(name))
-        stack.enter_context(patch.object(preview, "SOURCE_ROOTS", roots))
+        self.enterContext(patch.object(preview, "SOURCE_ROOTS", roots))
+        return project
 
     def test_settings_reject_invalid_choices_and_paths(self):
         for key, value in (("title_page", "blind"), ("declarations", "append"),
@@ -187,9 +174,7 @@ class SubmissionTests(unittest.TestCase):
         _support.docx(project)
         documents = {}
         for name in ("title_page", "declarations", "cover_letter"):
-            with zipfile.ZipFile(project.document_docx(name)) as archive:
-                xml = ET.fromstring(archive.read("word/document.xml"))
-            documents[name] = " ".join(xml.itertext())
+            documents[name] = _support.docx_text(project.document_docx(name))
         title = documents["title_page"]
         for expected in ("Unique paper title", "Ana Pérez", "University", "ana@example.org",
                          "contributed equally", "ORCID:", "0000-0002-1825-0097", "Additional title-page note",
@@ -226,8 +211,7 @@ class SubmissionTests(unittest.TestCase):
 
         def manuscript(authors):
             build_graph.Builder(project, authors=authors).pandoc_docx("manuscript")
-            with zipfile.ZipFile(output) as archive:
-                return " ".join(ET.fromstring(archive.read("word/document.xml")).itertext())
+            return _support.docx_text(output)
 
         for authors in (True, False, True):
             with self.subTest(authors=authors):
@@ -236,8 +220,7 @@ class SubmissionTests(unittest.TestCase):
                 self.assertEqual("Ana Pérez" in text, authors)
                 self.assertEqual("University" in text, authors)
         build_graph.Builder(project, submission=True, authors=True).pandoc_docx("title_page")
-        with zipfile.ZipFile(project.document_docx("title_page")) as archive:
-            self.assertIn("Ana Pérez", " ".join(ET.fromstring(archive.read("word/document.xml")).itertext()))
+        self.assertIn("Ana Pérez", _support.docx_text(project.document_docx("title_page")))
 
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_submission_removes_only_inactive_known_outputs(self):

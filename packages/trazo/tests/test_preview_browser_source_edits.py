@@ -3,7 +3,6 @@
 import json
 import time
 import unittest
-from unittest.mock import patch
 
 import _support
 from _preview_browser import PreviewBrowserTestCase
@@ -98,13 +97,8 @@ class SourceEditTests(PreviewBrowserTestCase):
     def test_figure_caption_controls_save_original_markdown(self):
         source = _support.ROOT / "manuscript/main/99_viewer_controls.md"
         original = '# Introduction\n\nAnother paragraph.\n\n![Diagram caption.](figures/output/diagrams/example.png){#fig:diagram width=100%}\n'
+        self.keep_files(source, preview.FILE_HISTORY_PATH)
         source.write_text(original, newline="\n")
-        self.addCleanup(source.unlink, missing_ok=True)
-        history = source.parent / "viewer_history.json"
-        patcher = patch.object(preview, "FILE_HISTORY_PATH", history)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        self.addCleanup(history.unlink, missing_ok=True)
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace('window.PREVIEW_FILES = [];',
             'window.PREVIEW_FILES = ' + json.dumps([{"file": source.relative_to(_support.ROOT).as_posix(), "title": "Introduction"}]) + ';'))

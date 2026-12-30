@@ -2,15 +2,12 @@
 
 import re
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import _block_roundtrip as roundtrip
-from _preview_saving import CHAPTER, SaveCase
+from _preview_saving import CHAPTER, SYNTAX, SaveCase
 
 from trazo import edit_diff, preview, preview_block_patch, preview_blocks, preview_edit_review
-
-SYNTAX = Path(__file__).with_name("_block_syntax.md")
 
 
 class BlockTests(unittest.TestCase):
@@ -290,8 +287,7 @@ class SaveTests(SaveCase):
         text = "The quick brown fox jumps over the lazy dog.\n"
         key, rendered = self.block(text, "quick")
         self.chapter.write_text("The quick brown fox jumps over the sleepy dog.\n", encoding="utf-8")
-        answer = preview.post_route("/__block", lambda: {
-            "file": CHAPTER, "h": key, "before": rendered, "after": rendered.replace("quick", "slow"), "keep": True})()
+        answer = self.save(key, rendered, rendered.replace("quick", "slow"), keep=True)
         self.assertTrue(answer["saved"])
         self.assertEqual(self.chapter.read_text(encoding="utf-8"), "The slow brown fox jumps over the sleepy dog.\n")
 
@@ -308,13 +304,12 @@ class SaveTests(SaveCase):
         key, rendered = self.block(text, "quick")
         self.chapter.write_text("Nothing at all alike here, 12345.\n", encoding="utf-8")
         with self.assertRaises(preview.Conflict):
-            preview.post_route("/__block", lambda: {"file": CHAPTER, "h": key, "before": rendered, "after": "Mine.",
-                                                    "keep": True})()
+            self.save(key, rendered, "Mine.", keep=True)
 
     def test_keeping_mine_needs_a_key_the_preview_marked(self):
         self.chapter.write_text("The quick fox.\n", encoding="utf-8")
         with self.assertRaises(preview.Conflict):
-            preview.post_route("/__block", lambda: {"file": CHAPTER, "h": "unknown", "before": "a", "after": "b", "keep": True})()
+            self.save("unknown", "a", "b", keep=True)
 
     def test_a_paragraph_the_page_shows_differently_is_refused_with_its_markdown(self):
         text = "A sentence here.\n"
@@ -334,6 +329,7 @@ class SaveTests(SaveCase):
         text = "A plain sentence.\n"
         key, rendered = self.block(text, "plain")
         self.assertTrue(self.save(key, rendered, "A \"plain\" sentence -- isn't it...")["saved"])
+        self.assertEqual(self.chapter.read_text(encoding="utf-8"), "A \"plain\" sentence -- isn't it...\n")
 
     def test_every_edit_of_awkward_syntax_lands_exactly_or_is_refused(self):
         self.chapter.write_bytes(SYNTAX.read_bytes())

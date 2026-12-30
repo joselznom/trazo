@@ -40,6 +40,17 @@ class PackageRunnerTest(unittest.TestCase):
     def ran(self) -> list[str]:
         return sorted(path.stem for path in self.tests.rglob("*.ran"))
 
+    def halves(self) -> list[list[str]]:
+        """The tests that each shard of a run in two runs."""
+        parts = []
+        for shard in ("1/2", "2/2"):
+            result = self.run_tests("--shard", shard)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            parts.append(self.ran())
+            for mark in self.tests.glob("*.ran"):
+                mark.unlink()
+        return parts
+
     def test_every_module_runs_and_the_tests_are_counted(self):
         self.module("test_a.py", "test_one(self): pass", "test_two(self): pass")
         self.module("test_b.py", "test_three(self): self.skipTest('not here')")
@@ -61,13 +72,7 @@ class PackageRunnerTest(unittest.TestCase):
     def test_the_shards_of_a_run_share_out_every_module_once(self):
         for name in "abc":
             self.module(f"test_{name}.py", "test_one(self): pass")
-        parts = []
-        for shard in ("1/2", "2/2"):
-            result = self.run_tests("--shard", shard)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            parts.append(self.ran())
-            for mark in self.tests.glob("*.ran"):
-                mark.unlink()
+        parts = self.halves()
         self.assertEqual(sorted(parts[0] + parts[1]), [f"test_{name}.Sample.test_one" for name in "abc"])
         self.assertTrue(parts[0] and parts[1], parts)
 
@@ -76,13 +81,7 @@ class PackageRunnerTest(unittest.TestCase):
         self.module("test_preview_deadlines.py", "test_one(self): pass")
         for name in ("test_a.py", "test_b.py", "test_c.py"):
             self.module(name, "test_one(self): pass")
-        shards = []
-        for shard in ("1/2", "2/2"):
-            result = self.run_tests("--shard", shard)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            shards.append({name.split(".")[0] for name in self.ran()})
-            for mark in self.tests.glob("*.ran"):
-                mark.unlink()
+        shards = [{name.split(".")[0] for name in part} for part in self.halves()]
         self.assertEqual(shards[0] | shards[1], {"test_preview_deadlines", "test_a", "test_b", "test_c"})
         self.assertEqual(shards[0] & shards[1], set())
         heavy_shard = next(part for part in shards if "test_preview_deadlines" in part)

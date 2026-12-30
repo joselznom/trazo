@@ -6,13 +6,10 @@ undo history; for an undo, hashing the file it read); nothing in trazo knows
 about the test.
 """
 
-import http.client
 import io
-import json
 import os
 import shutil
 import sys
-import threading
 import unittest
 from contextlib import AbstractContextManager, nullcontext, redirect_stderr
 from pathlib import Path
@@ -21,28 +18,16 @@ from typing import Any
 from unittest.mock import patch
 
 import _support  # selects the disposable paper before importing trazo
+from _paper_server import PaperServer
 from test_table import Restore
 
 from trazo import diagram, portable, preview, review_history, table
-from trazo.local_server import LocalServer
 
 MARKER = "spec-key-another-program-wrote"
 NO_EXCHANGE = "exfat"
 
 
-class SpecWriters(Restore):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
-        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=5)
-
+class SpecWriters(Restore, PaperServer):
     def setUp(self) -> None:
         super().setUp()
         self.diagram = diagram.diagram_path("example")
@@ -52,16 +37,6 @@ class SpecWriters(Restore):
             self.addCleanup(shutil.rmtree, preview.REVIEW_DIR / kept, True)
         for folder in (self.diagram.parent, table.spec_path("results").parent):
             self.addCleanup(lambda f=folder: [p.unlink() for p in f.glob("*.swap")])
-
-    def call(self, path: str, body: dict[str, Any] | None = None) -> tuple[int, Any]:
-        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
-        try:
-            conn.request("POST" if body is not None else "GET", path,
-                         json.dumps(body) if body is not None else None, {"Content-Type": "application/json"})
-            response = conn.getresponse()
-            return response.status, json.loads(response.read())
-        finally:
-            conn.close()
 
     def write(self, path: Path, atomic: bool) -> None:
         """Another program's edit: valid JSON with one more top-level key."""

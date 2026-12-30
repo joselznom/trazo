@@ -16,7 +16,6 @@ import _support
 from test_mcp import gone, wait_until
 
 from trazo import frontmatter
-from trazo.project import PACKAGE_DIR
 
 
 class BuildDeadlines(unittest.TestCase):
@@ -34,10 +33,8 @@ class BuildDeadlines(unittest.TestCase):
         return _hang.command(self.pids, shutil.which(program) or program, mode)
 
     def build(self, **env: str) -> subprocess.CompletedProcess:
-        environ = {**os.environ, "TRAZO_ROOT": str(self.root), "PYTHONPATH": str(PACKAGE_DIR.parent), **env}
         started = time.monotonic()
-        result = subprocess.run([sys.executable, "-m", "trazo", "build", "--force"], cwd=self.root, env=environ,
-                                capture_output=True, text=True, timeout=60)
+        result = _support.trazo(self.root, "build", "--force", timeout=60, **env)
         self.assertLess(time.monotonic() - started, 30, result.stderr)
         return result
 

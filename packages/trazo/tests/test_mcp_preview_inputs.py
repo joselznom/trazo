@@ -98,7 +98,9 @@ class PreviewInputsTests(unittest.TestCase):
 
     def started(self, session):
         """preview_start's result, once the page shows the first data value."""
-        info = session.tool("preview_start", project=str(self.project))["structuredContent"]
+        start = session.tool("preview_start", project=str(self.project))
+        self.assertFalse(start["isError"], start["content"])
+        info = start["structuredContent"]
         self.assertTrue(wait_until(lambda: "4242" in page(info["port"])), page(info["port"])[-2000:])
         return info
 
@@ -109,11 +111,7 @@ class PreviewInputsTests(unittest.TestCase):
 
     def test_a_reused_preview_shows_the_changed_data_value_when_the_call_returns(self):
         session = self.session()
-        first = session.tool("preview_start", project=str(self.project))
-        self.assertFalse(first["isError"], first["content"])
-        info = first["structuredContent"]
-        self.assertTrue(wait_until(lambda: "4242" in page(info["port"])), page(info["port"])[-2000:])
-
+        info = self.started(session)
         (self.project / "data" / "n.txt").write_text("5757\n")
         again = session.tool("preview_start", project=str(self.project))
         self.assertFalse(again["isError"], again["content"])

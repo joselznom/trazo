@@ -14,6 +14,7 @@ from trazo import edit_diff
 from trazo.edit_merge import merge
 
 SEEDS = range(400)
+COMMON = ("the", "of", "and", "risk", "in", "a", "was", "for", "with", "score", "group", "we")
 
 
 def squeezed(text: str) -> list[str]:
@@ -83,8 +84,7 @@ def _build_tagged_case(seed: int) -> tuple[str, str, str, str]:
 
     def make_inline_paragraph() -> tuple[str, str, str, str]:
         b_toks, o_toks, t_toks, e_toks = [], [], [], []
-        slots = rng.randint(2, 4)
-        for idx in range(slots):
+        for _ in range(rng.randint(2, 4)):
             anchor = fresh("keep")
             for lst in (b_toks, o_toks, t_toks, e_toks):
                 lst.append(anchor)
@@ -157,10 +157,9 @@ def _build_tagged_case(seed: int) -> tuple[str, str, str, str]:
                 b_toks.append(pend_w)
                 t_toks.append(auth_w)
                 e_toks.append(auth_w)
-            if idx == slots - 1:
-                tail = fresh("end") + "."
-                for lst in (b_toks, o_toks, t_toks, e_toks):
-                    lst.append(tail)
+        tail = fresh("end") + "."
+        for lst in (b_toks, o_toks, t_toks, e_toks):
+            lst.append(tail)
         return " ".join(b_toks), " ".join(o_toks), " ".join(t_toks), " ".join(e_toks)
 
     b_parts: list[tuple[str, str]] = []
@@ -175,20 +174,11 @@ def _build_tagged_case(seed: int) -> tuple[str, str, str, str]:
             p_kind = rng.choice(("inline", "author_del"))
         else:
             p_kind = rng.choice(("inline", "inline", "pending_add", "pending_del", "author_add", "author_del"))
+        was = now = "\n\n"
         if p_kind == "inline":
             bp, op, tp, ep = make_inline_paragraph()
             if prev_kind == "inline":
-                sep_kind = rng.choice(("keep", "join_nl", "join_sp", "split"))
-                if sep_kind == "join_nl":
-                    seps = ("\n\n", "\n\n", "\n", "\n")
-                elif sep_kind == "join_sp":
-                    seps = ("\n\n", "\n\n", " ", " ")
-                elif sep_kind == "split":
-                    seps = (" ", " ", "\n\n", "\n\n")
-                else:
-                    seps = ("\n\n", "\n\n", "\n\n", "\n\n")
-            else:
-                seps = ("\n\n", "\n\n", "\n\n", "\n\n")
+                was, now = rng.choice((("\n\n", "\n\n"), ("\n\n", "\n"), ("\n\n", " "), (" ", "\n\n")))
         elif p_kind == "pending_add":
             p1, p2, p3 = fresh("padd"), fresh("pword"), fresh("ptail") + "."
             if rng.random() < 0.6:
@@ -196,24 +186,20 @@ def _build_tagged_case(seed: int) -> tuple[str, str, str, str]:
                 bp, op, tp, ep = f"{p1} {p2} {p3}", "", f"{p1} {fix} {p3}", fix
             else:
                 bp, op, tp, ep = f"{p1} {p2} {p3}", "", f"{p1} {p2} {p3}", ""
-            seps = ("\n\n", "\n\n", "\n\n", "\n\n")
         elif p_kind == "pending_del":
             w = f"{fresh('pdel')} {fresh('mid')}."
             bp, op, tp, ep = "", w, "", w
-            seps = ("\n\n", "\n\n", "\n\n", "\n\n")
         elif p_kind == "author_add":
             w = f"{fresh('aadd')} {fresh('new')}."
             bp, op, tp, ep = "", "", w, w
-            seps = ("\n\n", "\n\n", "\n\n", "\n\n")
         else:
             w = f"{fresh('adel')} {fresh('old')}."
             bp, op, tp, ep = w, w, "", ""
-            seps = ("\n\n", "\n\n", "\n\n", "\n\n")
         prev_kind = p_kind
-        b_parts.append((seps[0], bp))
-        o_parts.append((seps[1], op))
-        t_parts.append((seps[2], tp))
-        e_parts.append((seps[3], ep))
+        b_parts.append((was, bp))
+        o_parts.append((was, op))
+        t_parts.append((now, tp))
+        e_parts.append((now, ep))
 
     texts = tuple(_render_parts(parts) for parts in (b_parts, o_parts, t_parts, e_parts))
     if seed % 7 == 0:
@@ -296,7 +282,6 @@ class EditInvariants(unittest.TestCase):
                 self.assertEqual(merge(now, reviewed, saved), expected)
 
     def test_adjacent_whole_blocks_keep_every_line_separate(self):
-        common = ("the", "of", "and", "risk", "in", "a", "was", "for", "with", "score", "group", "we")
         for seed in range(300):
             rng = random.Random(seed)
             idx = 0
@@ -304,7 +289,7 @@ class EditInvariants(unittest.TestCase):
             def word() -> str:
                 nonlocal idx
                 if rng.random() < 0.65:
-                    return rng.choice(common)
+                    return rng.choice(COMMON)
                 idx += 1
                 return f"w{idx}"
 
@@ -338,11 +323,10 @@ class EditInvariants(unittest.TestCase):
                     self.assertEqual(got, expected)
 
     def test_multi_cut_splits_and_joins_never_accept_pending_edits(self):
-        common = ("the", "of", "and", "risk", "in", "a", "was", "for", "with", "score", "group", "we")
         for seed in range(300):
             rng = random.Random(seed)
             n = rng.randint(18, 36)
-            words = [rng.choice(common) if rng.random() < 0.6 else f"w{i}" for i in range(n)]
+            words = [rng.choice(COMMON) if rng.random() < 0.6 else f"w{i}" for i in range(n)]
             words[-1] += "."
             join = rng.random() < 0.45
             join_sep = rng.choice((" ", "\n")) if join else " "

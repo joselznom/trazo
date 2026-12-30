@@ -102,31 +102,29 @@ class FrontmatterTests(unittest.TestCase):
         self.expanded({"author": [{"name": "Document Author"}], "keywords": ["term"]})
         letter = self.root / "cover-letter.md"
         letter.write_text("# Abstract\n\nDear editor.\n")
-        for paths in ([letter], [self.source, letter], iter([letter])):
+        for paths in ([letter], [self.source, letter]):
             with self.subTest(paths=paths):
-                paths = list(paths)
                 expected = "\n\n".join(path.read_text().rstrip() for path in paths) + "\n"
                 self.assertEqual(expand.expand_files(paths), expected)
 
     def test_keywords_follow_abstract_outside_code_fences(self):
         cases = [
-            ("```\n# Abstract\n```\n\n# Introduction\n\nText.\n", None),
-            ("# Summary\n\nText.\n", None),
-            ("# ABSTRACT {.unnumbered}\n\nSummary.\n\n````\n# Fake\n```\n# Still fake\n````\n\n## Detail\n\nMore.\n\n# Next\n", "# Next"),
-            ("# Abstract\n\nLast summary.\n", "end"),
+            ("```\n# Abstract\n```\n\n# Introduction\n\nText.\n", ()),
+            ("# Summary\n\nText.\n", ()),
+            ("# ABSTRACT {.unnumbered}\n\nSummary.\n\n````\n# Fake\n```\n# Still fake\n````\n\n## Detail\n\nMore.\n\n# Next\n",
+             ("More.", ".pk-keywords", "# Next")),
+            ("# Abstract\n\nLast summary.\n", ("Last summary.", ".pk-keywords")),
         ]
-        for source, next_heading in cases:
+        for source, order in cases:
             with self.subTest(source=source):
                 self.source.write_text(source)
                 text = self.expanded({"keywords": ["alpha", "beta"], "keywords-title": "Key terms"})
-                if next_heading is None:
+                if not order:
                     self.assertEqual(text, source)
                 else:
                     self.assertIn("**Key terms:** alpha; beta", text)
-                    self.assertLess(text.index(source.rstrip().splitlines()[-1]) if next_heading == "end"
-                                    else text.index("More."), text.index(".pk-keywords"))
-                    if next_heading != "end":
-                        self.assertLess(text.index(".pk-keywords"), text.index(next_heading))
+                    positions = [text.index(part) for part in order]
+                    self.assertEqual(positions, sorted(positions))
 
     def test_escaping_date_and_value_marking_survive_pandoc(self):
         self.source.write_text("# Abstract\n\nSample {{v:count}}.\n")

@@ -2,7 +2,6 @@
 
 import io
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -13,8 +12,6 @@ import zipfile
 from pathlib import Path
 
 import _support
-
-from trazo.project import PACKAGE_DIR
 
 NS = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
 # Two headings, a figure and a table: every index has something to list.
@@ -47,16 +44,14 @@ class BuildIndexes(unittest.TestCase):
             if name == "extra":
                 config.append(f"build = {cached}")
         (root / "trazo.toml").write_text("\n".join(config))
-        return {**os.environ, "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
 
-    def build(self, root, env, *flags):
-        return subprocess.run([sys.executable, "-m", "trazo", "build", *flags], cwd=root,
-                              env=env, capture_output=True, text=True, timeout=30)
+    def build(self, root, *flags):
+        return _support.trazo(root, "build", *flags, timeout=30)
 
     def test_indexes_can_be_changed_and_removed_from_cached_configured_output(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            env = self.project(root)
+            self.project(root)
             output = root / "exports/paper.docx"
             with zipfile.ZipFile(output) as archive:
                 original = {name: archive.read(name) for name in archive.namelist()}
@@ -64,7 +59,7 @@ class BuildIndexes(unittest.TestCase):
                                   (["--lot"], ["List of Tables"]), ([], [])):
                 with self.subTest(flags=flags):
                     # The first document uses commands.docx; it is the default.
-                    result = self.build(root, env, *flags)
+                    result = self.build(root, *flags)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                     self.assertEqual(index_titles(output), titles)
                     with zipfile.ZipFile(output) as archive:
@@ -80,12 +75,12 @@ class BuildIndexes(unittest.TestCase):
     def test_each_document_builds_its_own_docx(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            env = self.project(root)
-            result = self.build(root, env, "--doc", "extra", "--lot")
+            self.project(root)
+            result = self.build(root, "--doc", "extra", "--lot")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(index_titles(root / "exports/extra.docx"), ["List of Tables"])
             self.assertEqual(index_titles(root / "exports/paper.docx"), [])
-            result = self.build(root, env, "--doc", "notes", "--toc")
+            result = self.build(root, "--doc", "notes", "--toc")
             self.assertEqual(result.returncode, 1)
             self.assertIn("documents.notes has no full build", result.stderr)
 
@@ -133,8 +128,6 @@ class TableSpecs(unittest.TestCase):
             specs = root / "tables/specs"
             for name in ("_draft.json", "cohorts copy.json"):
                 shutil.copy(specs / "cohorts.json", specs / name)
-            env = {**os.environ, "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
-            result = subprocess.run([sys.executable, "-m", "trazo", "build", "--prepare=inputs"], cwd=root,
-                                    env=env, capture_output=True, text=True, timeout=30)
+            result = _support.trazo(root, "build", "--prepare=inputs", timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertTrue((root / "tables/output/md/cohorts.md").is_file())

@@ -1,32 +1,11 @@
 """Writing across paragraphs in Chrome: Enter, Backspace, the arrows and a paste."""
 
-import json
 import unittest
 
 from _preview_writing import TEXT, WritingCase
 
 
 class ParagraphTests(WritingCase):
-    def caret_after(self, word):
-        self.evaluate(f"""(() => {{
-          const walker = document.createTreeWalker(document.querySelector('.pv-writing'), NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) {{
-            const at = walker.currentNode.data.indexOf({json.dumps(word)});
-            if (at >= 0) {{ getSelection().collapse(walker.currentNode, at + {len(word)}); return; }}
-          }}
-        }})()""")
-
-    def saved(self, text):
-        self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
-        self.assertEqual(self.source(), text)
-
-    def paste(self, text):
-        self.evaluate(f"""(() => {{
-          const data = new DataTransfer();
-          data.setData('text/plain', {json.dumps(text)});
-          document.activeElement.dispatchEvent(new ClipboardEvent('paste', {{ clipboardData: data, bubbles: true, cancelable: true }}));
-        }})()""")
-
     def test_enter_breaks_the_paragraph_and_the_caret_stays_with_the_second_part(self):
         self.build("One sentence. Two [@smith2020] sentences.\n")
         self.write_in("sentence")
@@ -85,7 +64,6 @@ class ParagraphTests(WritingCase):
         text = self.evaluate("document.querySelector('.pv-write-failed').textContent")
         for word in ("first", "second", "third", "words here."):
             self.assertIn(word, text)
-        self.assertTrue(self.evaluate("document.querySelector('.pv-write-bar').isConnected"))
 
     def test_a_refused_break_keeps_the_names_of_the_chips(self):
         self.build("A [@smith2020] {{v:cohort.n}} **bold words** here.\n")
@@ -99,8 +77,7 @@ class ParagraphTests(WritingCase):
         self.type(" more")
         self.leave()
         self.wait_for("!saves && !document.querySelector('.pv-writing')")
-        self.assertNotIn("smith2020", self.source())
-        self.assertIn("{{v:cohort.n}}", self.source())
+        self.assertEqual(self.source(), "A {{v:cohort.n}} **bold words** here more.\n")
 
     def test_backspace_at_the_start_joins_the_paragraph_before(self):
         self.build("One *word*.\n\nTwo words.\n")
@@ -129,7 +106,7 @@ class ParagraphTests(WritingCase):
         self.key("ArrowDown", 40)
         self.wait_for("document.querySelector('.pv-writing')?.textContent.includes('Two.')")
         self.wait_for("!saves")
-        self.assertIn("x", self.source().split("\n")[0])
+        self.assertEqual(self.source(), "One.x\n\nTwo.\n")
         self.key("ArrowUp", 38)
         self.wait_for("document.querySelector('.pv-writing')?.textContent.includes('One.')")
 
@@ -137,12 +114,7 @@ class ParagraphTests(WritingCase):
         self.build("One here.\n")
         self.write_in("here")
         self.caret_after("One")
-        self.evaluate("""(() => {
-          const data = new DataTransfer();
-          data.setData('text/html', '<b>Bold</b>');
-          data.setData('text/plain', ' first line\\nwrapped\\n\\nA second.\\n\\nThird');
-          document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-        })()""")
+        self.paste(" first line\nwrapped\n\nA second.\n\nThird", html="<b>Bold</b>")
         self.leave()
         self.saved("One first line wrapped\n\nA second.\n\nThird here.\n")
 

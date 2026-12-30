@@ -30,9 +30,7 @@ class DiagramEditorTestCase(PreviewBrowserTestCase):
         return float(x), float(y)
 
     def click(self, selector: str, fx: float = 0.5, fy: float = 0.5) -> None:
-        x, y = self.point(selector, fx, fy)
-        self.mouse("mousePressed", x, y)
-        self.mouse("mouseReleased", x, y)
+        self.click_at(*self.point(selector, fx, fy))
 
     def prepare_second_diagram(self):
         second_path = diagram.diagram_path("second")
@@ -47,10 +45,10 @@ class DiagramEditorTestCase(PreviewBrowserTestCase):
         }
         second_path.write_text(json.dumps(second), encoding="utf-8")
 
-    def hold_fetch(self, needle: str, flag: str, release: str) -> None:
+    def hold_fetch(self, needle: str, flag: str, release: str, *, at_load: bool = False) -> None:
         """Hold the next requests to `needle`; the page's `release` lets the last one go and returns its answer.
-        `trazoFetch` is the page's own fetch."""
-        self.evaluate(f"""(() => {{
+        `trazoFetch` is the page's own fetch. With `at_load`, hold those of the pages opened next, from their start."""
+        script = f"""(() => {{
           const orig = window.fetch;
           window.trazoFetch ??= orig;
           window[{json.dumps(flag)}] = false;
@@ -67,4 +65,8 @@ class DiagramEditorTestCase(PreviewBrowserTestCase):
             }}
             return orig(url, options);
           }};
-        }})()""")
+        }})()"""
+        if at_load:
+            self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": script}, self.session)
+        else:
+            self.evaluate(script)

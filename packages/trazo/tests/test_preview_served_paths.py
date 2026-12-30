@@ -18,11 +18,6 @@ class ServedPathTests(unittest.TestCase):
         handler = preview.Handler.__new__(preview.Handler)
         return Path(handler.translate_path(url))
 
-    def test_assets_come_from_the_package(self):
-        self.assertEqual(self.translate("/__assets/preview/preview.js"),
-                         ASSETS_DIR / "preview" / "preview.js")
-        self.assertTrue((ASSETS_DIR / "preview" / "preview.css").is_file())
-
     def test_bundled_fonts_are_served_as_woff2(self):
         css = (ASSETS_DIR / "app" / "theme.css").read_text()
         files = set(re.findall(r'url\("../preview/([^"/]+\.woff2)"\)', css))
@@ -94,6 +89,23 @@ class ServedPathTests(unittest.TestCase):
             script.write_text(script.read_text() + "\n")
             with patch.object(preview, "PREVIEW_ASSETS", Path(folder)):
                 self.assertNotEqual(stamp(page), before)
+
+    def test_every_editor_file_is_served_by_the_preview(self):
+        files = sorted(p.name for p in (ASSETS_DIR / "diagram").iterdir() if p.is_file())
+        self.assertIn("editor.js", files)
+        for name in files:
+            with self.subTest(name=name):
+                path = self.translate(f"/__assets/diagram/{name}")
+                self.assertEqual(path, ASSETS_DIR / "diagram" / name)
+                self.assertTrue(path.is_file())
+
+    def test_traversal_and_unknown_files_are_missing(self):
+        for bad in ("/__assets/diagram/../preview/preview.js", "/__assets/diagram/%2e%2e/x.js",
+                    "/__assets/diagram/nope.js", "/__assets/diagram/sub/x.js",
+                    "/__assets/diagram/.hidden", "/__assets/diagram/..%2Frenderer.js",
+                    "/trazo.toml", "/.trazo/fonts/OFL.txt"):
+            with self.subTest(bad=bad):
+                self.assertFalse(self.translate(bad).is_file())
 
     def test_figures_come_from_the_project(self):
         self.assertEqual(self.translate("/figures/diagrams/example.json"),

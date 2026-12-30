@@ -32,8 +32,7 @@ class PreviewBrowserTestCase(unittest.TestCase):
 
     @classmethod
     def _restart_chrome(cls):
-        if getattr(cls, "chrome", None) is not None:
-            cls.chrome.discard()
+        cls.chrome.discard()
         cls._start_chrome()
 
     @classmethod
@@ -102,8 +101,7 @@ class PreviewBrowserTestCase(unittest.TestCase):
         self.context = context
         target = self.chrome.call("Target.createTarget", {"url": "about:blank", "browserContextId": context})["targetId"]
         self.session = self.chrome.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(1280)
         # The tests expect motion; a Mac with Reduce Motion on (GitHub's macOS runners) turns off view
         # transitions and smooth scrolling. Tests of reduced motion emulate it themselves.
         self.chrome.call("Emulation.setEmulatedMedia", {"features": [
@@ -189,10 +187,13 @@ class PreviewBrowserTestCase(unittest.TestCase):
                    if "process_request_thread" in t.name and t.ident in frames]
         return f"page: {page}\nrequests still running: {len(running)}\n" + "\n".join(running)
 
+    def resize(self, width, height=800):
+        self.chrome.call("Emulation.setDeviceMetricsOverride", {
+            "width": width, "height": height, "deviceScaleFactor": 1, "mobile": False}, self.session)
+
     def fail_fetches(self, *paths):
         """In pages opened next, fetches to these paths fail like a reset
         connection until the test sets window.serverUp; window.failed counts them."""
-        self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": f"""
           window.failed = 0;
           (() => {{
@@ -204,6 +205,14 @@ class PreviewBrowserTestCase(unittest.TestCase):
               return Promise.reject(new TypeError('Failed to fetch'));
             }};
           }})();"""}, self.session)
+
+    def new_build(self, old, new, doc="manuscript"):
+        """Change the text of the page served for `doc` and raise its version, as a build does; returns the version."""
+        page = preview.OUT_DIR / f"{doc}.html"
+        page.write_text(page.read_text().replace(old, new))
+        with preview.LOCK:
+            preview.STATE[doc]["version"] += 1
+            return preview.STATE[doc]["version"]
 
     def select_second_paragraph(self):
         # A scroll the test just made fires its event on the next frame, and that hides the
@@ -217,10 +226,27 @@ class PreviewBrowserTestCase(unittest.TestCase):
         })()''')
         self.wait_for("document.querySelector('.pv-fab').hidden === false")
 
+    def submit_comment(self, text):
+        """Type the comment in the open editor and send it with Cmd+Enter."""
+        self.evaluate(f"""(() => {{
+          const area = document.querySelector('.pv-editor textarea');
+          area.value = {json.dumps(text)};
+          area.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', metaKey: true, bubbles: true}}));
+        }})()""")
+
+    def comment_on_text(self, quote, comment, para="Introduction ¶2", doc="manuscript", **fields):
+        """Save a comment on `quote`, without the page; returns its id."""
+        return preview.change_comments({"op": "add", "doc": doc, "para": para, "section": "Introduction",
+                                        "quote": quote, "comment": comment, **fields})["comments"][-1]["id"]
+
     def mouse(self, kind, x, y):
         self.chrome.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y,
             "button": "left", "buttons": 0 if kind == "mouseReleased" else 1,
             "clickCount": 1}, self.session)
+
+    def click_at(self, x, y):
+        self.mouse("mousePressed", x, y)
+        self.mouse("mouseReleased", x, y)
 
     def mouse_double_click(self, x, y):
         for count in (1, 2):
@@ -248,8 +274,7 @@ class PreviewBrowserTestCase(unittest.TestCase):
           const rect = range.getClientRects()[0];
           return [rect.left + rect.width / 2, rect.top + rect.height / 2];
         }})()""")
-        self.mouse("mousePressed", *point)
-        self.mouse("mouseReleased", *point)
+        self.click_at(*point)
 
     def close_page(self):
         context, self.context = self.context, None
@@ -299,53 +324,33 @@ class PreviewBrowserTestCase(unittest.TestCase):
         self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")
         self.table_settled()
 
-    # ---- Submission view (articles)
-    REPORT = {
-        "kind": "article", "errors": 2, "warnings": 1,
-        "journal": {"journal": "", "guidelines": "", "title_page": "manuscript", "declarations": "end"},
-        "placements": "Title page in the manuscript · Declarations at the end of the manuscript",
-        "groups": [
-            {"id": "journal", "label": "Journal", "items": [
-                {"status": "warn", "label": "Journal", "value": "Not set", "detail": "Set [submission] journal"}]},
-            {"id": "limits", "label": "Limits", "items": [
-                {"status": "error", "label": "Main text", "value": "120 / 100 words", "detail": "20 over the limit",
-                 "doc": "manuscript"},
-                {"status": "ok", "label": "Figures", "value": "2 / 6", "detail": "4 left", "doc": "manuscript",
-                 "view": "figures"}]},
-            {"id": "metadata", "label": "Metadata", "items": [
-                {"status": "ok", "label": "Authors", "value": "Ana", "detail": "Edit manuscript/metadata.yaml",
-                 "doc": "manuscript", "file": "manuscript/metadata.yaml", "block": "front"},
-                {"status": "ok", "label": "Keywords", "value": "term", "detail": "Edit manuscript/metadata.yaml",
-                 "doc": "manuscript", "file": "manuscript/metadata.yaml", "block": "keywords"}]},
-            {"id": "declarations", "label": "Declarations", "items": [
-                {"status": "info", "label": "Funding", "value": "", "detail": "Type into the journal's form",
-                 "doc": "manuscript", "hash": "intro"},
-                {"status": "ok", "label": "Data", "value": "", "detail": "Filled", "doc": "supplementary",
-                 "file": "manuscript/supplementary/S1_methods.md", "line": 3, "edit": True, "hash": "intro"}]},
-            {"id": "placeholders", "label": "Placeholders", "items": [
-                {"status": "error", "label": "manuscript/main/01_introduction.md:3", "value": "[TODO: x]",
-                 "detail": "", "file": "manuscript/main/01_introduction.md", "line": 3, "doc": "manuscript",
-                 "edit": True, "section": "Introduction"}]}],
-        "fields": [{"label": "Abstract", "text": "Objectives: one “quoted”.\n\nResults: two.", "form_only": False},
-                   {"label": "Funding", "text": "Grant 42.", "form_only": True},
-                   {"label": "Short title", "text": "", "form_only": False}],
-    }
+    def edit_header(self, text):
+        """Type the header of the open table's Method column in its panel."""
+        self.evaluate(f"""(() => {{
+          document.querySelector('thead th[data-id="method"]').click();
+          const field = document.querySelector('input[aria-label="Header"]');
+          field.value = {json.dumps(text)};
+          field.dispatchEvent(new Event('input', {{bubbles: true}}));
+          field.blur();
+        }})()""")
 
-    def serve_report(self, report):
-        """GET /__submission answers `report`, or `report(fields, fresh)` if it
-        is a function (without fields for ?fields=0); returns the asked fields flags."""
-        asked = []
+    def type_enter(self, text):
+        """Type in the field open on a cell of the table, and press Enter."""
+        self.evaluate(f"""(() => {{
+          const input = document.querySelector('.te-cellin');
+          input.value = {json.dumps(text)};
+          input.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}));
+        }})()""")
 
-        def fake(fields=True, fresh=None):
-            asked.append(fields)
-            answer = report(fields, fresh) if callable(report) else report
-            return {key: value for key, value in answer.items() if fields or key != "fields"}
-        patcher = patch.object(preview, "submission_report", fake)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        return asked
+    def paste(self, text, html="", target="document.activeElement"):
+        self.evaluate(f"""(() => {{
+          const data = new DataTransfer();
+          data.setData('text/plain', {json.dumps(text)});
+          data.setData('text/html', {json.dumps(html)});
+          {target}.dispatchEvent(new ClipboardEvent('paste', {{clipboardData: data, bubbles: true, cancelable: true}}));
+        }})()""")
 
-    def key(self, key, code):
+    def key(self, key, code, **event):
         for kind in ("keyDown", "keyUp"):
             self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": key,
-                                                        "windowsVirtualKeyCode": code}, self.session)
+                                                        "windowsVirtualKeyCode": code, **event}, self.session)

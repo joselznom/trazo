@@ -17,8 +17,6 @@ from trazo.project import DEFAULTS, Project, merge
 
 @unittest.skipIf(os.name == "nt", "fake tools are shell scripts")
 class SetupStatusTests(ToolFolderCase):
-    """setup_status against fake data folders and a fake plugin root."""
-
     def setUp(self):
         super().setUp()
         self.plugin = self.folder / "plugin root"
@@ -100,13 +98,10 @@ class SetupStatusTests(ToolFolderCase):
         self.install("0.10.0")
         # Also when the other app's setup stopped half way.
         self.assertEqual(mcp.setup_status({})["next"], "plugin")
-        (self.data / "uv").mkdir()
-        fake_tool(self.data / "uv", "uv", "uv 0.13.5")
-        self.install_pandoc()
-        machine.write({})
+        self.set_up("0.10.0")
         status = mcp.setup_status({})
         self.assertEqual((status["install"]["matches_plugin"], status["next"]), (False, "plugin"))
-        # A version it cannot order is offered setup, as before.
+        # A pre-release, which has no order, is offered an update.
         self.install("0.5.0rc1")
         self.assertEqual(mcp.setup_status({})["next"], "update")
 
@@ -171,11 +166,7 @@ class SetupStatusTests(ToolFolderCase):
         self.assertEqual(status["next"], "setup")
 
     def test_a_broken_project_pandoc_is_not_next(self):
-        self.install("0.5.0")
-        (self.data / "uv").mkdir()
-        fake_tool(self.data / "uv", "uv", "uv 0.13.5")
-        self.install_pandoc()
-        machine.write({})
+        self.set_up()
         project = Project(self.folder, merge(DEFAULTS, {"commands": {"pandoc": ["no-such-pandoc"]}}), True)
         with patch.object(mcp, "load", return_value=project):
             status = mcp.setup_status({})

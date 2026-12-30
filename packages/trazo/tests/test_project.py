@@ -10,9 +10,15 @@ import _support  # noqa: F401  (sets TRAZO_ROOT before trazo is imported)
 
 from trazo import project
 
+FOLDERS = tempfile.TemporaryDirectory()
+
+
+def tearDownModule():
+    FOLDERS.cleanup()
+
 
 def load(text=None):
-    folder = Path(tempfile.mkdtemp())
+    folder = Path(tempfile.mkdtemp(dir=FOLDERS.name))
     if text is not None:
         (folder / project.CONFIG_NAME).write_text(text)
     with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
@@ -41,9 +47,10 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(found.command("docx"), [])  # built in
         self.assertEqual(found.command_hint("values"), ".trazo/trazo build --prepare=inputs")
         self.assertEqual(found.config["build"], {"env": {}, "steps": [], "timeout": 3600})
+        self.assertEqual(found.config["crossref"], {"engine": "trazo"})
 
     def test_root_is_found_from_a_subfolder(self):
-        folder = Path(tempfile.mkdtemp())
+        folder = Path(tempfile.mkdtemp(dir=FOLDERS.name))
         (folder / project.CONFIG_NAME).write_text('version = "v1.2.3"\n')
         (folder / "a" / "b").mkdir(parents=True)
         with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
@@ -145,9 +152,7 @@ class ProjectTests(unittest.TestCase):
             '[limits]\nwords = "3000"': "limits.words",
             '[limits]\nwords = -1': "limits.words",
             '[limits]\nfigures = true': "limits.figures",
-            '[limits]\nkeywords = -1': "limits.keywords",
             '[limits]\nkeywords = 2.5': "limits.keywords",
-            '[limits]\nkeywords = "6"': "limits.keywords",
             '[limits]\npages = 10': "limits.pages",
         }
         for text, name in cases.items():

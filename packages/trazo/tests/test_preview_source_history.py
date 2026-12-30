@@ -1,51 +1,22 @@
 """Corrupt source history must preserve evidence and allow the next user action."""
 
-import http.client
 import json
 import os
 import tempfile
-import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import _support
+from _paper_server import GET, PaperServer
 from _preview_browser import PreviewBrowserTestCase
 
 from trazo import preview
-from trazo.local_server import LocalServer
 
 FILE = "manuscript/main/01_introduction.md"
 
 
-class SourceHistoryRecovery(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
-        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=5)
-
-    def call(self, route: str, body: dict | None = None) -> tuple[int, dict]:
-        port = self.server.server_port
-        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-        try:
-            headers = {"Host": f"127.0.0.1:{port}"}
-            if body is None:
-                conn.request("GET", route, headers=headers)
-            else:
-                headers["Content-Type"] = "application/json"
-                conn.request("POST", route, json.dumps(body), headers)
-            response = conn.getresponse()
-            return response.status, json.loads(response.read())
-        finally:
-            conn.close()
-
+class SourceHistoryRecovery(PaperServer):
     def test_corrupt_history_is_preserved_reported_and_recovers_on_retry(self) -> None:
         path = _support.ROOT / FILE
         original = path.read_bytes()
@@ -69,9 +40,9 @@ class SourceHistoryRecovery(unittest.TestCase):
                             "base_sha256": state["sha256"]}
                     route, body = "/__source", save
                     if operation == "read":
-                        route, body = f"/__source?file={FILE}", None
+                        route, body = f"/__source?file={FILE}", GET
                     elif operation == "latest":
-                        route, body = "/__undo?doc=manuscript", None
+                        route, body = "/__undo?doc=manuscript", GET
                     elif operation == "reject":
                         self.assertEqual(self.call("/__edits?doc=manuscript")[0], 200)
                         path.write_bytes(original.replace(b"We studied", b"We followed"))

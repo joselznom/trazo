@@ -6,7 +6,7 @@ import unittest
 import _support
 from _preview_browser import PreviewBrowserTestCase
 
-from trazo import preview
+from trazo import preview, table
 
 SPEC = {"schema_version": 1, "title": "Included studies.",
         "columns": [{"id": "study", "header": "Study"}, {"id": "patients", "header": "Patients"}],
@@ -17,7 +17,6 @@ SPEC = {"schema_version": 1, "title": "Included studies.",
 
 class HandTableTests(PreviewBrowserTestCase):
     def open_hand(self):
-        from trazo import table
         path = table.spec_path("studies")
         self.keep_files(path, table.HISTORY_PATH, table.output_path("studies"))
         path.write_text(json.dumps(SPEC), encoding="utf-8")
@@ -29,13 +28,6 @@ class HandTableTests(PreviewBrowserTestCase):
     def saved(self, path):
         self.wait_for("document.querySelector('#te-save').textContent.startsWith('Saved')")
         return json.loads(path.read_text(encoding="utf-8"))
-
-    def type_enter(self, text):
-        self.evaluate(f"""(() => {{
-          const input = document.querySelector('.te-cellin');
-          input.value = {json.dumps(text)};
-          input.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}));
-        }})()""")
 
     def press(self, label):
         self.evaluate(f"Array.from(document.querySelectorAll('#te-bar button')).find(b => b.textContent === {json.dumps(label)} || b.title === {json.dumps(label)}).click()")
@@ -62,10 +54,7 @@ class HandTableTests(PreviewBrowserTestCase):
 
     def test_an_empty_cell_can_be_typed(self):
         path = self.open_hand()
-        self.evaluate("""(() => {
-          const td = document.querySelector('td[data-id="patients"][data-row="1"]');
-          td.click();
-        })()""")
+        self.evaluate("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').click()")
         self.evaluate("document.querySelector('[aria-label=\"Cell text\"]').value = '86'")
         self.evaluate("document.querySelector('[aria-label=\"Cell text\"]').dispatchEvent(new Event('change', {bubbles: true}))")
         self.wait_for("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').textContent === '86'")
@@ -98,16 +87,10 @@ class HandTableTests(PreviewBrowserTestCase):
                 self.wait_for(f"document.querySelectorAll('{drawn}').length === {len(before) + 2}")
                 self.assertEqual([item["id"] for item in self.saved(path)[items]], before + added)
 
-    PASTE = """(() => {
-      const data = new DataTransfer();
-      data.setData('text/plain', '86\\tRCT\\r\\n40\\tCohort\\r\\n');
-      document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
-    })()"""
-
     def test_a_range_is_pasted_from_the_selected_cell(self):
         path = self.open_hand()
         self.evaluate("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').click()")
-        self.evaluate(self.PASTE)
+        self.paste("86\tRCT\r\n40\tCohort\r\n", target="document.body")
         self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Pasted 2 rows')")
         self.wait_for("document.querySelectorAll('tbody td[data-id=\"patients\"]').length === 3")
         rows = [item["cells"] for item in self.saved(path)["body"] if "cells" in item]
@@ -124,7 +107,7 @@ class HandTableTests(PreviewBrowserTestCase):
         })()""")
         changed = json.dumps({**SPEC, "title": "Changed by an agent."})
         path.write_text(changed, encoding="utf-8")
-        self.evaluate(self.PASTE)
+        self.paste("86\tRCT\r\n40\tCohort\r\n", target="document.body")
         self.wait_for("document.querySelector('#te-save').textContent === 'Not saved: changed elsewhere'")
         self.evaluate("new Promise(resolve => setTimeout(resolve, 100))")
         self.assertFalse(self.evaluate("!!document.querySelector('.pk-toast')"))
@@ -133,11 +116,7 @@ class HandTableTests(PreviewBrowserTestCase):
     def test_a_quoted_spreadsheet_cell_stays_one_cell(self):
         path = self.open_hand()
         self.evaluate("document.querySelector('td[data-id=\"patients\"][data-row=\"0\"]').click()")
-        self.evaluate(r"""(() => {
-          const data = new DataTransfer();
-          data.setData('text/plain', '"First ""a""\nSecond"\t"plain"\r\n');
-          document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
-        })()""")
+        self.paste('"First ""a""\nSecond"\t"plain"\r\n', target="document.body")
         self.wait_for("document.querySelectorAll('thead th').length === 3")
         cells = [item["cells"] for item in self.saved(path)["body"] if "cells" in item]
         self.assertEqual(len(cells), 2)
@@ -168,7 +147,6 @@ class HandTableTests(PreviewBrowserTestCase):
         self.assertEqual(self.saved(path)["body"][1]["cells"]["study"], "*Smith 2020*")
 
     def test_a_cell_with_other_formatting_is_left_as_it_is(self):
-        from trazo import table
         path = self.open_hand()
         for text in ("**some *word* here**", "*italic* bold"):
             with self.subTest(text=text):
@@ -185,7 +163,6 @@ class HandTableTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('.te-dialog select[aria-label=Section]')")
 
     def test_a_double_click_on_create_makes_one_table_in_the_section(self):
-        from trazo import table
         doc = _support.ROOT / "manuscript/main/01_introduction.md"
         made, second = table.spec_path("my-new-table"), table.spec_path("my-new-table-2")
         self.keep_files(doc, made, table.output_path("my-new-table"), second, table.output_path("my-new-table-2"))
@@ -203,12 +180,9 @@ class HandTableTests(PreviewBrowserTestCase):
         self.open_new_table()
         self.double_click(".te-dialog button", "Create table")
         self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('title')")
-        self.evaluate(f"""(async () => {{
-          const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-          await wait(1400);
-          {self.PASTE};
-          await wait(1700);
-        }})()""")
+        self.evaluate("new Promise(resolve => setTimeout(resolve, 1400))")
+        self.paste("86\tRCT\r\n40\tCohort\r\n", target="document.body")
+        self.evaluate("new Promise(resolve => setTimeout(resolve, 1700))")
         self.assertEqual(self.evaluate("document.querySelector('.pk-toast')?.textContent"),
                          "Select the cell where the range starts")
 
@@ -216,7 +190,6 @@ class HandTableTests(PreviewBrowserTestCase):
                 "Table: Outcomes. {#tbl:outcomes}\n")
 
     def open_paper(self, text):
-        from trazo import table
         doc = _support.ROOT / "manuscript/main/01_introduction.md"
         made = table.spec_path("outcomes")
         self.keep_files(doc, made, table.output_path("outcomes"), table.HISTORY_PATH)

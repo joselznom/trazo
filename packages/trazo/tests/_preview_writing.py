@@ -9,6 +9,7 @@ from _preview_browser import PreviewBrowserTestCase
 from trazo import preview
 
 CHAPTER = "manuscript/main/02_writing.md"
+META = 4  # the modifier bit of Cmd in Input.dispatchKeyEvent
 TEXT = """# Writing
 
 The quick brown fox [@smith2020] jumps over the *lazy* dog in {{v:cohort.n}} fields.
@@ -42,6 +43,17 @@ class WritingCase(PreviewBrowserTestCase):
             preview.WATCHER["synced"] = time.time()
             return preview.STATE["manuscript"]["version"]
 
+    def shown_again(self, text):
+        """built_again(), once the page has taken that build in place."""
+        version = self.built_again(text)
+        self.wait_for(f"loaded?.manuscript === {version}")
+
+    def new_value(self, text):
+        """The paper's one value (cohort.n, shown in the first paragraph) now reads `text`."""
+        values = _support.ROOT / "data/values.json"
+        self.keep_files(values)
+        values.write_text(values.read_text().replace('"value": 120, "text": "120"', f'"value": {text}, "text": "{text}"'))
+
     def wait_for_banners(self):
         """Wait for the page's first status, which draws the banners above the page and moves its text."""
         self.wait_for("loaded !== null")
@@ -52,6 +64,10 @@ class WritingCase(PreviewBrowserTestCase):
 
     def source(self):
         return self.chapter.read_text(encoding="utf-8")
+
+    def saved(self, text):
+        self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
+        self.assertEqual(self.source(), text)
 
     def word_at(self, word):
         """Where a word of the page's text is on the screen."""
@@ -67,14 +83,52 @@ class WritingCase(PreviewBrowserTestCase):
           }}
         }})()""")
 
-    def click_word(self, word):
-        point = self.word_at(word)
-        self.mouse("mousePressed", *point)
-        self.mouse("mouseReleased", *point)
+    def select_word(self, word):
+        self.mouse_double_click(*self.word_at(word))
+        self.wait_for("document.querySelector('.pv-writing') && !getSelection().isCollapsed")
 
     def write_in(self, word):
-        self.click_word(word)
+        self.click_at(*self.word_at(word))
         self.wait_for("document.activeElement.classList.contains('pv-writing')")
+
+    def chord(self, key, code, modifiers=META, command=None):
+        """Cmd with a key; `command` is what the browser runs for it when the page lets it."""
+        for kind in ("keyDown", "keyUp"):
+            event = {"type": kind, "key": key, "code": f"Key{key.upper()}", "modifiers": modifiers,
+                     "windowsVirtualKeyCode": code}
+            if kind == "keyDown" and command:
+                event["commands"] = [command]
+            self.chrome.call("Input.dispatchKeyEvent", event, self.session)
+
+    def caret_before(self, word):
+        self.caret_at(word, 0)
+
+    def caret_after(self, word):
+        self.caret_at(word, len(word))
+
+    def caret_at(self, word, offset):
+        """The caret in the paragraph being written, `offset` characters after the start of `word`."""
+        self.evaluate(f"""(() => {{
+          const walker = document.createTreeWalker(document.querySelector('.pv-writing'), NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {{
+            const at = walker.currentNode.data.indexOf({json.dumps(word)});
+            if (at >= 0) {{ getSelection().collapse(walker.currentNode, at + {offset}); return; }}
+          }}
+        }})()""")
+
+    def hold_saves(self):
+        """The page's saves wait in `window.held` until release_saves()."""
+        self.evaluate("""(() => {
+          const fetch = window.fetch;
+          window.held = [];
+          window.fetch = (url, options) => {
+            if (!String(url).includes('/__block') || window.released) return fetch(url, options);
+            return new Promise((resolve) => window.held.push(() => resolve(fetch(url, options))));
+          };
+        })()""")
+
+    def release_saves(self):
+        self.evaluate("window.released = true; window.held.splice(0).forEach((go) => go())")
 
     def type(self, text):
         self.chrome.call("Input.insertText", {"text": text}, self.session)
@@ -84,6 +138,5 @@ class WritingCase(PreviewBrowserTestCase):
           const box = document.querySelector('.pv-page').getBoundingClientRect();
           return [box.left + 4, Math.min(box.top + 300, innerHeight - 20)];
         })()""")  # the page's margin
-        self.mouse("mousePressed", *point)
-        self.mouse("mouseReleased", *point)
+        self.click_at(*point)
         self.wait_for("!document.querySelector('.pv-writing')")

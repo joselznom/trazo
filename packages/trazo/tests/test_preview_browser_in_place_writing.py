@@ -4,7 +4,6 @@ builds."""
 
 import unittest
 
-import _support
 from _preview_undo import UndoCase
 from _preview_writing import TEXT
 
@@ -12,20 +11,13 @@ PAGE_TEXT = "document.querySelector('.pv-page').textContent"
 
 
 class WritingInPlaceTests(UndoCase):
-    def new_value(self, text):
-        """The paper's one value (cohort.n, shown in the first paragraph) now reads `text`."""
-        values = _support.ROOT / "data/values.json"
-        self.keep_files(values)
-        values.write_text(values.read_text().replace('"value": 120, "text": "120"', f'"value": {text}, "text": "{text}"'))
-
     def test_other_blocks_change_while_the_author_writes(self):
         self.build()
         self.evaluate("window.samePage = true")
         self.write_in("plain")
         self.type("very ")
         self.evaluate("window.caret = [getSelection().focusNode, getSelection().focusOffset]")
-        version = self.built_again(TEXT.replace("quick brown fox", "quick red fox"))
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(TEXT.replace("quick brown fox", "quick red fox"))
         # The file changed outside the page: the new word shows as a pending edit.
         self.assertEqual(self.evaluate("document.querySelector('.pv-edit-ins')?.textContent"), "red")
         self.assertTrue(self.evaluate("""window.samePage === true && document.activeElement === writing.el
@@ -39,8 +31,7 @@ class WritingInPlaceTests(UndoCase):
         self.build()
         self.write_in("quick")
         self.new_value("121")
-        version = self.built_again(TEXT.replace("A second paragraph", "A rewritten second paragraph"))
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(TEXT.replace("A second paragraph", "A rewritten second paragraph"))
         self.assertIn("A rewritten second paragraph", self.evaluate(PAGE_TEXT))
         self.assertIn("120 fields", self.evaluate(PAGE_TEXT))
         self.leave()  # nothing typed, nothing saved
@@ -53,8 +44,7 @@ class WritingInPlaceTests(UndoCase):
         self.chapter.write_text(TEXT.replace("lazy", "sleepy"), encoding="utf-8")  # changed on disk meanwhile
         self.leave()
         self.wait_for("document.querySelector('.pv-write-bar')")
-        version = self.built_again(TEXT.replace("lazy", "sleepy").replace("A second paragraph", "A rewritten second paragraph"))
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(TEXT.replace("lazy", "sleepy").replace("A second paragraph", "A rewritten second paragraph"))
         self.assertIn("A rewritten second paragraph", self.evaluate(PAGE_TEXT))
         self.assertIn("very", self.evaluate("document.querySelector('.pv-write-failed').textContent"))
 
@@ -62,14 +52,12 @@ class WritingInPlaceTests(UndoCase):
         text = "# Writing\n\nFirst paragraph.\n\nSecond paragraph.\n\nThird one in {{v:cohort.n}} fields.\n"
         self.build(text)
         self.write_in("Second")
-        self.evaluate("""(() => { const w = document.createTreeWalker(writing.el, NodeFilter.SHOW_TEXT);
-          let n; while ((n = w.nextNode())) if (n.data.includes('Second')) { getSelection().collapse(n, n.data.indexOf('Second')); return; } })()""")
+        self.caret_before("Second")
         self.key("Backspace", 8)
         self.wait_for("!saves && !!writing")
         self.assertIn("First paragraph. Second paragraph.", self.source())
         self.new_value("121")
-        version = self.built_again(self.source())
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(self.source())
         self.assertIn("121 fields", self.evaluate(PAGE_TEXT))
 
     def test_a_break_and_a_join_leave_each_paragraph_once(self):
@@ -83,8 +71,7 @@ class WritingInPlaceTests(UndoCase):
         self.key("Backspace", 8)
         self.wait_for("!saves && writing && !writing.joining")
         self.assertEqual(self.source(), "One here.\n\nTwo here.\n\nThree here. Four here.\n")
-        version = self.built_again(self.source())
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(self.source())
         self.assertEqual(self.paragraphs()[1:], ["One here.", "Two here.", "Three here. Four here."])
 
     def test_a_sentence_typed_before_a_paragraph_shows_once(self):
@@ -97,8 +84,7 @@ class WritingInPlaceTests(UndoCase):
         self.leave()
         self.settled()
         self.assertEqual(self.source(), "New.\n\nOne here.\n\nTwo here.\n")
-        version = self.built_again(self.source())
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(self.source())
         self.assertEqual(self.paragraphs()[1:], ["New.", "One here.", "Two here."])
 
     def test_undo_takes_back_a_break_after_a_build_changed_its_section(self):
@@ -109,8 +95,7 @@ class WritingInPlaceTests(UndoCase):
         self.saved_now()
         broken = self.source()
         self.new_value("121")  # the first paragraph changes, not the two being written
-        version = self.built_again(broken)
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(broken)
         self.assertIn("121 fields", self.evaluate(PAGE_TEXT))
         self.undo()
         self.settled()
@@ -177,8 +162,7 @@ class WritingInPlaceTests(UndoCase):
         self.evaluate("window.released = true")
         self.evaluate("new Promise((resolve) => setTimeout(resolve, 2500))")  # two polls
         self.assertIn("quick very brown", self.evaluate(PAGE_TEXT))
-        version = self.built_again(self.source())  # the build of that save
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(self.source())
         self.assertIn("quick very brown", self.evaluate(PAGE_TEXT))
         self.assertIn("121 fields", self.evaluate(PAGE_TEXT))
 

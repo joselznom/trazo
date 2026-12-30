@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import _support
+from test_mcp import wait_until
 
 from trazo import preview, preview_edit_review, preview_sources
 from trazo.build_lock import Busy
@@ -16,9 +17,9 @@ from trazo.build_lock import Busy
 
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class WatcherWakeTests(unittest.TestCase):
-    def watching(self, interval, deadline):
+    def watching(self, interval):
         """Start a watcher on copies of the preview's state; (STATE, WATCHER)
-        once it has read the sources, or at `deadline` (time.monotonic)."""
+        once it has read the sources."""
         state = {name: dict(value) for name, value in preview.STATE.items()}
         watcher = {**preview.WATCHER, "rebuild": set(), "wake": None}
         self.enterContext(patch.object(preview, "STATE", state))
@@ -28,39 +29,30 @@ class WatcherWakeTests(unittest.TestCase):
         thread.start()
         self.addCleanup(thread.join, 5)
         self.addCleanup(signal.set)
-        while watcher["wake"] is None and time.monotonic() < deadline:
-            time.sleep(0.01)
+        self.assertTrue(wait_until(lambda: watcher["wake"] is not None, timeout=30), "the watcher did not read the sources")
         return state, watcher
 
     def test_a_write_from_the_preview_is_built_and_synced_long_before_the_interval(self):
-        source = _support.ROOT / "manuscript/main/01_introduction.md"
-        text = source.read_text(encoding="utf-8")
-        self.addCleanup(source.write_text, text, encoding="utf-8")
-        deadline = time.monotonic() + 10
-        state, watcher = self.watching(30, deadline)
+        source, text = _support.introduction(self)
+        state, watcher = self.watching(30)
         before = state["manuscript"]["version"]
 
         source.write_text(text + "\nOne more sentence.\n", encoding="utf-8")
         preview_sources.mark_written()
         # With a 30 s interval, only the wake and the pass right after the build make it in time.
-        while time.monotonic() < deadline and not (
-                state["manuscript"]["version"] > before and watcher["synced"] > watcher["written"]):
-            time.sleep(0.01)
+        wait_until(lambda: state["manuscript"]["version"] > before and watcher["synced"] > watcher["written"], timeout=10)
         self.assertGreater(state["manuscript"]["version"], before, state["manuscript"]["error"])
         self.assertGreater(watcher["synced"], watcher["written"])
 
     def test_a_save_built_before_it_is_accepted_is_built_again(self):
         # A pass that reads the file after the save published it and before it was
         # accepted (absorb) builds the save as another program's pending edit.
-        source = _support.ROOT / "manuscript/main/01_introduction.md"
-        text = source.read_text(encoding="utf-8")
-        self.addCleanup(source.write_text, text, encoding="utf-8")
+        source, text = _support.introduction(self)
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(preview, "FILE_HISTORY_PATH", folder / "file_history.json"))
         self.enterContext(patch.object(preview, "EDITS_PATH", folder / "edits.json"))
         preview_edit_review.ensure()  # nothing pending before the save
-        deadline = time.monotonic() + 20
-        state, watcher = self.watching(30, deadline)
+        _, watcher = self.watching(30)
         absorb, reader, read = preview_edit_review.absorb, preview_edit_review.reader, threading.Event()
 
         def reading():  # a page build reads the file and the baseline through it
@@ -82,9 +74,7 @@ class WatcherWakeTests(unittest.TestCase):
             preview_sources.change_source({"file": "manuscript/main/01_introduction.md", "text": text.replace("patients", "participants"),
                                            "base_sha256": preview_sources.sha256_of(source.read_bytes())})
         # A page holds its reload until `synced` passes `written`, then shows that build.
-        while time.monotonic() < deadline and not watcher["synced"] > watcher["written"]:
-            time.sleep(0.01)
-        self.assertGreater(watcher["synced"], watcher["written"])
+        self.assertTrue(wait_until(lambda: watcher["synced"] > watcher["written"], timeout=10), watcher)
         page = (preview.OUT_DIR / "manuscript.html").read_text(encoding="utf-8")
         paragraph = next(line for line in page.splitlines() if "participants" in line)
         self.assertNotIn("pv-edit-", paragraph)  # not shown as another program's edit
@@ -100,12 +90,9 @@ class WatcherWakeTests(unittest.TestCase):
             raise Busy("held")
         self.enterContext(patch.object(preview, "render_spec_tables", locked))
         self.enterContext(patch.object(preview, "regenerate_tables", locked))
-        deadline = time.monotonic() + 30
-        self.watching(0.2, deadline)  # it has read the sources
+        self.watching(0.2)
         spec.write_text(text + " ", encoding="utf-8")
-        while not tries and time.monotonic() < deadline:
-            time.sleep(0.01)
-        self.assertTrue(tries, "the tables stage never ran")
+        self.assertTrue(wait_until(lambda: tries, timeout=30), "the tables stage never ran")
         time.sleep(1)
         # One try per interval (0.2 s), not a pass after another without a wait.
         self.assertLess(len([t for t in tries if t > tries[0] + 0.05]), 10)

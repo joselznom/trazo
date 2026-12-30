@@ -8,27 +8,21 @@ from _preview_writing import WritingCase
 
 from trazo import preview
 
-META = 4  # the modifier bit of Cmd in Input.dispatchKeyEvent
-
 
 class FormatTests(WritingCase):
-    def chord(self, key, code):
-        """Cmd, or Ctrl where Chrome sends it, with a key."""
-        for kind in ("keyDown", "keyUp"):
-            self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": f"Key{key.upper()}", "modifiers": META,
-                                                        "windowsVirtualKeyCode": code}, self.session)
-
-    def select(self, word):
-        self.mouse_double_click(*self.word_at(word))
-        self.wait_for("document.querySelector('.pv-writing') && !getSelection().isCollapsed")
-
-    def saved(self, text):
-        self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
-        self.assertEqual(self.source(), text)
+    def select_text(self, text):
+        """Select `text` in the paragraph being written, without a mouse event."""
+        self.evaluate(f"""(() => {{
+          const text = {json.dumps(text)};
+          const walker = document.createTreeWalker(document.querySelector('.pv-writing'), NodeFilter.SHOW_TEXT);
+          while (walker.nextNode() && !walker.currentNode.data.includes(text));
+          const node = walker.currentNode, at = node.data.indexOf(text);
+          getSelection().setBaseAndExtent(node, at, node, at + text.length);
+        }})()""")
 
     def test_cmd_b_makes_the_selection_bold_and_again_takes_it_off(self):
         self.build("A quick brown fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.chord("b", 66)
         self.wait_for("document.querySelector('.pv-writing strong')?.textContent === 'quick'")
         self.saved("A **quick** brown fox.\n")
@@ -39,7 +33,7 @@ class FormatTests(WritingCase):
 
     def test_the_bar_sets_the_formats_apart_and_presses_the_ones_the_selection_has(self):
         self.build("A **quick** brown fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.wait_for("document.querySelector('.pv-fab [data-select=underline]')")
         bar = """Array.from(document.querySelectorAll('.pv-fab > *'),
           (el) => el.matches('.pv-fab-sep') ? '|' : el.textContent + (el.getAttribute('aria-pressed') === 'true' ? '*' : ''))"""
@@ -59,12 +53,7 @@ class FormatTests(WritingCase):
         self.build("A quick brown fox.\n")
         self.write_in("brown")
         self.type("very ")
-        self.evaluate("""(() => {
-          const text = document.querySelector('.pv-writing .pv-src').nextSibling;
-          const range = document.createRange();
-          range.setStart(text, 2); range.setEnd(text, 7);
-          const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
-        })()""")
+        self.select_text("quick")
         self.chord("b", 66)
         self.wait_for("document.querySelector('.pv-writing strong')")
         self.wait_for("!saves")
@@ -73,10 +62,9 @@ class FormatTests(WritingCase):
 
     def test_taking_bold_off_leaves_the_italic_it_had_inside(self):
         self.build("A ***quick brown*** fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.chord("b", 66)
-        self.wait_for("!saves && document.querySelector('.pv-save-state').textContent === 'Saved'")
-        self.assertEqual(self.source(), "A *quick* ***brown*** fox.\n")
+        self.saved("A *quick* ***brown*** fox.\n")
         self.assertEqual(self.evaluate("""(() => {
           const walker = document.createTreeWalker(document.querySelector('.pv-writing'), NodeFilter.SHOW_TEXT);
           while (walker.nextNode()) if (walker.currentNode.data.includes('quick'))
@@ -88,12 +76,7 @@ class FormatTests(WritingCase):
         self.build(text)
         self.write_in("jumps")
         self.type("very ")
-        self.evaluate("""(() => {
-          const node = document.querySelector('.pv-writing .pv-src').nextSibling;
-          const range = document.createRange();
-          range.setStart(node, 2); range.setEnd(node, 7);
-          const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
-        })()""")
+        self.select_text("quick")
         with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
             self.chord("b", 66)
             self.wait_for("document.querySelector('.pv-write-bar') && !saves")
@@ -102,20 +85,15 @@ class FormatTests(WritingCase):
 
     def test_a_style_stops_at_the_word_when_the_selection_takes_a_space(self):
         self.build("A quick brown fox.\n")
-        self.select("quick")
-        self.evaluate("""(() => {
-          const node = document.querySelector('.pv-writing .pv-src').nextSibling;
-          const range = document.createRange();
-          range.setStart(node, 1); range.setEnd(node, 8);  // " quick "
-          const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
-        })()""")
+        self.select_word("quick")
+        self.select_text(" quick ")
         self.chord("b", 66)
         self.wait_for("document.querySelector('.pv-writing strong')?.textContent === 'quick'")
         self.saved("A **quick** brown fox.\n")
 
     def test_the_selection_is_counted_in_characters(self):
         self.build("A 😀🧪 quick brown fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.chord("b", 66)
         self.wait_for("document.querySelector('.pv-writing strong')?.textContent === 'quick'")
         self.saved("A 😀🧪 **quick** brown fox.\n")
@@ -123,13 +101,8 @@ class FormatTests(WritingCase):
     def test_saves_in_a_row_keep_the_chips_that_stay(self):
         self.build("A[@smith2020] and {{v:cohort.n}} end.\n")
         self.write_in("end")
-        self.evaluate("""(() => {
-          document.querySelector('.pv-writing .pv-atom').remove();
-          const word = [...document.querySelector('.pv-writing').childNodes].filter(n => n.nodeType === 3).pop();
-          const range = document.createRange();
-          range.setStart(word, word.data.indexOf('end')); range.setEnd(word, word.data.indexOf('end') + 3);
-          const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
-        })()""")
+        self.evaluate("document.querySelector('.pv-writing .pv-atom').remove()")
+        self.select_text("end")
         self.chord("b", 66)
         self.type("final")
         self.leave()
@@ -141,13 +114,8 @@ class FormatTests(WritingCase):
         self.build("A quick brown end.\n")
         self.write_in("quick")
         self.type("x")
+        self.hold_saves()
         self.evaluate("""(() => {
-          const fetch = window.fetch;
-          window.held = [];
-          window.fetch = (url, options) => {
-            if (!String(url).includes('/__block') || window.released) return fetch(url, options);
-            return new Promise((resolve) => window.held.push(() => resolve(fetch(url, options))));
-          };
           const node = [...document.querySelector('.pv-writing').childNodes].filter(n => n.nodeType === 3).pop();
           const range = document.createRange();
           range.setStart(node, 0); range.setEnd(node, 1);
@@ -155,16 +123,10 @@ class FormatTests(WritingCase):
         })()""")
         self.chord("b", 66)
         self.wait_for("window.held.length === 1")
-        self.evaluate("""(() => {
-          const node = [...document.querySelector('.pv-writing').childNodes].filter(n => n.nodeType === 3).pop();
-          const at = node.data.indexOf('end');
-          const range = document.createRange();
-          range.setStart(node, at); range.setEnd(node, at + 3);
-          const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
-        })()""")
+        self.select_text("end")
         self.type("final")
         self.leave()
-        self.evaluate("window.released = true; window.held.splice(0).forEach((go) => go())")
+        self.release_saves()
         self.wait_for("saves === 0")
         self.assertIn("final", self.source())
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-bar')"))
@@ -172,7 +134,7 @@ class FormatTests(WritingCase):
     def test_a_refused_format_says_so_and_leaves_the_text(self):
         text = "A **quick** fox.\n"
         self.build(text)
-        self.select("fox")
+        self.select_word("fox")
         self.evaluate("""(() => {
           const page = document.querySelector('.pv-writing');
           const range = document.createRange();
@@ -219,11 +181,7 @@ class FormatTests(WritingCase):
         self.wait_for("document.querySelector('.pv-fab').hidden === false")
         self.click_text(".pv-fab [data-select=comment]")
         self.wait_for("document.querySelector('.pv-editor').hidden === false")
-        self.evaluate(f"""(() => {{
-          const area = document.querySelector('.pv-editor textarea');
-          area.value = {json.dumps(text)};
-          area.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', metaKey: true, bubbles: true}}));
-        }})()""")
+        self.submit_comment(text)
         self.wait_for("document.querySelectorAll('.pv-card').length === 1")
 
     def test_selecting_again_after_bold_in_writing_mode_uses_fresh_text_nodes(self):
@@ -233,7 +191,7 @@ class FormatTests(WritingCase):
             "twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty sigma end.\n"
         )
         self.build(text)
-        self.select("epsilon")
+        self.select_word("epsilon")
         self.wait_for("document.querySelector('.pv-fab [data-select=strong]')")
         self.click_text(".pv-fab [data-select=strong]")
         self.wait_for("document.querySelector('.pv-writing strong')?.textContent === 'epsilon'")
@@ -249,7 +207,7 @@ class FormatTests(WritingCase):
 
     def test_selecting_again_after_deleting_text_in_writing_mode_uses_fresh_text_nodes(self):
         self.build("First word and several extra words before the final target word here.\n")
-        self.select("several")
+        self.select_word("several")
         self.wait_for("document.querySelector('.pv-fab').hidden === false")
         self.key("Backspace", 8)
         self.wait_for("document.querySelector('.pv-fab').hidden === true")

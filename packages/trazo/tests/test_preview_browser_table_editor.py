@@ -7,15 +7,14 @@ import unittest
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 from _preview_browser import PreviewBrowserTestCase
 
+from trazo import table
+
 
 class TableEditorTests(PreviewBrowserTestCase):
     def test_table_editor_saves_a_header_and_undoes_it(self):
-        from trazo import table
         spec = table.spec_path("results")
         before = spec.read_bytes()
-        self.addCleanup(table.HISTORY_PATH.unlink, missing_ok=True)
-        self.addCleanup(table.output_path("results").unlink, missing_ok=True)
-        self.addCleanup(spec.write_bytes, before)
+        self.keep(spec)
         self.open_table()
         self.edit_header("Method")
         self.wait_for("document.querySelector('#te-undo').disabled === false")
@@ -28,7 +27,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertIn("| Model", table.output_path("results").read_text())
 
     def test_editors_show_their_first_view_without_fading_and_fade_a_switch(self):
-        self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
           window.fades = 0;
           const animate = Element.prototype.animate;
@@ -44,21 +42,9 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.evaluate("new Promise(resolve => setTimeout(resolve, 300))")
         self.assertEqual(self.evaluate("window.fades"), 0)
 
-    def edit_header(self, text):
-        self.evaluate(f"""(() => {{
-          document.querySelector('thead th[data-id="method"]').click();
-          const field = document.querySelector('input[aria-label="Header"]');
-          field.value = {json.dumps(text)};
-          field.dispatchEvent(new Event('input', {{bubbles: true}}));
-          field.blur();
-        }})()""")
-
     def test_table_editor_structural_edits_keep_emphasis_valid(self):
-        from trazo import table
         path = table.spec_path("cohorts")
-        self.addCleanup(path.write_bytes, path.read_bytes())
-        self.addCleanup(table.HISTORY_PATH.unlink, missing_ok=True)
-        self.addCleanup(table.output_path("cohorts").unlink, missing_ok=True)
+        self.keep(path, table.output_path("cohorts"))
         data = json.loads(path.read_text())
         data["highlight"] = [{"column": "patients", "best": "max"}]
         data["emphasis"] = [{"column": "patients", "row": {"cohort": "test"}}]
@@ -88,7 +74,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertFalse(saved.get("emphasis"))
 
     def test_table_editor_refreshes_external_reverts_and_data(self):
-        from trazo import table
         for kind in ("spec", "data"):
             with self.subTest(kind=kind):
                 path = table.spec_path("results") if kind == "spec" else table.data_path("results")
@@ -117,11 +102,8 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.wait_for("Array.from(document.querySelectorAll('#te-list .te-lbl'), s => s.textContent).includes('results')")
 
     def test_table_editor_can_save_after_a_network_failure(self):
-        from trazo import table
         path = table.spec_path("results")
-        self.addCleanup(path.write_bytes, path.read_bytes())
-        self.addCleanup(table.HISTORY_PATH.unlink, missing_ok=True)
-        self.addCleanup(table.output_path("results").unlink, missing_ok=True)
+        self.keep(path)
         self.open_table()
         self.evaluate("""(() => {
           const fetch = window.fetch;
@@ -140,12 +122,8 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual(json.loads(path.read_text())["columns"][2]["header"], "Recovered edit")
 
     def test_external_table_refresh_cannot_replace_a_later_caption_edit(self):
-        from trazo import table
         path, data_path = table.spec_path("results"), table.data_path("results")
-        self.addCleanup(path.write_bytes, path.read_bytes())
-        self.addCleanup(data_path.write_bytes, data_path.read_bytes())
-        self.addCleanup(table.HISTORY_PATH.unlink, missing_ok=True)
-        self.addCleanup(table.output_path("results").unlink, missing_ok=True)
+        self.keep(path, data_path)
         self.open_table()
         self.evaluate("document.querySelector('.te-cap').click()")
         self.evaluate('''(() => {
@@ -184,20 +162,14 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("document.querySelector('[aria-label=Legend]').value"), "")
 
     def keep(self, *paths):
-        from trazo import table
         self.keep_files(*paths, table.HISTORY_PATH, table.output_path("results"))
 
     def rename(self, old, new, selector="#te-page td"):
         self.double_click(selector, old)
         self.wait_for("document.querySelector('.te-cellin')")
-        self.evaluate(f"""(() => {{
-          const input = document.querySelector('.te-cellin');
-          input.value = {json.dumps(new)};
-          input.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}));
-        }})()""")
+        self.type_enter(new)
 
     def test_a_label_renamed_on_the_table_is_saved_in_the_spec(self):
-        from trazo import table
         self.keep(table.spec_path("results"))
         self.open_table()
         self.assertNotIn("null", self.evaluate("document.querySelector('#te-page').innerText"))
@@ -208,7 +180,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertIn("First site", table.output_path("results").read_text())
 
     def test_a_double_click_inside_the_field_keeps_the_text_being_typed(self):
-        from trazo import table
         self.keep(table.spec_path("results"))
         self.open_table()
         self.double_click("#te-page td", "Site 1")
@@ -223,7 +194,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelector('.te-cellin').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
 
     def test_a_block_label_stays_selected_with_its_new_text_after_a_rename(self):
-        from trazo import table
         self.keep(table.spec_path("results"))
         self.open_table()
         self.rename("Internal validation", "Inside", "#te-page td.te-block")
@@ -233,7 +203,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("document.querySelector('[aria-label=Label]').value"), "Inside")
 
     def test_two_quick_renames_of_one_field_keep_both(self):
-        from trazo import table
         self.keep(table.spec_path("results"))
         self.open_table()
         self.evaluate("""(() => {
@@ -256,7 +225,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual((maps["site1"], maps["site2"]), ("First site", "Second site"))
 
     def test_a_shared_label_asks_this_table_only_or_everywhere(self):
-        from trazo import table
         copy = table.spec_path("results2")
         self.keep(table.spec_path("results"), table.SHARED_PATH, copy, table.output_path("results2"))
         shutil.copy(table.spec_path("results"), copy)
@@ -273,7 +241,6 @@ class TableEditorTests(PreviewBrowserTestCase):
                          "Logistic regression")
 
     def test_the_rename_question_closes_when_another_table_opens(self):
-        from trazo import table
         copy = table.spec_path("results2")
         self.keep(table.spec_path("results"), copy)
         shutil.copy(table.spec_path("results"), copy)
@@ -298,7 +265,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.wait_for(f"Array.from(document.querySelectorAll('#te-page td')).some(td => td.textContent === {json.dumps(text)})")
 
     def test_a_label_typed_back_after_a_rename_is_saved(self):
-        from trazo import table
         self.keep(table.spec_path("results"))
         self.open_label_field("Site 1")
         self.enter_label("Site one")
@@ -306,7 +272,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual(json.loads(table.spec_path("results").read_text())["maps"]["cohort"]["site1"], "Site 1")
 
     def test_a_label_is_saved_again_after_another_change_put_the_old_text_back(self):
-        from trazo import table
         spec = table.spec_path("results")
         self.keep(spec)
         before = spec.read_bytes()
@@ -318,7 +283,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual(json.loads(spec.read_text())["maps"]["cohort"]["site1"], "Site one")
 
     def test_two_quick_clicks_add_two_decimals(self):
-        from trazo import table
         self.keep(table.spec_path("results"))
         self.open_table()
         self.evaluate("Array.from(document.querySelectorAll('#te-page td')).find(td => td.textContent === '0.812').click()")
@@ -327,13 +291,11 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual(json.loads(table.spec_path("results").read_text())["formats"]["est3"], "{est:.5f}")
 
     def test_a_mark_is_added_from_the_panel_and_a_number_stays_locked(self):
-        from trazo import table
         self.keep(table.spec_path("results"))
         self.open_table()
         self.double_click("#te-page td", "0.812")
         self.wait_for("document.querySelector('#te-panel').innerText.toLowerCase().includes('from your data')")
         self.assertFalse(self.evaluate("!!document.querySelector('.te-cellin')"))
-        self.assertIn("from your data", self.evaluate("document.querySelector('#te-panel').innerText").lower())
         self.evaluate("Array.from(document.querySelectorAll('.te-mchip')).find(b => b.textContent === 'a').click()")
         self.wait_for("Array.from(document.querySelectorAll('#te-page td sup')).some(s => s.textContent === 'a')")
         marks = json.loads(table.spec_path("results").read_text())["marks"]

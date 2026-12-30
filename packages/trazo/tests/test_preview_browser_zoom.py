@@ -11,27 +11,30 @@ from trazo import browser, preview
 
 
 class ZoomTests(PreviewBrowserTestCase):
+    def scroll_to_paragraph(self):
+        """Put the 15th paragraph at the top of the reading area."""
+        self.evaluate("""(() => {
+          const p = document.querySelector('.pv-page p:nth-of-type(15)');
+          const s = document.querySelector('.pv-scroller');
+          s.scrollTop = p.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop;
+        })()""")
+
     def test_document_zoom_scales_content_preserves_reading_position_and_fits_resized_panel(self):
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace('<p>Another paragraph.</p>',
             '<p>Another paragraph.</p>' + '<p>More manuscript text for scrolling.</p>' * 50))
         self.open()
         self.evaluate("document.querySelector('.pv-zoom-reset').click()")
-        before = self.evaluate("""(() => {
+        self.scroll_to_paragraph()
+        measure = """(() => {
           const p = document.querySelector('.pv-page p:nth-of-type(15)');
-          const s = document.querySelector('.pv-scroller');
-          s.scrollTop = p.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop;
           return {width: document.querySelector('.pv-page').getBoundingClientRect().width,
             top: p.getBoundingClientRect().top, font: p.getBoundingClientRect().height,
             bar: document.querySelector('.pv-topbar').getBoundingClientRect().height};
-        })()""")
+        })()"""
+        before = self.evaluate(measure)
         self.evaluate("document.querySelector('.pv-zoom-in').click()")
-        after = self.evaluate("""(() => {
-          const p = document.querySelector('.pv-page p:nth-of-type(15)');
-          return {width: document.querySelector('.pv-page').getBoundingClientRect().width,
-            top: p.getBoundingClientRect().top, font: p.getBoundingClientRect().height,
-            bar: document.querySelector('.pv-topbar').getBoundingClientRect().height};
-        })()""")
+        after = self.evaluate(measure)
         self.assertAlmostEqual(after["width"] / before["width"], 1.1, places=2)
         self.assertAlmostEqual(after["font"] / before["font"], 1.1, places=2)
         self.assertAlmostEqual(after["top"], before["top"], delta=2)
@@ -144,23 +147,17 @@ class ZoomTests(PreviewBrowserTestCase):
         })()"""
         self.assertEqual(self.evaluate(sizes),
                          {"body": 14, "header": 11.48, "cell": 11.48, "figure": 12.04, "table": 12.04})
-        before = self.evaluate("""(() => {
+        self.scroll_to_paragraph()
+        measure = """(() => {
           const p = document.querySelector('.pv-page p:nth-of-type(15)');
-          const s = document.querySelector('.pv-scroller');
-          s.scrollTop = p.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop;
           return {top: p.getBoundingClientRect().top, height: p.getBoundingClientRect().height,
             width: document.querySelector('.pv-page').getBoundingClientRect().width,
             image: document.querySelector('.pv-page img').getBoundingClientRect().width,
             controls: getComputedStyle(document.querySelector('.pv-topbar')).fontSize};
-        })()""")
+        })()"""
+        before = self.evaluate(measure)
         self.evaluate("document.querySelector('.pv-type summary').click(); document.querySelector('.pv-font-down').click()")
-        after = self.evaluate("""(() => {
-          const p = document.querySelector('.pv-page p:nth-of-type(15)');
-          return {top: p.getBoundingClientRect().top, height: p.getBoundingClientRect().height,
-            width: document.querySelector('.pv-page').getBoundingClientRect().width,
-            image: document.querySelector('.pv-page img').getBoundingClientRect().width,
-            controls: getComputedStyle(document.querySelector('.pv-topbar')).fontSize};
-        })()""")
+        after = self.evaluate(measure)
         self.assertAlmostEqual(after["top"], before["top"], delta=2)
         self.assertLess(after["height"], before["height"])
         for key in ("width", "image", "controls"):
@@ -186,8 +183,7 @@ class ZoomTests(PreviewBrowserTestCase):
         self.wait_for("Math.abs(document.querySelector('.pv-page').getBoundingClientRect().width - "
                       "Math.min(860, document.querySelector('.pv-scroller').clientWidth - 48)) < 2")
         self.assertEqual(self.evaluate(sizes)["body"], 22)
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 800, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(800)
         self.wait_for("document.querySelector('.pv-app-root').classList.contains('pv-narrow')")
         self.assertEqual(self.evaluate(sizes)["body"], 22)
         self.evaluate("document.querySelector('.pv-type summary').click(); document.querySelector('.pv-font-reset').click()")

@@ -6,8 +6,6 @@ import shutil
 import tempfile
 import threading
 import unittest
-import xml.etree.ElementTree as ET
-import zipfile
 from html import unescape
 from pathlib import Path
 from unittest import mock
@@ -19,11 +17,6 @@ from trazo.project import PROJECT
 from trazo.review_storage import read_object
 
 NBSP = "\u00a0"
-
-
-def docx_text(path):
-    with zipfile.ZipFile(path) as archive:
-        return "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
 
 
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
@@ -60,8 +53,7 @@ class DocumentNumbering(unittest.TestCase):
                                          ("figure", "fig:numbering"), ("table", "tbl:numbering")):
                     with self.subTest(kind=kind):
                         data, _, _ = preview_export.export(document, kind, identifier, "docx")
-                        with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                            text = "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
+                        text = _support.docx_text(io.BytesIO(data))
                         if kind != "table":
                             self.assertIn(f"Figure {prefix}1", text)
                         if kind != "figure":
@@ -85,8 +77,7 @@ class DocumentNumbering(unittest.TestCase):
                 self.assertRegex(page, rf'href="#fig:panels">{prefix}{number[1]}</a>')
                 self.assertRegex(page, rf'href="#fig:second">{prefix}{number[1]}\s\(b\)</a>')
                 data, _, _ = preview_export.export(document, "figure", "fig:panels", "docx")
-                with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                    text = "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
+                text = _support.docx_text(io.BytesIO(data))
                 self.assertRegex(text, rf"Figure {prefix}\d+: Both panels")
 
 
@@ -108,14 +99,17 @@ class BetweenDocuments(unittest.TestCase):
                            "See [@fig:cross-extra] and [@sec:cross-sens].\n")
         self.supplementary("")
 
+    def build_both(self):
+        for name in ("manuscript", "supplementary"):
+            self.assertTrue(preview.build(name), preview.STATE[name]["error"])
+
     def supplementary(self, before):
         self.write("supplementary", f"# Cross\n\n## Sensitivity {{#sec:cross-sens}}\n\n{before}"
                                     "![Extra.](figures/output/diagrams/cross.svg){#fig:cross-extra}\n\n"
                                     "As in [@fig:cross-main].\n")
 
     def test_preview_pages_link_to_the_other_document(self):
-        for name in ("manuscript", "supplementary"):
-            self.assertTrue(preview.build(name), preview.STATE[name]["error"])
+        self.build_both()
         page = (preview.OUT_DIR / "manuscript.html").read_text()
         self.assertIn('href="supplementary.html#fig:cross-extra">S1</a>', page)
         self.assertIn('href="supplementary.html#sec:cross-sens">S1.1</a>', page)
@@ -127,8 +121,7 @@ class BetweenDocuments(unittest.TestCase):
     def test_a_title_prefix_words_captions_and_references(self):
         words = {"number_prefix": "", "title_prefix": "Supplementary"}
         with mock.patch.dict(PROJECT.config["documents"]["supplementary"], words):
-            for name in ("manuscript", "supplementary"):
-                self.assertTrue(preview.build(name), preview.STATE[name]["error"])
+            self.build_both()
         page = re.sub(r"[ \n]+", " ", (preview.OUT_DIR / "manuscript.html").read_text())
         self.assertIn('Supplementary fig.\u00a0<a href="supplementary.html#fig:cross-extra">1</a>', page)
         page = re.sub(r"[ \n]+", " ", (preview.OUT_DIR / "supplementary.html").read_text())
@@ -138,29 +131,23 @@ class BetweenDocuments(unittest.TestCase):
         """The pages the watcher rebuilds after `edit` of the supplementary
         (`refresh`: and a build or check reindexing before the watcher).
         self.indexed: the documents the label index expanded for them."""
-        for name in ("manuscript", "supplementary"):
-            self.assertTrue(preview.build(name), preview.STATE[name]["error"])
-        built, polls, build, expand_files = [], 0, preview.build, expand.expand_files
+        self.build_both()
+        built, build, expand_files = [], preview.build, expand.expand_files
         self.indexed = []
 
-        def tick(_):  # the watcher's wait between passes; True stops it after two passes
-            nonlocal polls
-            polls += 1
-            if polls == 1:
-                self.supplementary(edit)
-                if refresh:
-                    labels.index(PROJECT)
-                self.indexed.clear()
-            return polls > 2
+        def edited():
+            self.supplementary(edit)
+            if refresh:
+                labels.index(PROJECT)
+            self.indexed.clear()
 
         def indexing(*args, **kwargs):  # the pages expand theirs through preview_render's own name
             self.indexed.append(kwargs["document"])
             return expand_files(*args, **kwargs)
 
-        # Through stop_event, not a patched time.sleep: another thread's sleep would count as a pass.
         with mock.patch.object(expand, "expand_files", side_effect=indexing), \
              mock.patch.object(preview, "build", side_effect=lambda name: built.append(name) or build(name)):
-            preview.watch(stop_event=mock.Mock(**{"wait.side_effect": tick}))
+            _support.watch(2, edited)
         return built
 
     def test_the_watcher_rebuilds_pages_that_cite_new_numbers(self):
@@ -187,8 +174,7 @@ class BetweenDocuments(unittest.TestCase):
     def test_a_check_during_a_rebuild_does_not_hide_the_next_numbers(self):
         # A submission check in a request thread refreshes labels.json while
         # the watcher's pages still use the index it started with.
-        for name in ("manuscript", "supplementary"):
-            self.assertTrue(preview.build(name), preview.STATE[name]["error"])
+        self.build_both()
         polls, build = 0, preview.build
         figure = "![New.](figures/output/diagrams/cross.svg){{#fig:cross-new{}}}\n\n"
 
@@ -260,8 +246,7 @@ class BetweenDocuments(unittest.TestCase):
             patcher = mock.patch.object(preview, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        for name in ("manuscript", "supplementary"):
-            self.assertTrue(preview.build(name), preview.STATE[name]["error"])
+        self.build_both()
         file, build, held = "manuscript/main/98_cross.md", preview.build, []
 
         def save(words):  # as the page saves, through /__source
@@ -288,8 +273,7 @@ class BetweenDocuments(unittest.TestCase):
         self.assertIn("Saved during its build.", (preview.OUT_DIR / "manuscript.html").read_text())
 
     def test_an_edit_while_the_watcher_starts_rebuilds_every_page(self):
-        for name in ("manuscript", "supplementary"):
-            self.assertTrue(preview.build(name), preview.STATE[name]["error"])
+        self.build_both()
         before, expand_files = preview.snapshot(), expand.expand_files
 
         def indexing(*args, **kwargs):  # the edit lands while the watcher reads the numbers
@@ -309,7 +293,7 @@ class BetweenDocuments(unittest.TestCase):
 
     def test_a_section_export_reads_the_supplementarys_numbers(self):
         data, _, _ = preview_export.export("manuscript", "section", ["cross"], "docx")
-        self.assertIn(f"See fig.{NBSP}S1 and sec.{NBSP}S1.1.", docx_text(io.BytesIO(data)))
+        self.assertIn(f"See fig.{NBSP}S1 and sec.{NBSP}S1.1.", _support.docx_text(io.BytesIO(data)))
 
     def test_the_submission_check_lists_what_cannot_be_resolved(self):
         self.write("main", "# Cross\n\n![Main.](figures/output/diagrams/cross.svg){#fig:cross-main}\n\n"
@@ -330,10 +314,10 @@ class BetweenDocuments(unittest.TestCase):
         output = PROJECT.document_docx("manuscript")
         self.addCleanup(output.unlink, missing_ok=True)
         builder.pandoc_docx("manuscript")
-        self.assertIn(f"See fig.{NBSP}S1 and sec.{NBSP}S1.1.", docx_text(output))
+        self.assertIn(f"See fig.{NBSP}S1 and sec.{NBSP}S1.1.", _support.docx_text(output))
         self.supplementary("![Inserted.](figures/output/diagrams/cross.svg){#fig:cross-new}\n\n")
         builder.pandoc_docx("manuscript")
-        self.assertIn(f"See fig.{NBSP}S2 and sec.{NBSP}S1.1.", docx_text(output))
+        self.assertIn(f"See fig.{NBSP}S2 and sec.{NBSP}S1.1.", _support.docx_text(output))
         self.assertEqual(read_object(labels.cache_path(PROJECT))["supplementary"]["labels"]["fig:cross-extra"], "fig 2")
 
 

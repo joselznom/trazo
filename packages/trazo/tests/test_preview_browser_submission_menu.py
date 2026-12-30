@@ -5,16 +5,15 @@ import unittest
 from unittest.mock import patch
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
-from _preview_browser import PreviewBrowserTestCase
+from _submission_view import SubmissionReportCase
 
-from trazo import preview
+from trazo import counts, preview, server
+from trazo.project import DEFAULTS, Project, merge
 
 
-class SubmissionMenuTests(PreviewBrowserTestCase):
+class SubmissionMenuTests(SubmissionReportCase):
     def submission_parts(self):
         """Serve an article with a declarations, title page and cover letter page."""
-        from trazo import counts, server
-        from trazo.project import DEFAULTS, Project, merge
         root = preview.OUT_DIR
         for name in ("declarations", "cover-letter"):
             folder = root / "manuscript" / name
@@ -29,13 +28,8 @@ class SubmissionMenuTests(PreviewBrowserTestCase):
                 'window.PREVIEW_DOC = "manuscript";', f'window.PREVIEW_DOC = "{name}";').replace(
                 json.dumps(preview.PROJECT.titles), json.dumps(project.titles)))
         for module in (counts, preview, server):
-            patcher = patch.object(module, "PROJECT", project)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        patcher = patch.object(preview, "DOCS", project.documents)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        return project
+            self.enterContext(patch.object(module, "PROJECT", project))
+        self.enterContext(patch.object(preview, "DOCS", project.documents))
 
     def test_submission_menu_and_error_badge_only_for_articles(self):
         asked = self.serve_report(self.REPORT)
@@ -52,8 +46,6 @@ class SubmissionMenuTests(PreviewBrowserTestCase):
         self.open()
         self.evaluate("new Promise(resolve => setTimeout(resolve, 300))")
         self.assertTrue(self.evaluate("document.querySelector('.pv-subm-toggle .pv-badge').hidden"))
-        from trazo import server
-        from trazo.project import DEFAULTS, Project, merge
         report = Project(preview.PROJECT.root, merge(DEFAULTS, {"kind": "report"}), True)
         with patch.object(server, "PROJECT", report):
             self.open("?view=submission")
@@ -109,8 +101,7 @@ class SubmissionMenuTests(PreviewBrowserTestCase):
         self.wait_for("location.search === '?view=figures'")
         self.assertEqual(self.evaluate(state), [False, ["figures"]])
         # Narrow: the tabs scroll sideways; the menu stays on screen, under its button.
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 420, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(420)
         self.open()
         self.evaluate("document.querySelector('.pv-subm-toggle').scrollIntoView({inline: 'end'})")
         self.evaluate("new Promise(resolve => setTimeout(resolve, 200))")  # its scroll closes the menu

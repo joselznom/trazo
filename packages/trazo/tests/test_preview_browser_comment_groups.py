@@ -77,9 +77,7 @@ class CommentGroupTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelectorAll('.pv-cgroup')[1].focus()")
         self.evaluate("renderComments()")
         self.assertTrue(self.evaluate("document.activeElement.matches('.pv-cgroup')"))
-        for kind in ("keyDown", "keyUp"):
-            self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": "Enter", "code": "Enter", "windowsVirtualKeyCode": 13,
-                                                        **({"text": "\r"} if kind == "keyDown" else {})}, self.session)
+        self.key("Enter", 13, text="\r")
         self.wait_for("document.activeElement.matches('.pv-cgroup[aria-expanded=false]')")
         self.assertEqual(self.evaluate("document.activeElement.textContent"), "Methods1")
 

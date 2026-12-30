@@ -8,26 +8,19 @@ from pathlib import Path
 from unittest.mock import patch
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+from test_mcp import wait_until
 
 from trazo import processes
 from trazo.background import CommandJob
 
 
 class CommandTests(unittest.TestCase):
-    def wait_for(self, condition, seconds=5):
-        deadline = time.monotonic() + seconds
-        while time.monotonic() < deadline:
-            if condition():
-                return
-            time.sleep(0.01)
-        self.fail("background command did not reach the expected state")
-
     def start(self, job, source, timeout=3):
         self.addCleanup(job.stop, "cancelled")
         self.assertTrue(job.start([sys.executable, "-u", "-c", source], Path.cwd(), timeout))
 
     def finished(self, job, seconds=5):
-        self.wait_for(lambda: job.status()["state"] != "running", seconds)
+        self.assertTrue(wait_until(lambda: job.status()["state"] != "running", seconds), "the command did not finish")
         return job.status()
 
     def test_exit_status_and_bounded_log(self):
@@ -55,7 +48,8 @@ class CommandTests(unittest.TestCase):
                 job = CommandJob("export", "messages", 3, grace=grace)
                 self.start(job, source, timeout=timeout)
                 self.assertFalse(job.start([sys.executable, "-c", "pass"], Path.cwd(), 3))
-                self.wait_for(lambda: "child ready" in job.status()["messages"])
+                self.assertTrue(wait_until(lambda: "child ready" in job.status()["messages"], 5),
+                                "the child did not start")
                 ready = time.monotonic()
                 if reason == "cancelled":
                     self.assertTrue(job.stop(reason))

@@ -31,9 +31,9 @@ def copy_plugin(root):
         shutil.copy(REPO / name, root / name)
 
 
-def fake_trazo(path):
+def fake_trazo(path, line="$0 $*"):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('#!/bin/sh\necho "$0 $*"\n')
+    path.write_text(f'#!/bin/sh\necho "{line}"\n')
     path.chmod(0o755)
 
 
@@ -139,10 +139,7 @@ class LauncherTests(unittest.TestCase):
     @unittest.skipIf(WINDOWS, "fakes trazo with a shell script; CI checks mcp.cmd --no-views")
     def test_no_views_turns_the_view_off(self):
         # An installed trazo of 1.3.0 or older reads the variable.
-        checkout = self.root / "packages" / "trazo" / ".venv" / "bin" / "trazo"
-        checkout.parent.mkdir(parents=True)
-        checkout.write_text('#!/bin/sh\necho "views=${TRAZO_MCP_VIEWS-unset}"\n')
-        checkout.chmod(0o755)
+        fake_trazo(self.root / "packages" / "trazo" / ".venv" / "bin" / "trazo", "views=${TRAZO_MCP_VIEWS-unset}")
         self.assertEqual(self.started(args=["--no-views"]), "views=0\n")
         self.assertEqual(self.started(), "views=unset\n")
         self.assertEqual(self.started({"TRAZO_MCP_VIEWS": "1"}), "views=1\n")

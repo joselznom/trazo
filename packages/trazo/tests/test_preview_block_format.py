@@ -1,46 +1,25 @@
 """Bold, italic and underline on the preview's text: the markers in the Markdown and the check of the result."""
 
-import shutil
-import tempfile
 import unittest
-from pathlib import Path
-from unittest.mock import patch
 
 import _block_roundtrip as roundtrip
-import _support
+from _preview_saving import CHAPTER, SYNTAX, SaveCase
 
 from trazo import edit_diff, preview, preview_block_save, preview_blocks
 
-CHAPTER = "manuscript/main/02_format.md"
-SYNTAX = Path(__file__).with_name("_block_syntax.md")
 
-
-@unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
-class FormatTests(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        self.folder = Path(folder.name)
-        for name, value in (("EDITS_PATH", self.folder / "edits.json"),
-                            ("FILE_HISTORY_PATH", self.folder / "file_history.json"),
-                            ("WATCHER", {"synced": 0.0, "rebuild": set(), "outputs": []})):
-            patcher = patch.object(preview, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        self.chapter = _support.ROOT / CHAPTER
-        self.addCleanup(self.chapter.unlink, missing_ok=True)
-
-    def toggle(self, text, words, style):
+class FormatTests(SaveCase):
+    def page(self, text):
+        """The chapter alone: faster than the whole manuscript."""
         self.chapter.write_bytes(text.encode("utf-8"))
         marked = edit_diff.with_marks(text, preview_blocks.marks(text, CHAPTER))
-        html = preview_block_save.alone_html(marked, "", False)
-        for (file, key), node in roundtrip.page_blocks(html).items():
-            rendered = roundtrip.squash(roundtrip.flat(node))
-            if file == CHAPTER and words in rendered:
-                start = rendered.index(words)
-                request = {"file": file, "h": key, "before": rendered, "style": style, "from": start, "to": start + len(words)}
-                return preview.post_route("/__block-format", lambda: request)()
-        self.fail(f"no block holds {words!r}")
+        return preview_block_save.alone_html(marked, "", False)
+
+    def toggle(self, text, words, style):
+        key, rendered = self.block(text, words)
+        start = rendered.index(words)
+        request = {"file": CHAPTER, "h": key, "before": rendered, "style": style, "from": start, "to": start + len(words)}
+        return preview.post_route("/__block-format", lambda: request)()
 
     def source(self):
         return self.chapter.read_text(encoding="utf-8")

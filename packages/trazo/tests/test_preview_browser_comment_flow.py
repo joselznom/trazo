@@ -32,8 +32,7 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.evaluate("""const area = document.querySelector('.pv-editor textarea');
           area.focus(); area.setSelectionRange(5, 9);""")
         self.assertEqual(self.evaluate("[document.activeElement.selectionStart, document.activeElement.selectionEnd]"), [5, 9])
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 520, "height": 400, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(520, 400)
         self.wait_for("document.querySelector('.pv-editor').getBoundingClientRect().right <= innerWidth - 7")
         moved = self.evaluate(box)
         self.assertGreaterEqual(moved["left"], 7)
@@ -48,12 +47,8 @@ class CommentFlowTests(PreviewBrowserTestCase):
     def test_comment_flow_resolves_reopens_and_deletes_resolved_after_a_warning(self):
         self.open()
         self.select_second_paragraph()
-        self.evaluate("""(() => {
-          document.querySelector('[data-select=comment]').click();
-          const area = document.querySelector('.pv-editor textarea');
-          area.value = 'Clarify';
-          area.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', metaKey: true, bubbles: true}));
-        })()""")
+        self.evaluate("document.querySelector('[data-select=comment]').click()")
+        self.submit_comment("Clarify")
         # The new comment is the current card; it offers Edit, Resolve and delete.
         self.wait_for("document.querySelector('.pv-card.open.current')")
         ops = "Array.from(document.querySelectorAll('.pv-card [data-op]'), b => b.dataset.op)"

@@ -19,6 +19,7 @@ import time
 import unittest
 from pathlib import Path
 
+import _hang
 import _support
 
 import trazo
@@ -57,10 +58,7 @@ def make_project(parent, name="paper", docx=None):
     root = parent / name
     shutil.copytree(_support.FIXTURE, root)
     if docx is not None:
-        config = root / "trazo.toml"
-        line = "docx = " + json.dumps(["python3", "-c", docx])
-        config.write_text("\n".join(line if row.startswith("docx = ") else row
-                                    for row in config.read_text().splitlines()) + "\n")
+        _hang.set_command(root, "docx", ["python3", "-c", docx])
     return root
 
 
@@ -228,7 +226,7 @@ class McpServerTests(unittest.TestCase):
         build = result["structuredContent"]
         self.assertEqual(build["command"], "trazo build")
         self.assertIn("docx", build["log"])
-        self.assertIsInstance(build["outputs"], list)
+        self.assertEqual(build["outputs"], [{"path": str(Path("output/supplementary.docx")), "updated": True}])
 
     def test_paper_create_and_update(self):
         folder = self.tmp / "papers" / "New paper"

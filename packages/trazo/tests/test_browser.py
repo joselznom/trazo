@@ -66,9 +66,7 @@ while True:
 
 class BrowserTests(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.TemporaryDirectory(prefix="trazo-browser-test-")
-        self.addCleanup(folder.cleanup)
-        self.root = Path(folder.name)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="trazo-browser-test-")))
 
     def peer(self, mode):
         """Run the peer script as Chrome: Python, with the script as Chrome's
@@ -76,9 +74,7 @@ class BrowserTests(unittest.TestCase):
         path = self.root / "peer"
         path.write_text(f"MODE = {mode!r}\n" + PEER)
         for name, value in (("CHROME", sys.executable), ("chrome_flags", lambda: [str(path)])):
-            patcher = patch.object(browser, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(browser, name, value))
         return path
 
     @unittest.skipIf(os.name == "nt", "counts the descriptors in /dev/fd")
@@ -97,7 +93,7 @@ class BrowserTests(unittest.TestCase):
             self.assertFalse(profile.exists(), "a failed launch left its temporary profile")
             self.assertEqual(len(os.listdir("/dev/fd")), len(before))
         finally:
-            # Also clean up descriptors leaked by the unfixed implementation.
+            # A launch that leaks descriptors must not leak them into later tests.
             for fd in set(os.listdir("/dev/fd")) - before:
                 try:
                     os.close(int(fd))

@@ -2,38 +2,20 @@
 
 import json
 import shutil
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import _support
+from _preview_saving import INTRO, ReviewCase
 
 from trazo import preview, preview_edit_review, preview_sources, preview_watch, table
 
-INTRO = "manuscript/main/01_introduction.md"
 
-
-class EditReviewTests(unittest.TestCase):
-    def setUp(self):
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        root = Path(folder.name)
-        for target, name, value in (
-                (preview, "EDITS_PATH", root / "edits.json"),
-                (preview, "FILE_HISTORY_PATH", root / "file_history.json"),
-                (preview, "WATCHER", {"synced": 0.0, "rebuild": set(), "outputs": []})):
-            patcher = patch.object(target, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        self.path = _support.ROOT / INTRO
-        original = self.path.read_bytes()
-        self.addCleanup(self.path.write_bytes, original)
-
+class EditReviewTests(ReviewCase):
     def agent_edits(self, old, new):
-        text = self.path.read_text(encoding="utf-8")
+        text = self.intro.read_text(encoding="utf-8")
         self.assertIn(old, text)
-        self.path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+        self.intro.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
 
     def pending(self):
         return preview.edits_payload("manuscript")["edits"]
@@ -47,12 +29,12 @@ class EditReviewTests(unittest.TestCase):
     def test_accepting_keeps_the_file_and_rebuilds_the_page(self):
         self.pending()
         self.agent_edits("We studied", "We followed")
-        text = self.path.read_text(encoding="utf-8")
+        text = self.intro.read_text(encoding="utf-8")
         [edit] = self.pending()
         answer = preview.change_edits({"op": "accept", "edits": [edit]})
         self.assertRegex(answer.pop("accept_id"), r"^\d+$")
         self.assertEqual(answer, {"done": 1, "missing": 0, "missed": []})
-        self.assertEqual(self.path.read_text(encoding="utf-8"), text)
+        self.assertEqual(self.intro.read_text(encoding="utf-8"), text)
         self.assertEqual(self.pending(), [])
         self.assertEqual(preview.WATCHER["rebuild"], {"manuscript"})
 
@@ -61,21 +43,21 @@ class EditReviewTests(unittest.TestCase):
         other = _support.ROOT / "manuscript/supplementary/S1_methods.md"
         self.addCleanup(other.write_bytes, other.read_bytes())
         other.write_bytes(b"\xff not UTF-8\n")
-        text = self.path.read_text(encoding="utf-8")
+        text = self.intro.read_text(encoding="utf-8")
         preview.change_source({"file": INTRO, "text": text.replace("We studied", "We followed"),
-                               "base_sha256": preview_sources.sha256_of(self.path.read_bytes())})
+                               "base_sha256": preview_sources.sha256_of(self.intro.read_bytes())})
         # Published: the page holds its reload for the save and is rebuilt with it.
         self.assertGreater(preview.WATCHER.get("written", 0.0), 0.0)
         self.assertIn("manuscript", preview.WATCHER["rebuild"])
 
     def test_rejecting_restores_the_text_and_undo_save_brings_the_edit_back(self):
         self.pending()
-        original = self.path.read_text(encoding="utf-8")
+        original = self.intro.read_text(encoding="utf-8")
         self.agent_edits("We studied", "We followed")
         [edit] = self.pending()
         self.assertEqual(preview.change_edits({"op": "reject", "edits": [edit]}),
                          {"done": 1, "missing": 0, "missed": []})
-        self.assertEqual(self.path.read_text(encoding="utf-8"), original)
+        self.assertEqual(self.intro.read_text(encoding="utf-8"), original)
         self.assertEqual(self.pending(), [])
         preview.change_source({"op": "undo", "file": INTRO})
         self.assertEqual([(e["old"], e["new"]) for e in self.pending()], [("studied", "followed")])
@@ -92,17 +74,17 @@ class EditReviewTests(unittest.TestCase):
         self.assertEqual([(e["old"], e["new"]) for e in self.pending()], [("studied", "followed")])
 
     def test_a_file_with_windows_line_endings_is_reviewed_exactly(self):
-        lf = self.path.read_bytes().replace(b"\r\n", b"\n")
+        lf = self.intro.read_bytes().replace(b"\r\n", b"\n")
         crlf = lf.replace(b"\n", b"\r\n")
-        self.path.write_bytes(crlf)
+        self.intro.write_bytes(crlf)
         self.pending()
-        self.path.write_bytes(crlf.replace(b"We studied", b"We followed").replace(
+        self.intro.write_bytes(crlf.replace(b"We studied", b"We followed").replace(
             b"[@smith2020].\r\n", b"[@smith2020].\r\n\r\nA new paragraph.\r\n"))
         edits = self.pending()
         self.assertEqual([e["new"].strip() for e in edits], ["followed", "A new paragraph."])
-        self.assertIn("pv-new", preview_edit_review.reader()[0](self.path))
+        self.assertIn("pv-new", preview_edit_review.reader()[0](self.intro))
         self.assertEqual(preview.change_edits({"op": "reject", "edits": edits})["done"], 2)
-        self.assertEqual(self.path.read_bytes(), crlf)
+        self.assertEqual(self.intro.read_bytes(), crlf)
 
     def test_a_correction_in_a_new_file_leaves_the_rest_of_it_pending(self):
         self.pending()
@@ -125,7 +107,7 @@ class EditReviewTests(unittest.TestCase):
         self.agent_edits("We followed", "We tracked")
         self.assertEqual(preview.change_edits({"op": "reject", "edits": [edit]}),
                          {"done": 0, "missing": 1, "missed": [{"file": INTRO, "id": edit["id"]}]})
-        self.assertIn("We tracked", self.path.read_text(encoding="utf-8"))
+        self.assertIn("We tracked", self.intro.read_text(encoding="utf-8"))
         for request in ({"op": "keep", "edits": [edit]}, {"op": "accept", "edits": []},
                         {"op": "accept", "edits": [{"file": "../x.md", "id": "a"}]}):
             with self.subTest(request=request), self.assertRaises(preview.CommentError):
@@ -133,7 +115,7 @@ class EditReviewTests(unittest.TestCase):
 
     def build_page(self):
         read, done, _ = preview_edit_review.reader()
-        marked = read(self.path)
+        marked = read(self.intro)
         done()
         return marked
 
@@ -199,8 +181,8 @@ class EditReviewTests(unittest.TestCase):
         self.assertNotIn("fig:flow}{", self.build_page())
         self.assertIn("![A flow.](f.png){#fig:flow}", json.loads(preview.EDITS_PATH.read_text())["files"][INTRO])
         preview.change_edits({"op": "reject", "edits": [edit]})
-        self.assertIn("![A flow.](f.png)", self.path.read_text(encoding="utf-8"))
-        self.assertNotIn("See @fig:flow.", self.path.read_text(encoding="utf-8"))
+        self.assertIn("![A flow.](f.png)", self.intro.read_text(encoding="utf-8"))
+        self.assertNotIn("See @fig:flow.", self.intro.read_text(encoding="utf-8"))
 
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_the_page_marks_the_pending_edits_and_when_they_were_first_seen(self):

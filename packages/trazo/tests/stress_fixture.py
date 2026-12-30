@@ -5,10 +5,10 @@
 
 `create` writes a new paper into DIR (empty or missing) with `trazo new
 --no-example`, then replaces its content. At --scale 1 the manuscript has
-about 86,000 words of main text in eight chapters, 133 figures (one in four
-with panels, 12 of them diagrams), 102 tables (spec tables: grouped, long,
-wide and with missing cells; and tables typed by hand), 150 equations and
-527 cited references; the supplementary about 13,000 words, 41 figures and
+about 86,000 words of main text in eight chapters, 133 figures (about one
+in ten with panels, 12 of them diagrams), 102 tables (spec tables: grouped,
+long, wide and with missing cells; and tables typed by hand), 150 equations
+and 508 cited references; the supplementary about 13,000 words, 41 figures and
 51 tables of its own. Also: 80 abbreviations, 800 review comments in every
 state, declarations, a cover letter, non-ASCII text throughout, and a fixed
 chapter of edge cases (_stress_edges.md) that does not scale. Writing it
@@ -87,7 +87,7 @@ def create(root: Path, scale: float = 1.0, seed: int = 1, image: tuple[int, int]
     write_config(root, ctx, IGNORED)
     comments = review_comments(root, rng, main.paragraphs + supp.paragraphs, size["comments"], REPEATED)
     expected = {"scale": scale, "seed": seed,
-                "documents": {doc.name: {"numbers": doc.numbers, "panels": doc.panels, "cited": sorted(doc.cited),
+                "documents": {doc.name: {"numbers": doc.numbers, "cited": sorted(doc.cited),
                                          "figures": doc.counters["fig"], "tables": doc.counters["tbl"]}
                               for doc in (main, supp)},
                 "across": main.across, "abbreviations": sorted(ctx.abbreviations), "comments": comments}
@@ -117,16 +117,15 @@ def body(doc: Doc, root: Path, figures: Figures, paragraphs: int, counts: dict, 
          include: str, diagrams: int = 0) -> None:
     """Prose with figures, tables and equations spread evenly through it."""
     rng = doc.ctx.rng
-    total = paragraphs
     slots = {"fig": counts["figures"], "tbl": counts["tables"], "eq": counts["equations"], "dia": diagrams}
     made = {key: 0 for key in slots}
-    for index in range(total):
+    for index in range(paragraphs):
         if index and index % 12 == 0:
             doc.heading(rng.choice([2, 3]), rng.choice(["Results", "Methods", "Discussion", "Sensitivity análisis",
                                                         "Données *et* méthodes"]))
         doc.paragraph(rng.randint(3, 7))
         for key, wanted in slots.items():
-            while made[key] < wanted * (index + 1) // total:
+            while made[key] < wanted * (index + 1) // paragraphs:
                 made[key] += 1
                 name = f"{label}{key}{made[key]:03d}"
                 if key == "fig":

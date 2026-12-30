@@ -142,10 +142,8 @@ class SignalTests(unittest.TestCase):
                 runner = subprocess.Popen([PY, "-c", script], stderr=subprocess.DEVNULL,
                                           env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
                 self.addCleanup(runner.kill)
-                deadline = time.monotonic() + 30
-                while not (pid_file.is_file() and pid_file.read_text()):
-                    self.assertLess(time.monotonic(), deadline, "the command did not start")
-                    time.sleep(0.05)
+                self.assertTrue(wait_until(lambda: pid_file.is_file() and pid_file.read_text(), timeout=30),
+                                "the command did not start")
                 runner.send_signal(signum)
                 self.assertNotEqual(runner.wait(15), 0)
                 self.assertTrue(wait_until(lambda: gone(int(pid_file.read_text()))), "the command's child survived")

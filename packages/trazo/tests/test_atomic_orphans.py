@@ -13,8 +13,6 @@ from tempfile import TemporaryDirectory
 
 import _support
 
-from trazo.project import PACKAGE_DIR
-
 ABANDONED = 11 * 60  # seconds: older than the 600 s a writer is given
 
 # Writes `target` through write_atomic but stops inside its write: "kill" dies
@@ -38,17 +36,16 @@ review_storage.write_atomic(target, b"never published")
 """
 
 # An after-docx step that waits, with the unfinished Word file in trazo's
-# temporary folder, while the file `pause` exists.
+# temporary folder, while the file `pause` exists. It has its own process
+# group, so it outlives the killed build and ends when `pause` goes.
 PAUSE = """import time
 from pathlib import Path
+end = time.monotonic() + 600
 if Path("pause").exists():
     Path("paused").write_text("")
-    time.sleep(600)
+    while Path("pause").exists() and time.monotonic() < end:
+        time.sleep(0.1)
 """
-
-
-def env(root=None):
-    return {**os.environ, "PYTHONPATH": str(PACKAGE_DIR.parent), **({"TRAZO_ROOT": str(root)} if root else {})}
 
 
 def age(path):
@@ -59,7 +56,7 @@ def age(path):
 @unittest.skipIf(os.name == "nt", "SIGKILL")
 class AtomicWriter(unittest.TestCase):
     def writer(self, target, mode):
-        proc = subprocess.Popen([sys.executable, "-c", WRITER, str(target), mode], env=env(),
+        proc = subprocess.Popen([sys.executable, "-c", WRITER, str(target), mode], env=_support.env(_support.ROOT),
                                 stdout=subprocess.PIPE, text=True)
         self.addCleanup(lambda: proc.poll() is None and (proc.kill(), proc.wait()))
         self.assertEqual(proc.stdout.readline().strip(), "writing")
@@ -102,7 +99,7 @@ class WordBuild(unittest.TestCase):
             (root / "trazo.toml").write_text('version = "v0.0.0"\n[[build.steps]]\nname = "pause"\n'
                                              'run = ["pause.py"]\nafter = "docx"\ndocuments = ["manuscript"]\n')
             (root / "pause").write_text("")
-            build = subprocess.Popen([sys.executable, "-m", "trazo", "build"], cwd=root, env=env(root),
+            build = subprocess.Popen([sys.executable, "-m", "trazo", "build"], cwd=root, env=_support.env(root),
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             self.addCleanup(lambda: build.poll() is None and (os.killpg(build.pid, signal.SIGKILL), build.wait()))
             deadline = time.monotonic() + 120
@@ -122,8 +119,7 @@ class WordBuild(unittest.TestCase):
             for old in (left[0], authors_folder):
                 age(old)
             (root / "pause").unlink()
-            result = subprocess.run([sys.executable, "-m", "trazo", "build"], cwd=root, env=env(root),
-                                    capture_output=True, text=True, timeout=180)
+            result = _support.trazo(root, "build")
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual([p for p in (root / "output").glob(".trazo-*") if p != authors_folder], [])
             self.assertTrue((authors_folder / "notes.md").is_file())

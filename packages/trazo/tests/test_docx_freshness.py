@@ -29,13 +29,13 @@ class WordFilesFreshness(SubmissionProject, unittest.TestCase):
                 newest = max(project.document_docx(name).stat().st_mtime_ns for name in project.documents)
                 os.utime(path, ns=(newest + 1_000_000_000, newest + 1_000_000_000))
                 self.assertTrue(all(item["status"] == "ok" for item in self.files()), self.files())
-                original = path.read_text()
-                path.write_text(original + "\n")
+                original = path.read_bytes()
+                path.write_bytes(original + b"\n")
                 items = self.files()
                 self.assertTrue(all(item["status"] == "warn" for item in items), items)
                 self.assertTrue(all(item["detail"].startswith("Changed since the last build") for item in items),
                                 items)
-                path.write_text(original)
+                path.write_bytes(original)
 
     def test_an_image_changed_after_a_command_built_the_word_file(self):
         self.write("manuscript/supplementary/S1.md", "# Supplementary\n\n![A panel](<figures/my fig.png>)\n")

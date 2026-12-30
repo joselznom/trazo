@@ -1,20 +1,18 @@
 """The diagram editor's routes, directly and through the preview's real HTTP handler."""
 
-import http.client
 import json
 import tempfile
-import threading
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import _support  # sets TRAZO_ROOT first
+from _paper_server import PaperServer
 
-from trazo import diagram_editor, preview
+from trazo import diagram_editor
 from trazo.diagram_save import file_state
-from trazo.local_server import Conflict, LocalServer, NotFound
-from trazo.project import ASSETS_DIR
+from trazo.local_server import Conflict, NotFound
 
 GET_PATHS = ("tokens", "values", "list", "embeds", "export",
              "file/example", "payload/example", "check/example")
@@ -25,7 +23,7 @@ class RouteTests(unittest.TestCase):
     def test_get_routes_exist_for_every_endpoint(self):
         for name in GET_PATHS:
             with self.subTest(name=name):
-                self.assertTrue(callable(diagram_editor.get_route(f"/__diagrams/{name}", {})))
+                self.assertNotIn(diagram_editor.get_route(f"/__diagrams/{name}", {}), (None, diagram_editor.unknown))
 
     def test_other_paths_are_not_diagram_routes(self):
         for path in ("/__status", "/__comments", "/__values", "/__tables", "/__diagrams",
@@ -49,7 +47,7 @@ class RouteTests(unittest.TestCase):
         body = lambda: reads.append(1) or {}  # noqa: E731
         for name in POST_PATHS:
             with self.subTest(name=name):
-                self.assertTrue(callable(diagram_editor.post_route(f"/__diagrams/{name}", body)))
+                self.assertNotIn(diagram_editor.post_route(f"/__diagrams/{name}", body), (None, diagram_editor.unknown))
         self.assertEqual(reads, [])
 
     def test_names_are_percent_decoded_and_validated(self):
@@ -81,59 +79,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(path.read_bytes(), written)
 
 
-class ServedAssetTests(unittest.TestCase):
-    def translate(self, url):
-        handler = preview.Handler.__new__(preview.Handler)
-        return Path(handler.translate_path(url))
-
-    def test_every_editor_file_is_served_by_the_preview(self):
-        files = sorted(p.name for p in (ASSETS_DIR / "diagram").iterdir() if p.is_file())
-        self.assertIn("editor.js", files)
-        for name in files:
-            with self.subTest(name=name):
-                path = self.translate(f"/__assets/diagram/{name}")
-                self.assertEqual(path, ASSETS_DIR / "diagram" / name)
-                self.assertTrue(path.is_file())
-
-    def test_traversal_and_unknown_files_are_missing(self):
-        for bad in ("/__assets/diagram/../preview/preview.js", "/__assets/diagram/%2e%2e/x.js",
-                    "/__assets/diagram/nope.js", "/__assets/diagram/sub/x.js",
-                    "/__assets/diagram/.hidden", "/__assets/diagram/..%2Frenderer.js",
-                    "/trazo.toml", "/.trazo/fonts/OFL.txt"):
-            with self.subTest(bad=bad):
-                self.assertFalse(self.translate(bad).is_file())
-
-
-class HttpTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
-        cls.port = cls.server.server_port
-        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join()
-
-    def call(self, path, body=None, content_type="application/json"):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        headers = {"Host": f"127.0.0.1:{self.port}"}
-        if body is not None:
-            headers["Content-Type"] = content_type
-            conn.request("POST", path, json.dumps(body), headers)
-        else:
-            conn.request("GET", path, headers=headers)
-        res = conn.getresponse()
-        data = res.read()
-        conn.close()
-        try:
-            return res.status, json.loads(data)
-        except ValueError:
-            return res.status, data.decode("utf-8")
-
+class HttpTests(PaperServer):
     def test_page_assets_and_lists(self):
         for path in ("/diagrams", "/diagrams/"):
             status, page = self.call(path)

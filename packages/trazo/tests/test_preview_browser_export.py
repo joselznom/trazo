@@ -210,11 +210,7 @@ class ExportTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("document.querySelector('.pv-xnode[data-id=picker-first]').getAttribute('aria-checked')"), "mixed")
         self.evaluate("window.resumeExport()")
         deadline = time.monotonic() + 15
-        files = []
-        while time.monotonic() < deadline:
-            files = list(downloads.glob("*.docx"))
-            if files:
-                break
+        while not (files := list(downloads.glob("*.docx"))) and time.monotonic() < deadline:
             time.sleep(0.05)
         self.assertEqual(len(files), 1)
         with zipfile.ZipFile(files[0]) as docx:

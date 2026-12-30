@@ -33,14 +33,17 @@ class PaperServer(unittest.TestCase):
         cls.server.server_close()
         cls.thread.join(timeout=5)
 
-    def call(self, path: str, body: Any = GET) -> tuple[int, Any]:
+    def call(self, path: str, body: Any = GET, content_type: str = "application/json") -> tuple[int, Any]:
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
         try:
             conn.request("GET" if body is GET else "POST", path,
                          None if body is GET else json.dumps(body),
-                         {"Content-Type": "application/json"})
+                         {"Content-Type": content_type})
             response = conn.getresponse()
-            return response.status, json.loads(response.read())
+            data = response.read()
+            if response.headers.get_content_type() == "application/json":
+                return response.status, json.loads(data)
+            return response.status, data.decode("utf-8")
         finally:
             conn.close()
 

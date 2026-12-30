@@ -59,9 +59,7 @@ def older_store(folder: Path) -> variants.Store:
 
 class UpdateTest(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.tmp = Path(tmp.name)
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.store = variants.Store()
         self.old = older_store(self.tmp / "old-store")
         self.project = self.tmp / "paper"
@@ -107,8 +105,7 @@ class UpdateTest(unittest.TestCase):
             if path not in ("AGENTS.md", "trazo.toml", "README.md"):
                 self.assertEqual(after[path], expected[path], path)
         self.assertTrue(os.access(p / ".trazo/trazo", os.X_OK))
-        self.assertEqual(manifest.read(p), {**manifest.read(fresh),
-                                            "answers": {**manifest.read(fresh)["answers"], "project_name": "paper"}})
+        self.assertEqual(manifest.read(p), manifest.read(fresh))
 
         # The agent merges; the next update has nothing left to merge.
         (p / "AGENTS.md.new").unlink()

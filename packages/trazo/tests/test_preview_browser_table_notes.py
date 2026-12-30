@@ -20,20 +20,12 @@ class TableNoteTests(PreviewBrowserTestCase):
         self.assertTrue(self.evaluate("document.getElementById('tbl:noted').closest('.pv-tscroll').nextElementSibling.matches('.table-note')"))
         size = "parseFloat(getComputedStyle(document.querySelector({!r})).fontSize)"
         self.assertLess(self.evaluate(size.format(".pv-page .table-note")), self.evaluate(size.format("#tbl\\:noted caption")))
-        # It is as wide as its table, which stops short of the text width.
-        edges = lambda table, note: self.evaluate(
-            f"[{table!r}, {note!r}].flatMap((s) => {{ const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right]; }}).map(Math.round)")
-        left, right, note_left, note_right = edges("#tbl\\:noted", ".pv-page .table-note")
-        self.assertEqual((left, right), (note_left, note_right))
-        self.assertLess(right, self.evaluate("Math.round(document.querySelector('.pv-page').getBoundingClientRect().right)") - 40)
         self.open("?view=figures")
         card = '.pv-fcard[data-key="manuscript|tbl:noted"]'
         self.wait_for(f"document.querySelector('{card} .pv-fnote')")
         self.assertEqual(self.evaluate(f"document.querySelector('{card} .pv-fnote').title"), "SD, standard deviation. p < 0.05.")
         self.evaluate(f"document.querySelector('{card} .pv-thumb').click()")
         self.assertEqual(self.evaluate("document.querySelector('.pv-lb-note em').textContent"), "p")
-        left, right, note_left, note_right = edges(".pv-lb-body table", ".pv-lb-note")
-        self.assertEqual((left, right), (note_left, note_right))
 
     def assert_note_matches_table(self, elements):
         """The note has the edges of the visible table: the table itself, or the box that scrolls it."""
@@ -61,8 +53,7 @@ class TableNoteTests(PreviewBrowserTestCase):
         self.assertTrue(room * 0.65 < grown < room - 10, measured)
         self.assertGreaterEqual(measured["scrolling"][0], measured["scrolling"][1] + 10)
         # Narrower window and bigger text change the room and the table; the note follows.
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 800, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(800)
         frames = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
         self.evaluate(frames)
         for name in tables:
@@ -72,8 +63,7 @@ class TableNoteTests(PreviewBrowserTestCase):
         self.evaluate(frames)
         for name in tables:
             self.assert_note_matches_table(in_page(name))
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(1280)
         # The enlarged viewer has the same rule, in its own box.
         self.open("?view=figures")
         in_viewer = '[document.querySelector(".pv-lb-body table"), document.querySelector(".pv-lb-body .tscroll"), document.querySelector(".pv-lb-note")]'

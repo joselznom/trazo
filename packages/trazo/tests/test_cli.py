@@ -31,7 +31,9 @@ class CliTests(unittest.TestCase):
         self.assertIn("project pins v0.0.0", out)
 
     def test_help_and_unknown_command(self):
-        self.assertEqual(run(["--help"])[0], 0)
+        code, out, _ = run(["--help"])
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"(?m)^  build ")
         code, _, err = run(["nope"])
         self.assertEqual(code, 2)
         self.assertIn("unknown command", err)
@@ -212,8 +214,7 @@ class AgentTests(unittest.TestCase):
         with patch.object(agents, "PROJECT", dropped), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(agents.main([]), 0)  # a template target the project dropped: not its own
             self.assertEqual(agents.main(["--check"]), 0)
-        listed = Project(self.tmp, merge(DEFAULTS, {"paths": {"skills": "skills"}}), True)
-        with patch.object(agents, "PROJECT", listed), self.assertRaises(SystemExit) as raised:
+        with self.assertRaises(SystemExit) as raised:
             agents.main([])
         self.assertIn("is not a folder", str(raised.exception))
 

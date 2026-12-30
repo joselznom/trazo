@@ -1,7 +1,6 @@
 """Configured figure paths through the public CLI and workspace HTTP boundary."""
 
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -13,7 +12,6 @@ from unittest.mock import patch
 import _support
 
 from trazo.browser import CHROME
-from trazo.project import PACKAGE_DIR
 
 
 class CatalogTests(unittest.TestCase):
@@ -79,8 +77,7 @@ with LocalServer(('127.0.0.1', 0), server.Handler) as app:
         app.shutdown()
         thread.join()
 '''
-            env = {**os.environ, "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
-            result = subprocess.run([sys.executable, "-c", code], cwd=root, env=env,
+            result = subprocess.run([sys.executable, "-c", code], cwd=root, env=_support.env(root),
                                     capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             state = json.loads(result.stdout.splitlines()[-1])

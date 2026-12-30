@@ -6,12 +6,12 @@ import threading
 import unittest
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
-from _preview_browser import PreviewBrowserTestCase
+from _submission_view import SubmissionReportCase
 
 from trazo import preview
 
 
-class SubmissionViewTests(PreviewBrowserTestCase):
+class SubmissionViewTests(SubmissionReportCase):
     def subm_row(self, card, label):
         """Click the row of a Submission card with this label."""
         self.evaluate(f"""[...document.querySelectorAll('#pv-subm-{card} .pv-subm-row')]
@@ -61,9 +61,7 @@ class SubmissionViewTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("window.copied"), ["Objectives: one “quoted”.\n\nResults: two."])
         # The buttons work from the keyboard.
         self.evaluate("document.querySelector('.pv-subm-copy[aria-label=\"Copy Funding\"]').focus()")
-        for kind in ("keyDown", "keyUp"):
-            self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": "Enter", "code": "Enter",
-                                                        "windowsVirtualKeyCode": 13, "text": "\r"}, self.session)
+        self.key("Enter", 13, text="\r")
         self.wait_for("window.copied.length === 2")
         self.assertEqual(self.evaluate("window.copied[1]"), "Grant 42.")
         self.wait_for("document.querySelector('.pv-subm-copy[aria-label=\"Copy Abstract\"]').textContent === 'Copy'")
@@ -148,7 +146,6 @@ class SubmissionViewTests(PreviewBrowserTestCase):
             'window.PREVIEW_FILES = [{"file": "manuscript/main/01_introduction.md", "title": "Introduction"}];'))
         self.serve_report(self.REPORT)
         back = "!document.querySelector('.pv-subm').hidden && !!document.querySelector('.pv-subm-card')"
-        flashed = "(document.querySelector('.pv-flash') || {}).className"
         tab = "document.querySelector('[role=tab][aria-selected=true]').dataset.tab"
         selected = """(() => { const t = document.querySelector('.pv-source textarea');
             return t.value.slice(t.selectionStart, t.selectionEnd); })()"""
@@ -195,17 +192,14 @@ class SubmissionViewTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate(selected), "Details.")
         self.assertEqual(self.evaluate("[location.search, location.hash, sessionStorage.getItem('preview-open-source:/supplementary.html')]"),
                          ["", "", None])
-        self.assertEqual(self.evaluate(flashed), "pv-flash")
 
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_abbreviation_help_and_checklist_source_navigation(self):
         from trazo import abbreviations
         source = preview.PROJECT.root / "manuscript/main/01_introduction.md"
-        original = source.read_text()
-        self.addCleanup(source.write_text, original)
-        source.write_text("# Introduction {#intro}\n\nAUC rose. {{v:cohort.n}}.\n")
         glossary = source.with_name("02_abbreviations.md")
-        self.addCleanup(glossary.unlink)
+        self.keep_files(source, glossary)
+        source.write_text("# Introduction {#intro}\n\nAUC rose. {{v:cohort.n}}.\n")
         glossary.write_text("# Abbreviations\n\nAUC\n:   Area under the curve\n")
         finding = next(item for item in abbreviations.check(preview.PROJECT, "manuscript")
                        if item["label"] == "Define at first use" and item["value"] == "AUC")

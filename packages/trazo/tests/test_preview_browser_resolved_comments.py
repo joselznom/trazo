@@ -13,13 +13,9 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace("Another paragraph.",
             'Another <a href="#intro">paragraph</a>. <a href="#ordinary">Ordinary link</a>.'))
-        ids = []
-        for quote, text in (("Another paragraph.", "Broader explanation"), ("paragraph", "Precise wording")):
-            ids.append(preview.change_comments({"op": "add", "doc": "manuscript",
-                "para": "Introduction ¶2", "section": "Introduction", "quote": quote,
-                "comment": text})["comments"][-1]["id"])
-        resolved = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶1",
-            "section": "Introduction", "quote": "word", "comment": "Resolved wording"})["comments"][-1]["id"]
+        ids = [self.comment_on_text("Another paragraph.", "Broader explanation"),
+               self.comment_on_text("paragraph", "Precise wording")]
+        resolved = self.comment_on_text("word", "Resolved wording", para="Introduction ¶1")
         preview.change_comments({"op": "update", "id": resolved, "status": "done"})
         self.open()
         self.wait_for("document.querySelectorAll('.pv-card').length === 2")
@@ -42,24 +38,21 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace("Another paragraph.",
             'Another <span id="word">paragraph</span>.'))
-        quotes = {"Another paragraph.": "Resolved earlier", "paragraph": "Open now"}
-        ids = {}
-        for quote, text in quotes.items():
-            ids[text] = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
-                "section": "Introduction", "quote": quote, "comment": text})["comments"][-1]["id"]
-        preview.change_comments({"op": "update", "id": ids["Resolved earlier"], "status": "done"})
+        resolved = self.comment_on_text("Another paragraph.", "Resolved earlier")
+        still_open = self.comment_on_text("paragraph", "Open now")
+        preview.change_comments({"op": "update", "id": resolved, "status": "done"})
         self.open()
         self.wait_for("document.querySelectorAll('.pv-card').length === 1")
         names = "[...CSS.highlights].filter(([k, v]) => v.size).map(([k]) => k).sort()"
         self.assertEqual(self.evaluate(names), ["pv-open"])
         self.click_text("#word")
         self.wait_for("document.querySelector('.pv-card.open.current')")
-        self.assertEqual(self.evaluate("document.querySelector('.pv-card.current').dataset.id"), ids["Open now"])
+        self.assertEqual(self.evaluate("document.querySelector('.pv-card.current').dataset.id"), still_open)
         self.assertEqual(self.evaluate("document.querySelector('[data-filter=active]').getAttribute('aria-pressed')"), "true")
         self.assertEqual(self.evaluate(names), ["pv-open-sel"])
         # Another click does not cycle to the resolved comment.
         self.click_text("#word")
-        self.assertEqual(self.evaluate("document.querySelector('.pv-card.current').dataset.id"), ids["Open now"])
+        self.assertEqual(self.evaluate("document.querySelector('.pv-card.current').dataset.id"), still_open)
         self.assertEqual(self.evaluate("document.querySelector('[data-filter=active]').getAttribute('aria-pressed')"), "true")
         # Under Resolved the card opens without painting the text.
         self.evaluate("document.querySelector('[data-filter=resolved]').click()")
@@ -71,10 +64,8 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace("<p>Another paragraph.</p>",
             "<p>Filler.</p>" * 80 + "<p>Another paragraph.</p>"))
-        cid = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶82",
-            "section": "Introduction", "quote": "Another paragraph.", "comment": "Done"})["comments"][-1]["id"]
-        gone = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶1",
-            "section": "Introduction", "quote": "Vanished words", "comment": "Gone"})["comments"][-1]["id"]
+        cid = self.comment_on_text("Another paragraph.", "Done", para="Introduction ¶82")
+        gone = self.comment_on_text("Vanished words", "Gone", para="Introduction ¶1")
         for resolved in (cid, gone):
             preview.change_comments({"op": "update", "id": resolved, "status": "done"})
         self.chrome.call("Emulation.setEmulatedMedia", {"features": [
@@ -112,12 +103,8 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
                  "Introduction ¶1": ("", "General")}
         anchor = {"text": "Another paragraph.", "before": "A word, H2O.",
                   "after": "Figure 1. External image.", "sectionId": "intro"}
-        ids = {}
-        for para, (quote, text) in stale.items():
-            ids[text] = preview.change_comments({"op": "add", "doc": "manuscript", "para": para,
-                "section": "Introduction", "quote": quote, "comment": text})["comments"][-1]["id"]
-        ids["Rewritten"] = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
-            "section": "Introduction", "quote": "Vanished words", "comment": "Rewritten", "anchor": anchor})["comments"][-1]["id"]
+        ids = {text: self.comment_on_text(quote, text, para) for para, (quote, text) in stale.items()}
+        ids["Rewritten"] = self.comment_on_text("Vanished words", "Rewritten", anchor=anchor)
         for cid in ids.values():
             preview.change_comments({"op": "update", "id": cid, "status": "done"})
         self.open()
@@ -147,8 +134,7 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelectorAll('.pv-card.done.compact').length === 2")
 
     def test_show_in_text_flashes_the_paragraph_without_the_highlight_api(self):
-        cid = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
-            "section": "Introduction", "quote": "Another paragraph.", "comment": "Done"})["comments"][-1]["id"]
+        cid = self.comment_on_text("Another paragraph.", "Done")
         preview.change_comments({"op": "update", "id": cid, "status": "done"})
         self.open()
         self.evaluate("document.querySelector('[data-side=right]').click()")
@@ -161,9 +147,7 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('[data-label=\"Introduction ¶2\"].pv-flash')")
 
     def test_resolved_line_in_figures_shows_its_thread_in_place(self):
-        preview.change_comments({"op": "add", "doc": "supplementary", "para": "Figure 2 caption",
-                                 "section": "Introduction", "quote": "Diagram caption.", "comment": "Caption"})
-        cid = preview.load_comments()[0]["id"]
+        cid = self.comment_on_text("Diagram caption.", "Caption", para="Figure 2 caption", doc="supplementary")
         preview.change_comments({"op": "update", "id": cid, "status": "done"})
         self.open("?view=figures")
         self.evaluate("document.querySelector('[data-filter=resolved]').click()")

@@ -48,15 +48,6 @@ class EditorWriterNoticeTests(PreviewBrowserTestCase):
     def copies(self):
         return [p for p in (preview.REVIEW_DIR / "conflicts").rglob("*") if p.is_file()]
 
-    def edit_header(self, text):
-        self.evaluate(f"""(() => {{
-          document.querySelector('thead th[data-id="method"]').click();
-          const field = document.querySelector('input[aria-label="Header"]');
-          field.value = {json.dumps(text)};
-          field.dispatchEvent(new Event('input', {{bubbles: true}}));
-          field.blur();
-        }})()""")
-
     def edit_diagram(self, text):
         self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/diagrams#example")}, self.session)
         self.wait_for("document.readyState === 'complete' && document.querySelector('#docname')?.textContent === 'example'")

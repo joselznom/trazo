@@ -25,8 +25,6 @@ KILL = getattr(signal, "SIGKILL", signal.SIGTERM)
 
 
 class McpLifetimeTests(unittest.TestCase):
-    """Each test runs its own server."""
-
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="trazo-mcp-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)

@@ -367,7 +367,6 @@ class Runner(unittest.TestCase):
             pandoc_run.split(["--defaults=x.yaml", "in.md", "--filter", "pandoc-crossref"])
 
     def test_engine_setting(self):
-        self.assertEqual(DEFAULTS["crossref"]["engine"], "trazo")
         self.assertEqual(merge(DEFAULTS, {"crossref": {"engine": "trazo"}})["crossref"]["engine"], "trazo")
         with self.assertRaisesRegex(ConfigError, 'must be "trazo" .pandoc-crossref is not'):
             merge(DEFAULTS, {"crossref": {"engine": "pandoc-crossref"}})
