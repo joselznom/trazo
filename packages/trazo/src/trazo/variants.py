@@ -133,8 +133,6 @@ def check_answers(title: str, project_name: str) -> None:
     files FILLS writes them into need; anything else is refused with a
     readable message."""
     for name, value in (("title", title), ("project_name", project_name)):
-        if not isinstance(value, str):
-            raise ValueError(f"{name} must be text")
         for ch in value:
             printable = " " <= ch <= "~" or (("\xa0" <= ch <= "\ud7ff" or "\ue000" <= ch <= "\ufffd"
                                               or "\U00010000" <= ch < "\U0010ffff") and ch != "\ufeff")

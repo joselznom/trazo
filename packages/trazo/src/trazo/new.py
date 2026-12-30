@@ -45,11 +45,13 @@ def write_files(folder: Path, files: dict[str, bytes], executable: list[str], di
 
 def create(folder, *, kind: str, example: bool, title: str, project_name: str | None = None,
            store: variants.Store | None = None) -> dict:
-    """paper_create, with the store replaceable (tests use an older one)."""
+    """Create a paper in `folder` (empty or missing) from the template
+    variant for `kind` ("article" or "report") and `example`. project_name
+    defaults to the folder name as copier.yml derives it, and `store` to the
+    template this trazo ships. Returns what was made; raises ValueError with
+    a readable message for bad input."""
     store = store or variants.Store()
     folder = Path(folder).expanduser().resolve()
-    if not isinstance(example, bool):
-        raise ValueError("example must be true or false")
     if project_name is None:
         project_name = variants.project_name_for(folder)
     variants.check_answers(title, project_name)
@@ -78,14 +80,6 @@ def create(folder, *, kind: str, example: bool, title: str, project_name: str | 
             "title": title, "project_name": project_name, "files": len(files)}
 
 
-def paper_create(folder, *, kind: str, example: bool, title: str, project_name: str | None = None) -> dict:
-    """Create a paper in `folder` (empty or missing) from the template
-    variant for `kind` ("article" or "report") and `example`. project_name
-    defaults to the folder name as copier.yml derives it. Returns what was
-    made; raises ValueError with a readable message for bad input."""
-    return create(folder, kind=kind, example=example, title=title, project_name=project_name)
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="trazo new", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -98,8 +92,8 @@ def main(argv=None) -> int:
     parser.add_argument("--json", action="store_true", help="print what was made as JSON")
     args = parser.parse_args(argv)
     try:
-        made = paper_create(args.folder, kind=args.kind, example=args.example, title=args.title,
-                            project_name=args.project_name)
+        made = create(args.folder, kind=args.kind, example=args.example, title=args.title,
+                      project_name=args.project_name)
     except ValueError as exc:
         print(f"trazo new: {exc}", file=sys.stderr)
         return 2
