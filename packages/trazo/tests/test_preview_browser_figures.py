@@ -21,9 +21,7 @@ class FigureTests(PreviewBrowserTestCase):
         tokens_path = _support.ROOT / ".trazo/style/tokens.json"
         values_path = _support.ROOT / "data/values.json"
         embed = _support.ROOT / "figures/output/plots/browser-probe.svg"
-        for file in (path, tokens_path, values_path, embed):
-            before = file.read_bytes() if file.exists() else None
-            self.addCleanup(lambda f=file, data=before: f.write_bytes(data) if data is not None else f.unlink(missing_ok=True))
+        self.keep_files(path, tokens_path, values_path, embed)
         data = json.loads(path.read_text())
         data["panels"] = [{"id": "panel", "x": 35, "y": 2, "w": 15, "h": 24,
                            "embed": "figures/output/plots/browser-probe.svg"}]

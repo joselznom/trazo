@@ -199,11 +199,9 @@ class SubmissionViewTests(SubmissionReportCase):
     def test_abbreviation_help_and_checklist_source_navigation(self):
         from trazo import abbreviations
         source = preview.PROJECT.root / "manuscript/main/01_introduction.md"
-        original = source.read_text()
-        self.addCleanup(source.write_text, original)
-        source.write_text("# Introduction {#intro}\n\nAUC rose. {{v:cohort.n}}.\n")
         glossary = source.with_name("02_abbreviations.md")
-        self.addCleanup(glossary.unlink)
+        self.keep_files(source, glossary)
+        source.write_text("# Introduction {#intro}\n\nAUC rose. {{v:cohort.n}}.\n")
         glossary.write_text("# Abbreviations\n\nAUC\n:   Area under the curve\n")
         finding = next(item for item in abbreviations.check(preview.PROJECT, "manuscript")
                        if item["label"] == "Define at first use" and item["value"] == "AUC")
