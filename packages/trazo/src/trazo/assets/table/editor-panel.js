@@ -177,9 +177,16 @@
       const others = label.shared ? E.labelOthers(label) : [];
       const field = h("input", { class: "te-in", "aria-label": "Label" });
       field.value = label.text;
-      const commit = () => { if (field.value !== label.text) E.rename(label, field.value, others.length ? currentScope() : null); };
+      let committed = label.text;
+      const commit = async () => {
+        const text = field.value;
+        if (text === committed) return;
+        committed = text;
+        const saved = await E.rename(label, text, others.length ? currentScope() : null);
+        if (!saved && committed === text) committed = null;
+      };
       field.addEventListener("change", commit);
-      field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } });
+      field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); void commit(); } });
       return [ctx(at ? "Label · from your data" : "Group label · from your data", E.plain(label.text), null),
         h("div", { class: "te-sec" }, row("Text", field),
           h("p", { class: "te-muted te-small", text: `Renames every “${E.plain(label.text)}” of this table; the data keeps “${label.value}”.` }),

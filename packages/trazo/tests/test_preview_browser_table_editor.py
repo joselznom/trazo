@@ -284,6 +284,18 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('#te-save').textContent.endsWith('results2.json') && document.querySelector('td')")
         self.assertFalse(self.evaluate("!!document.querySelector('.te-pop')"))
 
+    def test_a_label_typed_back_after_a_rename_is_saved(self):
+        from trazo import table
+        self.keep(table.spec_path("results"))
+        self.open_table()
+        self.evaluate("Array.from(document.querySelectorAll('#te-page td')).find(td => td.textContent === 'Site 1').click()")
+        self.evaluate("document.querySelector('[aria-label=Label]').focus()")
+        for text in ("Site one", "Site 1"):
+            self.evaluate(f"document.querySelector('[aria-label=Label]').value = {json.dumps(text)}")
+            self.key("Enter", 13)
+            self.wait_for(f"Array.from(document.querySelectorAll('#te-page td')).some(td => td.textContent === {json.dumps(text)})")
+        self.assertEqual(json.loads(table.spec_path("results").read_text())["maps"]["cohort"]["site1"], "Site 1")
+
     def test_a_mark_is_added_from_the_panel_and_a_number_stays_locked(self):
         from trazo import table
         self.keep(table.spec_path("results"))
