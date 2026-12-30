@@ -357,6 +357,9 @@
       if (k === "node") subtreeIds(id, d).forEach((x) => removed.add(x));
       else if (k) removed.add(id);
     }
+    const groups = (d.nodes || []).filter((n) => n.kind === "group");
+    const emptied = (g) => !removed.has(g.id) && (g.children || []).every((c) => removed.has(c));
+    while (groups.some(emptied)) removed.add(groups.find(emptied).id);
     for (const p of d.panels || []) {
       if (!removed.has(p.id)) continue;
       for (const n of d.nodes || []) {
@@ -377,15 +380,7 @@
     if (blocked) return false;
     d.edges = (d.edges || []).filter((e) => !removed.has(e.id)
       && !removed.has(anchorId(e.from)) && !removed.has(anchorId(e.to)));
-    let gone = removed;
-    while (gone.size) {
-      for (const n of d.nodes) {
-        if (n.kind === "group") n.children = (n.children || []).filter((c) => !gone.has(c));
-      }
-      gone = new Set(d.nodes.filter((n) => n.kind === "group" && !n.children.length).map((n) => n.id));
-      d.nodes = d.nodes.filter((n) => !gone.has(n.id));
-      d.edges = d.edges.filter((e) => !gone.has(anchorId(e.from)) && !gone.has(anchorId(e.to)));
-    }
+    for (const g of groups) g.children = (g.children || []).filter((c) => !removed.has(c));
   }
 
   /* Nodes (with their subtrees) and the edges between them, as a clipboard. */

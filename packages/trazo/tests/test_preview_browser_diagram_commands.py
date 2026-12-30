@@ -147,6 +147,18 @@ class DiagramCommandsTests(DiagramEditorTestCase):
             self.assertEqual(panels["p"], spec["panels"][0])
             self.assertEqual(panels["q"], {"id": "q", "x": 0, "y": 0, "w": 43, "h": 30, "label": "A"})
 
+    def test_deleting_all_of_a_group_is_refused_while_a_locked_edge_ends_at_the_group(self):
+        a, b = self.example_nodes()
+        spec = self.open_spec(nodes=[a, b, {"id": "inner", "kind": "group", "children": ["a"]},
+                                     {"id": "outer", "kind": "group", "children": ["inner"]}],
+                              edges=[{"id": "ab", "from": "outer.right", "to": "b.left", "locked": True}])
+        self.select("a")
+        self.evaluate("DiagramEditor.run('delete')")
+        self.assertIn("A locked edge is attached", self.evaluate("document.querySelector('#toast').textContent"))
+        self.assertEqual(self.items("nodes"), {node["id"]: node for node in spec["nodes"]})
+        self.evaluate("DiagramEditor.commit('unlock', d => { delete d.edges[0].locked; }); DiagramEditor.run('delete')")
+        self.assertEqual((list(self.items("nodes")), self.items("edges")), (["b"], {}))
+
 
 if __name__ == "__main__":
     unittest.main()
