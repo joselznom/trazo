@@ -56,44 +56,26 @@
     if (f && f.file !== spyFile) { spyFile = f.file; if (started) syncSource(); }
   }
 
-  // A tiny editor interface; a CodeMirror wrapper can implement the same.
-  function createTextEditor(parent) {
-    const ta = document.createElement("textarea");
-    ta.className = "pv-src-text";
-    ta.setAttribute("aria-label", "Markdown source");
-    ta.spellcheck = false;
-    parent.append(ta);
-    const offsetOfLine = (n) => {
-      const v = ta.value;
-      let at = 0;
-      for (let i = 1; i < n; i++) {
-        const k = v.indexOf("\n", at);
-        if (k < 0) return v.length;
-        at = k + 1;
-      }
-      return at;
-    };
-    return {
-      getValue: () => ta.value,
-      setValue: (v) => { ta.value = v; },
-      focus: () => ta.focus(),
-      getSelection: () => [ta.selectionStart, ta.selectionEnd],
-      setSelection: (a, b) => ta.setSelectionRange(a, b),
-      selectLines(first, last) {
-        const a = offsetOfLine(first);
-        ta.setSelectionRange(a, Math.max(a, Math.min(ta.value.length, offsetOfLine(last + 1) - 1)));
-      },
-      // Approximate: soft-wrapped lines have no fixed height.
-      scrollToLine(n) {
-        const share = offsetOfLine(n) / Math.max(1, ta.value.length);
-        ta.scrollTop = Math.max(0, ta.scrollHeight * share - ta.clientHeight / 3);
-      },
-      getScroll: () => ta.scrollTop,
-      setScroll: (y) => { ta.scrollTop = y; },
-      onChange: (fn) => ta.addEventListener("input", () => fn(ta.value)),
-      show: (visible) => { ta.hidden = !visible; },
-      setReadOnly: (readOnly) => { ta.readOnly = readOnly; },
-    };
+  const srcText = h("textarea", { class: "pv-src-text", "aria-label": "Markdown source", spellcheck: "false" });
+  const srcSelection = () => [srcText.selectionStart, srcText.selectionEnd];
+  function offsetOfLine(n) {
+    const v = srcText.value;
+    let at = 0;
+    for (let i = 1; i < n; i++) {
+      const k = v.indexOf("\n", at);
+      if (k < 0) return v.length;
+      at = k + 1;
+    }
+    return at;
+  }
+  function selectLines(first, last) {
+    const a = offsetOfLine(first);
+    srcText.setSelectionRange(a, Math.max(a, Math.min(srcText.value.length, offsetOfLine(last + 1) - 1)));
+  }
+  // Approximate: soft-wrapped lines have no fixed height.
+  function scrollToLine(n) {
+    const share = offsetOfLine(n) / Math.max(1, srcText.value.length);
+    srcText.scrollTop = Math.max(0, srcText.scrollHeight * share - srcText.clientHeight / 3);
   }
 
   srcBox.innerHTML =
@@ -113,12 +95,10 @@
   const srcMsg = $(".pv-src-msg", srcBox);
   const srcConflict = $(".pv-src-conflict", srcBox);
   const copiesNote = $('[data-note="copies"]', srcBox), inexactNote = $('[data-note="inexact"]', srcBox);
-  const srcBody = $(".pv-src-body", srcBox);
   const saveBtn = $('[data-op="save"]', srcBox);
   const undoBtn = $('[data-op="undo-save"]', srcBox);
-  const editor2 = createTextEditor(srcBody);
   const diffEl = h("div", { class: "pv-src-diff", hidden: true });
-  srcBody.append(diffEl);
+  $(".pv-src-body", srcBox).append(srcText, diffEl);
   for (const f of FILES) {
     srcSelect.append(h("option", { value: f.file, text: f.file.split("/").pop() + (f.title ? " · " + f.title : "") }));
   }
@@ -167,9 +147,9 @@
     const b = fromState(state);
     buffers.set(file, b);
     if (cur === file) {
-      editor2.setValue(b.text);
+      srcText.value = b.text;
       diffEl.hidden = true;
-      editor2.show(true);
+      srcText.hidden = false;
     }
   }
 
@@ -187,7 +167,7 @@
   function updateSourceUi() {
     const b = cur && buffers.get(cur);
     const busy = sourceBusy.has(cur);
-    editor2.setReadOnly(!b || busy);
+    srcText.readOnly = !b || busy;
     srcState.textContent = !b ? "" : isDirty(b) ? "● unsaved changes" : "saved";
     srcState.classList.toggle("dirty", !!b && isDirty(b));
     saveBtn.disabled = !b || busy || !isDirty(b);
@@ -205,21 +185,28 @@
     $(".dirty", rtabs).hidden = ![...buffers.values()].some(isDirty);
   }
 
+  function showBuffer(b) {
+    srcText.value = b.text;
+    srcText.setSelectionRange(b.sel[0], b.sel[1]);
+    srcText.scrollTop = b.scroll;
+    updateSourceUi();
+  }
+
   async function showFile(file) {
     ++sourceViewSeq;
     if (cur && buffers.has(cur)) {
       const b = buffers.get(cur);
-      b.text = editor2.getValue();
-      b.sel = editor2.getSelection();
-      b.scroll = editor2.getScroll();
+      b.text = srcText.value;
+      b.sel = srcSelection();
+      b.scroll = srcText.scrollTop;
     }
     cur = file;
     srcSelect.value = file;
     diffEl.hidden = true;
-    editor2.show(true);
+    srcText.hidden = false;
     updateSourceUi();
     if (!buffers.has(file)) {
-      editor2.setValue("");
+      srcText.value = "";
       setMsg("Loading…");
       try {
         if (!loads.has(file)) loads.set(file, fetchSource(file));
@@ -234,11 +221,7 @@
       } catch (e) { loads.delete(file); fileMsg(file, "Could not load: " + e.message); updateSourceUi(); return false; }
       if (cur !== file) return false;  // the user moved on meanwhile
     }
-    const b = buffers.get(file);
-    editor2.setValue(b.text);
-    editor2.setSelection(b.sel[0], b.sel[1]);
-    editor2.setScroll(b.scroll);
-    updateSourceUi();
+    showBuffer(buffers.get(file));
     return true;
   }
 
@@ -251,13 +234,10 @@
     const state = await fetchSource(file).catch(() => null);
     if (!state || cur !== file || buffers.get(file) !== b || isDirty(b) || state.sha256 === b.sha) return;
     const fresh = fromState(state);
-    fresh.sel = editor2.getSelection();
-    fresh.scroll = editor2.getScroll();
+    fresh.sel = srcSelection();
+    fresh.scroll = srcText.scrollTop;
     buffers.set(file, fresh);
-    editor2.setValue(fresh.text);
-    editor2.setSelection(fresh.sel[0], fresh.sel[1]);
-    editor2.setScroll(fresh.scroll);
-    updateSourceUi();
+    showBuffer(fresh);
   }
 
   // The Source tab loads when it is shown and follows the section in view while it has no unsaved edits
@@ -275,9 +255,9 @@
     }
   }
   srcSelect.addEventListener("change", () => showFile(srcSelect.value));
-  editor2.onChange((v) => {
+  srcText.addEventListener("input", () => {
     const b = buffers.get(cur);
-    if (b) { b.text = v; updateSourceUi(); }
+    if (b) { b.text = srcText.value; updateSourceUi(); }
   });
 
   async function persistSource(file, b) {

@@ -165,10 +165,10 @@
     showSide("source");
     followed = (el && fileOfEl(el)?.file) || item.file;  // the section in view does not take the editor away
     if (!(await showFile(item.file))) return;
-    editor2.selectLines(item.line, item.end_line || item.line);
-    editor2.scrollToLine(item.line);
+    selectLines(item.line, item.end_line || item.line);
+    scrollToLine(item.line);
     setMsg(`Line ${item.line}`);
-    editor2.focus();
+    srcText.focus();
   }
 
   // The whole row is one link (no other control inside it).

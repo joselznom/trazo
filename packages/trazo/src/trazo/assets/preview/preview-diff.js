@@ -35,7 +35,7 @@
   function renderDiff(disk, local) {
     const ops = lcsDiff(disk.split("\n"), local.split("\n"));
     const back = h("button", { type: "button", text: "Back to editor" });
-    back.addEventListener("click", () => { diffEl.hidden = true; editor2.show(true); });
+    back.addEventListener("click", () => { diffEl.hidden = true; srcText.hidden = false; });
     diffEl.replaceChildren(h("div", { class: "pv-diff-head" }, "On disk (−) vs your edits (+). ", back));
     const line = (cls, mark, t) => h("div", { class: "pv-diff-" + cls, text: mark + t });
     const context = (t) => diffEl.append(line("eq", "  ", t));
@@ -58,7 +58,7 @@
     }
     if (!diffEl.querySelector(".pv-diff-del, .pv-diff-add")) diffEl.append(line("gap", "", "No differences."));
     diffEl.hidden = false;
-    editor2.show(false);
+    srcText.hidden = true;
   }
 
   async function viewDiff() {
@@ -77,7 +77,7 @@
       const disk = fromState(await fetchSource(file));
       b.sha = disk.sha; b.base = disk.text;
       b.conflict = null;
-      if (cur === file) { diffEl.hidden = true; editor2.show(true); }
+      if (cur === file) { diffEl.hidden = true; srcText.hidden = false; }
       await persistSource(file, b);
     });
   }
@@ -114,7 +114,7 @@
       m.replaceWith(document.createTextNode(tex ? ` ${tex.textContent} ` : " "));
     });
     const b = buffers.get(f.file);
-    b.text = editor2.getValue();
+    b.text = srcText.value;
     const seq = sourceViewSeq, sourceText = b.text;
     setMsg("Locating…");
     try {
@@ -128,16 +128,16 @@
         if (!(await showFile(payload.file))) return;
       }
       if (payload.score < 0.45) {
-        editor2.setSelection(0, 0);
-        editor2.setScroll(0);
+        srcText.setSelectionRange(0, 0);
+        srcText.scrollTop = 0;
         setMsg("No close match in the source; opened at the top.");
       } else {
-        editor2.selectLines(payload.start_line, payload.end_line);
-        editor2.scrollToLine(payload.start_line);
+        selectLines(payload.start_line, payload.end_line);
+        scrollToLine(payload.start_line);
         setMsg(payload.include
           ? `Content comes from ${payload.include}; opened at its !include line ${payload.start_line}`
           : `Lines ${payload.start_line}–${payload.end_line}`);
       }
-      editor2.focus();
+      srcText.focus();
     } catch (e) { setMsg("Could not reach the preview server: " + e.message); }
   }

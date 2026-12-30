@@ -134,7 +134,7 @@
     sset(scrollKey("figures"), String(pos.figures));
     sset(scrollKey("submission"), String(pos.submission));
     if (cur && tab === "source")
-      sset("preview-src:" + location.pathname, JSON.stringify({ file: cur, sel: editor2.getSelection(), scroll: editor2.getScroll() }));
+      sset("preview-src:" + location.pathname, JSON.stringify({ file: cur, sel: srcSelection(), scroll: srcText.scrollTop }));
   });
 
   // ---------------------------------------------------------------- live reload
