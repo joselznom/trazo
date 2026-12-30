@@ -1,19 +1,18 @@
 """The diagram editor's routes, directly and through the preview's real HTTP handler."""
 
-import http.client
 import json
 import tempfile
-import threading
 import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import _support  # sets TRAZO_ROOT first
+from _paper_server import PaperServer
 
 from trazo import diagram_editor, preview
 from trazo.diagram_save import file_state
-from trazo.local_server import Conflict, LocalServer, NotFound
+from trazo.local_server import Conflict, NotFound
 from trazo.project import ASSETS_DIR
 
 GET_PATHS = ("tokens", "values", "list", "embeds", "export",
@@ -104,36 +103,7 @@ class ServedAssetTests(unittest.TestCase):
                 self.assertFalse(self.translate(bad).is_file())
 
 
-class HttpTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
-        cls.port = cls.server.server_port
-        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join()
-
-    def call(self, path, body=None, content_type="application/json"):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        headers = {"Host": f"127.0.0.1:{self.port}"}
-        if body is not None:
-            headers["Content-Type"] = content_type
-            conn.request("POST", path, json.dumps(body), headers)
-        else:
-            conn.request("GET", path, headers=headers)
-        res = conn.getresponse()
-        data = res.read()
-        conn.close()
-        try:
-            return res.status, json.loads(data)
-        except ValueError:
-            return res.status, data.decode("utf-8")
-
+class HttpTests(PaperServer):
     def test_page_assets_and_lists(self):
         for path in ("/diagrams", "/diagrams/"):
             status, page = self.call(path)

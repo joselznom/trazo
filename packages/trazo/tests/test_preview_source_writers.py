@@ -6,22 +6,20 @@ undo entry); nothing in trazo knows about the test.
 """
 
 import hashlib
-import http.client
 import json
 import os
 import shutil
 import sys
 import tempfile
-import threading
 import unittest
 from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from unittest.mock import patch
 
 import _support
+from _paper_server import PaperServer
 
 from trazo import edit_diff, portable, preview, preview_blocks, preview_edit_review, preview_sources, source_publish
-from trazo.local_server import LocalServer
 
 FILE = "manuscript/main/01_introduction.md"
 MARKER = "Text another program saved meanwhile."
@@ -33,19 +31,7 @@ def exact(path: Path) -> str:
     return path.read_bytes().decode("utf-8")
 
 
-class IndependentWriters(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
-        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls) -> None:
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join(timeout=5)
-
+class IndependentWriters(PaperServer):
     def setUp(self) -> None:
         self.path = _support.ROOT / FILE
         self.addCleanup(self.path.write_bytes, self.path.read_bytes())
@@ -58,17 +44,6 @@ class IndependentWriters(unittest.TestCase):
         for kept in ("conflicts", "displaced"):
             self.addCleanup(shutil.rmtree, preview.REVIEW_DIR / kept, True)
         self.addCleanup(lambda: [p.unlink() for p in self.path.parent.glob(self.path.name + ".*.swap")])
-
-    def call(self, route: str, body: dict | None = None) -> tuple[int, dict]:
-        port = self.server.server_port
-        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-        try:
-            headers = {"Host": f"127.0.0.1:{port}", "Content-Type": "application/json"}
-            conn.request("GET" if body is None else "POST", route, None if body is None else json.dumps(body), headers)
-            response = conn.getresponse()
-            return response.status, json.loads(response.read())
-        finally:
-            conn.close()
 
     def load(self) -> dict:
         status, state = self.call(f"/__source?file={FILE}")

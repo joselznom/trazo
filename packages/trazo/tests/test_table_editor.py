@@ -1,48 +1,17 @@
 """The table editor's endpoints through the preview's real HTTP handler."""
 
-import http.client
 import json
-import threading
 import unittest
 from unittest.mock import Mock, patch
 
 import _support
+from _paper_server import PaperServer
 from test_table import DATA, SPECS, Restore, spec
 
 from trazo import preview, table
-from trazo.local_server import LocalServer
 
 
-class EditorTests(Restore):
-    @classmethod
-    def setUpClass(cls):
-        cls.server = LocalServer(("127.0.0.1", 0), preview.Handler)
-        cls.port = cls.server.server_port
-        cls.thread = threading.Thread(target=cls.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
-        cls.thread.start()
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.server.shutdown()
-        cls.server.server_close()
-        cls.thread.join()
-
-    def call(self, path, body=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        headers = {"Host": f"127.0.0.1:{self.port}"}
-        if body is not None:
-            headers["Content-Type"] = "application/json"
-            conn.request("POST", path, json.dumps(body), headers)
-        else:
-            conn.request("GET", path, headers=headers)
-        res = conn.getresponse()
-        data = res.read()
-        conn.close()
-        try:
-            return res.status, json.loads(data)
-        except ValueError:
-            return res.status, data.decode("utf-8")
-
+class EditorTests(Restore, PaperServer):
     def state(self, label="results"):
         status, data = self.call(f"/__table?label={label}")
         self.assertEqual(status, 200, data)
