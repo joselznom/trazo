@@ -6,9 +6,8 @@ _subdirectory: template
 _skip_if_exists:
   - manuscript/metadata.yaml
   - manuscript/main/05-abbreviations.md
-# What a report, or a paper without the example, starts without.
 _exclude:
-  - "~*"
+  - "~*"  # Word's lock files (~$name.docx), which git does not ignore here
   - "{% if kind == 'report' %}manuscript/main/05-abbreviations.md{% endif %}"
   - "{% if kind == 'report' %}manuscript/declarations{% endif %}"
   - "{% if kind == 'report' %}manuscript/cover-letter{% endif %}"
