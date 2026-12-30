@@ -410,10 +410,10 @@ class ValueFormatTests(Restore):
             "age": {"value": {"mean": 61.24, "sd": 9.81}, "text": "61.2", "source": "t"},
             "auc": {"value": 0.8123, "text": "0.81", "source": "t"}}}))
 
-    def expand(self, text):
+    def expand(self, text, **options):
         doc = self.tmp / "doc.md"
         doc.write_text(text, encoding="utf-8")
-        return expand.expand_files([doc], values_path=self.values)
+        return expand.expand_files([doc], values_path=self.values, **options)
 
     def test_named_formats_apply_to_raw_values(self):
         self.assertEqual(self.expand("Age {{v:age|mean_sd}}, AUC {{v:auc|dec3}}, {{v:auc}}.\n"),
@@ -428,9 +428,7 @@ class ValueFormatTests(Restore):
             self.expand("{{v:gone|dec3}}\n")
 
     def test_marked_values_keep_the_plain_key(self):
-        doc = self.tmp / "doc.md"
-        doc.write_text("AUC {{v:auc|dec3}}\n", encoding="utf-8")
-        out = expand.expand_files([doc], values_path=self.values, mark=True)
+        out = self.expand("AUC {{v:auc|dec3}}\n", mark=True)
         self.assertIn('[0.812]{.pv-val data-key="auc"}', out)
 
     def test_locate_matches_formatted_values(self):

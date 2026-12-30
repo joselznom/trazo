@@ -98,10 +98,7 @@ class SetupStatusTests(ToolFolderCase):
         self.install("0.10.0")
         # Also when the other app's setup stopped half way.
         self.assertEqual(mcp.setup_status({})["next"], "plugin")
-        (self.data / "uv").mkdir()
-        fake_tool(self.data / "uv", "uv", "uv 0.13.5")
-        self.install_pandoc()
-        machine.write({})
+        self.set_up("0.10.0")
         status = mcp.setup_status({})
         self.assertEqual((status["install"]["matches_plugin"], status["next"]), (False, "plugin"))
         # A pre-release, which has no order, is offered an update.
@@ -169,11 +166,7 @@ class SetupStatusTests(ToolFolderCase):
         self.assertEqual(status["next"], "setup")
 
     def test_a_broken_project_pandoc_is_not_next(self):
-        self.install("0.5.0")
-        (self.data / "uv").mkdir()
-        fake_tool(self.data / "uv", "uv", "uv 0.13.5")
-        self.install_pandoc()
-        machine.write({})
+        self.set_up()
         project = Project(self.folder, merge(DEFAULTS, {"commands": {"pandoc": ["no-such-pandoc"]}}), True)
         with patch.object(mcp, "load", return_value=project):
             status = mcp.setup_status({})

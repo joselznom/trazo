@@ -9,15 +9,13 @@ import io
 import json
 import os
 import platform
-import shutil
 import stat
-import tempfile
 import threading
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import _support  # noqa: F401  (sets TRAZO_ROOT first)
+from test_machine import ToolFolderCase, fake_tool
 from test_tool_setup_unpack import make_tar, make_zip
 
 from trazo import cli, machine, tool_setup
@@ -93,7 +91,7 @@ def run(argv):
 
 
 @unittest.skipIf(os.name == "nt", "the fake Pandoc is a shell script")
-class SetupTests(unittest.TestCase):
+class SetupTests(ToolFolderCase):
     FILES = {f"/{tool_setup.PANDOC_VERSION}/pandoc-test.zip": PANDOC_ZIP,
              f"/{tool_setup.PANDOC_VERSION}/pandoc-test.tar.gz": PANDOC_TAR,
              f"/{tool_setup.CHROME_VERSION}/test/chrome-headless-shell-test.zip": CHROME_ZIP}
@@ -104,31 +102,21 @@ class SetupTests(unittest.TestCase):
         cls.addClassCleanup(cls.server.close)
 
     def setUp(self):
-        folder = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, folder, True)
-        self.data, self.bin = folder / "data", folder / "bin"
-        self.bin.mkdir()
-        for patcher in (patch.dict(os.environ, {"TRAZO_DATA_DIR": str(self.data), "PATH": str(self.bin)}),
-                        patch.object(machine, "CHROME_PATHS", ()), patch.object(machine, "PANDOC_LOCATIONS", ())):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        super().setUp()
+        self.enterContext(patch.object(machine, "CHROME_PATHS", ()))
         self.server.files = dict(self.FILES)
         self.server.requests.clear()
         self.use(asset_for(PANDOC_ZIP))
         self.use_chrome(None)  # the Pandoc tests download no Chrome
 
     def use(self, asset):
-        for patcher in (patch.object(tool_setup, "PANDOC_ASSETS", {(platform.system(), machine.machine_name()): asset}),
-                        patch.object(tool_setup, "PANDOC_URL", self.server.url + "/{version}/{name}")):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        self.enterContext(patch.object(tool_setup, "PANDOC_ASSETS", {(platform.system(), machine.machine_name()): asset}))
+        self.enterContext(patch.object(tool_setup, "PANDOC_URL", self.server.url + "/{version}/{name}"))
 
     def use_chrome(self, asset):
-        for patcher in (patch.object(tool_setup, "CHROME_ASSETS",
-                                     {(platform.system(), machine.machine_name()): asset} if asset else {}),
-                        patch.object(tool_setup, "CHROME_URL", self.server.url + "/{version}/{platform}/{name}")):
-            patcher.start()
-            self.addCleanup(patcher.stop)
+        self.enterContext(patch.object(tool_setup, "CHROME_ASSETS",
+                                       {(platform.system(), machine.machine_name()): asset} if asset else {}))
+        self.enterContext(patch.object(tool_setup, "CHROME_URL", self.server.url + "/{version}/{platform}/{name}"))
 
     def files(self):
         return sorted(str(p.relative_to(self.data)) for p in self.data.rglob("*") if p.name != ".lock")
@@ -265,8 +253,7 @@ class SetupTests(unittest.TestCase):
     def test_homebrew_pandoc_off_path_is_used(self):
         homebrew = self.bin.parent / "homebrew" / "pandoc"
         homebrew.parent.mkdir()
-        homebrew.write_bytes(PANDOC_SCRIPT)
-        homebrew.chmod(0o755)
+        fake_tool(homebrew.parent, "pandoc", "pandoc 3.9.0.2")
         with patch.object(machine, "PANDOC_LOCATIONS", (str(homebrew),)):
             self.assertIn(f"Pandoc: {homebrew} (known location); nothing to download", run(["--plan"])[1])
             code, out, err = run([])
@@ -284,8 +271,7 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(self.files(), ["pandoc"])
 
     def test_pandoc_on_path_is_not_downloaded(self):
-        (self.bin / "pandoc").write_bytes(PANDOC_SCRIPT)
-        (self.bin / "pandoc").chmod(0o755)
+        fake_tool(self.bin, "pandoc", "pandoc 3.9.0.2")
         self.assertIn(f"Pandoc: {self.bin / 'pandoc'} (PATH); nothing to download", run(["--plan"])[1])
         code, out, _ = run([])
         self.assertEqual(code, 0)
@@ -297,8 +283,7 @@ class SetupTests(unittest.TestCase):
         code, _, err = run(["--offline"])
         self.assertEqual((code, self.server.requests, self.files()), (3, [], []))
         self.assertIn(f"trazo setup: offline: Pandoc {tool_setup.PANDOC_VERSION} must be downloaded", err)
-        (self.bin / "pandoc").write_bytes(PANDOC_SCRIPT)
-        (self.bin / "pandoc").chmod(0o755)
+        fake_tool(self.bin, "pandoc", "pandoc 3.9.0.2")
         self.assertEqual(run(["--offline"])[0], 0)
 
     def chrome_binary(self):
@@ -326,8 +311,7 @@ class SetupTests(unittest.TestCase):
 
     def test_an_installed_chrome_is_not_downloaded(self):
         self.use_chrome(chrome_asset_for(CHROME_ZIP))
-        (self.bin / "chromium").write_bytes(CHROME_SCRIPT)
-        (self.bin / "chromium").chmod(0o755)
+        fake_tool(self.bin, "chromium", "Google Chrome for Testing 156.0.0.0")
         self.assertIn(f"Chrome: {self.bin / 'chromium'} (PATH); nothing to download", run(["--plan"])[1])
         code, out, err = run([])
         self.assertEqual(code, 0, out + err)
@@ -363,8 +347,7 @@ class SetupTests(unittest.TestCase):
     def test_offline_skips_chrome_without_failing(self):
         # Chrome is optional, so an offline setup does not stop for it.
         self.use_chrome(chrome_asset_for(CHROME_ZIP))
-        (self.bin / "pandoc").write_bytes(PANDOC_SCRIPT)
-        (self.bin / "pandoc").chmod(0o755)
+        fake_tool(self.bin, "pandoc", "pandoc 3.9.0.2")
         code, out, err = run(["--offline"])
         self.assertEqual((code, self.server.requests), (0, []), out + err)
         self.assertIn(f"  {machine.CHROME_MISSING}.", out)

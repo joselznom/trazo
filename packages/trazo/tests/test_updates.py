@@ -59,7 +59,7 @@ def reply(body: bytes) -> io.BytesIO:
 class LatestReleaseTests(ToolFolderCase):
     def plugin(self, manifest: dict) -> str:
         root = self.folder / "plugin"
-        (root / ".claude-plugin").mkdir(parents=True)
+        (root / ".claude-plugin").mkdir(parents=True, exist_ok=True)
         (root / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "trazo", **manifest}))
         return str(root)
 
@@ -75,8 +75,6 @@ class LatestReleaseTests(ToolFolderCase):
             with patch.object(updates.urllib.request, "urlopen") as get:
                 self.assertEqual(updates.latest_release(self.plugin(manifest)), "")
             get.assert_not_called()
-            (self.folder / "plugin" / ".claude-plugin" / "plugin.json").unlink()
-            (self.folder / "plugin" / ".claude-plugin").rmdir()
 
     def test_unknown_offline_or_on_a_bad_reply(self):
         root = self.plugin({"repository": "https://github.com/someone/trazo.git"})
@@ -104,9 +102,7 @@ class PluginUpdateTests(ToolFolderCase):
     def setUp(self):
         super().setUp()
         self.log = self.folder / "cli.log"
-        patcher = patch.dict(os.environ, {"CLI_LOG": str(self.log), "CLI_FAIL": "", "CLAUDE_PLUGIN_ROOT": ""})
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        self.enterContext(patch.dict(os.environ, {"CLI_LOG": str(self.log), "CLI_FAIL": "", "CLAUDE_PLUGIN_ROOT": ""}))
 
     def cli(self, folder: Path, name: str, source: str) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
@@ -116,17 +112,16 @@ class PluginUpdateTests(ToolFolderCase):
         path.chmod(0o755)
         return path
 
-    def app_plugin(self, config: Path, manifest_folder: str) -> Path:
+    def app_plugin(self, config: Path) -> Path:
         root = config / "plugins" / "cache" / "trazo" / "trazo" / "1.0.0"
-        (root / manifest_folder).mkdir(parents=True)
-        (root / ".claude-plugin").mkdir(exist_ok=True)
+        (root / ".claude-plugin").mkdir(parents=True)
         (root / ".claude-plugin" / "plugin.json").write_text('{"version": "1.0.0"}')
         os.environ["TRAZO_PLUGIN_ROOT"] = str(root)
         return root
 
     def claude(self, scope: dict | None = None) -> Path:
         config = self.folder / "claude config"
-        root = self.app_plugin(config, ".claude-plugin")
+        root = self.app_plugin(config)
         entry = {"scope": "user", "installPath": str(root), "version": "1.0.0", **(scope or {})}
         (config / "plugins" / "installed_plugins.json").write_text(
             json.dumps({"version": 2, "plugins": {"trazo@trazo": [entry]}}))
@@ -168,7 +163,7 @@ class PluginUpdateTests(ToolFolderCase):
 
     def test_codex(self):
         config = self.folder / "codex home"
-        self.app_plugin(config, ".codex-plugin")
+        self.app_plugin(config)
         (config / "config.toml").write_text('[marketplaces.trazo]\nsource_type = "git"\n')
         self.cli(self.bin, "codex", FAKE_CODEX)
         self.assertEqual(updates.plugin_update({}), {"ok": True, "app": "codex", "from": "1.0.0",

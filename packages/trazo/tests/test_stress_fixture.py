@@ -8,7 +8,6 @@ it, the counts, the checks, and the text that review comments quote.
 import json
 import re
 import shutil
-import subprocess
 import tempfile
 import unittest
 from collections import Counter
@@ -78,10 +77,6 @@ class Page(HTMLParser):
             self.equation = None
 
 
-def run(root: Path, *args: str) -> subprocess.CompletedProcess:
-    return _support.trazo(root, *args, timeout=300)
-
-
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class StressPaper(unittest.TestCase):
     @classmethod
@@ -92,7 +87,7 @@ class StressPaper(unittest.TestCase):
         chrome = bool(diagram.CHROME and Path(diagram.CHROME).exists())  # diagram exports need it
         cls.expected = stress_fixture.create(cls.root, SCALE, image=(40, 30), diagrams=chrome)
         for args in (["build", "--submission"], ["preview", "build"]):
-            result = run(cls.root, *args)
+            result = _support.trazo(cls.root, *args)
             if result.returncode:
                 raise AssertionError(f"trazo {' '.join(args)}:\n{result.stdout}{result.stderr}")
         cls.pages = {name: Page(cls.root / ".trazo/build/preview" / f"{name}.html") for name in cls.expected["documents"]}
@@ -134,7 +129,7 @@ class StressPaper(unittest.TestCase):
             self.assertIn((label, number), page.refs)
 
     def test_counts_match_what_was_written(self):
-        result = run(self.root, "counts")
+        result = _support.trazo(self.root, "counts")
         self.assertEqual(result.returncode, 0, result.stderr)
         blocks = dict(re.findall(r"(?m)^(Manuscript|Supplementary)\n((?:  .*\n?)+)", result.stdout))
         for name, info in self.expected["documents"].items():
@@ -145,17 +140,17 @@ class StressPaper(unittest.TestCase):
     def test_checks_find_nothing_to_fix(self):
         for args, clean in ((["abbreviations", "check"], "Abbreviations: 0 warning(s)"),
                             (["submission", "check", "--strict"], "0 errors, 0 warnings")):
-            result = run(self.root, *args)
+            result = _support.trazo(self.root, *args)
             with self.subTest(command=args[0]):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn(clean, result.stdout)
 
     def test_citation_check_accepts_every_key_pandoc_resolves(self):
-        result = run(self.root, "citations")
+        result = _support.trazo(self.root, "citations")
         self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_a_second_build_has_nothing_to_do(self):
-        result = run(self.root, "build", "--submission")
+        result = _support.trazo(self.root, "build", "--submission")
         self.assertIn("[build] up to date", result.stdout, result.stdout + result.stderr)
 
     def test_comment_quotes_are_on_the_page_once_or_as_often_as_written(self):
