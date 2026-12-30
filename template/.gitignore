@@ -79,6 +79,6 @@ dmypy.json
 # Credentials
 .pypirc
 local_settings.py
-instance/config.py
+**/instance/config.py
 .abstra/
 .streamlit/secrets.toml
