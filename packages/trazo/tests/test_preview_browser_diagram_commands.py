@@ -82,11 +82,47 @@ class DiagramCommandsTests(DiagramEditorTestCase):
                 self.mouse("mousePressed", x, y)
                 for step in range(1, 11):
                     self.mouse("mouseMoved", x + 3 * step, y)
+                    if step == 5:
+                        self.evaluate("new Promise((resolve) => setTimeout(resolve, 900))")
                 self.mouse("mouseReleased", x + 30, y)
                 self.wait_for("document.querySelector('#inspector [data-field=x]').value === '5'")
                 self.assertEqual(self.items("nodes")["a"]["x"], 5)
                 self.press_undo()
                 self.assertEqual(self.items("nodes")["a"]["x"], 4)
+
+    def test_the_styles_of_an_embedded_plot_keep_matching_after_its_ids_change(self):
+        self.open_spec()
+        plot = '''<svg xmlns="http://www.w3.org/2000/svg" id="fig" width="40mm" height="20mm" viewBox="0 0 40 20" filter="url(#fff)">
+          <style>#fig { stroke: red } #a\\.b { fill: blue } rect[fill="#fff"] { opacity: 0.5 } :is(#a\\.b, .none) { stroke-width: 3 }
+          use[href="#plain"] { opacity: 0.25 } [id=plain ] { stroke-width: 7 }
+          rect[data-href="#plain"] { stroke-dasharray: 5 } use[*|href$='#plain'] { stroke-width: 2 }</style>
+          <filter id="fff"/><rect id="a.b" width="9" height="9"/><rect id="plain" data-href="#plain" fill="#fff" width="9" height="9"/>
+          <use id="copy" href="#plain"/></svg>'''
+        styles = self.evaluate(f"""(() => {{
+          const {{ svg }} = DiagramRenderer.render(
+            {{ canvas: {{ width_mm: 80, height_mm: 40 }}, panels: [{{ id: "p", x: 0, y: 0, w: 60, h: 30, embed: "plot.svg" }}] }},
+            {{ tokens: DiagramEditor.state.tokens, embeds: {{ "plot.svg": {json.dumps(plot)} }} }});
+          document.body.append(svg);
+          const style = (id) => getComputedStyle(svg.querySelector(`[id="p--${{id}}"]`));
+          return [style("fig").stroke, style("fig").filter, style("a.b").fill, style("a.b").strokeWidth, style("plain").opacity,
+            style("copy").opacity, style("plain").strokeWidth,
+            style("plain").strokeDasharray, style("copy").strokeWidth];
+        }})()""")
+        self.assertEqual(styles, ["rgb(255, 0, 0)", 'url("#p--fff")', "rgb(0, 0, 255)", "3px", "0.5", "0.25", "7px", "5px", "2px"])
+
+    def test_the_label_of_a_line_with_very_many_bends_goes_on_its_longest_part(self):
+        self.open_spec()
+        x, y = self.evaluate("""(() => {
+          const { geometry, issues } = DiagramRenderer.render({
+            canvas: { width_mm: 89, height_mm: 30 },
+            nodes: [{ id: "a", kind: "box", x: 4, y: 8, w: 10, h: 14 }, { id: "b", kind: "box", x: 55, y: 8, w: 10, h: 14 }],
+            edges: [{ id: "e", from: "a.right", to: "b.left", route: "straight", label: "long",
+              waypoints: Array.from({ length: 160000 }, (_, i) => [20 + i % 2, 15]) }],
+          }, { tokens: DiagramEditor.state.tokens });
+          return issues.length ? issues : geometry.edges[0].label.box;
+        })()""")[:2]
+        self.assertGreater(x, 30)
+        self.assertLess(y, 15)
 
     def test_a_group_goes_to_the_position_typed_with_enter(self):
         self.open_spec(nodes=[*self.example_nodes(), {"id": "g", "kind": "group", "children": ["a", "b"]}])

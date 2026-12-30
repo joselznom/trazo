@@ -22,6 +22,7 @@
     }
 
     function renderLanding(r, message) {
+      const landing = $("#landing");
       const list = r.ok ? r.data : [];
       const notice = message || r.data.error;
       const nameInput = h("input", { type: "text", class: "input mono", placeholder: "fig3_new_diagram", pattern: "[a-z0-9][a-z0-9_\\-]*",
@@ -41,7 +42,10 @@
         const diagram = { schema_version: 1, canvas: { width_mm: Number(width.dataset.value), height_mm: Number(height.value), grid: 1 },
           panels: [], nodes: [], edges: [], raw: [] };
         const res = await api("POST", fileUrl(name), { diagram, base_sha256: null });
-        if (res.ok) location.hash = name;
+        if (res.ok) {
+          if (form.isConnected && !landing.hidden) location.hash = name;
+          else toast(`Created ${name}`);
+        }
         else if (res.status === 409) {
           toast(`${name} already exists; pick another name`, "warning");
           nameInput.focus();
@@ -52,7 +56,6 @@
       h("div", {}, h("span", { class: "lab" }, "Width (mm)"), width),
       h("div", {}, h("span", { class: "lab" }, "Height (mm)"), height),
       h("button", { type: "submit", class: "btn primary" }, "Create"));
-      const landing = $("#landing");
       landing.replaceChildren(h("div", { class: "wrap" },
         h("div", { class: "lhead" }, h("div", {}, h("h1", {}, "Diagrams"),
           h("p", {}, `${list.length} in ${paths.diagrams} · exported to ${paths.diagram_output}`))),

@@ -3,8 +3,7 @@
 The JSON source (schema_version 1, millimetres at print size, style tokens
 from .trazo/style/tokens.json) is rendered by trazo's assets/diagram/
 renderer.js in headless Chrome (TRAZO_CHROME or [browser] chrome in
-trazo.toml override where Chrome is found). One Chrome run renders, measures the text
-for lint and writes the exports; lint never estimates text widths in Python.
+trazo.toml override where Chrome is found), which also measures the text for lint.
 
     trazo diagram new NAME [--width 183|120|89] [--height MM]
     trazo diagram check NAME|--all [--json] [--exports]
@@ -25,8 +24,7 @@ area (below the label header). Groups may nest. Edge ends are anchors
 optional `locked` and `hidden` booleans. Locked elements stay in the figure;
 the editor will not move, resize or edit them (a locked panel or group locks
 its contents). Hidden elements are left out of the drawing, and so are the
-contents of a hidden group or panel and any edge that ends on a hidden
-element. `check` accepts both flags. Text is a string or a list of blocks
+contents of a hidden group or panel and any edge that ends on one. Text is a string or a list of blocks
 {"style", "t" | "runs", "space_before_pt", "align"}; runs may set bold,
 italic, sub, sup and color; "\\n" breaks a line. `export` writes
 figures/output/diagrams/NAME.{svg,pdf,png} (PNG at 600 dpi). Each export has a
@@ -37,9 +35,8 @@ and every embedded file; `check --exports` fails when an export
 is missing or its stamp differs. `check` exits non-zero on any error;
 `export` refuses to write when `check` has errors unless --force is given.
 A diagram with ``meta.draft`` true is still linted, but ``check --exports``
-warns instead of failing and ``export`` skips it unless ``--force``. Use
-that while the manuscript still points at a hand-authored figure of the
-same name.
+warns instead of failing and ``export`` skips it unless ``--force``: for a
+figure still drawn by hand.
 
 Patch operations (a JSON list, applied all-or-nothing, then validated):
     {"op": "set", "id": ID, "props": {"fill": "signal", "text.1.t": "New"}}
@@ -47,7 +44,8 @@ Patch operations (a JSON list, applied all-or-nothing, then validated):
         the id "@canvas" targets the canvas
     {"op": "add", "into": "nodes|edges|panels|raw", "item": {...}, "before": ID}
     {"op": "remove", "id": ID, "cascade": true}
-        cascade also removes edges attached to ID and drops it from groups
+        cascade also removes edges attached to ID, unless one is locked,
+        and drops it from groups
     {"op": "move", "id": ID, "dx": 2, "dy": -1}  or  {"op": "move", "id": ID, "x": 10, "y": 4}
 
 `new`, `patch` and `resolve` record history in .trazo/review/
@@ -114,10 +112,11 @@ CANVAS_KEYS = {"width_mm", "height_mm", "grid"}
 FLAGS = {"locked", "hidden"}
 PANEL_KEYS = {"id", "x", "y", "w", "h", "label", "title", "embed", "fit"} | FLAGS
 NODE_COMMON = {"id", "kind", "panel"} | FLAGS
+SHAPE_KEYS = {"x", "y", "w", "h", "text", "fill", "stroke", "padding", "align", "valign"}
 NODE_KEYS = {
-    "box": {"x", "y", "w", "h", "text", "fill", "stroke", "padding", "align", "valign", "radius"},
-    "pill": {"x", "y", "w", "h", "text", "fill", "stroke", "padding", "align", "valign"},
-    "text": {"x", "y", "w", "h", "text", "fill", "stroke", "padding", "align", "valign"},
+    "box": SHAPE_KEYS | {"radius"},
+    "pill": SHAPE_KEYS,
+    "text": SHAPE_KEYS,
     "image": {"x", "y", "w", "h", "src", "fit"},
     "group": {"children"},
 }
@@ -890,8 +889,7 @@ def leaf_nodes(diagram: dict[str, Any], item: dict[str, Any]) -> list[dict[str, 
         if node.get("kind") != "group":
             leaves.append(node)
             continue
-        for child in reversed(node.get("children", [])):
-            stack.append(find_item(diagram, child)[1])
+        stack.extend(find_item(diagram, child)[1] for child in reversed(node.get("children", [])))
     return leaves
 
 
@@ -929,8 +927,12 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
         if op.get("cascade"):
             gone = {element}
             while gone:
-                diagram["edges"] = [e for e in diagram.get("edges", [])
+                edges = diagram.get("edges", [])
+                diagram["edges"] = [e for e in edges
                                     if not {str(e.get(end, "")).split(".")[0] for end in ("from", "to")} & gone]
+                for edge in edges:
+                    if edge.get("locked") and edge not in diagram["edges"]:
+                        raise DiagramError(f"{edge.get('id')!r} is locked; unlock it to remove {element!r}")
                 for node in diagram.get("nodes", []):
                     if node.get("kind") == "group":
                         node["children"] = [c for c in node.get("children", []) if c not in gone]

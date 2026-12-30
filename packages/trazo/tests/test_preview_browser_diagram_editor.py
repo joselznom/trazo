@@ -191,7 +191,7 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
     def test_the_text_editor_changes_only_what_the_author_types(self):
         path = diagram.diagram_path("example")
         spec = json.loads(path.read_text(encoding="utf-8"))
-        texts = ["5\u00a0mm", [{"t": "A"}, {"t": ""}, {"t": "B"}]]
+        texts = ["5\u00a0mm", [{"t": "A\n"}, {"t": ""}, {"t": "\u00a0"}, {"t": "B"}]]
         for node, text in zip(spec["nodes"], texts, strict=True):
             node["text"] = text
         path.write_text(json.dumps(spec), encoding="utf-8")
@@ -201,10 +201,24 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
             self.evaluate("DiagramEditor.finishTextEdit(true)")
         self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.text)"), texts)
         self.assertEqual(self.evaluate("DiagramEditor.state.undo.length"), 0)
-        self.evaluate("DiagramEditor.startTextEdit('a')")
-        self.chrome.call("Input.insertText", {"text": " wide"}, self.session)
+        for node_id in ("a", "b"):
+            self.evaluate(f"DiagramEditor.startTextEdit('{node_id}')")
+            self.chrome.call("Input.insertText", {"text": " wide"}, self.session)
+            self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.text)"),
+                         ["5\u00a0mm wide", [*texts[1][:-1], {"style": "node-body", "t": "B wide"}]])
+        self.evaluate("DiagramEditor.startTextEdit('b'); getSelection().selectAllChildren(document.querySelector('.text-editor').lastChild);"
+                      " document.execCommand('delete')")
         self.evaluate("DiagramEditor.finishTextEdit(true)")
-        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes[0].text"), "5\u00a0mm wide")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes[1].text"), texts[1][:-1])
+        self.evaluate("DiagramEditor.startTextEdit('b'); getSelection().selectAllChildren(document.querySelector('.text-editor').firstChild);"
+                      " document.execCommand('delete')")
+        self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes[1].text"), texts[1][1:-1])
+        self.evaluate("DiagramEditor.run('undo'); DiagramEditor.startTextEdit('b'); getSelection().collapse(document.querySelector('.text-editor div').firstChild, 1)")
+        self.chrome.call("Input.insertText", {"text": "+"}, self.session)
+        self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes[1].text[0].t"), "A+\n")
 
     def test_switching_diagrams_while_load_is_in_flight_does_not_leak_text_edit(self):
         second_path = diagram.diagram_path("example2")

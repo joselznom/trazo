@@ -98,10 +98,31 @@ class DiagramPagesTests(DiagramEditorTestCase):
 
     def test_a_damaged_tokens_file_is_reported_instead_of_loading_for_ever(self):
         self.keep_files(diagram.TOKENS_PATH)
-        diagram.TOKENS_PATH.write_text("{bad", encoding="utf-8")
-        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/diagrams#example")}, self.session)
-        self.wait_for("document.querySelector('#landing .msg')?.textContent.includes('design tokens')")
-        self.assertIn("line 1 column 2", self.evaluate("document.querySelector('#landing').textContent"))
+        page = {"url": self.url.replace("/manuscript.html", "/diagrams#example")}
+        no_files = json.loads(diagram.TOKENS_PATH.read_text(encoding="utf-8"))
+        del no_files["fonts"]["files"]
+        for content, problem, method, params in (("{bad", "line 1 column 2", "Page.navigate", page),
+                                                 ("{}", "no 'fonts' object", "Page.reload", None),
+                                                 (json.dumps(no_files), "reading 'map'", "Page.reload", None)):
+            with self.subTest(problem=problem):
+                diagram.TOKENS_PATH.write_text(content, encoding="utf-8")
+                self.chrome.call(method, params, self.session)
+                self.wait_for(f"document.querySelector('#landing .msg')?.textContent.includes({json.dumps(problem)})")
+                self.assertIn("design tokens", self.evaluate("document.querySelector('#landing').textContent"))
+
+    def test_a_diagram_created_late_does_not_replace_the_one_opened_meanwhile(self):
+        created = diagram.diagram_path("late")
+        self.keep_files(created, *diagram.export_paths("late"))
+        self.open_list()
+        self.hold_fetch("/__diagrams/file/late", "createHeld", "releaseCreate")
+        self.evaluate("document.querySelector('#landing input[type=text]').value = 'late';"
+                      " document.querySelector('#landing button[type=submit]').click()")
+        self.wait_for("window.createHeld")
+        self.evaluate("location.hash = 'example'")
+        self.wait_for("DiagramEditor.state.name === 'example' && !!DiagramEditor.state.geo")
+        self.let_go("releaseCreate")
+        self.assert_open("example")
+        self.assertTrue(created.exists())
 
     def test_a_list_the_server_cannot_read_shows_the_error(self):
         with mock.patch.object(diagram_editor, "list_diagrams", side_effect=PermissionError(13, "Permission denied")):

@@ -249,6 +249,8 @@
 
   /* ---------- commands ---------- */
 
+  let scrub = null; // the drag of a number's label under way: one step of undo
+
   function commit(label, mutate, opts = {}) {
     if (S.editing && !opts.base) finishTextEdit(true);
     const base = opts.base || JSON.stringify(S.diagram);
@@ -262,12 +264,13 @@
     const now = performance.now();
     const last = S.undo[S.undo.length - 1];
     const selAfter = opts.select || S.sel.slice();
-    if (opts.merge && last && last.label === label && now - last.time < MERGE_MS && !S.redo.length) {
+    const joins = scrub ? last?.scrub === scrub : opts.merge && now - last?.time < MERGE_MS;
+    if (joins && last.label === label && !S.redo.length) {
       last.after = after;
       last.time = now;
       last.selAfter = selAfter;
     } else {
-      S.undo.push({ label, before: base, after, time: now, selBefore: opts.selBefore || S.sel.slice(), selAfter });
+      S.undo.push({ label, scrub, before: base, after, time: now, selBefore: opts.selBefore || S.sel.slice(), selAfter });
       if (S.undo.length > 500) S.undo.shift();
     }
     S.redo = [];
@@ -1663,7 +1666,7 @@
     return {
       form: "blocks",
       blocks: text.map((b) => ({ style: b.style || "node-body", hasStyle: "style" in b,
-        runs: typeof b.t === "string" ? [{ t: b.t }] : (b.runs || []).map(clone),
+        source: b, runs: typeof b.t === "string" ? [{ t: b.t }] : (b.runs || []).map(clone),
         props: Object.fromEntries(Object.entries(b).filter(([k]) => !["style", "t", "runs"].includes(k))) })),
     };
   }
@@ -1735,7 +1738,9 @@
     blocks.forEach((b, i) => {
       const div = h("div", { dataset: { style: b.style, index: String(i) } });
       div.append(...b.runs.flatMap(runNodes));
-      if (!div.childNodes.length) div.append(h("br"));
+      // The last line break of a line of text does not show: an empty line needs one more.
+      if (!div.childNodes.length || String(b.runs.at(-1)?.t).endsWith("\n")) div.append(h("br"));
+      b.shown = div.innerHTML;
       ed.append(div);
     });
     stage.appendChild(ed);
@@ -1926,19 +1931,26 @@
       }
     };
     walk(ed, {}, true);
-    return out.map((b) => ({ el: b.el, runs: b.runs.filter((r) => r.t) }))
-      .filter((b) => b.runs.some((r) => r.t.trim()));
+    return out.map((b) => ({ el: b.el, runs: b.runs.filter((r) => r.t) }));
   }
 
   function editorText(ed, editing) {
     const used = new Set();
-    const blocks = readEditor(ed).map((b) => {
+    const isBlank = (b) => !b.runs.some((r) => r.t.trim());
+    // Undefined for a block that the author changed.
+    const sourceOf = (b) => {
+      const original = editing.blocks[b.el?.dataset.index];
+      return original && original.shown === b.el.innerHTML ? original.source : undefined;
+    };
+    const blocks = readEditor(ed).filter((b) => !isBlank(b) || sourceOf(b)).map((b) => {
+      const source = sourceOf(b);
       const ds = b.el ? b.el.dataset : {};
       const style = ds.style || (editing.blocks[0] && editing.blocks[0].style) || "node-body";
       const original = editing.blocks[ds.index];
       const block = {};
       const firstUse = original && !used.has(original);
       if (firstUse) used.add(original);
+      if (firstUse && source) return source;
       if (style !== "node-body" || !original || original.hasStyle || editing.form === "blocks") block.style = style;
       const runs = b.runs.map((r) => {
         const run = { t: r.t };
@@ -2546,10 +2558,11 @@
         scrubbed = false;
         const x0 = e.clientX;
         const v0 = Number(value);
-        const scrub = step * (e.shiftKey ? 10 : 1);
+        const stride = step * (e.shiftKey ? 10 : 1);
+        scrub = {};
         let last = v0;
         const move = (ev) => {
-          const v = round2(v0 + Math.round((ev.clientX - x0) / 3) * scrub);
+          const v = round2(v0 + Math.round((ev.clientX - x0) / 3) * stride);
           if (v === last || !accept(v)) return;
           last = v;
           scrubbed = true;
@@ -2559,6 +2572,7 @@
         lab.addEventListener("pointermove", move);
         lab.addEventListener("lostpointercapture", () => {
           lab.removeEventListener("pointermove", move);
+          scrub = null;
           releaseRedraws();
         }, { once: true });
       });
@@ -3197,6 +3211,9 @@
   const { exportDiagram, exportAfterSave } = DiagramExport({ S, $, api, save, updateStatus, toast, showBanner, isDraft,
     hasErrors: () => displayedIssues().some((i) => i.level === "error"), output: PATHS.diagram_output });
 
+  const { showConflict, downloadMine } = DiagramConflict({ S, h, api, fileUrl, folder: PATHS.diagrams, reason, issueLines,
+    conflict, showBanner, toast, written, finishTextEdit, applyDiskVersion, scheduleAutosave });
+
   function scheduleAutosave() {
     clearTimeout(S.saveTimer);
     updateStatus();
@@ -3204,19 +3221,22 @@
     S.saveTimer = setTimeout(() => save(true), AUTOSAVE_MS);
   }
 
-  function downloadMine() {
-    const blob = new Blob([JSON.stringify(S.diagram, null, 2) + "\n"], { type: "application/json" });
-    const a = h("a", { href: URL.createObjectURL(blob), download: `${S.name}.mine.json` });
-    document.body.append(a);
-    a.click();
-    a.remove();
+  /* The file holds `json` now. True when the answer came with a warning. */
+  function written(data, json) {
+    S.disk = { sha: data.sha256, json };
+    S.blocked = null;
+    S.conflict = null;
+    $("#banner").hidden = true;
+    scheduleCheck();
+    exportAfterSave();
+    return warned(data);
   }
 
   async function save(auto) {
     if (!S.diagram) return;
     clearTimeout(S.saveTimer);
     if (S.editing || S.drag) {
-      if (auto) S.saveTimer = setTimeout(() => save(true), AUTOSAVE_MS);
+      S.saveTimer = setTimeout(() => save(true), AUTOSAVE_MS);
       return;
     }
     if (S.blocked === "conflict") {
@@ -3239,16 +3259,14 @@
       diagram: JSON.parse(json), base_sha256: S.disk.sha, autosave: auto, client: S.clientId });
     S.saving = false;
     if (res.status === 200) {
-      S.disk = { sha: res.data.sha256, json };
-      S.blocked = null;
-      $("#banner").hidden = true;
-      if (!warned(res.data) && !auto) toast("Saved");
-      scheduleCheck();
-      exportAfterSave();
+      if (!written(res.data, json) && !auto) toast("Saved");
     } else if (res.status === 409) {
       S.blocked = "conflict";
       S.conflict = res.data;
       showConflict();
+    } else if (JSON.stringify(S.diagram) !== json) {
+      S.blocked = null;
+      scheduleAutosave();
     } else if (res.status === 422) {
       S.blocked = "invalid";
       showBanner("Not saved: the server says the diagram is invalid. Undo the last change or fix it; nothing was written.", issueLines(res));
@@ -3263,52 +3281,11 @@
     }
   }
 
-  function showConflict() {
-    conflict(`${PATHS.diagrams}/${S.name}.json`, S.conflict, { keepMine, loadTheirs, downloadMine });
-  }
-
-  async function keepMine() {
-    const sha = S.conflict && S.conflict.sha256;
-    if (!sha || !S.diagram) return;
-    const json = JSON.stringify(S.diagram);
-    const res = await api("POST", fileUrl(), {
-      diagram: JSON.parse(json), base_sha256: sha, autosave: false, client: S.clientId, label: "keep mine" });
-    if (res.status === 200) {
-      S.disk = { sha: res.data.sha256, json };
-      S.blocked = null;
-      S.conflict = null;
-      $("#banner").hidden = true;
-      toast("Kept your version");
-      warned(res.data);
-      updateStatus();
-      scheduleCheck();
-      exportAfterSave();
-    } else if (res.status === 409) {
-      S.blocked = "conflict";
-      S.conflict = res.data;
-      showConflict();
-    } else if (res.status === 422) {
-      showBanner("Keep mine was refused: the diagram is invalid. Nothing was written.", issueLines(res));
-    } else {
-      showBanner(`Keep mine failed: ${reason(res)}`, []);
-    }
-  }
-
-  async function loadTheirs() {
-    const res = await api("GET", fileUrl());
-    if (res.ok && res.data.diagram) {
-      S.conflict = null;
-      await applyDiskVersion(res.data.diagram, res.data.sha256);
-      toast("Loaded the version on disk");
-    } else {
-      showBanner(`Could not load the file: ${reason(res)}`, []);
-    }
-  }
-
   function applyDiskVersion(diagram, sha) {
     finishTextEdit(false);
     S.disk = { sha, json: JSON.stringify(diagram) };
     S.blocked = null;
+    S.conflict = null;
     $("#banner").hidden = true;
     if (S.diagram) {
       S.undo.push({ label: "load from disk", before: JSON.stringify(S.diagram), after: S.disk.json,
@@ -3488,9 +3465,13 @@
     S.embedCatalog = embeds.ok && Array.isArray(embeds.data) ? embeds.data : [];
     const style = document.createElement("style");
     style.id = "pk-figure-fonts";
-    style.textContent = DiagramRenderer.fontFaceCss(S.tokens, "/__fonts/");
-    document.head.appendChild(style);
-    await DiagramRenderer.fontsReady(S.tokens);
+    try {
+      style.textContent = DiagramRenderer.fontFaceCss(S.tokens, "/__fonts/");
+      document.head.appendChild(style);
+      await DiagramRenderer.fontsReady(S.tokens);
+    } catch (err) {
+      return cannotStart(String(err));
+    }
     window.addEventListener("hashchange", route);
     await route().finally(() => App.watch(pollStatus));
   }

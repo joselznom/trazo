@@ -232,6 +232,21 @@ A paper now carries much shorter agent instructions.
   for names with parentheses (#88).
 - A line break at the end of a name, an id or a path in a diagram's file is an
   error in the first check (#88).
+- When a diagram changed on disk, the answer to "Load theirs" or "Keep mine"
+  can no longer reach another diagram or discard what you typed while waiting
+  (#88).
+- Undoing a change while the server was refusing it saves the rest of your
+  edits. Before, the page stayed at "Not saved" (#88).
+- `trazo diagram patch` refuses to remove a shape while a locked arrow is
+  attached to it or to its emptied group (#88).
+- Styles of an embedded plot that name an escaped id, the plot's own id or an
+  attribute with `#` or a comma keep working (#88).
+- Dragging a number's label is one step to undo, also with a pause in the drag
+  (#88).
+- Editing one paragraph of a text in a diagram leaves the others as they were,
+  also empty ones (#88).
+- A tokens file without its sections shows the error in the diagram editor.
+  Before, the page stayed at "Loading" (#88).
 
 ### Removed
 

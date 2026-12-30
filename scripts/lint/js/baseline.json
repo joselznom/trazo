@@ -203,13 +203,10 @@
  },
  "require-atomic-updates": {
   "Possible race condition: `S.blocked` might be assigned based on an outdated state of `S`.": {
-   "diagram/editor.js": 6
+   "diagram/editor.js": 1
   },
   "Possible race condition: `S.conflict` might be assigned based on an outdated state of `S`.": {
-   "diagram/editor.js": 3
-  },
-  "Possible race condition: `S.disk` might be assigned based on an outdated state of `S`.": {
-   "diagram/editor.js": 2
+   "diagram/editor.js": 1
   },
   "Possible race condition: `S.embeds[p.embed]` might be assigned based on an outdated state of `S`.": {
    "diagram/editor.js": 2
@@ -323,7 +320,7 @@
    "diagram/editor.js": 4
   },
   "Invalid type \"null\" of template literal expression.": {
-   "diagram/editor.js": 3
+   "diagram/editor.js": 1
   }
  }
 }

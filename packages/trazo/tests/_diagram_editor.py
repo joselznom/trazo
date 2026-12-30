@@ -48,9 +48,11 @@ class DiagramEditorTestCase(PreviewBrowserTestCase):
         second_path.write_text(json.dumps(second), encoding="utf-8")
 
     def hold_fetch(self, needle: str, flag: str, release: str) -> None:
-        """Hold the next requests to `needle`; the page's `release` lets the last one go and returns its answer."""
+        """Hold the next requests to `needle`; the page's `release` lets the last one go and returns its answer.
+        `trazoFetch` is the page's own fetch."""
         self.evaluate(f"""(() => {{
           const orig = window.fetch;
+          window.trazoFetch ??= orig;
           window[{json.dumps(flag)}] = false;
           let go;
           window[{json.dumps(release)}] = () => go?.();

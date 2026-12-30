@@ -101,6 +101,14 @@ def diagram_paths() -> list[Path]:
     return [p for p in dg.all_diagrams() if dg.NAME_RE.match(p.stem) and not p.is_symlink()]
 
 
+def get_tokens() -> dict[str, Any]:
+    tokens = dg.load_tokens()
+    for name in ("fonts", "lint", "roles", "shapes", "strokes", "text_styles"):
+        if not isinstance(tokens, dict) or not isinstance(tokens.get(name), dict):
+            raise ValueError(f"it has no '{name}' object")
+    return tokens
+
+
 def list_diagrams() -> list[dict[str, Any]]:
     return [file_state(p) for p in diagram_paths()]
 
@@ -302,7 +310,7 @@ def get_route(path: str, query: dict[str, list[str]]) -> Route | None:
         return None
     route = path[len(PREFIX):]
     fixed: dict[str, Route] = {
-        "tokens": dg.load_tokens, "values": all_values, "list": list_diagrams,
+        "tokens": get_tokens, "values": all_values, "list": list_diagrams,
         "embeds": list_embeds, "export": export_status}
     if route in fixed:
         return fixed[route]

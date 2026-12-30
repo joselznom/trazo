@@ -70,6 +70,14 @@ class PatchTests(unittest.TestCase):
                            edges=[{"id": "e", "from": "g.right", "to": "b.left"}])
         self.assertEqual(([node["id"] for node in left["nodes"]], left["edges"]), (["b"], []))
 
+    def test_a_locked_arrow_is_not_removed_with_the_shape_it_joins(self):
+        box = {"kind": "box", "x": 5, "y": 5, "w": 10, "h": 10}
+        nodes = [{"id": "a", **box}, {"id": "b", **box}, {"id": "g", "kind": "group", "children": ["a"]}]
+        for end in ("a.right", "g.right"):
+            edges = [{"id": "e", "from": end, "to": "b.left", "locked": True}]
+            with self.subTest(end=end), self.assertRaisesRegex(diagram.DiagramError, "'e' is locked"):
+                diagram.apply_op({"nodes": [dict(n) for n in nodes], "edges": edges}, {"op": "remove", "id": "a", "cascade": True})
+
     def test_the_shapes_of_a_removed_panel_stay_where_they_are(self):
         left = self.remove("p", panels=[{"id": "p", "x": 50, "y": 20, "w": 30, "h": 10}],
                            nodes=[{"id": "c", "kind": "text", "x": 2, "y": 3, "panel": "p"},
