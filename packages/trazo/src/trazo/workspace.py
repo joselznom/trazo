@@ -113,7 +113,7 @@ def status():
     from . import diagram_editor, preview, review, table_editor
     with preview.LOCK:
         docs = {name: dict(s) for name, s in preview.STATE.items()}
-    diagrams = diagram_editor.status(None)
+    diagrams = diagram_editor.status()
     tables = table_editor.status()
     revision = digest(json.dumps({"documents": docs, "diagrams": diagrams["diagrams"],
                                   "tables": tables}, sort_keys=True).encode())

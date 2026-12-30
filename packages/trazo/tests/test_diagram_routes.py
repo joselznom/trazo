@@ -14,9 +14,9 @@ from trazo import diagram_editor, preview
 from trazo.local_server import LocalServer, NotFound
 from trazo.project import ASSETS_DIR
 
-GET_PATHS = ("tokens", "values", "list", "status", "embeds", "export", "comments",
+GET_PATHS = ("tokens", "values", "list", "embeds", "export",
              "file/example", "payload/example", "check/example")
-POST_PATHS = ("file/example", "export/example", "cancel-export", "comments")
+POST_PATHS = ("file/example", "export/example")
 
 
 class RouteTests(unittest.TestCase):
@@ -34,7 +34,7 @@ class RouteTests(unittest.TestCase):
 
     def test_unknown_paths_inside_the_prefix_are_not_found(self):
         for path in ("/__diagrams/", "/__diagrams/nope", "/__diagrams/file", "/__diagrams/list/x",
-                     "/__diagrams/export/example", "/__diagrams/cancel-export"):
+                     "/__diagrams/export/example"):
             with self.subTest(get=path), self.assertRaises(NotFound):
                 diagram_editor.get_route(path, {})()
         for path in ("/__diagrams/", "/__diagrams/nope", "/__diagrams/file", "/__diagrams/list",
@@ -57,12 +57,9 @@ class RouteTests(unittest.TestCase):
             diagram_editor.get_route("/__diagrams/file/..%2Fexample", {})()
 
     def test_reads_return_data(self):
-        get = lambda path, query=None: diagram_editor.get_route(f"/__diagrams/{path}", query or {})()  # noqa: E731
+        get = lambda path: diagram_editor.get_route(f"/__diagrams/{path}", {})()  # noqa: E731
         self.assertEqual([d["name"] for d in get("list")], ["example"])
-        self.assertIn("example", get("status")["diagrams"])
-        self.assertEqual(get("status", {"name": ["example"]})["assets"].keys(), set())
         self.assertEqual(get("export")["state"], "idle")
-        self.assertIn("comments", get("comments"))
         self.assertIsNotNone(get("payload/example")["payload"])
 
 
@@ -132,19 +129,18 @@ class HttpTests(unittest.TestCase):
         self.assertEqual((status, [d["name"] for d in listing]), (200, ["example"]))
         status, state = self.call("/__diagrams/file/example")
         self.assertEqual((status, state["name"]), (200, "example"))
-        status, data = self.call("/__diagrams/status?name=example")
+        status, data = self.call("/__workspace")
         self.assertEqual(status, 200)
-        self.assertEqual(data["export"]["state"], "idle")
+        self.assertIn("example", data["diagrams"]["diagrams"])
+        self.assertEqual(data["diagrams"]["export"]["state"], "idle")
 
     def test_errors_are_json(self):
         self.assertEqual(self.call("/__diagrams/nope"), (404, {"error": "not found"}))
         self.assertEqual(self.call("/__diagrams/file/missing")[0], 404)
         self.assertEqual(self.call("/__diagrams/nope", {})[0], 404)
-        status, data = self.call("/__diagrams/cancel-export", {})
-        self.assertEqual((status, data["error"]), (409, "no export is running"))
 
     def test_posts_must_be_json(self):
-        self.assertEqual(self.call("/__diagrams/cancel-export", {}, "text/plain")[0], 403)
+        self.assertEqual(self.call("/__diagrams/export/example", {}, "text/plain")[0], 403)
 
     def test_invalid_element_references_are_validation_errors_and_leave_source_unchanged(self):
         original = diagram_editor.get_diagram("example")

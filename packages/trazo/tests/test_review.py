@@ -28,7 +28,7 @@ class ReviewTests(unittest.TestCase):
 
     def test_aggregate_reply_and_scoped_undo_keep_existing_stores(self):
         preview.change_comments({"op": "add", "doc": "supplementary", "comment": "Document note", "para": "Methods ¶1"})
-        diagram_editor.change_comments({"op": "add", "diagram": "example", "comment": "Diagram note", "target": "a"})
+        diagram_editor.COMMENTS.change({"op": "add", "diagram": "example", "comment": "Diagram note", "target": "a"})
         table.COMMENTS.change({"op": "add", "table": "results", "comment": "Table note"})
         items = review.payload()["comments"]
         self.assertEqual({c["scope"] for c in items}, {"document", "table", "diagram"})
@@ -91,11 +91,11 @@ class ReviewTests(unittest.TestCase):
                                  "para": "Introduction ¶1", "quote": quote})
         preview.change_comments({"op": "add", "doc": "manuscript", "comment": "Whole paragraph",
                                  "para": "Methods ¶2"})
-        diagram_editor.change_comments({"op": "add", "diagram": "example", "comment": "Move it",
+        diagram_editor.COMMENTS.change({"op": "add", "diagram": "example", "comment": "Move it",
                                         "point": [12, 3.5]})
         table.COMMENTS.change({"op": "add", "table": "results", "comment": "Round",
                                "target": {"column": "accuracy", "row": {"model": "base"}}})
-        diagram_editor.change_comments({"op": "add", "diagram": "example", "comment": "Whole diagram"})
+        diagram_editor.COMMENTS.change({"op": "add", "diagram": "example", "comment": "Whole diagram"})
         table.COMMENTS.change({"op": "add", "table": "results", "comment": "Whole table"})
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

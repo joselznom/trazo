@@ -37,9 +37,8 @@ def diagram_file(name: Any, must_exist: bool = True) -> Path:
 
 
 def file_state(path: Path) -> dict[str, Any]:
-    info = path.stat()
     return {"name": path.stem, "file": dg.rel(path), "sha256": file_digest(path),
-            "mtime_ns": info.st_mtime_ns, "bytes": info.st_size}
+            "mtime_ns": path.stat().st_mtime_ns}
 
 
 def save_diagram(name: str, request: Any) -> dict[str, Any]:
@@ -72,23 +71,23 @@ def save_diagram(name: str, request: Any) -> dict[str, Any]:
             raise Conflict(why,
                            sha256=current_sha,
                            text=current.decode("utf-8", "replace") if current is not None else None)
-        recorded, warning = None, ""
+        warning = ""
         if data != current:
             try:
-                recorded, warning = record_save(path, current, data, autosave, client, label[:200])
+                warning = record_save(path, current, data, autosave, client, label[:200])
             except dg.DiagramError as exc:  # with `extra`: another program wrote the file meanwhile
                 if not hasattr(exc, "extra"):
                     raise
                 raise Conflict(str(exc), **exc.extra) from exc
     # What this save wrote, not a re-read: the editor keeps this sha256 as its base,
     # so a write landing right after the save must make its next save a 409.
-    return {**file_state(path), "sha256": dg.sha256_bytes(data), "changed": recorded is not None,
-            "history": recorded, **({"warning": warning} if warning else {})}
+    return {**file_state(path), "sha256": dg.sha256_bytes(data),
+            **({"warning": warning} if warning else {})}
 
 
 def record_save(path: Path, before: bytes | None, data: bytes, autosave: bool,
-                client: str, label: str) -> tuple[str, str]:
-    """Publish an editor save with undo; return its grouping and any warning."""
+                client: str, label: str) -> str:
+    """Publish an editor save with undo; return any warning."""
     history = dg.load_history()
     now = time.time()
     file = dg.rel(path)
@@ -103,7 +102,7 @@ def record_save(path: Path, before: bytes | None, data: bytes, autosave: bool,
         saves = int(last.get("saves", 1)) + 1
         last.update(after_sha=dg.sha256_bytes(data), epoch=now, time=dg.now(), saves=saves,
                     label=f"editor autosave {path.stem} ({saves} saves)")
-        outcome = "merged"
+        merged = True
     else:
         history.append({
             "time": dg.now(), "kind": "file", "file": file,
@@ -111,7 +110,6 @@ def record_save(path: Path, before: bytes | None, data: bytes, autosave: bool,
             "before": before.decode("utf-8") if before is not None else None,
             "after_sha": dg.sha256_bytes(data), "source": "editor", "autosave": autosave,
             "client": client, "started": now, "epoch": now, "saves": 1})
-        outcome = "new"
+        merged = False
     # `before` is what the caller read under the lock; a merged entry's "before" is older.
-    warning = dg.HISTORY.publish(path, data, history[-1], before, replace_last=outcome == "merged")
-    return outcome, warning
+    return dg.HISTORY.publish(path, data, history[-1], before, replace_last=merged)

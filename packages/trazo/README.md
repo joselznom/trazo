@@ -293,9 +293,10 @@ The application host is `server.py`; documents, tables and diagrams expose
 the same route contract. `resources.py`, `dependencies.py`, `browser.py`
 and `assets/app/` own shared file access, revisions, Chrome and browser UI.
 `/__workspace`, `/__catalog` and `/__review` expose common state, objects
-and review operations. Existing feature endpoints and comment/history files
-remain compatible. `review` uses `document:ID`, `table:ID` or `diagram:ID`;
-`review undo SCOPE [NAME]` undoes the last comment change in that scope.
+and review operations. The endpoints serve trazo's own pages and may change
+in any release; comment and history files stay compatible. `review` uses
+`document:ID`, `table:ID` or `diagram:ID`; `review undo SCOPE [NAME]` undoes
+the last comment change in that scope.
 
 ## Development
 

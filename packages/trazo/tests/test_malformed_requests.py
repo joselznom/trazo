@@ -188,15 +188,16 @@ class Requests:
         return "/__table/convert", {"op": "convert", "doc": "manuscript", "id": "tbl:counts", "base_sha256": state.get("sha256")}
 
     def table_comment(self) -> Request:
-        return "/__table-comments", {"op": "add", "table": "results", "comment": "x",
-                                     "target": {"column": "cohort", "row": {"cohort": "site1"}}}
+        return "/__review", {"scope": "table", "op": "add", "table": "results", "comment": "x",
+                             "target": {"column": "cohort", "row": {"cohort": "site1"}}}
 
     def diagram(self) -> Request:
         path, request = self.test.edit("diagram", "New box")
         return path, {**request, "autosave": True, "client": "c", "label": "text"}
 
     def diagram_comment(self) -> Request:
-        return "/__diagrams/comments", {"op": "add", "diagram": "example", "comment": "x", "target": "a", "point": [1, 2]}
+        return "/__review", {"scope": "diagram", "op": "add", "diagram": "example", "comment": "x",
+                             "target": "a", "point": [1, 2]}
 
     def build(self) -> Request:
         return "/__build-docx", {"doc": "manuscript", "authors": True, "toc": True}

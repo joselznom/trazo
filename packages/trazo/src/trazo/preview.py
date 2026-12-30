@@ -50,7 +50,7 @@ Generated values stay locked chips; saves check the on-disk hash and are
 undoable through the source format's history. Spec tables (tables/specs/<label>.json, see trazo.table)
 also have "Edit table" (window.PREVIEW_TABLE_SPECS), which opens the
 structural editor, /tables#<label>, with a return link; its endpoints (/__tables,
-/__table..., /__table-comments, /__table-status) are documented in
+/__table...) are documented in
 trazo.table_editor. A change under tables/specs or the table data folder
 re-renders the spec tables in-process (no project code runs), unless the
 project has its own tables stage (a `tables` step or [commands] entry): a

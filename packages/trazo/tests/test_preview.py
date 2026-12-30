@@ -209,14 +209,12 @@ class DocxBuildTests(unittest.TestCase):
         with patch.object(preview.DOCX_JOB, "start", lambda command, cwd, timeout, initial, **details:
                           started.append((command, initial, details)) or True):
             preview.start_docx_build({"doc": "supplementary", "lot": True, "toc": False, "authors": True})
-            preview.start_docx_build({})
-        (command, initial, details), (default, _, first) = started
+        [(command, initial, details)] = started
         self.assertEqual(command[-5:], ["build", "--doc", "supplementary", "--lot", "--authors"])
         self.assertEqual(details, {"doc": "supplementary", "shown": "trazo build --doc supplementary"})
         self.assertIn("$ trazo build --doc supplementary", initial[0])
-        self.assertEqual(default[-3:], ["build", "--doc", "manuscript"])
-        self.assertEqual(first["doc"], "manuscript")
-        for request, message in (({"doc": "nope"}, "unknown document"), ({"lof": "yes"}, "booleans"),
-                                 ({"authors": 1}, "booleans")):
+        for request, message in (({}, "unknown document"), ({"doc": "nope"}, "unknown document"),
+                                 ({"doc": "manuscript", "lof": "yes"}, "booleans"),
+                                 ({"doc": "manuscript", "authors": 1}, "booleans")):
             with self.subTest(request=request), self.assertRaisesRegex(preview.CommentError, message):
                 preview.start_docx_build(request)

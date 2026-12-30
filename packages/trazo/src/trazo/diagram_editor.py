@@ -3,7 +3,7 @@
 server.py mounts /diagrams and everything under /__diagrams/ here; the
 request guards, anti-framing headers, JSON errors, review lock and atomic
 writes are local_server's. Errors are JSON
-{"error": ...}: 400 bad request, 404 unknown diagram, comment or path, 409
+{"error": ...}: 400 bad request, 404 unknown diagram or path, 409
 conflict, 422 invalid diagram, 503 busy, 500 server error. `get_route` and
 `post_route` return the function that answers a request (None when the path
 is not a diagram path); `shutdown` stops the export and the shared Chrome.
@@ -12,7 +12,7 @@ GET  /diagrams                      the editor (trazo's assets/diagram/editor.ht
                                     the diagram name is the URL hash, /diagrams#NAME)
 GET  /__diagrams/tokens             .trazo/style/tokens.json
 GET  /__diagrams/values             {values: {key: text}, error} from data/values.json
-GET  /__diagrams/list               [{name, file, sha256, mtime_ns, bytes}]
+GET  /__diagrams/list               [{name, file, sha256, mtime_ns}]
 GET  /__diagrams/file/NAME          {name, file, text, sha256, mtime_ns,
                                     diagram (null if not JSON), parse_error}
 POST /__diagrams/file/NAME          save {diagram, base_sha256, autosave?, client?,
@@ -23,23 +23,13 @@ POST /__diagrams/file/NAME          save {diagram, base_sha256, autosave?, clien
                                     validation and history as `trazo diagram patch`.
 GET  /__diagrams/payload/NAME       renderer input {name, sha256, payload: {diagram,
                                     tokens, values, embeds, images} or null, issues}
-GET  /__diagrams/check/NAME[?exports=1]
-                                    the `trazo diagram check NAME --json` result
-                                    (exports=1 adds the stale-export check)
-POST /__diagrams/export/NAME        start `trazo diagram export NAME` ({force?});
-                                    one at a time, 409 while one runs
-POST /__diagrams/cancel-export      stop the running export
+GET  /__diagrams/check/NAME         the `trazo diagram check NAME --json` result
+POST /__diagrams/export/NAME        start `trazo diagram export NAME`; one at a
+                                    time, 409 while one runs
 GET  /__diagrams/export             export status {state: idle|running|ok|error,
                                     name, started, finished, exit_code, messages}
-GET  /__diagrams/status[?name=NAME] polling: {diagrams: {name: {sha256, mtime_ns}},
-                                    comments, history (mtime_ns), export, and with
-                                    name: assets {path: mtime_ns | null}}
-GET  /__diagrams/embeds             figures/output/plots/*.svg [{path, bytes,
-                                    mtime_ns, width, height}] for the embed picker
-GET  /__diagrams/comments[?diagram=N]
-                                    {comments, undo (label of the last comment
-                                    change of that diagram)}
-POST /__diagrams/comments           {op: add|update|reply|purge|undo, ...}
+GET  /__diagrams/embeds             figures/output/plots/*.svg [{path, width,
+                                    height}] for the embed picker
 GET  /__assets/diagram/...          the editor's files; /__fonts/... (.trazo/fonts),
                                     figures/output/plots/..., figures/output/diagrams/... and
                                     image files under figures/ are read-only
@@ -130,7 +120,6 @@ def get_diagram(name: str) -> dict[str, Any]:
         dg.HISTORY.sweep(path)
     data = path.read_bytes()
     state = file_state(path)
-    state.pop("bytes")
     text = data.decode("utf-8", "replace")
     try:
         parsed: Any | None = json.loads(text)
@@ -182,8 +171,7 @@ def list_embeds() -> list[dict[str, Any]]:
         if path.is_symlink() or not dg.EMBED_RE.match(dg.rel(path)):
             continue
         width, height = svg_size(path)
-        items.append({"path": dg.rel(path), "bytes": path.stat().st_size,
-                      "mtime_ns": path.stat().st_mtime_ns, "width": width, "height": height})
+        items.append({"path": dg.rel(path), "width": width, "height": height})
     return items
 
 
@@ -191,29 +179,10 @@ def mtime(path: Path) -> int:
     return path.stat().st_mtime_ns if path.exists() else 0
 
 
-def status(name: str | None) -> dict[str, Any]:
-    """Cheap polling state for live reload."""
-    paths = [diagram_file(name)] if name else diagram_paths()
-    payload: dict[str, Any] = {
-        "diagrams": {p.stem: diagram_state(p) for p in paths if p.exists()},
-        "comments": mtime(dg.COMMENTS_PATH), "history": mtime(dg.HISTORY_PATH),
-        "export": export_status()}
-    if name:
-        assets: dict[str, int | None] = {}
-        try:
-            diagram, _ = dg.read_diagram(paths[0])
-            panels = diagram.get("panels", []) if isinstance(diagram.get("panels"), list) else []
-            nodes = diagram.get("nodes", []) if isinstance(diagram.get("nodes"), list) else []
-            refs = [p.get("embed") for p in panels if isinstance(p, dict)]
-            refs += [n.get("src") for n in nodes if isinstance(n, dict) and n.get("kind") == "image"]
-            for ref in refs:
-                if isinstance(ref, str) and ref:
-                    file = ROOT / ref
-                    assets[ref] = file.stat().st_mtime_ns if file.is_file() else None
-        except dg.DiagramError:
-            pass
-        payload["assets"] = assets
-    return payload
+def status() -> dict[str, Any]:
+    return {"diagrams": {p.stem: diagram_state(p) for p in diagram_paths() if p.exists()},
+            "comments": mtime(dg.COMMENTS_PATH), "history": mtime(dg.HISTORY_PATH),
+            "export": export_status()}
 
 
 def diagram_state(path):
@@ -248,7 +217,7 @@ class SharedChrome:
             self.chrome.discard()
             self.chrome = None
 
-    def check(self, name: str, exports: bool) -> dict[str, Any]:
+    def check(self, name: str) -> dict[str, Any]:
         path = diagram_file(name)
         try:
             dg.read_diagram(path)  # load errors need no Chrome
@@ -271,8 +240,6 @@ class SharedChrome:
             except Exception:
                 self.drop()
                 raise
-            if exports and result.stamp:
-                result.issues += dg.stale_exports(result)
             return {**dg.check_payload(result), "revision": result.revision}
         finally:
             self.last_used = time.monotonic()
@@ -309,23 +276,10 @@ def export_status() -> dict[str, Any]:
 def start_export(name: str, request: Any) -> dict[str, Any]:
     if not isinstance(request, dict):
         raise RequestError("request body must be a JSON object")
-    force = request.get("force", False)
-    if not isinstance(force, bool):
-        raise RequestError("force must be a boolean")
     diagram_file(name)
     command = [sys.executable, "-m", "trazo", "diagram", "export", name]
-    if force:
-        command.append("--force")
     if not EXPORT_JOB.start(command, ROOT, EXPORT_TIMEOUT, name=name):
         raise Conflict(f"an export is already running ({export_status()['name']})")
-    return export_status()
-
-
-def cancel_export(request: Any) -> dict[str, Any]:
-    if not isinstance(request, dict):
-        raise RequestError("request body must be a JSON object")
-    if not EXPORT_JOB.stop("cancelled"):
-        raise Conflict("no export is running")
     return export_status()
 
 
@@ -354,24 +308,6 @@ def comment_targets(request: dict[str, Any]) -> dict[str, Any]:
 COMMENTS = CommentStore(dg.COMMENTS_PATH, "diagram", dg.HISTORY, comment_targets)
 
 
-def comments_payload(name: str | None) -> dict[str, Any]:
-    if name is not None:
-        diagram_file(name, must_exist=False)
-    return COMMENTS.payload(name)
-
-
-def change_comments(request: Any) -> dict[str, Any]:
-    """Apply one comment change and record it in the diagram history.
-
-    Ops (as in the preview): add {diagram, comment, target?, point?},
-    update {id, status?, comment?}, reply {id, text, by?, status?},
-    purge {id} or {ids} (ids: resolved only), undo {diagram?} (the last comment
-    change of that diagram, refused with 409 if the comment changed since).
-    See trazo.review_comments.
-    """
-    return COMMENTS.change(request)
-
-
 # ---------------------------------------------------------------- HTTP
 
 
@@ -393,11 +329,9 @@ def get_route(path: str, query: dict[str, list[str]]) -> Route | None:
     if not path.startswith(PREFIX):
         return None
     route = path[len(PREFIX):]
-    first = lambda key: query.get(key, [None])[0]  # noqa: E731
     fixed: dict[str, Route] = {
         "tokens": dg.load_tokens, "values": all_values, "list": list_diagrams,
-        "status": lambda: status(first("name")), "embeds": list_embeds,
-        "export": export_status, "comments": lambda: comments_payload(first("diagram"))}
+        "embeds": list_embeds, "export": export_status}
     if route in fixed:
         return fixed[route]
     kind, name = split_name(route)
@@ -407,7 +341,7 @@ def get_route(path: str, query: dict[str, list[str]]) -> Route | None:
         if kind == "payload":
             return lambda: get_payload(name)
         if kind == "check":
-            return lambda: CHECKER.check(name, first("exports") in ("1", "true"))
+            return lambda: CHECKER.check(name)
     return unknown
 
 
@@ -419,10 +353,6 @@ def post_route(path: str, body: Callable[[], Any]) -> Route | None:
     if not path.startswith(PREFIX):
         return None
     route = path[len(PREFIX):]
-    if route == "cancel-export":
-        return lambda: cancel_export(body())
-    if route == "comments":
-        return lambda: change_comments(body())
     kind, name = split_name(route)
     if name is not None:
         if kind == "file":

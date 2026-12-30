@@ -4,7 +4,7 @@
  * State: S.diagram is the JSON model. commit(label, mutate) clones it and
  * pushes {before, after} on S.undo (repeats within MERGE_MS merge). S.disk
  * holds {sha, json}; saves send base_sha256 so 409 conflicts never overwrite
- * silently. GET /__diagrams/status reloads clean pages or offers Keep/Load.
+ * silently. GET /__workspace reloads clean pages or offers Keep/Load.
  *
  * Rendering: render() swaps the SVG; its mm geometry drives hits, snapping,
  * inspector and overlay. Drags render per frame and commit on release.

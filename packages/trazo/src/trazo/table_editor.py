@@ -1,8 +1,8 @@
 """Table editing routes in the shared trazo workspace.
 
 server.py mounts these paths; the guards, anti-framing headers and
-JSON errors are local_server's (400 bad request, 404 unknown table or
-comment, 409 conflict, 422 invalid result, 500 server error). Every change
+JSON errors are local_server's (400 bad request, 404 unknown table,
+409 conflict, 422 invalid result, 500 server error). Every change
 goes through trazo.table (the same functions, validation and history as
 `trazo table patch` and `undo`), and a saved table is rendered at once, under
 the build lock: a save that waited SAVE_LOCK_WAIT seconds for another build
@@ -42,12 +42,6 @@ POST /__table/convert              {op: check|convert|undo, doc, id} Make editab
                                      the reason; convert returns {label, markdown}; undo
                                      takes those and puts the Markdown back in place of
                                      the !include, refused (409) once the table was edited
-GET  /__table-comments?label=L     {comments, undo}
-POST /__table-comments             {op: add|update|reply|purge|undo, ...}
-                                     (trazo.review_comments; add takes {table,
-                                     comment, target?})
-GET  /__table-status               {tables: {label: sha256}, shared: sha256,
-                                     data: {name: sha256}, comments: mtime_ns} for polling
 """
 
 from __future__ import annotations
@@ -369,17 +363,6 @@ def file_including(doc: Any, label: str) -> str:
     raise NotFound(f"no document includes {label}")
 
 
-def get_comments(query: dict[str, list[str]]) -> dict[str, Any]:
-    label = query.get("label", [None])[0]
-    if label is not None:
-        spec_file(label)
-    return tb.COMMENTS.payload(label)
-
-
-def change_comments(request: Any) -> dict[str, Any]:
-    return tb.COMMENTS.change(request)
-
-
 def status() -> dict[str, Any]:
     comments = tb.COMMENTS_PATH.stat().st_mtime_ns if tb.COMMENTS_PATH.exists() else None
     return {"tables": {label: tb.sha256_of(tb.spec_path(label)) for label in tb.all_labels()},
@@ -387,12 +370,10 @@ def status() -> dict[str, Any]:
             "shared": tb.sha256_of(tb.SHARED_PATH), "comments": comments}
 
 
-GET = {"/__tables": lambda q: list_tables(), "/__table": get_table, "/__table/sections": lambda q: sections(),
-       "/__table-comments": get_comments, "/__table-status": lambda q: status()}
+GET = {"/__tables": lambda q: list_tables(), "/__table": get_table, "/__table/sections": lambda q: sections()}
 POST = {"/__table": rendering(save_table), "/__table/preview": preview_spec, "/__table/shared": rendering(save_shared),
         "/__table/undo": rendering(undo_table), "/__table/new": rendering(new_table),
-        "/__table/convert": rendering(lambda r: errors_to_http(lambda: convert_table(r))),
-        "/__table-comments": change_comments}
+        "/__table/convert": rendering(lambda r: errors_to_http(lambda: convert_table(r)))}
 
 
 def get_route(path, query):

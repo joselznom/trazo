@@ -60,6 +60,9 @@ A paper now carries much shorter agent instructions.
   `diagram-authoring` skills, and most of the paper's `AGENTS.md`. Agents did
   those jobs equally well without them. Ask for a reference, a number, a table
   or a diagram in your own words, as before.
+- Web addresses of the preview that none of its pages used:
+  `/__table-comments`, `/__table-status`, `/__diagrams/comments`,
+  `/__diagrams/status` and `/__diagrams/cancel-export` (#80).
 
 ### Upgrade notes
 
@@ -69,6 +72,14 @@ A paper now carries much shorter agent instructions.
   keep the rules you added and delete the rest.
 - If a build now stops at `paths.reference_doc`, correct the path in
   `trazo.toml`, or delete the line to use trazo's own Word styles.
+- Only if a script of yours calls the preview's web addresses: read comments
+  from `/__review?scope=table` or `/__review?scope=diagram`, change them by
+  sending `"scope": "table"` or `"scope": "diagram"` to `/__review`, and read
+  the state from `/__workspace`. `/__build-docx` now needs the document in
+  `doc`. For the options `exports=1` and `force`, run
+  `trazo diagram check NAME --exports` and `trazo diagram export NAME --force`.
+  The lists of diagrams and embedded charts and the reply to a diagram save no
+  longer include the fields no page read (#80).
 
 ## v1.3.0 (2026-12-04)
 

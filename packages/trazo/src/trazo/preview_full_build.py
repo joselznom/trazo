@@ -17,11 +17,11 @@ def docx_status():
 
 def start_docx_build(request):
     """Run a document's full build in the background; one build at a time.
-    The request names the document (default: the first) and its indexes."""
+    The request names the document and its indexes."""
     from . import preview
     if not isinstance(request, dict):
         raise CommentError("request body must be a JSON object")
-    name = request.get("doc", next(iter(preview.DOCS)))
+    name = request.get("doc")
     if not isinstance(name, str) or name not in preview.DOCS:
         raise CommentError(f"unknown document: {name}")
     command = preview.PROJECT.document_build(name)
