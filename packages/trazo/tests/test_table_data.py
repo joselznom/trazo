@@ -1,4 +1,4 @@
-"""Values from a data file: the ones refused, and the others as Pandoc publishes them."""
+"""Values from a data file: the ones refused, their row order, and the others as Pandoc publishes them."""
 
 import html
 import json
@@ -12,10 +12,10 @@ from test_table import Restore, write_data
 from trazo import table, table_editor
 
 
-def build(records, **extra):
+def build(records, order=None, **extra):
     write_data("texts", records, **extra)
     return table.build("texts", {
-        "schema_version": 1, "data": "texts", "title": "Texts.", "rows": {"keys": ["text"]},
+        "schema_version": 1, "data": "texts", "title": "Texts.", "rows": {"keys": ["text"], "order": order or {}},
         "columns": [{"id": name, "field": name, "header": name} for name in ("text", "n")]})
 
 
@@ -29,6 +29,15 @@ class MissingNumberTests(Restore):
                 "value 'auc' is NaN", "record 0 field 'n' is NaN",
                 """record 1 field 'n' is {"est": 1, "low": -Infinity}""")])
         json.dumps(table_editor.data_payload(result), allow_nan=False)  # what the browser reads
+
+
+class RowOrderTests(Restore):
+    def test_an_order_of_a_field_that_is_not_a_row_key_is_a_warning(self):
+        result = build([{"text": "a", "n": 3}, {"text": "b", "n": 4}], order={"n": [4, 3], "text": ["b"]})
+        self.assertEqual([issue["message"] for issue in result.issues], [
+            "rows.order.n has no effect: 'n' is not a row key",
+            'rows.order.text does not list "a" (shown after the listed values, in data order)'])
+        self.assertEqual(result.cells, [["b", "4"], ["a", "3"]])
 
 
 class PublishedTextTests(Restore):

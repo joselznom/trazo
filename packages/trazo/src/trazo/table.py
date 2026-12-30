@@ -33,7 +33,7 @@ data is stale (an error) when an input's sha256 changed.
 Spec keys (unknown keys are errors):
     schema_version 1; data (name); title; legend; note (below the table;
           a blank line starts a paragraph); missing (default "–")
-    rows: keys (one row per distinct combination), order {field: [values]}
+    rows: keys (one row per distinct combination), order {key: [values]}
           (listed values first, the rest in data order), filter {field:
           [values]}, block (a key; a full-width bold row when it changes)
     columns: leaf {id, field, header, format, align left|center|right,
@@ -541,7 +541,7 @@ class Table(Checked):
 
     def cell_text(self, leaf: Leaf, value: Any, where: str) -> str:
         if value is None:
-            return self.spec.get("missing", DEFAULT_MISSING)
+            return self.mapped(leaf.field, value)
         if leaf.format:
             if leaf.format not in self.formats:
                 return "?"  # reported by expand_columns
@@ -656,19 +656,17 @@ class Table(Checked):
         order = rows_spec.get("order", {})
         for field, listed in order.items():
             if field not in self.keys:
+                self.warn("rows", f"rows.order.{field} has no effect: {field!r} is not a row key")
                 continue
-            extra = [v for v in (r["key"][field] for r in groups.values())
-                     if v not in listed]
-            extra = list(dict.fromkeys(hkey(v) for v in extra))
+            extra = dict.fromkeys(hkey(r["key"][field]) for r in groups.values() if r["key"][field] not in listed)
             if extra:
                 self.warn("rows", f"rows.order.{field} does not list {', '.join(extra)} "
                                   "(shown after the listed values, in data order)")
 
         def rank(row: dict[str, Any]) -> tuple[tuple[int, int], ...]:
             out = []
-            for k in self.keys:
+            for k, value in row["key"].items():
                 listed = order.get(k, [])
-                value = row["key"][k]
                 out.append((0, listed.index(value)) if value in listed
                            else (1, first[k][hkey(value)]))
             return tuple(out)
@@ -692,7 +690,7 @@ class Table(Checked):
                                         "them apart to rows.keys")
                 raw = matches[0].get(leaf.field) if matches else None
             else:
-                seen = list(dict.fromkeys(hkey(rec.get(leaf.field)) for rec in row["records"]))
+                seen = dict.fromkeys(hkey(rec.get(leaf.field)) for rec in row["records"])
                 if len(seen) > 1 and leaf.field not in self.keys:
                     self.error(leaf.id, f"{where}: field {leaf.field!r} differs between the "
                                         f"row's records ({', '.join(seen)}); add it to "
