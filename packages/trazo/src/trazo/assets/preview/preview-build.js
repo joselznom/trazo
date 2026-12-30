@@ -114,26 +114,20 @@
     renderDocx(d);
   };
   const cancelDocx = async () => {
-    try {
-      await fetch("/__cancel-docx", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: "{}" });
-    } catch (e) { /* the next poll shows the state */ }
+    try { await App.api("/__cancel-docx", {}); }
+    catch (e) { /* the next poll shows the state */ }
   };
   let docxShown = null, docxHideTimer = null;
   docxBtn.addEventListener("click", async () => {
-    if (docxBtn.classList.contains("busy")) return;
     try {
-      const res = await fetch("/__build-docx", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ doc, ...wantedBuild(documentCounts()) }) });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) { docxMessage("error", payload.error || `Error ${res.status}`, "", null); return; }
-      renderDocx(payload);
+      const { ok, status, data } = await App.api("/__build-docx", { doc, ...wantedBuild(documentCounts()) });
+      if (!ok) { docxMessage("error", data.error || `Error ${status}`, "", null); return; }
+      renderDocx(data);
     } catch (e) {
       docxMessage("error", "Could not reach the preview server: " + e.message, "", null);
     }
   });
   function renderDocx(d) {
-    if (!d) return;
     // Polled every 0.8 s: redraw only on change, so log text stays selectable.
     const sig = JSON.stringify([d, docxDismissed]);
     if (sig === docxShown) return;

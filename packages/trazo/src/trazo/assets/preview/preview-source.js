@@ -185,11 +185,10 @@
   }
 
   async function fetchSource(file) {
-    const res = await fetch(`/__source?file=${encodeURIComponent(file)}`, { cache: "no-store" });
-    const payload = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(payload.error || res.status);
-    noteState(file, payload);
-    return payload;
+    const { ok, status, data } = await App.api(`/__source?file=${encodeURIComponent(file)}`);
+    if (!ok) throw new Error(data.error || status);
+    noteState(file, data);
+    return data;
   }
   async function postJson(path, body) {
     const result = await App.api(path, body);
