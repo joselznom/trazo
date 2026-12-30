@@ -135,6 +135,30 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.assertEqual(node["text"], "DRAFT")
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
+    def test_a_new_bend_goes_where_the_line_already_passes(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["nodes"][0]["y"], spec["nodes"][1]["y"] = 2, 16
+        spec["edges"][0]["waypoints"] = [[50, 16]]
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        bends = "DiagramEditor.state.diagram.edges[0].waypoints"
+        to_client = """(([x, y]) => { const r = document.querySelector('#paper').getBoundingClientRect();
+          const z = DiagramEditor.state.view.zoom; return [r.left + x * z, r.top + y * z]; })"""
+        self.evaluate("DiagramEditor.select(['ab'])")
+        self.wait_for("!!document.querySelector('#overlay [data-role=waypoint-add]')")
+        with self.subTest("the + handle, on the stretch before the bend"):
+            handle = self.evaluate(f"{to_client}(['cx', 'cy'].map((k) =>"
+                                   " Number(document.querySelector('#overlay [data-role=waypoint-add]').getAttribute(k))))")
+            target = self.evaluate(f"{to_client}([42, 4])")
+            self.mouse("mousePressed", *handle)
+            self.mouse("mouseMoved", *target)
+            self.mouse("mouseReleased", *target)
+            self.assertEqual(self.evaluate(bends), [[42, 4], [50, 16]])
+        with self.subTest("a double click after both bends"):
+            self.mouse_double_click(*self.evaluate(f"{to_client}([50, 20])"))
+            self.assertEqual(self.evaluate(bends), [[42, 4], [50, 16], [50, 20]])
+
     def test_switching_diagrams_while_load_is_in_flight_does_not_leak_text_edit(self):
         second_path = diagram.diagram_path("example2")
         second_spec = json.loads(diagram.diagram_path("example").read_text(encoding="utf-8"))

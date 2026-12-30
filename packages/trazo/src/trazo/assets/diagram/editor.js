@@ -1082,15 +1082,8 @@
       }, overlay);
     });
     if (!drag && (edge.route || "orthogonal") === "orthogonal" && pts.length >= 2) {
-      let best = 0;
-      let bestLen = -1;
-      for (let i = 1; i < pts.length; i++) {
-        const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-        if (len > bestLen) {
-          bestLen = len;
-          best = i - 1;
-        }
-      }
+      const lengths = pts.slice(1).map((end, i) => Math.hypot(end[0] - pts[i][0], end[1] - pts[i][1]));
+      const best = lengths.indexOf(Math.max(...lengths));
       const mid = [(pts[best][0] + pts[best + 1][0]) / 2, (pts[best][1] + pts[best + 1][1]) / 2];
       s("circle", {
         cx: mid[0], cy: mid[1], r: r * 0.9, class: "waypoint add", "data-role": "waypoint-add",
@@ -1107,10 +1100,16 @@
   }
 
   function putWaypoint(edge, index, point, creating) {
-    const wps = (edge.waypoints || []).map((pt) => pt.slice());
-    if (creating) wps.push(point);
-    else wps[index] = point;
-    edge.waypoints = wps;
+    edge.waypoints ??= [];
+    edge.waypoints.splice(index, creating ? 0 : 1, point);
+  }
+
+  /* How many waypoints the drawn line passes before the segment nearest to p. */
+  function newWaypointIndex({ id, waypoints = [] }, p) {
+    const { points } = S.boxes[id];
+    const dists = points.slice(1).map((end, i) => segDist(p, points[i], end));
+    const before = points.slice(0, dists.indexOf(Math.min(...dists)) + 1);
+    return waypoints.filter(([x, y]) => before.some((q) => q[0] === x && q[1] === y)).length;
   }
 
   function resizable() {
@@ -1418,7 +1417,7 @@
     }
     if (role === "waypoint" || role === "waypoint-add") {
       S.drag = { type: "waypoint", edgeId: e.target.dataset.edge,
-        index: role === "waypoint" ? Number(e.target.dataset.index) : 0,
+        index: role === "waypoint" ? Number(e.target.dataset.index) : newWaypointIndex(findItem(e.target.dataset.edge).item, p),
         creating: role === "waypoint-add", base: JSON.stringify(S.diagram),
         moved: false, x: p[0], y: p[1], sx: e.clientX, sy: e.clientY };
       viewport.setPointerCapture(e.pointerId);
@@ -1670,32 +1669,25 @@
     if (!S.diagram || !S.geo || S.editing) return;
     const role = e.target.dataset && e.target.dataset.role;
     const p = clientToMm(e);
-    if ((role === "waypoint" || role === "waypoint-add") && isLocked(e.target.dataset.edge)) return toast("Locked", "lock");
     if (role === "waypoint") {
+      if (isLocked(e.target.dataset.edge)) return toast("Locked", "lock");
       const edgeId = e.target.dataset.edge;
-      const index = Number(e.target.dataset.index);
       commit(`remove waypoint of ${edgeId}`, (d) => {
         const edge = findItem(edgeId, d).item;
-        edge.waypoints = (edge.waypoints || []).filter((_, i) => i !== index);
+        edge.waypoints.splice(Number(e.target.dataset.index), 1);
         if (!edge.waypoints.length) delete edge.waypoints;
       });
       return;
     }
-    if (role === "waypoint-add") {
-      const edgeId = e.target.dataset.edge;
-      const point = snapPoint(p, e.altKey);
-      commit(`add waypoint to ${edgeId}`, (d) => putWaypoint(findItem(edgeId, d).item, 0, point, true));
-      return;
-    }
-    const leaf = hitTest(p);
+    const leaf = role === "waypoint-add" ? e.target.dataset.edge : hitTest(p);
     const found = leaf && findItem(leaf);
-    if (found && found.coll === "edges") {
+    if (found?.coll === "edges") {
       if (isLocked(leaf)) return toast("Locked", "lock");
-      const point = snapPoint(p, e.altKey);
-      commit(`add waypoint to ${leaf}`, (d) => putWaypoint(findItem(leaf, d).item, 0, point, true));
+      commit(`add waypoint to ${leaf}`, (d) => putWaypoint(findItem(leaf, d).item,
+        newWaypointIndex(found.item, p), snapPoint(p, e.altKey), true));
       return;
     }
-    if (found && found.coll === "nodes" && TEXT_KINDS.has(found.item.kind)) startTextEdit(leaf);
+    if (found?.coll === "nodes" && TEXT_KINDS.has(found.item.kind)) startTextEdit(leaf);
   });
 
   viewport.addEventListener("wheel", (e) => {
