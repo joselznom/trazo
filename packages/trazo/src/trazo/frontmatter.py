@@ -94,29 +94,10 @@ def _metadata_block(values):
 
 
 def _front(metadata, authors, overrides=None):
-    known = {str(entry["id"]): entry for entry in _list(metadata.get("affiliations"))
-             if isinstance(entry, dict) and "id" in entry}
-    affiliations, numbers = [], []
-    for author in authors:
-        author_numbers = []
-        for value in _list(author.get("affiliations")) if isinstance(author, dict) else []:
-            if isinstance(value, dict) and "ref" in value:
-                reference = str(value["ref"])
-                if reference not in known:
-                    raise MetadataError(f"unknown affiliation ref: {reference}")
-                value = known[reference]
-            elif isinstance(value, str) and value in known:
-                value = known[value]
-            text = _affiliation(value)
-            if not text:
-                continue
-            if text not in affiliations:
-                affiliations.append(text)
-            number = str(affiliations.index(text) + 1)
-            if number not in author_numbers:
-                author_numbers.append(number)
-        numbers.append(author_numbers)
-    shared = bool(affiliations) and all(number == ["1"] for number in numbers)
+    of_author = [affiliations(metadata, author, strict=True) for author in authors]
+    listed = list(dict.fromkeys(text for texts in of_author for text in texts))
+    numbers = [[str(listed.index(text) + 1) for text in texts] for texts in of_author]
+    shared = bool(listed) and all(number == ["1"] for number in numbers)
     names, corresponding = [], []
     equal = False
     for author, author_numbers in zip(authors, numbers):
@@ -134,7 +115,7 @@ def _front(metadata, authors, overrides=None):
         names.append(_name(author) + ("^" + ",".join(marks) + "^" if marks else ""))
     content = [_styled("Author", ", ".join(names))]
     content.extend(_styled("Affiliation", ("" if shared else f"^{index}^ ") + text)
-                   for index, text in enumerate(affiliations, 1))
+                   for index, text in enumerate(listed, 1))
     if corresponding:
         content.append(_styled("Correspondence", r"\* Corresponding author: " + "; ".join(corresponding)))
     if equal:
@@ -203,14 +184,18 @@ def render(text, document=None, with_authors=False):
     return text
 
 
-def affiliations(metadata, author):
-    """The affiliation texts of an author, references resolved."""
+def affiliations(metadata, author, strict=False):
+    """The affiliation texts of an author, references resolved; an unknown
+    reference has no text, or raises MetadataError when `strict`."""
     known = {str(entry["id"]): entry for entry in _list(metadata.get("affiliations"))
              if isinstance(entry, dict) and "id" in entry}
     texts = []
     for value in _list(author.get("affiliations")) if isinstance(author, dict) else []:
         if isinstance(value, dict) and "ref" in value:
-            value = known.get(str(value["ref"]), {})
+            reference = str(value["ref"])
+            if strict and reference not in known:
+                raise MetadataError(f"unknown affiliation ref: {reference}")
+            value = known.get(reference, {})
         elif isinstance(value, str) and value in known:
             value = known[value]
         text = _affiliation(value)
