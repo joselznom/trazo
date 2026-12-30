@@ -65,7 +65,7 @@
     // _shared.json. A shared label nothing else uses stays shared.
     function rename(label, text, scope, anchor) {
       const others = label.shared ? E.labelOthers(label) : [];
-      if (others.length && !scope) { chooseScope(label, text, others, anchor); return false; }
+      if (others.length && !scope) { chooseScope(label, text, others, anchor); return; }
       const value = text.trim(), shared = K.toShared(label.shared, others, scope);
       return E.save(() => {
         const map = { ...(((shared ? E.st.shared : E.spec).maps || {})[label.field] || {}) };

@@ -179,13 +179,18 @@
       const others = label.shared ? E.labelOthers(label) : [];
       const field = h("input", { class: "te-in", "aria-label": "Label" });
       field.value = label.text;
-      let committed = label.text;
+      const saved = () => {
+        if (!E.st) return label.text;
+        const texts = { ...E.st.shared.maps[label.field], ...(E.spec.maps || {})[label.field] };
+        return texts[label.value] ?? label.value;
+      };
+      let saving = null;
       const commit = async () => {
         const text = field.value;
-        if (text === committed) return;
-        committed = text;
-        const saved = await E.rename(label, text, others.length ? currentScope() : null);
-        if (!saved && committed === text) committed = null;
+        if (text === (saving ?? saved())) return;
+        saving = text;
+        await E.rename(label, text, others.length ? currentScope() : null);
+        if (saving === text) saving = null;
       };
       field.addEventListener("change", commit);
       field.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); void commit(); } });
