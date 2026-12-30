@@ -383,7 +383,7 @@ class Builder:
     def render_tables(self) -> None:
         from . import table
         specs = self.project.path("table_specs")
-        labels = sorted(p.stem for p in specs.glob("*.json") if p.name != "_shared.json")
+        labels = table.all_labels()
         if not labels:
             return
         outputs = [table.output_path(label) for label in labels]
