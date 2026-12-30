@@ -57,10 +57,10 @@ html:not(:has(#pk-shell-ready)) body { visibility: hidden; }
 .pv-chip.d3 { background: var(--pv-d3-bg); color: var(--pv-d3-ink); }
 .pv-chip.warn { background: var(--pv-warn-soft); color: var(--pv-warn); box-shadow: inset 0 0 0 1px var(--pv-warn-line); }
 
-/* Comment panels (preview, table and diagram editors): the warning before a
- * deletion, the selection bar and ticks of resolved comments, and a trash
- * button that shows on hover, focus or selection (always on touch screens). */
-/* A resolved comment is one line until clicked. */
+/* Comment panels (preview, table and diagram editors): the one-line row of a
+ * resolved comment, the warning before a deletion, the selection bar and ticks
+ * of resolved comments, and a trash button that shows on hover, focus or
+ * selection (always on touch screens). */
 .pk-row.compact { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-color: transparent; background: transparent; box-shadow: none; color: var(--pv-ink-2); font-size: 12.5px; cursor: pointer; }
 .pk-row.compact:hover { background: var(--pv-hover); }
 .pk-row-ok { flex: none; color: var(--pv-ok); }

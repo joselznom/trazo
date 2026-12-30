@@ -3,13 +3,12 @@
   "use strict";
   const { el } = Trazo;
   const commentStates = { open: "Open", review: "To check", done: "Resolved" };
-  // Deleting comments in the comment panels of the preview and both editors:
-  // a trash button in a card shown in full, a selection mode for the Resolved
-  // list (its bar and ticks), and a warning first, since a deletion has no
-  // undo. `redraw` redraws the panel; `purge(body, message)` sends the
-  // deletion and resolves truthy once it is saved. The panel calls `sync`
-  // before drawing. What it adds stops its clicks, so the clickable row under
-  // it ignores them.
+  // Deleting comments: a trash button in a card shown in full, a selection mode
+  // for the Resolved list (its bar and ticks), and a warning first, since a
+  // deletion has no undo. `redraw` redraws the panel; `purge(body, message)`
+  // sends the deletion and resolves truthy once it is saved. The panel calls
+  // `sync` before drawing. What it adds stops its clicks, so the clickable row
+  // under it ignores them.
   function commentDeletion(redraw, purge) {
     const ticked = new Set();
     let picking = false;  // the Resolved list is in selection mode
@@ -107,10 +106,9 @@
       },
     };
   }
-  // The buttons of a comment card in an editor, one action per intent: Edit while
-  // open, Reply once the agent answered, Resolve for both, Reopen when resolved.
-  // The editor makes each `button(label, onclick, class, title)`, the `spacer`
-  // and the `trash` in its own look; `change(status, message)` saves a new state.
+  // The buttons of a comment card in an editor. The editor makes each
+  // `button(label, onclick, class, title)`, the `spacer` and the `trash` in its
+  // own look; `change(status, message)` saves a new state.
   function commentActions(status, { button, spacer, trash, edit, reply, change }) {
     const resolve = (cls, title) => button("✓ Resolve", () => change("done", "Comment resolved"), cls, title);
     if (status === "open") {
