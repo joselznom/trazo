@@ -352,6 +352,10 @@ class MarksTests(unittest.TestCase):
         self.assertTrue(lines.inline(2, 4))
         self.assertFalse(lines.inline(0, 3))  # it would end on the backslash
 
+    def test_a_new_meaning_for_an_abbreviation_is_an_edit(self):
+        found = edit_diff.edits("MRI\n:   Old meaning\n", "MRI\n:   New meaning\n")
+        self.assertEqual([(edit.old, edit.new) for edit in found], [("Old", "New")])
+
     def test_a_new_file_marks_its_paragraphs_as_new(self):
         found, text = self.marked("", "# Methods\n\nWe did it.\n\nTwice.\n")
         self.assertEqual(len(found), 1)
