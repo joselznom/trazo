@@ -7,7 +7,6 @@ Chrome. Equations, captions, media and citation numbers stay intact.
 
 import base64
 import copy
-import itertools
 import json
 import mimetypes
 import re
@@ -283,31 +282,6 @@ def chrome_image(body, fmt):
                         "paperHeight": height / 96, "marginTop": 0, "marginBottom": 0,
                         "marginLeft": 0, "marginRight": 0}, session)
                 return base64.b64decode(result["data"])
-
-
-def save(data: bytes, filename: str, doc: str) -> str:
-    """Keep an export for an MCP App view, which cannot download (decision
-    011): beside the document's Word file when that folder is in the paper,
-    else in <build>/exports. A file that exists is never replaced, nor a link
-    followed: the name gets " (2)", " (3)"... Returns its path in the paper."""
-    root = PROJECT.root.resolve()
-    docx = PROJECT.document_docx(doc)
-    folder = docx.parent if docx else PROJECT.path("build") / "exports"
-    if not folder.resolve().is_relative_to(root):
-        folder = PROJECT.path("build") / "exports"
-    if not folder.resolve().is_relative_to(root):
-        raise RequestError("the paper's build folder is outside the paper; download the export from the browser")
-    folder.mkdir(parents=True, exist_ok=True)
-    name = Path(filename)
-    for n in itertools.count(1):
-        target = folder / (name.name if n == 1 else f"{name.stem} ({n}){name.suffix}")
-        try:
-            with open(target, "xb") as out:  # O_EXCL: fails on anything there, a link too
-                out.write(data)
-        except FileExistsError:
-            continue
-        return target.resolve().relative_to(root).as_posix()
-    raise AssertionError("unreachable")
 
 
 def export(doc, kind, identifier, fmt, exclude=(), references=True, indexes=()):

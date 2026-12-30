@@ -7,7 +7,6 @@
     const query = new URLSearchParams({ doc: name, kind, format });
     for (const id of Array.isArray(ids) ? ids : [ids]) query.append("id", id);
     for (const [key, values] of Object.entries(extra)) for (const value of [].concat(values)) query.append(key, value);
-    if (window.TRAZO_VIEW) return window.TRAZO_VIEW.download(`/__export?${query}`);  // a view cannot download
     const response = await fetch(`/__export?${query}`);
     if (!response.ok) { const data = await response.json(); throw new Error(data.error || response.status); }
     const blob = await response.blob(), url = URL.createObjectURL(blob);

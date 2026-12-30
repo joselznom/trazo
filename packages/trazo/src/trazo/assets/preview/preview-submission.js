@@ -133,7 +133,7 @@
     if (item.doc !== doc) {
       const { file, line, end_line, edit, hash, section, block } = item;
       sset(`preview-open-source:/${item.doc}.html`, JSON.stringify({ file, line, end_line, edit, hash, section, block }));
-      (window.TRAZO_VIEW || location).assign(`/${encodeURIComponent(item.doc)}.html`);
+      location.assign(`/${encodeURIComponent(item.doc)}.html`);
       return;
     }
     closeDrawer();
@@ -151,14 +151,14 @@
     const url = `/${encodeURIComponent(item.doc)}.html`, here = item.doc === doc, name = DOCS[item.doc];
     if (item.view === "figures") {
       return { href: `${url}?view=figures`, title: "Open the Figures & Tables view",
-        run: () => (here ? setView("figures", true) : (window.TRAZO_VIEW || location).assign(`${url}?view=figures`)) };
+        run: () => (here ? setView("figures", true) : location.assign(`${url}?view=figures`)) };
     }
     const source = item.edit && item.file;
     if (source || item.block || item.hash || item.section) {
       return { href: url + (item.hash ? `#${encodeURIComponent(item.hash)}` : ""), run: () => goToItem(item),
         title: source ? `Show in ${name}, with ${item.file}, line ${item.line}, in the Source tab` : `Show in ${name}` };
     }
-    return { href: url, title: `Open ${name}`, run: () => (here ? setView("doc", true) : (window.TRAZO_VIEW || location).assign(url)) };
+    return { href: url, title: `Open ${name}`, run: () => (here ? setView("doc", true) : location.assign(url)) };
   }
   // Open a source file of this document at a line in the Source tab. `el`,
   // the place shown with it, keeps the editor on the file while it is in view.

@@ -138,8 +138,7 @@ def main():
         fetch("OFL.txt", brand / "OFL-Fraunces.txt")
         # The package ships without brand/, so the preview keeps its own copy.
         (repo / "packages/trazo/src/trazo/assets/app/favicon.svg").write_text(files["trazo-icon-ink.svg"])
-        # The top bar's logo is inline markup, so its currentColor letters follow the
-        # theme and the MCP App's bundled page needs no other file.
+        # The top bar's logo is inline markup, so its currentColor letters follow the theme.
         # HTML needs no xmlns on inline SVG, and the viewer scripts hold no external URLs.
         word = font.standalone("trazo", "currentColor", RED, ntos=lambda v: f"{v:.4f}").strip()
         word = word.replace(' xmlns="http://www.w3.org/2000/svg"', "")

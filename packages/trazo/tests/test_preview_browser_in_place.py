@@ -7,10 +7,11 @@ import unittest
 from unittest.mock import patch
 
 import _support
-from _mcp_app_view import PNG
 from _preview_writing import TEXT, WritingCase
 
 from trazo import preview
+
+PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 
 ASKED = ("performance.getEntriesByType('resource').map(e => new URL(e.name).pathname)"
          ".filter(path => path === '/__workspace' || path === '/__status').length")

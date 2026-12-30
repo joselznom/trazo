@@ -5,9 +5,6 @@ It answers initialize at once and builds nothing at start. Every tool takes
 `project`, the absolute path of the paper folder, because the app decides
 the process's working folder.
 
-A client that declares MCP Apps (io.modelcontextprotocol/ui) also gets
-the preview's view and its app-only tools (trazo.mcp_app).
-
 trazo reads its project once, on import (trazo.project.PROJECT), so
 SUBPROCESS_TOOLS run `python -P -m trazo` in the project folder
 (`paper_create` in the new folder's parent; trazo.mcp_calls). The
@@ -29,7 +26,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import __version__, machine, mcp_app, tool_setup, updates
+from . import __version__, machine, tool_setup, updates
 from .mcp_calls import Calls, ToolError, load
 from .mcp_preview import Previews, serve_child
 from .mcp_tools import INSTRUCTIONS, TOOLS
@@ -184,17 +181,10 @@ class Server:
         self.write_lock = threading.Lock()
         self.calls = Calls()
         self.previews = Previews()
-        self.views = mcp_app.Views()
-        self.ui = False  # the client draws MCP Apps views
         self.tools = {"setup_status": setup_status, "doctor": doctor_report, "build": build, "check": check,
                       "paper_create": paper_create, "paper_update": paper_update,
                       "plugin_update": updates.plugin_update,
-                      "preview_start": self.start_preview, "preview_stop": self.previews.stop,
-                      "preview_request": self.views.request, "preview_panel": self.views.panel}
-
-    def start_preview(self, args, run):
-        result = self.previews.start(args, run)
-        return self.views.opened(result) if self.ui else result
+                      "preview_start": self.previews.start, "preview_stop": self.previews.stop}
 
     def send(self, message: dict[str, Any]) -> None:
         line = json.dumps({"jsonrpc": "2.0", **message}, ensure_ascii=False)
@@ -216,8 +206,7 @@ class Server:
         except Exception as exc:  # noqa: BLE001
             reply = {"content": [{"type": "text", "text": f"{name} failed: {exc!r}"}], "isError": True}
         else:
-            text = (mcp_app.summary(name, result) if name in mcp_app.APP_TOOL_NAMES
-                    else json.dumps(result, ensure_ascii=False, indent=2))
+            text = json.dumps(result, ensure_ascii=False, indent=2)
             reply = {"content": [{"type": "text", "text": text}], "structuredContent": result, "isError": False}
         if not self.calls.end(id_):  # a cancelled request gets no reply
             self.send({"id": id_, "result": reply})
@@ -240,27 +229,18 @@ class Server:
             return
         if method == "initialize":
             asked = params.get("protocolVersion")
-            self.ui = mcp_app.supports_ui(params)
             self.send({"id": id_, "result": {
                 "protocolVersion": asked if asked in PROTOCOLS else PROTOCOLS[0],
-                "capabilities": {"tools": {}, **({"resources": {}} if self.ui else {})},
+                "capabilities": {"tools": {}},
                 "serverInfo": {"name": "trazo", "version": __version__},
                 "instructions": INSTRUCTIONS}})
         elif method == "ping":
             self.send({"id": id_, "result": {}})
         elif method == "tools/list":
-            self.send({"id": id_, "result": {"tools": mcp_app.ui_tools(TOOLS) if self.ui else TOOLS}})
-        elif method == "resources/list" and self.ui:
-            self.send({"id": id_, "result": {"resources": mcp_app.RESOURCES}})
-        elif method == "resources/read" and self.ui:
-            try:
-                self.send({"id": id_, "result": mcp_app.read_resource(str(params.get("uri")))})
-            except ToolError as exc:
-                self.error(id_, -32002, str(exc))  # MCP's "resource not found"
+            self.send({"id": id_, "result": {"tools": TOOLS}})
         elif method == "tools/call":
             name, args = params.get("name"), params.get("arguments") or {}
-            if (not isinstance(name, str) or name not in self.tools
-                    or (name in mcp_app.APP_TOOL_NAMES and not self.ui)):
+            if not isinstance(name, str) or name not in self.tools:
                 self.error(id_, -32602, f"Unknown tool: {name}")
             elif not isinstance(args, dict):
                 self.error(id_, -32602, "arguments must be an object")

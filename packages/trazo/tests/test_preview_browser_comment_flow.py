@@ -107,7 +107,7 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.wait_for("document.activeElement?.textContent === 'Cancel'")
         self.assertEqual(self.evaluate("document.querySelector('.pv-card.done:not(.compact) .pk-confirm b').textContent"),
                          "Delete this comment?")
-        self.evaluate("document.activeElement.click()")
+        self.click(".pk-confirm button", "Cancel")
         self.wait_for("!document.querySelector('.pk-confirm')")
         self.evaluate("document.querySelector('.pv-card.done:not(.compact) .pv-text').click()")
         self.wait_for("document.querySelectorAll('.pv-card.done.compact').length === 3")
@@ -138,7 +138,7 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('.pk-count')?.textContent === '1 selected'")
         self.click(".pk-bar button", "Delete 1")
         self.wait_for("document.activeElement?.textContent === 'Cancel'")
-        self.evaluate("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
+        self.evaluate("document.querySelector('.pk-confirm button').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}))")
         self.wait_for("!document.querySelector('.pk-confirm')")
         self.click(".pk-bar button", "Delete 1")
         self.click(".pk-confirm button", "Delete")

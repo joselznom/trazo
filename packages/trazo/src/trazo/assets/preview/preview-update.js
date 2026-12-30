@@ -65,7 +65,7 @@
   const outerOf = (el) => (el.parentElement && el.parentElement.matches(".pv-tscroll") ? el.parentElement : el);
   const parentIndexes = (sections) => sections.map((s) => sections.indexOf(s.parentElement));
   // The scripts with what the viewer read at load (titles, files, diagrams, table
-  // specs, form counts); an MCP App view also has the viewer's own inlined.
+  // specs, form counts).
   const loadedConfig = (root) => [...root.querySelectorAll("script:not([src])")]
     .filter((s) => (s.type === "application/json" && s.id !== "pv-edit-ids") || s.textContent.startsWith("window.PREVIEW_DOC = "))
     .map((s) => s.textContent).join("\n");
@@ -103,7 +103,7 @@
     if (fresh.sections.length !== shownBlocks.sections.length
         || parentIndexes(fresh.sections).join() !== parentIndexes(shownBlocks.sections).join()) return null;
     const groups = fresh.groups.map((els, g) => {
-      const old = shownBlocks.groups[g], keys = els.map(Model.blockKey);
+      const old = shownBlocks.groups[g], keys = els.map((el) => el.outerHTML);
       return { container: g ? shownBlocks.sections[g - 1] : page, old, els, keys,
         runs: changedRuns(old.map(keyWithCurrentMarks), keys, unbrokenBlocks(old)) };
     });

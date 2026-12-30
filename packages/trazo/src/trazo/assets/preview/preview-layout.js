@@ -106,7 +106,7 @@
   let pageScale = 1, pageWidth = 0;
   let zoomAnchors = $$("h1, h2, h3, h4, h5, h6, p, figure, table", page);
   pageRefreshes.push(() => { zoomAnchors = $$("h1, h2, h3, h4, h5, h6, p, figure, table", page); });
-  const readingKey = "preview-anchor:" + Trazo.path();
+  const readingKey = "preview-anchor:" + location.pathname;
   function saveReadingAnchor() {
     if (view !== "doc") return;
     const top = scroller.getBoundingClientRect().top;
@@ -268,5 +268,5 @@
   function openDoc(name, target) {
     const at = target && target.at ? `?at=${encodeURIComponent(target.at)}` : "";
     const hash = target && target.hash ? `#${encodeURIComponent(target.hash)}` : "";
-    (window.TRAZO_VIEW || location).assign(`/${name}.html${at}${hash}`);
+    location.assign(`/${name}.html${at}${hash}`);
   }

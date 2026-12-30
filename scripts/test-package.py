@@ -50,7 +50,6 @@ MODULE_WEIGHTS: dict[str, float] = {
     "test_preview_browser_write_undo.py": 28.0,
     "test_preview_deadlines.py": 25.0,
     "test_preview_browser_writing.py": 24.0,
-    "test_preview_browser_mcp_app.py": 24.0,
     "test_preview_browser_table_editor.py": 24.0,
     "test_preview_blocks.py": 22.9,
     "test_preview_browser_format.py": 22.0,
