@@ -97,7 +97,7 @@ class SourceEdits(unittest.TestCase):
                 self.assertEqual(self.path.read_text(), original)
 
     def test_a_table_caption_that_starts_with_code_is_shown_whole(self):
-        for marker in ("Table: ", ": ", "Table:"):
+        for marker in ("Table: ", ": ", "Table:", ":"):
             for caption in ("`<!--` opens a comment.", "Opens a comment."):
                 text = marker + caption + " {#tbl:code}\n"
                 with self.subTest(text=text):

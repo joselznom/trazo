@@ -113,6 +113,13 @@ class TakeBlocksTests(unittest.TestCase):
         table = "Left   Right\r\n-----  -----\r\n1      2\r\n"
         self.assertEqual(pending("Año.\r\n", f"Años.\r\n\r\n{table}"), [("Año", "Años")])
 
+    def test_a_caption_that_touches_its_marker_or_table_stays_reviewed(self):
+        for marker in ("Table: ", "Table:", ": ", ":"):
+            for gap in ("", "\n"):
+                with self.subTest(marker=marker, gap=gap):
+                    base = f"{TABLE}{gap}{marker}`x` label\n"
+                    self.assertEqual(pending(base, base.replace("`x`", "Foo")), [("`x`", "Foo")])
+
     def test_an_edit_under_a_dashed_heading_stays_pending(self):
         for end in ("\n", "\r\n"):
             with self.subTest(end=end):

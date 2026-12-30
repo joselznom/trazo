@@ -16,18 +16,18 @@ from difflib import SequenceMatcher
 from typing import Literal, NamedTuple
 
 from .expand import TABLE_ROW, TABLE_RULE, fenced_lines
-from .preview_edits import RULE, closing, markdown_context
+from .preview_edits import CAPTION_MARK, RULE, closing, markdown_context
 
 BLANK_RUN = re.compile(r"\n(?:[ \t\r]*\n)+")
 SEPARATED = re.compile(r"\n[ \t\r]*\n[ \t\r]*$")
-CAPTION = re.compile(r" {0,3}(?:Table:|:)\s")
+CAPTION = re.compile(CAPTION_MARK)
 HEADING_RULE = re.compile(r" {0,3}-+")
 PIPE_RULE = re.compile(r" {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)+\|?\s*$")
 ATTRIBUTE = r"""(?:[#.][\w:.-]+|[\w.:-]+=(?:"[^"]*"|'[^']*'|[^\s{}"']+))"""
 ATTRIBUTE_LIST = rf"\{{\s*{ATTRIBUTE}(?:\s+{ATTRIBUTE})*\s*\}}"
 MATH = re.compile(rf"\$\$[\s\S]*?\$\$\s*(?:{ATTRIBUTE_LIST})?")
 ATTRIBUTES = re.compile(rf"\s*(?:{ATTRIBUTE_LIST})?")
-CAPTION_TEXT = re.compile(rf"( {{0,3}}(?:Table:|:)\s+)([\s\S]*?)(\s*{ATTRIBUTE_LIST})?")
+CAPTION_TEXT = re.compile(rf"({CAPTION_MARK}\s*)([\s\S]*?)(\s*{ATTRIBUTE_LIST})?")
 LABEL = re.compile(r"\{[^{}]*#((?:fig|tbl|eq):[^\s{}]+)")
 
 

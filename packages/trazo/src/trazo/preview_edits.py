@@ -71,6 +71,10 @@ def image_captions(text, identifier):
             yield match.end(), end
 
 
+# As Pandoc reads it: the colon alone takes no punctuation after it.
+CAPTION_MARK = r""" {0,3}(?:Table:|:(?![-!"#%&'()*,./:;?@\[\\\]_{}]))"""
+
+
 def table_captions(text, identifier):
     """Caption paragraphs introduced by ``Table:`` or ``:`` with a table ID.
 
@@ -78,7 +82,7 @@ def table_captions(text, identifier):
     outside the editable span. Continuation lines belong to the same paragraph.
     """
     plain = markdown_context(text)
-    for match in re.finditer(r"(?m)^( {0,3}(?:Table:|:(?=\s)))[^\n]*(?:\n(?!\s*\n)[^\n]+)*", plain):
+    for match in re.finditer(rf"(?m)^({CAPTION_MARK})[^\n]*(?:\n(?!\s*\n)[^\n]+)*", plain):
         start = match.end(1)
         while text[start:start + 1].isspace():
             start += 1
