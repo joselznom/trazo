@@ -27,13 +27,18 @@
       const el = $("#te-banner");
       el.replaceChildren();
       if (!content) { el.hidden = true; return; }
-      el.className = "te-banner" + (kind === "err" ? " err" : "");
+      el.className = "te-banner" + (kind ? " " + kind : "");
       el.append(h("div", { class: "te-grow" }, content), ...(actions || []),
         h("button", { type: "button", class: "te-icon", "aria-label": "Dismiss", text: "✕", onclick: () => banner(null) }));
       el.hidden = false;
     }
-    // After a save or an undo: `warning` is trouble after the file was written.
-    function warned(data) { if (data.warning) banner(data.warning, "err"); }
+    const notSaved = (content) => banner(content, "err unsaved");
+    // After a save: `warning` is trouble after the file was written.
+    function saved(data, noticeAtEdit) {
+      const el = $("#te-banner");
+      if (el.firstChild === noticeAtEdit && !el.matches(".err:not(.unsaved)")) banner(null);
+      if (data.warning) banner(data.warning, "err");
+    }
     // A 409. `kept`: another program wrote the file during the save, and these copies hold the edits.
     function conflict(data, reload) {
       const kept = data.kept ? ` A copy of them is at ${data.kept.join(", ")}.` : "";
@@ -45,6 +50,6 @@
       if (data.kept) banner(data.error, "err");
       else flash(data.error || fallback);
     }
-    return { flash, banner, warned, conflict, failed };
+    return { flash, banner, notSaved, saved, conflict, failed };
   };
 })();

@@ -50,7 +50,7 @@
   let editing = false;      // a header or label is being edited on the table
   const pending = new Map();  // path -> value ("shared:" prefix: _shared.json)
   let saveTimer = null, previewTimer = null, queue = Promise.resolve();
-  let busy = 0, blocked = false, lastStatus = null, lastCatalog = null;
+  let busy = 0, blocked = null, lastStatus = null, lastCatalog = null;
   let stateVersion = 0;     // discard polls started before a load or save completed
   let editVersion = 0;      // also protect typing and queued edits from old GETs/previews
 
@@ -64,7 +64,7 @@
     $("#te-ftext").textContent = text.startsWith("Saved") ? "Saved automatically · ⌘Z undoes" : text;
     $("#te-fdot").className = "te-dot" + (error ? " err" : busy || pending.size ? " warn" : "");
   }
-  const { flash, banner, warned, conflict, failed } = T.messages(h);
+  const { flash, banner, notSaved, saved, conflict, failed } = T.messages(h);
 
   // ---------------------------------------------------------------- spec helpers
   // Spec path of a leaf of the model: <id>, <group>.<leaf>, or <pivot>.<leaf>
@@ -207,8 +207,9 @@
   // the state left by the edits queued before it.
   function save(ops, opts) {
     opts = opts || {};
+    const noticeAtEdit = $("#te-banner").firstChild;
     queue = queue.then(async () => {
-      if (blocked) return;
+      if (blocked) return refuse();
       const list = typeof ops === "function" ? ops() : ops;
       const { sha256 } = opts.shared ? st.shared : st;
       const body = { label, base_sha256: sha256, ops: list, hidden: showHidden };
@@ -222,54 +223,60 @@
       }
       if (r.ok) {
         clearFieldErrors();
-        if (!$("#te-banner").classList.contains("err")) banner(null);
         accept(r.data);
         setSave(`Saved · ${opts.shared ? st.shared.file : st.file}`);
-        warned(r.data);
+        saved(r.data, noticeAtEdit);
         loadList();
         return true;
       } else if (r.status === 409) {
-        blocked = true;
-        setSave("Not saved: changed elsewhere", true);
-        conflict(r.data, reloadAfterConflict);
+        blocked = r.data;
+        refuse();
       } else if (r.status === 422) {
         setSave("Not saved: fix the errors", true);
         showIssues(r.data.issues || [], r.data.error);
         renderTable();
       } else {
         setSave(`Error: ${r.data.error || r.status}`, true);
-        banner(r.data.error || `HTTP ${r.status}`, "err");
+        notSaved(r.data.error || `HTTP ${r.status}`);
       }
     }).catch((error) => {
       setSave("Not saved: network or server error", true);
-      banner(`Could not save this edit: ${error.message}. Edit the field again to retry.`, "err");
+      notSaved(`Could not save this edit: ${error.message}. Edit the field again to retry.`);
     });
     return queue;
   }
+  function refuse() {
+    setSave("Not saved: changed elsewhere", true);
+    conflict(blocked, reloadAfterConflict);
+  }
   async function reloadAfterConflict() {
     pending.clear();
-    blocked = false;
+    blocked = null;
     banner(null);
     await loadTable();
   }
   function setPending(path, value) {
     editVersion += 1;
     pending.set(path, value);
-    setSave("Editing…");
+    if (blocked) refuse(); else setSave("Editing…");
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, SAVE_DELAY);
     clearTimeout(previewTimer);
     previewTimer = setTimeout(livePreview, PREVIEW_DELAY);
   }
-  function flush() {
-    clearTimeout(saveTimer);
-    if (!pending.size || blocked) return queue;
+  function takePending() {
     const ops = [], shared = [];
     for (const [path, value] of pending) {
       if (path.startsWith("shared:")) shared.push({ op: "set", path: path.slice(7), value });
       else ops.push({ op: "set", path, value });
     }
     pending.clear();
+    return { ops, shared };
+  }
+  function flush() {
+    clearTimeout(saveTimer);
+    if (!pending.size || blocked) return queue;
+    const { ops, shared } = takePending();
     if (ops.length) save(ops);
     if (shared.length) save(shared, { shared: true });
     return queue;
@@ -310,8 +317,8 @@
       } else rest.push(it);
     }
     if (rest.length || !issues.length) {
-      banner(h("div", null, h("b", { text: message || "Not saved" }),
-        rest.length ? h("ul", null, rest.map((it) => h("li", { text: it.message }))) : null), "err");
+      notSaved(h("div", null, h("b", { text: message || "Not saved" }),
+        rest.length ? h("ul", null, rest.map((it) => h("li", { text: it.message }))) : null));
     }
   }
 
@@ -622,7 +629,7 @@
     await queue;
     const r = await api("/__table/undo", { label, hidden: showHidden });
     if (r.ok) {
-      blocked = false;
+      blocked = null;
       banner(r.data.warning, "err");
       accept(r.data);
       flash(r.data.undone.replace(/^undone: /, "Undone: ").replace(/; next undo: .*$/, ""));
@@ -675,12 +682,7 @@
   window.addEventListener("pagehide", () => {
     if (!pending.size || blocked || !st) return;
     clearTimeout(saveTimer);
-    const ops = [], shared = [];
-    for (const [path, value] of pending) {
-      if (path.startsWith("shared:")) shared.push({ op: "set", path: path.slice(7), value });
-      else ops.push({ op: "set", path, value });
-    }
-    pending.clear();
+    const { ops, shared } = takePending();
     const send = (url, body) => fetch(url, { method: "POST", keepalive: true,
       headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
     if (ops.length) send("/__table", { label, base_sha256: st.sha256, ops });
@@ -766,7 +768,7 @@
     label = next;
     sel = { kind: "table" };
     Cm.reset();
-    blocked = false;
+    blocked = null;
     banner(null);
     pending.clear();
     clearTable("Loading…");

@@ -8,6 +8,9 @@ from _preview_browser import PreviewBrowserTestCase
 
 from trazo import preview, table
 
+BANNER = "document.querySelector('#te-banner')"
+SAVE = "document.querySelector('#te-save')"
+
 
 class TableStateTests(PreviewBrowserTestCase):
     def setUp(self):
@@ -22,6 +25,47 @@ class TableStateTests(PreviewBrowserTestCase):
           field.value = {json.dumps(text)};
           field.dispatchEvent(new Event('input', {{bubbles: true}}));
         }})()""")
+
+    def test_a_good_save_removes_the_notice_of_the_failed_one(self):
+        self.open_table()
+        self.evaluate("""(() => {
+          const real = window.fetch;
+          window.fetch = (url, options) => {
+            if (url !== '/__table') return real(url, options);
+            window.fetch = real;
+            return Promise.reject(new TypeError('Failed to fetch'));
+          };
+        })()""")
+        self.type_title("First title")
+        self.wait_for(f"{BANNER}.textContent.includes('Could not save this edit')")
+        self.type_title("Second title")
+        self.wait_for(f"{SAVE}.textContent.startsWith('Saved')")
+        self.assertTrue(self.evaluate(f"{BANNER}.hidden"))
+
+    def test_edits_after_a_closed_conflict_notice_say_they_are_not_saved(self):
+        self.open_table()
+        self.evaluate("""(() => {
+          const real = window.fetch;
+          window.fetch = (url, options) => (window.holdTable && String(url).startsWith('/__table?')
+            ? new Promise(() => {}) : real(url, options));
+          window.holdTable = true;
+        })()""")
+        changed = json.dumps({**json.loads(self.spec.read_text()), "title": "Changed by an agent."})
+        self.spec.write_text(changed)
+        self.type_title("Typed title")
+        self.wait_for(f"!{BANNER}.hidden")
+
+        def delete_column():
+            self.evaluate("document.querySelector('thead th[data-id=\"method\"]').click()")
+            self.evaluate("Array.from(document.querySelectorAll('#te-panel button')).find(b => b.textContent === 'Delete column').click()")
+        for edit in (lambda: self.type_title("Later title"), delete_column):
+            self.evaluate(f"{BANNER}.querySelector('[aria-label=Dismiss]').click()")
+            edit()
+            self.wait_for(f"!{BANNER}.hidden && {BANNER}.textContent.includes('Your last edits are not saved')")
+            self.assertEqual(self.evaluate(f"{SAVE}.textContent"), "Not saved: changed elsewhere")
+        self.assertEqual(self.spec.read_text(), changed)
+        self.evaluate(f"window.holdTable = false; {BANNER}.querySelector('.pv-btn').click()")
+        self.wait_for("document.querySelector('.te-cap').textContent.includes('Changed by an agent.')")
 
     def test_a_built_document_numbers_the_list_and_the_caption(self):
         self.open_table()
