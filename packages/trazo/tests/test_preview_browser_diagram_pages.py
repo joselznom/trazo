@@ -1,5 +1,6 @@
 """Viewer regressions in Chrome: the list of diagrams, moving between diagrams, and reloads from disk."""
 
+import json
 import unittest
 from unittest import mock
 
@@ -79,6 +80,28 @@ class DiagramPagesTests(DiagramEditorTestCase):
         with mock.patch.object(diagram_editor, "list_diagrams", side_effect=PermissionError(13, "Permission denied")):
             self.open_list()
         self.assertIn("Permission denied", self.evaluate("document.querySelector('#landing .msg')?.textContent"))
+
+    def test_a_new_diagram_takes_a_width_of_the_paper_and_a_free_name(self):
+        created = diagram.diagram_path("fresh")
+        self.keep_files(diagram.TOKENS_PATH, created, *diagram.export_paths("fresh"))
+        tokens = json.loads(diagram.TOKENS_PATH.read_text(encoding="utf-8"))
+        diagram.TOKENS_PATH.write_text(json.dumps({**tokens, "widths_mm": {"single": 90, "double": 190}}), encoding="utf-8")
+        self.open_list()
+        chosen = "[...document.querySelectorAll('[data-field=new-width] .on')].map((b) => b.textContent)"
+        self.assertEqual(self.evaluate(chosen), ["190"])
+        self.evaluate("document.querySelector('[data-field=new-width] button').click()")
+        self.assertEqual(self.evaluate(chosen), ["90"])
+        create = ("(name => { document.querySelector('#landing input[type=text]').value = name;"
+                  " const create = document.querySelector('#landing button[type=submit]');"
+                  " create.focus(); create.click(); })")
+        taken = diagram.diagram_path("example").read_bytes()
+        self.evaluate(f"{create}('example')")
+        self.wait_for("document.querySelector('#toast').textContent.includes('example already exists')")
+        self.assertTrue(self.evaluate("document.activeElement.matches('#landing input[type=text]')"))
+        self.assertEqual(diagram.diagram_path("example").read_bytes(), taken)
+        self.evaluate(f"{create}('fresh')")
+        self.wait_for("DiagramEditor.state.name === 'fresh' && !!DiagramEditor.state.geo")
+        self.assertEqual(json.loads(created.read_text(encoding="utf-8"))["canvas"]["width_mm"], 90)
 
 
 if __name__ == "__main__":

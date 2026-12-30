@@ -26,12 +26,14 @@
       const notice = message || r.data.error;
       const nameInput = h("input", { type: "text", class: "input mono", placeholder: "fig3_new_diagram", pattern: "[a-z0-9][a-z0-9_\\-]*",
         required: true, title: "Lower-case letters, digits, - and _" });
-      const width = segmented(Object.entries(S.tokens.widths_mm || { single: 89, double: 183 }).map(([n, w]) => (
-        { value: String(w), label: `${w}`, title: `${n} column, ${w} mm` })), "183", (v) => {
+      const widths = S.tokens.widths_mm || { single: 89, double: 183 };
+      const widest = String(Math.max(...Object.values(widths)));
+      const width = segmented(Object.entries(widths).map(([n, w]) => (
+        { value: String(w), label: `${w}`, title: `${n} column, ${w} mm` })), widest, (v) => {
         width.dataset.value = v;
-        for (const b of width.querySelectorAll("button")) b.classList.toggle("on", b.title.endsWith(`${v} mm`));
+        for (const b of width.querySelectorAll("button")) b.classList.toggle("on", b.textContent === v);
       }, "new-width");
-      width.dataset.value = "183";
+      width.dataset.value = widest;
       const height = h("input", { type: "number", class: "input", value: "60", min: "5", step: "1" });
       const form = h("form", { onsubmit: async (e) => {
         e.preventDefault();
