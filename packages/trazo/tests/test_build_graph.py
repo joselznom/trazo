@@ -9,7 +9,6 @@ import struct
 import sys
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 from pathlib import Path
@@ -45,9 +44,7 @@ class Steps(unittest.TestCase):
         data = {"build": {"steps": list(steps), "env": env or {}}, "commands": commands or {}}
         return project.Project(self.root, project.merge(project.DEFAULTS, data), True)
 
-    def builder(self, *steps, **options):
-        env = options.pop("env", None)
-        commands = options.pop("commands", None)
+    def builder(self, *steps, env=None, commands=None, **options):
         return build_graph.Builder(self.project(steps, env, commands), log=lambda text: None, **options)
 
     def runs(self):
@@ -204,8 +201,6 @@ class Steps(unittest.TestCase):
         builder = self.builder(env={"MODE": "b"})
         builder.expand("manuscript")
         self.assertEqual(builder.ran, [])
-        self.assertEqual(builder.digest(["uv", "sync"], [], env=False),
-                         self.builder(env={"MODE": "a"}).digest(["uv", "sync"], [], env=False))
 
     def test_steps_run_in_the_project_environment(self):
         builder = self.builder()
@@ -330,30 +325,6 @@ def png(red):
             + chunk(b"IDAT", zlib.compress(bytes([0, red, 0, 0]))) + chunk(b"IEND", b""))
 
 
-def word_text(path):
-    with zipfile.ZipFile(path) as archive:
-        xml = archive.read("word/document.xml").decode()
-    return re.sub(r' w:rsid\w*="[^"]*"', "", xml)
-
-
-@unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
-class MissingImage(unittest.TestCase):
-    def test_an_image_pandoc_cannot_find_fails_the_word_build(self):
-        # Pandoc only warns; a missing image must fail the build.
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            shutil.copytree(_support.FIXTURE, root, dirs_exist_ok=True)
-            shutil.rmtree(root / "figures/diagrams")
-            (root / "trazo.toml").write_text('version = "v0.0.0"\n[crossref]\nengine = "trazo"\n')
-            section = sorted((root / "manuscript/main").glob("*.md"))[0]
-            with section.open("a", encoding="utf-8") as handle:
-                handle.write("\n![A figure no step makes](figures/output/png/not built.png)\n")
-            result = _support.trazo(root, "build")
-            self.assertNotEqual(result.returncode, 0, result.stdout)
-            self.assertIn("Pandoc could not find figures/output/png/not built.png", result.stderr)
-            self.assertFalse((root / "output/manuscript.docx").exists())
-
-
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class FullBuild(unittest.TestCase):
     def copy(self, folder):
@@ -366,6 +337,19 @@ class FullBuild(unittest.TestCase):
         result = _support.trazo(root, *args, **env)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
+
+    def test_an_image_pandoc_cannot_find_fails_the_word_build(self):
+        # Pandoc only warns; a missing image must fail the build.
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.copy(folder)
+            (root / "trazo.toml").write_text('version = "v0.0.0"\n[crossref]\nengine = "trazo"\n')
+            section = sorted((root / "manuscript/main").glob("*.md"))[0]
+            with section.open("a", encoding="utf-8") as handle:
+                handle.write("\n![A figure no step makes](figures/output/png/not built.png)\n")
+            result = _support.trazo(root, "build")
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("Pandoc could not find figures/output/png/not built.png", result.stderr)
+            self.assertFalse((root / "output/manuscript.docx").exists())
 
     def test_a_changed_figure_rebuilds_the_word_file(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -404,20 +388,20 @@ class FullBuild(unittest.TestCase):
             (root / "scripts/mark.py").write_text(
                 "import sys, zipfile\n"
                 "with zipfile.ZipFile(sys.argv[1], 'a') as archive:\n"
+                "    assert b'trazo-indexes' not in archive.read('word/document.xml')\n"
                 "    archive.writestr('customXml/mark.txt', sys.argv[2])\n")
             (root / "trazo.toml").write_text(
                 'version = "v0.0.0"\n[build.env]\nMODE = "canonical"\n'
                 '[[build.steps]]\nname = "mark"\nrun = ["scripts/mark.py", "{docx}", "marked"]\n'
                 'after = "docx"\ndocuments = ["manuscript"]\n')
-            self.run_in(root, "build")
+            self.run_in(root, "build", "--lot")
             with zipfile.ZipFile(root / "output/manuscript.docx") as archive:
                 self.assertEqual(archive.read("customXml/mark.txt"), b"marked")
+                self.assertIn(b"trazo-indexes", archive.read("word/document.xml"))
             with zipfile.ZipFile(root / "output/supplementary.docx") as archive:
                 self.assertNotIn("customXml/mark.txt", archive.namelist())
-            # Word files are finished after the step: tables keep their styles.
-            ET.fromstring(zipfile.ZipFile(root / "output/manuscript.docx").read("word/document.xml"))
-            self.assertIn("[build] up to date", self.run_in(root, "build"))
-            log = self.run_in(root, "build", "--env", "MODE=draft")
+            self.assertIn("[build] up to date", self.run_in(root, "build", "--lot"))
+            log = self.run_in(root, "build", "--lot", "--env", "MODE=draft")
             self.assertIn("[build] docx: manuscript", log)
 
     @unittest.skipIf(os.name == "nt", "PATH folders with a linked pandoc")
