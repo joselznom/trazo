@@ -6,8 +6,10 @@
   // Substituted values and in-text citations (hover or focus).
   let valuesPromise = null;
   pageRefreshes.push(() => { valuesPromise = null; });  // a new build may bring new values
+  // The paper's values, or null when they cannot be read; the next call then asks again.
   const loadValues = () => (valuesPromise = valuesPromise
-    || fetch("/__values", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})));
+    || App.api("/__values").then(({ ok, data }) => (ok ? data : null)).catch(() => null)
+      .then((values) => { if (!values) valuesPromise = null; return values; }));
   setUpBlocks((root) => within(root, ".pv-val").forEach((el) => { el.tabIndex = 0; }));
   const TIP_TARGET = ".pv-val, .citation a[href^='#ref-']";
   async function showTip(target) {
@@ -21,10 +23,10 @@
     };
     if (target.classList.contains("pv-val")) {
       const key = target.dataset.key;
-      const info = (await loadValues())[key];
+      const values = await loadValues(), info = values?.[key];
       if (tipFor !== target) return;
       tip.append(h("code", { text: `{{v:${key}}}` }));
-      line(info ? `Value: ${info.text}` : "Unknown key");
+      line(info ? `Value: ${info.text}` : values ? "Unknown key" : "The values could not be read");
       if (info && info.source) line(`Source: ${info.source}`);
     } else {
       const group = target.closest(".citation");

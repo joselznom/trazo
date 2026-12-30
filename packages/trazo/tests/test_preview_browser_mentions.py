@@ -1,8 +1,11 @@
 """The @ menu while writing, in Chrome: real keys against the real page and server."""
 
 import unittest
+from unittest.mock import patch
 
 from _preview_writing import WritingCase
+
+from trazo import preview
 
 
 class MentionTests(WritingCase):
@@ -49,6 +52,22 @@ class MentionTests(WritingCase):
         self.key("Enter", 13)
         self.leave()
         self.saved("Plain words {{v:cohort.n}} and [@tbl:example].\n")
+
+    def test_values_that_cannot_be_read_are_asked_for_again(self):
+        self.build("Plain words and {{v:cohort.n}} more.\n")
+        damaged = preview.OUT_DIR / "values.json"
+        damaged.write_text("{", encoding="utf-8")
+        show_tip = "document.activeElement.blur(); document.querySelector('.pv-val').focus()"
+        with patch.object(preview, "VALUES_PATH", damaged):
+            self.evaluate(show_tip)
+            self.wait_for("document.querySelector('.pv-tip').textContent.includes('The values could not be read')")
+            self.write_in("words")
+            self.caret_after("words")
+            self.type(" @erro")
+            self.evaluate("new Promise(resolve => setTimeout(resolve, 150))")
+            self.assertTrue(self.evaluate("document.querySelector('.pv-at-menu').hidden"))
+        self.evaluate(show_tip)
+        self.wait_for("document.querySelector('.pv-tip').textContent.includes('Value: 120')")
 
     def test_esc_leaves_a_plain_at_sign(self):
         self.at_the_end_of("Plain words.\n")

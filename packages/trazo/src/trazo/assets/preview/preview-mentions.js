@@ -21,7 +21,7 @@
     return [
       ...references.map(({ key, text }) => ({ kind: "reference", key, label: key, text })),
       ...figItems().map((it) => ({ kind: "object", key: it.id, label: it.num, text: it.caption })),
-      ...Object.entries(values).map(([key, value]) => ({ kind: "value", key, label: value.text, text: key })),
+      ...Object.entries(values || {}).map(([key, value]) => ({ kind: "value", key, label: value.text, text: key })),
     ];
   }
 
