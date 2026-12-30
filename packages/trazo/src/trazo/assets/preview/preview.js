@@ -43,8 +43,7 @@
   function landOn() {
     if (view !== "doc") return false;
     const at = params.get("at");
-    let id = location.hash.slice(1);
-    try { id = decodeURIComponent(id); } catch (e) { /* keep as is */ }
+    const id = Model.decoded(location.hash.slice(1));
     let target = null;
     if (at) target = model.labelled.find((el) => el.dataset.label === at) || null;
     else if (id) target = document.getElementById(id);

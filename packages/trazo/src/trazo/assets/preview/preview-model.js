@@ -163,15 +163,18 @@
     return out;
   }
 
+  // A link's fragment as an id, or as it is when its escapes are malformed.
+  function decoded(text) {
+    try { return decodeURIComponent(text); } catch (e) { return text; }
+  }
+
   // Places that cite each figure or table: links `#<id>` in the text (the
   // preview build links cross-references), one per labelled
   // element. `at` is the label of the citing element, if it has one.
   function citations(root, list) {
     const byId = new Map(list.map((it) => [it.id, it]));
     for (const a of root.querySelectorAll('a[href^="#"]')) {
-      let id = a.getAttribute("href").slice(1);
-      try { id = decodeURIComponent(id); } catch (e) { /* keep as is */ }
-      const item = byId.get(id);
+      const item = byId.get(decoded(a.getAttribute("href").slice(1)));
       if (!item || item.el.contains(a) || inside(root, a, "#refs")) continue;
       cite(root, item, a, "");
     }
@@ -195,8 +198,7 @@
         const m = link.getAttribute("href").match(/^([^/?#]+)\.html#(.+)$/);
         const target = m && m[1] !== a.doc && analyses[m[1]];
         if (!target) continue;
-        let id = m[2];
-        try { id = decodeURIComponent(id); } catch (e) { /* keep as is */ }
+        const id = decoded(m[2]);
         const item = target.items.find((it) => it.id === id);
         if (item) cite(a.root, item, link, a.doc);
       }
@@ -230,5 +232,5 @@
     return analyse(new DOMParser().parseFromString(html, "text/html").body, doc);
   }
 
-  window.PreviewModel = { squash, label, sections, titleOf, outline, items, citations, crossCitations, analyse, parse, diagramOf, srcOf, blocks };
+  window.PreviewModel = { squash, label, sections, titleOf, outline, items, citations, crossCitations, analyse, parse, diagramOf, srcOf, blocks, decoded };
 })();

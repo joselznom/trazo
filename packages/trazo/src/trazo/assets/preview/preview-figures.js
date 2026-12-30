@@ -189,8 +189,7 @@
     caption.innerHTML = html;
     for (const link of $$("a[href^='#']", caption)) {
       const fragment = link.getAttribute("href");
-      let id = fragment.slice(1);
-      try { id = decodeURIComponent(id); } catch (e) { /* keep as is */ }
+      const id = Model.decoded(fragment.slice(1));
       // Keep native modified clicks pointed at the caption's own document.
       link.setAttribute("href", `/${it.doc}.html${fragment}`);
       link.addEventListener("click", (e) => {

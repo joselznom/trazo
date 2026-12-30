@@ -53,9 +53,7 @@
   window.addEventListener("resize", hideTip);
 
   function followLink(a) {
-    let id = a.getAttribute("href").slice(1);
-    try { id = decodeURIComponent(id); } catch (err) { /* keep as is */ }
-    const target = document.getElementById(id);
+    const target = document.getElementById(Model.decoded(a.getAttribute("href").slice(1)));
     if (!target || !page.contains(target)) return false;
     scrollToEl(target, true);
     flash(target);
