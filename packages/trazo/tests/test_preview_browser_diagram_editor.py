@@ -174,6 +174,20 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         self.mouse("mouseReleased", x + 30, y)
         self.assertEqual(self.evaluate("DiagramEditor.state.sel"), ["constructor"])
 
+    def test_groups_and_raw_items_with_such_ids_can_be_selected(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["nodes"].append({"id": "toString", "kind": "group", "children": ["a"]})
+        spec["edges"][0]["from"] = "toString.right"
+        spec["raw"] = [{"id": "constructor", "svg": "<circle cx='10' cy='10' r='2'/>"}]
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        self.assertEqual(self.evaluate("DiagramEditor.state.boxes.toString.box"),
+                         self.evaluate("DiagramEditor.state.boxes.a.box"))
+        for element in ("toString", "constructor"):
+            self.evaluate(f"DiagramEditor.select(['{element}'])")
+            self.assertEqual(self.evaluate("DiagramEditor.state.sel"), [element])
+
     def test_the_text_editor_changes_only_what_the_author_types(self):
         path = diagram.diagram_path("example")
         spec = json.loads(path.read_text(encoding="utf-8"))

@@ -100,7 +100,7 @@
     view: { zoom: 4, x: 40, y: 40, grid: true, guides: true },
     tool: "select",
     geo: null,
-    boxes: {},
+    boxes: Object.create(null),
     issues: [],
     drag: null,
     editing: null,
@@ -396,7 +396,7 @@
 
   function pasteInto(d, payload, offset) {
     const used = usedIds(d);
-    const map = {};
+    const map = Object.create(null);
     for (const n of payload.nodes) {
       map[n.id] = uniqueId(n.id, used);
       used.add(map[n.id]);
@@ -483,7 +483,7 @@
     }
     S.geo = result.geometry;
     S.issues = result.issues;
-    S.boxes = {};
+    S.boxes = Object.create(null);
     for (const p of S.geo.panels) S.boxes[p.id] = { kind: "panel", box: p.box, content: p.content, hidden: !!p.hidden };
     for (const n of S.geo.nodes) S.boxes[n.id] = { kind: n.kind, box: n.box, content: n.content, hidden: !!n.hidden };
     for (const e of S.geo.edges) {
@@ -686,7 +686,7 @@
     const minimum = (S.tokens.lint && S.tokens.lint.min_font_pt) || 6;
     const scaleTol = (S.tokens.lint && S.tokens.lint.embed_scale_tolerance) || 0.005;
     const canvas = [0, 0, S.geo.canvas.width_mm, S.geo.canvas.height_mm];
-    const panels = {};
+    const panels = Object.create(null);
     for (const p of S.geo.panels) panels[p.id] = p;
     const solid = S.geo.nodes.filter((n) => n.kind !== "group" && !n.hidden);
     for (const node of solid) {
@@ -863,21 +863,14 @@
   }
 
   function elementMap(diagram) {
-    const map = {};
-    if (!diagram) return map;
-    for (const coll of COLLECTIONS) {
-      for (const item of diagram[coll] || []) if (item && item.id) map[item.id] = JSON.stringify(item);
-    }
-    return map;
+    const items = COLLECTIONS.flatMap((coll) => diagram?.[coll] || []).filter((item) => item?.id);
+    return new Map(items.map((item) => [item.id, JSON.stringify(item)]));
   }
 
   function changedIds(before, after) {
     const a = elementMap(before);
     const b = elementMap(after);
-    const ids = new Set([...Object.keys(a), ...Object.keys(b)]);
-    const changed = [];
-    for (const id of ids) if (a[id] !== b[id]) changed.push(id);
-    return changed;
+    return [...new Set([...a.keys(), ...b.keys()])].filter((id) => a.get(id) !== b.get(id));
   }
 
   function flashIds(ids) {
@@ -922,11 +915,12 @@
       return;
     }
     const got = await api("GET", fileUrl());
-    if (moved() || S.saving || S.drag || S.editing) return;
+    if (moved() || S.saving || S.drag || S.editing || S.blocked === "conflict") return;
     if (!got.ok || !got.data.diagram || got.data.sha256 === disk.sha) return;
     if (JSON.stringify(S.diagram) === disk.json) {
       const changed = changedIds(S.diagram, got.data.diagram);
       await applyDiskVersion(got.data.diagram, got.data.sha256);
+      if (S.name !== name) return;
       flashIds(changed);
       toast(changed.length ? `Updated on disk: ${changed.slice(0, 4).join(", ")}` : "Reloaded from disk");
       return;
@@ -2129,8 +2123,7 @@
     if (extra > 0) toast(`${extra} extra panel${extra > 1 ? "s were" : " was"} left in place`);
   }
 
-  function addPanel(mm, size) {
-    const [x, y] = size ? mm : snapPoint(mm);
+  function addPanel([x, y], size) {
     const id = uniqueId("panel", usedIds());
     commit("add panel", (d) => {
       d.panels = d.panels || [];
@@ -2143,8 +2136,7 @@
     }, { select: [id] });
   }
 
-  function addNode(kind, mm, size, editAfter) {
-    const [x, y] = size ? mm : snapPoint(mm);
+  function addNode(kind, [x, y], size, editAfter) {
     let id = null;
     commit(`add ${kind}`, (d) => {
       id = uniqueId(kind, usedIds(d));
@@ -2161,7 +2153,7 @@
         node.w = round2(size[2]);
         if (kind !== "text") node.h = round2(size[3]);
       }
-      const panel = S.geo?.panels.find((p) => !p.hidden && inBox(p.content, mm, 0));
+      const panel = S.geo?.panels.find((p) => !p.hidden && inBox(p.content, [x, y], 0));
       if (panel) {
         node.panel = panel.id;
         node.x = round2(node.x - panel.box[0]);
@@ -2400,6 +2392,7 @@
       Icons.node(icon, 16), h("span", {}, label), h("kbd", {}, keys));
     const sub = (text) => h("div", { class: "sub-label" }, text);
     const hasSel = S.sel.length > 0;
+    const at = snapPoint(mm);
     menu.replaceChildren(...[
       ...(hasSel ? [item("editText"), item("copy"), item("duplicate"), h("hr"),
         item("group"), item("ungroup"), item("front"), item("back"), h("hr"),
@@ -2409,10 +2402,10 @@
         h("hr")] : []),
       item("paste"),
       sub("Add here"),
-      custom("box", "Box", () => addNode("box", mm, null, true), "B"),
-      custom("pill", "Pill", () => addNode("pill", mm, null, true), "P"),
-      custom("text", "Text", () => addNode("text", mm, null, true), "T"),
-      custom("panel", "Panel", () => addPanel(mm), "F"),
+      custom("box", "Box", () => addNode("box", at, null, true), "B"),
+      custom("pill", "Pill", () => addNode("pill", at, null, true), "P"),
+      custom("text", "Text", () => addNode("text", at, null, true), "T"),
+      custom("panel", "Panel", () => addPanel(at), "F"),
       custom("comment", S.sel.length === 1 ? `Comment on ${S.sel[0]}` : "Comment at this point", () => {
         DiagramComments.pin(S.sel.length === 1 ? { target: S.sel[0] } : { point: [round2(mm[0]), round2(mm[1])] });
       }, "C"),
@@ -3382,7 +3375,7 @@
     S.name = null;
     S.diagram = null;
     S.geo = null;
-    S.boxes = {};
+    S.boxes = Object.create(null);
     S.hover = null;
     S.sel = [];
     S.undo = [];

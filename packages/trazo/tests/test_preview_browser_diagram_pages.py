@@ -76,6 +76,26 @@ class DiagramPagesTests(DiagramEditorTestCase):
         self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.id)"), ["only_second"])
         self.assertEqual(self.evaluate("DiagramEditor.state.undo.length"), 0)
 
+    def test_a_reload_does_not_replace_the_conflict_of_a_refused_save(self):
+        self.hold_reload()
+        self.evaluate("DiagramEditor.commit('text', d => { d.nodes[0].text = 'Mine'; });"
+                      " clearTimeout(DiagramEditor.state.saveTimer);"
+                      " Object.assign(DiagramEditor.state, {blocked: 'conflict', conflict: {kept: ['mine.json']}})")
+        self.let_go("releaseFile")
+        self.assertEqual(self.evaluate("DiagramEditor.state.conflict.kept"), ["mine.json"])
+
+    def test_the_notice_of_a_reload_does_not_reach_the_diagram_opened_after_it(self):
+        self.prepare_second_diagram()
+        self.hold_reload()
+        self.hold_fetch("/__diagrams/payload/example", "payloadHeld", "releasePayload")
+        self.evaluate("releaseFile().then(() => null)")
+        self.wait_for("window.payloadHeld")
+        self.evaluate("location.hash = 'second'")
+        self.wait_for("DiagramEditor.state.name === 'second' && !!DiagramEditor.state.geo")
+        self.let_go("releasePayload")
+        self.assertNotIn("Updated on disk", self.evaluate("document.body.textContent"))
+        self.assertFalse(self.evaluate("!!DiagramEditor.state.flash"))
+
     def test_a_damaged_tokens_file_is_reported_instead_of_loading_for_ever(self):
         self.keep_files(diagram.TOKENS_PATH)
         diagram.TOKENS_PATH.write_text("{bad", encoding="utf-8")

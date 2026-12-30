@@ -94,7 +94,7 @@
 
   function substitute(text, ctx, nodeId) {
     return text.replace(VALUE_KEY, (match, key) => {
-      if (Object.prototype.hasOwnProperty.call(ctx.values, key)) return ctx.values[key];
+      if (Object.hasOwn(ctx.values, key)) return ctx.values[key];
       ctx.issue("error", "unknown-value", nodeId, `unknown value key {{v:${key}}}`);
       return match;
     });
@@ -538,8 +538,8 @@
     const defs = el("defs", {}, svg);
     el("rect", { width: W, height: H, fill: ctx.colors.paper }, svg);
     const geometry = { canvas: { width_mm: W, height_mm: H }, panels: [], nodes: [], edges: [], raw: [] };
-    const panelOrigin = {};
-    const boxes = {};
+    const panelOrigin = Object.create(null);
+    const boxes = Object.create(null);
     const concealed = concealedIds(diagram);
     const scratch = el("g", {});
     const mount = (id) => (concealed.has(id) ? scratch : svg);
@@ -583,7 +583,7 @@
         groups.push(node);
         continue;
       }
-      const [ox, oy] = node.panel && panelOrigin[node.panel] ? panelOrigin[node.panel] : [0, 0];
+      const [ox, oy] = panelOrigin[node.panel || ""] || [0, 0];
       if (node.panel && !panelOrigin[node.panel]) {
         ctx.issue("error", "unknown-id", node.id, `unknown panel '${node.panel}'`);
       }

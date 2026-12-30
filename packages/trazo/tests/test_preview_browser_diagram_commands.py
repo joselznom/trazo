@@ -39,23 +39,29 @@ class DiagramCommandsTests(DiagramEditorTestCase):
         self.evaluate("document.querySelector('#inspector [data-field=x]').focus();"
                       f" document.execCommand('insertText', false, {json.dumps(value)})")
 
-    def test_a_shape_stays_where_the_author_draws_it(self):
+    def alt_mouse(self, kind: str, x: float, y: float) -> None:
+        """A mouse event with Alt at this point of the figure, in millimetres."""
+        x, y = self.evaluate(f"""(() => {{ const r = document.querySelector('#paper').getBoundingClientRect();
+          const z = DiagramEditor.state.view.zoom; return [r.left + {x} * z, r.top + {y} * z]; }})()""")
+        self.chrome.call("Input.dispatchMouseEvent", {
+            "type": kind, "x": x, "y": y, "button": "left", "buttons": 1, "clickCount": 1, "modifiers": 1}, self.session)
+
+    def test_a_shape_stays_where_the_author_puts_it_with_alt(self):
         self.open_spec(canvas={"width_mm": 89, "height_mm": 30, "grid": 5},
                        panels=[{"id": "gone", "x": 34, "y": 0, "w": 20, "h": 30, "hidden": True}])
         for tool, collection in (("box", "nodes"), ("panel", "panels")):
-            with self.subTest("Alt leaves the grid and a hidden panel does not take the shape", tool=tool):
-                self.click(f"button[data-tool={tool}]")
-                for kind, x, y in (("mousePressed", 37.4, 2.4), ("mouseMoved", 48, 12), ("mouseReleased", 48, 12)):
-                    x, y = self.evaluate(f"""(() => {{ const r = document.querySelector('#paper').getBoundingClientRect();
-                      const z = DiagramEditor.state.view.zoom; return [r.left + {x} * z, r.top + {y} * z]; }})()""")
-                    self.chrome.call("Input.dispatchMouseEvent", {
-                        "type": kind, "x": x, "y": y, "button": "left", "buttons": 1, "clickCount": 1, "modifiers": 1},
-                        self.session)
-                shape = self.evaluate(f"DiagramEditor.state.diagram.{collection}.at(-1)")
-                self.assertAlmostEqual(shape["x"], 37.4, delta=0.2)
-                self.assertAlmostEqual(shape["y"], 2.4, delta=0.2)
-                self.assertNotIn("panel", shape)
-                self.evaluate("DiagramEditor.finishTextEdit(false)")
+            for way, end in (("drawn", (48, 12)), ("one click", (37.4, 2.4))):
+                with self.subTest("Alt leaves the grid and a hidden panel does not take the shape", tool=tool, way=way):
+                    self.click(f"button[data-tool={tool}]")
+                    self.alt_mouse("mousePressed", 37.4, 2.4)
+                    self.alt_mouse("mouseMoved", *end)
+                    self.alt_mouse("mouseReleased", *end)
+                    shape = self.evaluate(f"DiagramEditor.state.diagram.{collection}.at(-1)")
+                    self.assertAlmostEqual(shape["x"], 37.4, delta=0.2)
+                    self.assertAlmostEqual(shape["y"], 2.4, delta=0.2)
+                    self.assertNotIn("panel", shape)
+                    self.evaluate("DiagramEditor.finishTextEdit(false)")
+                    self.evaluate("DiagramEditor.run('undo')")
 
     def test_enter_presses_the_focused_button(self):
         self.open_diagram("example")
