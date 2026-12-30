@@ -45,11 +45,10 @@ def pins(repo: Path = versions.REPO) -> dict:
     tools = (repo / "packages/trazo/src/trazo/tool_setup.py").read_text(encoding="utf-8")
     found = {"uv": re.search(r"^UV_VERSION=(\S+)", setup, re.M),
              "pandoc": re.search(r'^PANDOC_VERSION = "([^"]+)"', tools, re.M),
-             # Absent before Chrome became a download.
              "chrome": re.search(r'^CHROME_VERSION = "([^"]+)"', tools, re.M)}
-    if not (found["uv"] and found["pandoc"]):
-        raise versions.VersionError("cannot find UV_VERSION in setup.sh or PANDOC_VERSION in tool_setup.py")
-    result = {name: m[1] if m else None for name, m in found.items()}
+    result = {name: m[1] for name, m in found.items() if m}
+    if len(result) < len(found):
+        raise versions.VersionError("cannot find UV_VERSION in setup.sh, or PANDOC_VERSION or CHROME_VERSION in tool_setup.py")
     return {**result, "machine": platform.machine(), "system": platform.system()}
 
 

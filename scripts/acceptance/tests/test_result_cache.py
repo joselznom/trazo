@@ -38,7 +38,7 @@ class Repo(unittest.TestCase):
         for name, text in {"plugin/a.txt": "a", "docs/b.md": "b", "scripts/acceptance/harness.py": "h",
                            "scripts/acceptance/tests/test_x.py": "t", ".gitignore": "ignored/\n",
                            "plugin/scripts/setup.sh": "UV_VERSION=0.1.0\n",
-                           "packages/trazo/src/trazo/tool_setup.py": 'PANDOC_VERSION = "3.1"\n'}.items():
+                           "packages/trazo/src/trazo/tool_setup.py": 'PANDOC_VERSION = "3.1"\nCHROME_VERSION = "1.0"\n'}.items():
             self.write(name, text)
         git(self.repo, "init", "-q")
         git(self.repo, "add", "-A")
@@ -140,7 +140,7 @@ class FingerprintTests(Repo):
     def test_the_seed_pins_change_it_even_when_the_areas_leave_them_out(self):
         entry = Entry("n1-fake", "n1", "t", ("docs/**",))
         first = self.fingerprint(entry)
-        self.write("packages/trazo/src/trazo/tool_setup.py", 'PANDOC_VERSION = "3.2"\n')
+        self.write("packages/trazo/src/trazo/tool_setup.py", 'PANDOC_VERSION = "3.2"\nCHROME_VERSION = "1.0"\n')
         self.assertNotEqual(self.fingerprint(entry), first)
 
     def test_each_scenario_has_its_own_fingerprint(self):
