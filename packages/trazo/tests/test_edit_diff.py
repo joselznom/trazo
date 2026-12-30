@@ -51,6 +51,11 @@ def html(markdown):
 
 
 class EditsTests(unittest.TestCase):
+    def check_merges(self, cases):
+        for name, now, reviewed, saved, expected in cases:
+            with self.subTest(case=name):
+                self.assertEqual(merge(now, reviewed, saved), expected)
+
     def test_accepting_or_rejecting_every_edit_gives_the_other_text(self):
         found = edit_diff.edits(BASE, CURRENT)
         self.assertEqual([(e.old, e.new) for e in found][:3], [
@@ -189,9 +194,7 @@ class EditsTests(unittest.TestCase):
              "The new rate rose.\r\nIt fell.\r\n",
              "The rate rose.\r\nIt fell.\r\n"),
         )
-        for name, now, reviewed, saved, expected in cases:
-            with self.subTest(case=name):
-                self.assertEqual(merge(now, reviewed, saved), expected)
+        self.check_merges(cases)
 
     def test_merge_keeps_adjacent_whole_blocks_separate(self):
         cases = (
@@ -216,9 +219,7 @@ class EditsTests(unittest.TestCase):
              "- rows of it\n\n> score of with was.\n",
              "- rows of it\n"),
         )
-        for name, now, reviewed, saved, expected in cases:
-            with self.subTest(case=name):
-                self.assertEqual(merge(now, reviewed, saved), expected)
+        self.check_merges(cases)
 
     def test_merge_keeps_pending_edits_across_multi_cut_splits_and_joins(self):
         cases = (
@@ -238,9 +239,7 @@ class EditsTests(unittest.TestCase):
              "First one.\n\ngroup risk w2 a pending risk the w7 w8 w9 risk w11.\n\nLast one.\n",
              "First one.\n\ngroup risk w2 a risk risk the w7 w8 w9 risk w11.\n\nLast one.\n"),
         )
-        for name, now, reviewed, saved, expected in cases:
-            with self.subTest(case=name):
-                self.assertEqual(merge(now, reviewed, saved), expected)
+        self.check_merges(cases)
 
     def test_a_save_that_moves_and_changes_added_lines_is_merged(self):
         self.assertIn("risk", merge("n62 w7 w89\n\nto\n\n n27", "", "n27\n\nrisk w89\n\nto "))

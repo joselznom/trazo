@@ -1,7 +1,6 @@
 """trazo's cross-reference pass gives what pandoc-crossref gives: the
 real filter as the oracle, where it is installed (development and CI)."""
 
-import base64
 import html
 import json
 import re
@@ -13,6 +12,7 @@ import zipfile
 from pathlib import Path
 
 import _support
+from test_build_graph import png
 
 from trazo import crossref, numbering, pandoc_run
 
@@ -27,7 +27,6 @@ def run_with(engine, args, cwd=None, text=False):
     return subprocess.run(["pandoc", *args], cwd=cwd or _support.ROOT, capture_output=True, text=text)
 
 
-PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
 SOURCE = """# Methods {#sec:methods}
 
 We studied patients [@smith2020] as in [@fig:one; @fig:two; @fig:three], -@fig:two and [@tbl:counts].
@@ -79,7 +78,7 @@ class SameAsPandocCrossref(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.folder, True)
         image = _support.ROOT / "figures" / "crossref.png"
         image.parent.mkdir(parents=True, exist_ok=True)
-        image.write_bytes(PNG)
+        image.write_bytes(png(0))
         self.addCleanup(image.unlink, missing_ok=True)
         (self.folder / "paper.md").write_text(SOURCE, encoding="utf-8")
         (self.folder / "metadata.yaml").write_text(METADATA, encoding="utf-8")

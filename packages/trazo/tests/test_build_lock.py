@@ -48,7 +48,6 @@ class BuildLock(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.root, True)
         self.lock = build_lock.lock_path(project.Project(self.root, project.DEFAULTS, True))
-        self.addCleanup(self.lock.unlink, True)
         self.addCleanup(lambda: (self.root / "go").write_text(""))  # never leave a held step behind
         (self.root / "step.py").write_text(STEP)
         (self.root / "nested.py").write_text(NESTED)
@@ -62,8 +61,8 @@ tables = [{json.dumps(sys.executable)}, "-c", "open('tables.txt', 'w').write('re
         self.env = _support.env(self.root)
         self.env.pop(build_lock.LOCK_ENV, None)
 
-    def start(self, step, env=None, **options):
-        process = subprocess.Popen([sys.executable, "-m", "trazo", "run", step], cwd=self.root,
+    def start(self, name, env=None, command=("run",), **options):
+        process = subprocess.Popen([sys.executable, "-m", "trazo", *command, name], cwd=self.root,
                                    env=env or self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                    **options)
         self.addCleanup(lambda: process.poll() is None and process.kill())
@@ -176,10 +175,7 @@ tables = [{json.dumps(sys.executable)}, "-c", "open('tables.txt', 'w').write('re
     def test_table_render_waits_for_a_running_build(self):
         output = self.copy_tables()
         holder = self.hold()
-        waiter = subprocess.Popen([sys.executable, "-m", "trazo", "table", "render", "cohorts"], cwd=self.root,
-                                  env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        self.addCleanup(lambda: waiter.poll() is None and waiter.kill())
-        self.addCleanup(lambda: waiter.stdout.close())
+        waiter = self.start("cohorts", command=("table", "render"))
         self.assertEqual(waiter.stdout.readline().strip(), WAITING)
         self.assertFalse(output.exists())
         (self.root / "go").write_text("")

@@ -95,6 +95,23 @@ class ServedPathTests(unittest.TestCase):
             with patch.object(preview, "PREVIEW_ASSETS", Path(folder)):
                 self.assertNotEqual(stamp(page), before)
 
+    def test_every_editor_file_is_served_by_the_preview(self):
+        files = sorted(p.name for p in (ASSETS_DIR / "diagram").iterdir() if p.is_file())
+        self.assertIn("editor.js", files)
+        for name in files:
+            with self.subTest(name=name):
+                path = self.translate(f"/__assets/diagram/{name}")
+                self.assertEqual(path, ASSETS_DIR / "diagram" / name)
+                self.assertTrue(path.is_file())
+
+    def test_traversal_and_unknown_files_are_missing(self):
+        for bad in ("/__assets/diagram/../preview/preview.js", "/__assets/diagram/%2e%2e/x.js",
+                    "/__assets/diagram/nope.js", "/__assets/diagram/sub/x.js",
+                    "/__assets/diagram/.hidden", "/__assets/diagram/..%2Frenderer.js",
+                    "/trazo.toml", "/.trazo/fonts/OFL.txt"):
+            with self.subTest(bad=bad):
+                self.assertFalse(self.translate(bad).is_file())
+
     def test_figures_come_from_the_project(self):
         self.assertEqual(self.translate("/figures/diagrams/example.json"),
                          _support.ROOT / "figures/diagrams/example.json")

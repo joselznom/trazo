@@ -10,10 +10,9 @@ from unittest.mock import patch
 import _support  # sets TRAZO_ROOT first
 from _paper_server import PaperServer
 
-from trazo import diagram_editor, preview
+from trazo import diagram_editor
 from trazo.diagram_save import file_state
 from trazo.local_server import Conflict, NotFound
-from trazo.project import ASSETS_DIR
 
 GET_PATHS = ("tokens", "values", "list", "embeds", "export",
              "file/example", "payload/example", "check/example")
@@ -78,29 +77,6 @@ class RouteTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             diagram_editor.save_diagram("example", {"diagram": loaded["diagram"], "base_sha256": loaded["sha256"]})
         self.assertEqual(path.read_bytes(), written)
-
-
-class ServedAssetTests(unittest.TestCase):
-    def translate(self, url):
-        handler = preview.Handler.__new__(preview.Handler)
-        return Path(handler.translate_path(url))
-
-    def test_every_editor_file_is_served_by_the_preview(self):
-        files = sorted(p.name for p in (ASSETS_DIR / "diagram").iterdir() if p.is_file())
-        self.assertIn("editor.js", files)
-        for name in files:
-            with self.subTest(name=name):
-                path = self.translate(f"/__assets/diagram/{name}")
-                self.assertEqual(path, ASSETS_DIR / "diagram" / name)
-                self.assertTrue(path.is_file())
-
-    def test_traversal_and_unknown_files_are_missing(self):
-        for bad in ("/__assets/diagram/../preview/preview.js", "/__assets/diagram/%2e%2e/x.js",
-                    "/__assets/diagram/nope.js", "/__assets/diagram/sub/x.js",
-                    "/__assets/diagram/.hidden", "/__assets/diagram/..%2Frenderer.js",
-                    "/trazo.toml", "/.trazo/fonts/OFL.txt"):
-            with self.subTest(bad=bad):
-                self.assertFalse(self.translate(bad).is_file())
 
 
 class HttpTests(PaperServer):
