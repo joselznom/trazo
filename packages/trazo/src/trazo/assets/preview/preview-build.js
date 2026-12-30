@@ -137,7 +137,7 @@
     clearTimeout(docxHideTimer);
     const running = d.state === "running";
     docxBtn.classList.toggle("busy", running);
-    docxBtn.disabled = running;
+    docxBtn.disabled = running || !docxPath;
     $(".pv-mi-t", docxBtn).textContent = running ? `Building ${(DOCS[d.doc] || "document").toLowerCase()}…` : fullLabel;
     const note = $(".pv-mi-foot", app);
     note.textContent = running ? `Building since ${d.started}…` : d.state === "ok" ? `Last build ${d.finished}`

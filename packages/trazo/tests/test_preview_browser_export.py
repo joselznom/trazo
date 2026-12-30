@@ -131,6 +131,20 @@ class ExportTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate(summary), "With figure list")
         self.assertEqual(self.evaluate(options + "('.pv-export-menu')")[1], ["lof", True, False])
 
+    def test_a_document_without_a_full_build_offers_none(self):
+        from unittest.mock import patch
+
+        from trazo import server
+        from trazo.project import DEFAULTS, Project, merge
+        config = merge(DEFAULTS, {"documents": {"manuscript": {"path": "manuscript/main", "docx": ""}}})
+        patcher = patch.object(server, "PROJECT", Project(preview.OUT_DIR, config, True))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.open()
+        self.wait_for("loaded !== null")  # the first status draws the build's state
+        self.assertTrue(self.evaluate("document.querySelector('.pv-docx').disabled"))
+        self.assertEqual(self.evaluate("document.querySelector('.pv-docx .pv-mi-s').textContent"), "No full build for this document")
+
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_full_build_offers_authors_only_with_a_separate_title_page(self):
         from unittest.mock import patch
