@@ -1,29 +1,18 @@
 """--auto: the base a branch is compared with, the previous release, the selection per mode and the advice on a block."""
 
 import contextlib
-import importlib.util
 import io
-import subprocess
 import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
 from unittest import mock
 
-import _path  # noqa: F401
-from acceptance import auto, limits, registry, report
+from _path import git
+from acceptance import auto, limits, registry, report, run
 from acceptance.context import Shared
 from acceptance.evidence import Evidence
 from acceptance.registry import Entry
-
-spec = importlib.util.spec_from_file_location("acceptance_run_auto", Path(__file__).resolve().parents[1] / "run.py")
-run = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(run)
-
-
-def git(repo, *args):
-    done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True, text=True)
-    return done.stdout.strip()
 
 
 class GitCase(unittest.TestCase):

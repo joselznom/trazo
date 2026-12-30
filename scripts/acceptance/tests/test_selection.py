@@ -7,7 +7,7 @@ import tomllib
 import unittest
 from pathlib import Path
 
-import _path  # noqa: F401
+from _path import git
 from acceptance import registry
 from acceptance.registry import Entry
 
@@ -106,18 +106,14 @@ class ChangedFilesTests(unittest.TestCase):
     def test_committed_uncommitted_and_untracked_changes_count_but_ignored_files_do_not(self):
         with tempfile.TemporaryDirectory() as tmp:
             repo = Path(tmp)
-
-            def git(*args):
-                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
-                                *args], cwd=repo, check=True, capture_output=True)
-            git("init", "-q")
+            git(repo, "init", "-q")
             for name in ("old.txt", "edited.txt", "committed.txt", "gone.txt"):
                 (repo / name).write_text("1")
-            git("add", "-A")
-            git("commit", "-qm", "base")
-            git("tag", "base")
+            git(repo, "add", "-A")
+            git(repo, "commit", "-qm", "base")
+            git(repo, "tag", "base")
             (repo / "committed.txt").write_text("2")
-            git("commit", "-qam", "later")
+            git(repo, "commit", "-qam", "later")
             (repo / "edited.txt").write_text("2")
             (repo / "gone.txt").unlink()
             (repo / "new.txt").write_text("x")

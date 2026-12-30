@@ -205,12 +205,14 @@ class SessionOutcomeTests(unittest.TestCase):
                   item("item.completed", "i1", type="command_execution", command=f"echo {SECRETS['refresh_token']}", status="completed")]
         return jsonl(*events, *([{"type": "turn.completed", "usage": {}}] if completed else []))
 
-    def session(self, outcome):
-        if isinstance(outcome, BaseException):
-            run = mock.patch.object(Sandbox, "_run_in_own_group", side_effect=outcome)
-        else:
-            run = mock.patch.object(Sandbox, "_run_in_own_group", return_value=outcome)
-        with run:
+    def session(self, outcome, rollout=False):
+        def run(*args, **kwargs):
+            if rollout:
+                self.write_rollout()
+            if isinstance(outcome, BaseException):
+                raise outcome
+            return outcome
+        with mock.patch.object(Sandbox, "_run_in_own_group", side_effect=run):
             return codex.session(self.sb, "p", cwd=self.sb.work)
 
     def finished(self, stdout, code=0, stderr=""):
@@ -262,15 +264,6 @@ class SessionOutcomeTests(unittest.TestCase):
             message("developer", f"Note {SECRETS['refresh_token']}", codex_events.HOOK_NOTE),
             message("user", f"echo {SECRETS['access_token']}", "user.text")), encoding="utf-8")
 
-    def session_with_rollout(self, outcome):
-        def run(*args, **kwargs):
-            self.write_rollout()
-            if isinstance(outcome, BaseException):
-                raise outcome
-            return outcome
-        with mock.patch.object(Sandbox, "_run_in_own_group", side_effect=run):
-            return codex.session(self.sb, "p", cwd=self.sb.work)
-
     def assert_rollout_clean(self):
         kept = self.rollout.read_text(encoding="utf-8")
         for name, value in SECRETS.items():
@@ -278,18 +271,18 @@ class SessionOutcomeTests(unittest.TestCase):
         self.assertIn("[secret]", kept)
 
     def test_the_rollout_is_redacted_in_place_and_so_are_the_notes_read_from_it(self):
-        trace = self.session_with_rollout(self.finished(self.stream()))
+        trace = self.session(self.finished(self.stream()), rollout=True)
         self.assert_rollout_clean()
         self.assertEqual(trace.hook_notes, ["Note [secret]"])
 
     def test_the_rollout_of_a_failed_turn_is_redacted_too(self):
         with self.assertRaises(SessionFailed):
-            self.session_with_rollout(self.finished(self.stream(completed=False)))
+            self.session(self.finished(self.stream(completed=False)), rollout=True)
         self.assert_rollout_clean()
 
     def test_the_rollout_of_a_timed_out_session_is_redacted_too(self):
         with self.assertRaises(SessionFailed):
-            self.session_with_rollout(subprocess.TimeoutExpired(["codex"], 5, output=self.stream(completed=False).encode()))
+            self.session(subprocess.TimeoutExpired(["codex"], 5, output=self.stream(completed=False).encode()), rollout=True)
         self.assert_rollout_clean()
 
     def test_every_token_of_the_login_is_a_secret(self):

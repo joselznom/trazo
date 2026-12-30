@@ -1,32 +1,20 @@
 """The cache of passes: what its fingerprint depends on, and how run.py uses it (never for a failure or a skip)."""
 
 import contextlib
-import importlib.util
 import io
 import json
-import subprocess
 import tempfile
 import unittest
 from argparse import Namespace
 from pathlib import Path
 from unittest import mock
 
-import _path  # noqa: F401
-from acceptance import registry, resultcache, versions
+from _path import git
+from acceptance import registry, resultcache, run, versions
 from acceptance.context import Shared
 from acceptance.registry import Entry
 
-RUN_PY = Path(__file__).resolve().parents[1] / "run.py"
-spec = importlib.util.spec_from_file_location("acceptance_run", RUN_PY)
-run = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(run)
-
-
 META = {"commit": "abc", "command": "run.py", "dirty": False, "started": "now"}
-
-
-def git(repo, *args):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True)
 
 
 class Repo(unittest.TestCase):
@@ -198,12 +186,13 @@ class Scenarios(Repo):
         self.addCleanup(patcher.stop)
         return entry
 
-    def go(self, entries, **options):
-        args = Namespace(auto=None, no_cache=False, keep=False, online=False, **options)
-        folder = self.root / f"report-{len(list(self.root.glob('report-*')))}"
-        with contextlib.redirect_stdout(io.StringIO()):
-            code = run.run_selected(entries, args, self.shared, META, folder)
-        return code, json.loads((folder / "report.json").read_text())["results"]
+    def go(self, entries, auto=None, no_cache=False):
+        args = Namespace(auto=auto, no_cache=no_cache, keep=False, online=False)
+        self.folder = self.root / f"report-{len(list(self.root.glob('report-*')))}"
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = run.run_selected(entries, args, self.shared, META, self.folder)
+        self.out = out.getvalue()
+        return code, json.loads((self.folder / "report.json").read_text())["results"]
 
 
 class RunTests(Scenarios):
@@ -216,7 +205,7 @@ class RunTests(Scenarios):
     def test_a_cached_pass_names_its_report_only_while_the_file_exists(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
-        first = self.root / "report-0/report.md"
+        first = self.folder / "report.md"
         self.assertIn(str(first), self.go([entry])[1][0]["evidence"][0]["text"])
         first.unlink()  # pre-push removes the checkout it ran in, reports included
         self.assertNotIn(str(first), self.go([entry])[1][0]["evidence"][0]["text"])
@@ -231,9 +220,7 @@ class RunTests(Scenarios):
     def test_no_cache_forces_a_run(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
-        args = Namespace(auto=None, no_cache=True, keep=False, online=False)
-        with contextlib.redirect_stdout(io.StringIO()):
-            run.run_selected([entry], args, self.shared, META, self.root / "forced")
+        self.go([entry], no_cache=True)
         self.assertEqual(self.calls["n1-a"], 2)
 
     def test_a_failure_is_never_cached(self):
@@ -256,11 +243,8 @@ class RunTests(Scenarios):
     def test_the_report_marks_cached_passes(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
-        folder = self.root / "marked"
-        args = Namespace(auto=None, no_cache=False, keep=False, online=False)
-        with contextlib.redirect_stdout(io.StringIO()):
-            run.run_selected([entry], args, self.shared, META, folder)
-        text = (folder / "report.md").read_text()
+        self.go([entry])
+        text = (self.folder / "report.md").read_text()
         self.assertIn("| n1-a | passed (cached) |", text)
         self.assertIn("1 passed, 0 failed, 0 skipped, 0 not automated (1 cached)", text)
 
@@ -273,13 +257,8 @@ class RunTests(Scenarios):
 
 
 class AutomaticRunTests(Scenarios):
-    def go(self, entries, auto="push", **options):
-        args = Namespace(auto=auto, no_cache=False, keep=False, online=False, **options)
-        folder = self.root / f"report-{len(list(self.root.glob('report-*')))}"
-        with contextlib.redirect_stdout(io.StringIO()) as out:
-            code = run.run_selected(entries, args, self.shared, META, folder)
-        self.out = out.getvalue()
-        return code, json.loads((folder / "report.json").read_text())["results"]
+    def go(self, entries, auto="push"):
+        return super().go(entries, auto)
 
     def test_a_skip_is_listed_in_a_push_blocks_a_tag_and_is_tried_again(self):
         entry = self.entry_for("n1-a")
