@@ -61,6 +61,41 @@ class DiagramCommandsTests(DiagramEditorTestCase):
         self.assertGreater(self.evaluate("DiagramEditor.state.view.zoom"), zoom)
         self.assertIsNone(self.evaluate("DiagramEditor.state.editing"))
 
+    def test_different_strokes_show_as_mixed_and_can_be_cleared(self):
+        a, b = self.example_nodes()
+        self.open_spec(nodes=[{**a, "stroke": "outline"}, {**b, "stroke": "arrow"}])
+        self.select("a", "b")
+        chosen = "document.querySelector('#inspector [data-field=stroke]')"
+        self.assertEqual(self.evaluate(f"{chosen}.selectedOptions[0].textContent"), "Mixed")
+        self.evaluate(f"{chosen}.value = ''; {chosen}.dispatchEvent(new Event('change'))")
+        self.assertFalse(any("stroke" in node for node in self.items("nodes").values()))
+
+    def test_commands_for_several_elements_leave_the_locked_ones_as_they_are(self):
+        a, b = self.example_nodes()
+        locked = {**a, "fill": "field", "stroke": "outline", "locked": True}
+        spec = self.open_spec(panels=[{"id": "p", "x": 60, "y": 20, "w": 20, "h": 8, "label": "C", "locked": True},
+                                      {"id": "q", "x": 0, "y": 0, "w": 10, "h": 10, "label": "B"}],
+                              nodes=[locked, b, {**b, "id": "c", "fill": "signal"}])
+        for change in (
+            "document.querySelector('#inspector [data-token=ink]').click()",
+            "(s => { s.value = 'arrow'; s.dispatchEvent(new Event('change')); })"
+            "(document.querySelector('#inspector [data-field=stroke]'))",
+            "DiagramEditor.select(['c']); DiagramEditor.run('copyStyle');"
+            " DiagramEditor.select(['a', 'b']); DiagramEditor.run('pasteStyle')",
+        ):
+            with self.subTest(change=change):
+                self.select("a", "b")
+                before = self.items("nodes")["b"]
+                self.evaluate(change)
+                self.assertEqual(self.items("nodes")["a"], locked)
+                self.assertNotEqual(self.items("nodes")["b"], before)
+        with self.subTest("a panel layout"):
+            self.select()
+            self.press("#inspector button[title^='Lay out 1x2']")
+            panels = self.items("panels")
+            self.assertEqual(panels["p"], spec["panels"][0])
+            self.assertEqual(panels["q"], {"id": "q", "x": 0, "y": 0, "w": 43, "h": 30, "label": "A"})
+
 
 if __name__ == "__main__":
     unittest.main()
