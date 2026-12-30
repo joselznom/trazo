@@ -190,12 +190,8 @@ def escape(text: str) -> str:
 
 def display_width(text: str) -> int:
     """Columns the text takes in a monospaced grid (wide characters count 2)."""
-    return sum(0 if unicodedata.combining(ch) else
+    return sum(0 if unicodedata.category(ch) in ("Mn", "Me", "Cf") else
                2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1 for ch in text)
-
-
-def pad(text: str, width: int) -> str:
-    return text + " " * (width - display_width(text))
 
 
 # -------------------------------------------------- files
@@ -980,7 +976,7 @@ def cell_line(widths: list[int], cells: list[tuple[int, int, str]]) -> str:
     out = "|"
     for start, end, text in cells:
         room = sum(widths[start:end]) + 3 * (end - start - 1)
-        out += " " + pad(text, room) + " |"
+        out += f" {text}{' ' * (room - display_width(text))} |"
     return out
 
 
