@@ -191,6 +191,21 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
                 self.assertEqual(sorted(self.evaluate("DiagramEditor.state.sel")), ["a", "b", "c"])
                 self.evaluate("DiagramEditor.run('undo')")
 
+    def test_ids_that_every_javascript_object_has_work_like_the_others(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["panels"] = [{"id": "valueOf", "x": 50, "y": 0, "w": 39, "h": 30}]
+        spec["nodes"][0]["id"], spec["edges"][0]["from"] = "constructor", "constructor.right"
+        spec["nodes"][1].update(panel="valueOf", x=5)
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        self.assertEqual(self.evaluate("[...document.querySelectorAll('#layers .lid')].map((n) => n.textContent)"),
+                         ["valueOf", "b", "constructor", "ab"])
+        x, y = self.node_client_point("constructor")
+        self.mouse("mousePressed", x + 30, y)
+        self.mouse("mouseReleased", x + 30, y)
+        self.assertEqual(self.evaluate("DiagramEditor.state.sel"), ["constructor"])
+
     def test_switching_diagrams_while_load_is_in_flight_does_not_leak_text_edit(self):
         second_path = diagram.diagram_path("example2")
         second_spec = json.loads(diagram.diagram_path("example").read_text(encoding="utf-8"))

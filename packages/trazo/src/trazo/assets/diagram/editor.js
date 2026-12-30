@@ -165,10 +165,8 @@
   }
 
   function parentMap(d = S.diagram) {
-    const parent = {};
-    for (const n of d.nodes || []) {
-      if (n.kind === "group") for (const c of n.children || []) parent[c] = n.id;
-    }
+    const parent = Object.create(null);
+    for (const n of d.nodes || []) for (const c of n.children || []) parent[c] = n.id;
     return parent;
   }
 
@@ -2699,11 +2697,11 @@
 
   function layerRows() {
     const parent = parentMap();
-    const byPanel = {};
+    const byPanel = Object.create(null);
     const loose = [];
     for (const n of S.diagram.nodes || []) {
       if (parent[n.id]) continue;
-      if (n.panel) (byPanel[n.panel] = byPanel[n.panel] || []).push(n);
+      if (n.panel) (byPanel[n.panel] ??= []).push(n);
       else loose.push(n);
     }
     const rows = [];
