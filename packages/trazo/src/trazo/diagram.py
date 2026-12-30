@@ -553,7 +553,6 @@ def source_stamp(source: bytes, values: dict[str, str], hashes: dict[str, str | 
 # ---------------------------------------------------- headless Chrome
 
 
-
 def font_faces(tokens: dict[str, Any]) -> str:
     return "\n".join(
         f"@font-face {{ font-family: '{f['family']}'; font-weight: {f['weight']}; "
@@ -943,10 +942,6 @@ def load_history() -> list[dict[str, Any]]:
     return HISTORY.load()
 
 
-def save_history(history: list[dict[str, Any]]) -> None:
-    HISTORY.save(history)
-
-
 def write_diagram(path: Path, data: bytes, label: str) -> None:
     """Write a diagram atomically and record the previous text for undo."""
     HISTORY.write_file(path, data, label)
@@ -1066,12 +1061,10 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
         collection, item = find_item(diagram, element)
         diagram[collection].remove(item)
         if op.get("cascade"):
-            prefix = f"{element}."
-            diagram["edges"] = [e for e in diagram.get("edges", [])
-                                if not (str(e.get("from", "")).startswith(prefix)
-                                        or str(e.get("to", "")).startswith(prefix))]
             gone = {element}
             while gone:
+                diagram["edges"] = [e for e in diagram.get("edges", [])
+                                    if not {str(e.get(end, "")).split(".")[0] for end in ("from", "to")} & gone]
                 for node in diagram.get("nodes", []):
                     if node.get("kind") == "group":
                         node["children"] = [c for c in node.get("children", []) if c not in gone]
@@ -1082,6 +1075,9 @@ def apply_op(diagram: dict[str, Any], op: dict[str, Any]) -> str:
                 for node in diagram.get("nodes", []):
                     if node.get("panel") == element:
                         node.pop("panel")
+                        if node.get("kind") != "group":
+                            for axis in ("x", "y"):
+                                node[axis] = round(node.get(axis, 0) + item.get(axis, 0), 4)
         return f"remove {element}"
     if kind == "move":
         element = str(op.get("id"))
@@ -1212,7 +1208,7 @@ def cmd_export(names: list[str], force: bool, stale: bool = False) -> int:
     return 1 if failed else 0
 
 
-def describe_text(blocks: Any, lines: list[dict[str, Any]]) -> str:
+def describe_text(lines: list[dict[str, Any]]) -> str:
     rendered = " / ".join(line["text"] for line in lines)
     return f'"{rendered}"' if rendered else "(no text)"
 
@@ -1251,7 +1247,7 @@ def cmd_describe(name: str) -> int:
         if node.get("text"):
             lines = node["text"]["lines"]
             print(f"    text, {len(lines)} line(s), {', '.join(f'{s:g}' for s in node['fonts_pt'])} pt: "
-                  f"{describe_text(spec.get('text'), lines)}")
+                  f"{describe_text(lines)}")
     for edge in geometry["edges"]:
         spec = next(e for e in d["edges"] if e["id"] == edge["id"])
         route = " -> ".join(f"({mm(x)}, {mm(y)})" for x, y in edge["points"])

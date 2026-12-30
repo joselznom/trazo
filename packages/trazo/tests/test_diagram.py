@@ -44,6 +44,33 @@ class ValidationTests(unittest.TestCase):
 
 
 class PatchTests(unittest.TestCase):
+    def setUp(self):
+        self.path = _support.ROOT / "patched.json"
+        self.addCleanup(self.path.unlink, missing_ok=True)
+        self.addCleanup(diagram.HISTORY_PATH.unlink, missing_ok=True)
+
+    def remove(self, element: str, **content) -> dict:
+        """The diagram after `patch` removed the element with cascade."""
+        self.path.write_text(json.dumps({"schema_version": 1, "canvas": {"width_mm": 89, "height_mm": 30}, **content}))
+        ops = self.path.with_name("ops.json")
+        self.addCleanup(ops.unlink, missing_ok=True)
+        ops.write_text(json.dumps({"op": "remove", "id": element, "cascade": True}))
+        self.assertEqual(diagram.main(["patch", str(self.path), str(ops)]), 0)
+        return json.loads(self.path.read_text())
+
+    def test_removing_the_last_shape_of_a_group_also_removes_the_arrow_of_the_group(self):
+        box = {"kind": "box", "x": 5, "y": 5, "w": 10, "h": 10}
+        left = self.remove("a", nodes=[{"id": "a", **box}, {"id": "b", **box}, {"id": "g", "kind": "group", "children": ["a"]}],
+                           edges=[{"id": "e", "from": "g.right", "to": "b.left"}])
+        self.assertEqual(([node["id"] for node in left["nodes"]], left["edges"]), (["b"], []))
+
+    def test_the_shapes_of_a_removed_panel_stay_where_they_are(self):
+        left = self.remove("p", panels=[{"id": "p", "x": 50, "y": 20, "w": 30, "h": 10}],
+                           nodes=[{"id": "c", "kind": "text", "x": 2, "y": 3, "panel": "p"},
+                                  {"id": "g", "kind": "group", "children": ["c"], "panel": "p"}])
+        self.assertEqual(left["nodes"], [{"id": "c", "kind": "text", "x": 52, "y": 23},
+                                         {"id": "g", "kind": "group", "children": ["c"]}])
+
     def test_operations_that_are_not_utf_8_are_refused_with_a_message(self):
         ops = _support.ROOT / "ops.json"
         self.addCleanup(ops.unlink)
