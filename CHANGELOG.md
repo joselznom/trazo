@@ -48,7 +48,6 @@ A paper now carries much shorter agent instructions.
   of stopping the build.
 - The table editor no longer raises an error after an undo that finds the
   table changed by another program.
-- The preview inside ChatGPT no longer raises an error as it opens.
 - Resizing the window while the preview loads no longer stops it from
   starting.
 - The caption of a table written in Markdown can be edited in a file with
@@ -77,6 +76,9 @@ A paper now carries much shorter agent instructions.
 - Web addresses of the preview that none of its pages used:
   `/__table-comments`, `/__table-status`, `/__diagrams/comments`,
   `/__diagrams/status` and `/__diagrams/cancel-export` (#80).
+- The copy of the preview drawn inside the chat (the MCP Apps view), with its
+  two extra tools. The Claude and ChatGPT plugins already had it turned off:
+  the preview opens in the browser, as before (#82).
 
 ### Upgrade notes
 
