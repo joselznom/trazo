@@ -72,6 +72,32 @@ A paper now carries much shorter agent instructions.
 - The paper's README and the `import-word-edits` skill no longer send you to
   the Diff tab, which is gone. They point to the changes marked in the
   preview's text and to **Edits** above the page (#84).
+- In the Source tab, **Overwrite** writes your text even when you had undone
+  your edit. Before, the file kept the other program's text while the tab said
+  "saved" (#85).
+- Pasting several paragraphs into a list item that has a nested list no longer
+  joins the last word of one to the first of the next, and pasting a single
+  space puts it in (#85).
+- When a save is refused, pressing **Edit Markdown** again returns to the box
+  that is already open, with what you typed. Before, it opened a second box
+  and left the first one stuck on the page (#85).
+- When the comments cannot be read, the Comments panel gives the reason and
+  keeps trying. Before, it said "No comments". If a deletion is refused, its
+  question closes (#85).
+- After one failed request, the preview asks again for the paper's values and
+  references. Before, values read "Unknown key" and the `@` menu had no
+  references until the next build. The menu also opens again on the next `@`
+  after you close it with Esc (#85).
+- **Go to text** in an enlarged figure or table goes to the right place when a
+  build changed it meanwhile (#85).
+- Copying a paragraph's label says when the copy failed. Before, it always
+  said "copied" (#85).
+- The Export menu keeps the full build disabled for a document that has none
+  (#85).
+- The preview stops its pulse and slides when your system asks for less
+  motion, the **Accept** and **Reject** buttons follow the preview's style,
+  **Go to** shows no empty tooltip, and the build status dot has its full size
+  (#85).
 
 ### Removed
 

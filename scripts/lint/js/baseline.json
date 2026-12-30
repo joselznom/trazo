@@ -111,7 +111,7 @@
   "Object is possibly 'null'.": {
    "diagram/editor.js": 17,
    "preview/preview-edits.js": 2,
-   "preview/preview-history.js": 6,
+   "preview/preview-history.js": 5,
    "preview/preview-new-comments.js": 3,
    "preview/preview-paragraphs.js": 7,
    "preview/preview-submission.js": 2,
@@ -206,9 +206,6 @@
   "The value assigned to 'data' is not used in subsequent statements.": {
    "diagram/comments.js": 1
   },
-  "The value assigned to 'handoff' is not used in subsequent statements.": {
-   "preview/preview.js": 1
-  },
   "The value assigned to 'on' is not used in subsequent statements.": {
    "diagram/editor.js": 1
   }
@@ -272,8 +269,7 @@
    "diagram/comments.js": 1
   },
   "Possible race condition: `polling` might be reassigned based on an outdated value of `polling`.": {
-   "app/app.js": 1,
-   "preview/preview.js": 2
+   "app/app.js": 1
   },
   "Possible race condition: `state.busy` might be assigned based on an outdated state of `state`.": {
    "preview/preview-captions.js": 2
@@ -308,7 +304,7 @@
    "preview/preview-figures.js": 2,
    "preview/preview-history.js": 2,
    "preview/preview-new-comments.js": 2,
-   "preview/preview-page.js": 3,
+   "preview/preview-page.js": 2,
    "preview/preview-source.js": 2,
    "preview/preview-submission.js": 4,
    "preview/preview-update.js": 2,
