@@ -143,7 +143,7 @@ class SubstitutionTests(unittest.TestCase):
         part.write_text("N = {{v:a.n}}\n", encoding="utf-8")
         doc = self.tmp / "doc.md"
         doc.write_text(f"!include {part}\n", encoding="utf-8")
-        out = expand.expand_files([doc], values_path=self.values_path, check_inputs=False)
+        out = expand.expand_files([doc], values_path=self.values_path)
         self.assertIn("N = 1,000", out)
 
     def test_includes_in_fenced_code_blocks_are_text(self):

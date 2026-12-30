@@ -26,8 +26,7 @@ ROOT = PROJECT.root
 VALUES_PATH = PROJECT.path("values")
 VALUES_HINT = PROJECT.command_hint("values")
 # Groups: the key and the optional format name ("" without one).
-KEY_PATTERN = r"\{\{v:([A-Za-z0-9_.\-]+)(?:\|([A-Za-z0-9_.\-]+))?\}\}"
-PLACEHOLDER = re.compile(KEY_PATTERN)
+PLACEHOLDER = re.compile(r"\{\{v:([A-Za-z0-9_.\-]+)(?:\|([A-Za-z0-9_.\-]+))?\}\}")
 INLINE_CODE = re.compile(r"(?P<ticks>`+)(?:(?!(?P=ticks)).)+?(?P=ticks)")
 FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
 
@@ -63,15 +62,14 @@ def load_entries(path=VALUES_PATH, check_inputs=True):
 class Values(dict):
     """key -> text, plus "key|name" -> formatted value, computed when first used."""
 
-    def __init__(self, entries=None, *, path=VALUES_PATH, check_inputs=True):
+    def __init__(self, entries=None, *, path=VALUES_PATH):
         super().__init__({key: entry["text"] for key, entry in (entries or {}).items()})
         self.entries = entries
         self.path = path
-        self.check_inputs = check_inputs
 
     def __missing__(self, name):
         if self.entries is None:
-            self.entries = load_entries(self.path, self.check_inputs)
+            self.entries = load_entries(self.path)
             self.update({key: entry["text"] for key, entry in self.entries.items()})
             if name in self:
                 return self[name]
@@ -300,8 +298,7 @@ def form_sections(text, mark=False):
     return "".join(lines)
 
 
-def expand_files(paths, values_path=VALUES_PATH, check_inputs=True, mark=False, document=None, with_authors=False,
-                 read=None):
+def expand_files(paths, values_path=VALUES_PATH, mark=False, document=None, with_authors=False, read=None):
     from .frontmatter import render
     paths = [Path(path) for path in paths]
     document = document or PROJECT.source_document(paths)
@@ -317,7 +314,7 @@ def expand_files(paths, values_path=VALUES_PATH, check_inputs=True, mark=False, 
     if document is not None:
         text = render(text, document, with_authors)
     if PLACEHOLDER.search(text):
-        text = substitute(text, Values(path=values_path, check_inputs=check_inputs), mark)
+        text = substitute(text, Values(path=values_path), mark)
     from .abbreviations import render as render_abbreviations
     text = render_abbreviations(text, PROJECT.config["abbreviations"])
     return text
