@@ -73,7 +73,7 @@ def take_blocks(base: str, current: str) -> str:
                 out.append(Piece(old[prose[0]].text, prose.pop(0), None))
             out.append(Piece(_with_reviewed_caption(new[j], reviewed), None, j))
         out += [Piece(old[i].text, i, None) for i in prose]
-    return _joined(out, new)
+    return _joined(out, new, "\r\n" if "\r\n" in current else "\n")
 
 
 def _label(chunk: Chunk) -> str | None:
@@ -185,12 +185,12 @@ def _with_caption_text(new: str, old: str) -> str:
     return new[:lead + mine.start(2)] + theirs[2] + new[lead + mine.end(2):]
 
 
-def _joined(taken: list[Piece], new: list[Chunk]) -> str:
+def _joined(taken: list[Piece], new: list[Chunk], newline: str) -> str:
     out = ""
     for before, piece in zip([None, *taken], taken):
         if before and not SEPARATED.search(out):
-            blank = "" if _touching(before, piece, new) else "\n"
-            out += blank if out.endswith("\n") else "\n" + blank
+            blank = "" if _touching(before, piece, new) else newline
+            out += blank if out.endswith("\n") else newline + blank
         out += piece.text
     return out
 

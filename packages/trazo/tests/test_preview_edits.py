@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import _support
 
-from trazo import diagram, preview, preview_export
+from trazo import diagram, preview, preview_captions, preview_edits, preview_export
 
 
 class SourceEdits(unittest.TestCase):
@@ -95,6 +95,23 @@ class SourceEdits(unittest.TestCase):
                     change("::: nested")
                 change("")
                 self.assertEqual(self.path.read_text(), original)
+
+    def test_a_table_caption_that_starts_with_code_is_shown_whole(self):
+        for marker in ("Table: ", ": ", "Table:"):
+            text = marker + "`<!--` opens a comment. {#tbl:code}\n"
+            with self.subTest(marker=marker):
+                self.assertEqual([text[start:end] for start, end in preview_edits.table_captions(text, "tbl:code")],
+                                 ["`<!--` opens a comment."])
+
+    def test_a_table_note_keeps_windows_line_endings(self):
+        for after in ("\n\nAfter.\n", "\n", ""):
+            original = text = f"Table: Title. {{#tbl:note}}\n\n| A |\n|---|\n| 1 |{after}".replace("\n", "\r\n")
+            for note in ("One.\n\nTwo.", "Three.", ""):
+                text = preview_captions.with_table_note(text, "tbl:note", note)
+                with self.subTest(after=after, note=note):
+                    self.assertNotRegex(text, r"(?<!\r)\n|\r(?!\n)")
+                    self.assertIn(note.replace("\n", "\r\n"), text)
+            self.assertEqual(text, original)
 
     def test_markdown_table_note_is_removed_when_its_closing_fence_ends_in_other_whitespace(self):
         # One CRLF line in an LF file, a non-breaking space, a form feed: the note

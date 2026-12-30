@@ -106,15 +106,17 @@ def with_table_note(text, identifier, note):
     if located is None:
         raise Conflict("the table changed on disk; reload its caption")
     span, end = located["note"], located["end"]
-    body = "\n\n".join(" ".join(p.split()) for p in re.split(r"\n\s*\n", note) if p.strip())
+    newline = "\r\n" if "\r\n" in text else "\n"
+    body = (newline * 2).join(" ".join(p.split()) for p in re.split(r"\n\s*\n", note) if p.strip())
     if span:
         if body:
             return text[:span[0]] + body + text[span[1]:]
         # Remove the whole block: its blank line, fences and text.
-        return text[:end] + text[located["stop"]:]
+        return (text[:end] + text[located["stop"]:]).removesuffix("\r")
     if not body:
         return text
-    return text[:end] + f"\n\n{table.NOTE_OPEN}\n{body}\n:::" + text[end:]
+    before = text[:end].removesuffix("\r")
+    return before + newline * 2 + newline.join((table.NOTE_OPEN, body, ":::")) + text[len(before):]
 
 
 def change_table_caption(request):

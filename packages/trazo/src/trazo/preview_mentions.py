@@ -17,7 +17,8 @@ from .local_server import RequestError
 
 NEW_CHIP_FIRST, NEW_CHIP_LAST = 0xE800, 0xEFFF
 FIELD = re.compile(r"(?:%[^\n]*+|[^}%])*?([\w-]+)\s*=\s*")
-AFTER_BARE_VALUE = re.compile(r"[\s,}%]")
+AFTER_BARE_VALUE = re.compile(r"[\s,}%#]")
+JOINED = re.compile(r"\s*#\s*")
 
 
 def _value(entry: str, start: int) -> tuple[str, int]:
@@ -39,6 +40,9 @@ def _fields(entry: str) -> dict[str, str]:
     at = 0
     while found := FIELD.match(entry, at):
         value, at = _value(entry, found.end())
+        while joined := JOINED.match(entry, at):
+            part, at = _value(entry, joined.end())
+            value += part
         fields.setdefault(found[1].lower(), " ".join(re.sub("[{}]", "", value).split()))
     return fields
 

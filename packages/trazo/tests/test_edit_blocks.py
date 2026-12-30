@@ -109,6 +109,14 @@ class TakeBlocksTests(unittest.TestCase):
                     base, current = f"Año.{end}", f"Año.\n\n{block}".replace("\n", end or "\n")
                     self.assertEqual(pending(take_blocks(base, current), current), [])
 
+    def test_a_simple_table_added_with_windows_line_endings_is_no_part_of_an_edit(self):
+        table = "Left   Right\r\n-----  -----\r\n1      2\r\n"
+        self.assertEqual(pending("Año.\r\n", f"Años.\r\n\r\n{table}"), [("Año", "Años")])
+
+    def test_a_block_joined_to_the_reviewed_text_keeps_the_line_endings_of_the_file(self):
+        figure = FIGURE.replace("\n", "\r\n")
+        self.assertEqual(take_blocks("Año.", f"Años.\r\n\r\n{figure}"), f"Año.\r\n\r\n{figure}")
+
     def test_a_new_file_keeps_its_prose_pending(self):
         found = pending("", f"# New\n\nText.\n\n{FIGURE}")
         self.assertEqual("".join(new for _, new in found).strip(), "# New\n\nText.")

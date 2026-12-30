@@ -25,6 +25,7 @@ from .portable import lock, replace, sync, sync_folder, try_lock, unlock
 from .project import PROJECT
 
 ROOT = PROJECT.root
+RANDOM_PART = "[a-z0-9_]{8}"  # as tempfile names what it creates
 REVIEW_DIR = Path(os.environ.get("PREVIEW_REVIEW_DIR") or PROJECT.path("review"))
 LOCK_PATH = REVIEW_DIR / ".lock"
 _THREAD_LOCK = threading.Lock()
@@ -85,7 +86,7 @@ def remove_orphans(path: Path) -> None:
     """Remove the temporary files killed writers of `path` left: named as
     write_atomic names them, older than ORPHAN_SECONDS and not locked. Never
     an error of the write that calls it."""
-    pattern = re.compile(re.escape(path.name) + r"\.[a-z0-9_]{8}\.tmp")
+    pattern = re.compile(re.escape(path.name + ".") + RANDOM_PART + r"\.tmp")
     try:
         names = os.listdir(path.parent)
     except OSError:
@@ -104,8 +105,9 @@ def scratch_folder(parent: Path, prefix: str) -> Iterator[Path]:
     """A temporary folder in `parent`, locked through its `.lock` file while in
     use and removed after. The folders with `prefix` that killed users left
     there are removed first, as remove_orphans does for files."""
+    pattern = re.compile(re.escape(prefix) + RANDOM_PART)
     for leftover in parent.iterdir():
-        if leftover.name.startswith(prefix) and leftover.is_dir() and _abandoned(leftover, leftover / ".lock"):
+        if pattern.fullmatch(leftover.name) and leftover.is_dir() and _abandoned(leftover, leftover / ".lock"):
             shutil.rmtree(leftover, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix=prefix, dir=parent) as folder, \
             open(Path(folder) / ".lock", "wb") as handle:

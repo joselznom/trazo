@@ -78,12 +78,14 @@ def table_captions(text, identifier):
     outside the editable span. Continuation lines belong to the same paragraph.
     """
     plain = markdown_context(text)
-    for match in re.finditer(r"(?m)^ {0,3}(?:Table:|:)\s+([^\n]*(?:\n(?!\s*\n)[^\n]+)*)", plain):
-        paragraph = match[1]
+    for match in re.finditer(r"(?m)^( {0,3}(?:Table:|:))(?=\s)[^\n]*(?:\n(?!\s*\n)[^\n]+)*", plain):
+        start = match.end(1)
+        while text[start:start + 1].isspace():
+            start += 1
+        paragraph = plain[start:match.end()]
         attrs = re.search(r"\{([^{}]*)\}[ \t\r]*$", paragraph)
         if not attrs or not re.search(r"(?:^|\s)#" + re.escape(identifier) + r"(?:\s|$)", attrs[1]):
             continue
-        start = match.start(1)
         end = start + attrs.start()
         while end > start and text[end - 1].isspace():
             end -= 1
@@ -93,7 +95,7 @@ def table_captions(text, identifier):
 NOTE_OPEN = re.compile(r"^ {0,3}(:{3,})\s*(?:\{[^{}\n]*\.table-note(?=[\s}])[^{}\n]*\}|table-note)\s*$")
 NOTE_CLOSE = re.compile(r"^ {0,3}:{3,}\s*$")
 TABLE_START = re.compile(r"^ {0,3}(?:[|+]|-{3,}[\s-]*$)")
-RULE = re.compile(r"^ {0,3}[-:|+ ]*-{3}[-:|+ ]*$")
+RULE = re.compile(r"^ {0,3}[-:|+ ]*-{3}[-:|+ ]*\r?$")
 
 
 def blocks(plain):
@@ -153,7 +155,8 @@ def locate_table(text, identifier):
             body_start = offset = following[0] + len(first) + 1
             for line in plain[body_start:].splitlines(keepends=True):
                 if NOTE_CLOSE.match(line.rstrip("\n")):
+                    body = plain[body_start:offset]
                     return {"start": start, "end": end, "stop": offset + len(line.rstrip("\n")),
-                            "note": (body_start, max(body_start, offset - 1))}
+                            "note": (body_start, body_start + len(body.removesuffix("\n").removesuffix("\r")))}
                 offset += len(line)
     return {"start": start, "end": end, "stop": end, "note": None}

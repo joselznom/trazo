@@ -109,12 +109,16 @@ A paper now carries much shorter agent instructions.
 - A Word build no longer deletes a folder of yours beside the Word file when
   its name starts with `.trazo-` (#86).
 - You can edit a figure or table caption that follows an inline `<!--` or
-  stands between two LaTeX-style quotes (#86).
+  stands between two LaTeX-style quotes, and a table caption that starts with
+  code shows whole in its editor (#86).
 - Clicking a paragraph finds its source in a file with an unfinished
   `!include` line, and no longer opens an example inside a code block (#86).
 - The `@` menu shows the title and year of every valid BibTeX entry, such as
   one with a year without braces or a title over several lines, and ignores
   commented-out lines (#86).
+- In a file with Windows line endings, a new simple table is no longer part of
+  the pending edit beside it, and a table note is saved with the file's own
+  line endings (#86).
 - When a table or diagram save keeps text that another program wrote at the
   same moment, trazo says where it kept it (#86).
 - `trazo review word` counts a passage moved with Track Changes once (#86).

@@ -118,6 +118,7 @@ class WordBuild(unittest.TestCase):
             authors_folder = root / "output/.trazo-backup"
             authors_folder.mkdir()
             (authors_folder / "notes.md").write_text("")
+            (authors_folder / ".lock").write_text("")
             for old in (left[0], authors_folder):
                 age(old)
             (root / "pause").unlink()
