@@ -23,12 +23,9 @@ POST /__diagrams/file/NAME          save {diagram, base_sha256, autosave?, clien
                                     validation and history as `trazo diagram patch`.
 GET  /__diagrams/payload/NAME       renderer input {name, sha256, payload: {diagram,
                                     tokens, values, embeds, images} or null, issues}
-GET  /__diagrams/check/NAME[?exports=1]
-                                    the `trazo diagram check NAME --json` result
-                                    (exports=1 adds the stale-export check)
-POST /__diagrams/export/NAME        start `trazo diagram export NAME` ({force?});
-                                    one at a time, 409 while one runs
-POST /__diagrams/cancel-export      stop the running export
+GET  /__diagrams/check/NAME         the `trazo diagram check NAME --json` result
+POST /__diagrams/export/NAME        start `trazo diagram export NAME`; one at a
+                                    time, 409 while one runs
 GET  /__diagrams/export             export status {state: idle|running|ok|error,
                                     name, started, finished, exit_code, messages}
 GET  /__diagrams/embeds             figures/output/plots/*.svg [{path, bytes,
@@ -223,7 +220,7 @@ class SharedChrome:
             self.chrome.discard()
             self.chrome = None
 
-    def check(self, name: str, exports: bool) -> dict[str, Any]:
+    def check(self, name: str) -> dict[str, Any]:
         path = diagram_file(name)
         try:
             dg.read_diagram(path)  # load errors need no Chrome
@@ -246,8 +243,6 @@ class SharedChrome:
             except Exception:
                 self.drop()
                 raise
-            if exports and result.stamp:
-                result.issues += dg.stale_exports(result)
             return {**dg.check_payload(result), "revision": result.revision}
         finally:
             self.last_used = time.monotonic()
@@ -284,23 +279,10 @@ def export_status() -> dict[str, Any]:
 def start_export(name: str, request: Any) -> dict[str, Any]:
     if not isinstance(request, dict):
         raise RequestError("request body must be a JSON object")
-    force = request.get("force", False)
-    if not isinstance(force, bool):
-        raise RequestError("force must be a boolean")
     diagram_file(name)
     command = [sys.executable, "-m", "trazo", "diagram", "export", name]
-    if force:
-        command.append("--force")
     if not EXPORT_JOB.start(command, ROOT, EXPORT_TIMEOUT, name=name):
         raise Conflict(f"an export is already running ({export_status()['name']})")
-    return export_status()
-
-
-def cancel_export(request: Any) -> dict[str, Any]:
-    if not isinstance(request, dict):
-        raise RequestError("request body must be a JSON object")
-    if not EXPORT_JOB.stop("cancelled"):
-        raise Conflict("no export is running")
     return export_status()
 
 
@@ -350,7 +332,6 @@ def get_route(path: str, query: dict[str, list[str]]) -> Route | None:
     if not path.startswith(PREFIX):
         return None
     route = path[len(PREFIX):]
-    first = lambda key: query.get(key, [None])[0]  # noqa: E731
     fixed: dict[str, Route] = {
         "tokens": dg.load_tokens, "values": all_values, "list": list_diagrams,
         "embeds": list_embeds, "export": export_status}
@@ -363,7 +344,7 @@ def get_route(path: str, query: dict[str, list[str]]) -> Route | None:
         if kind == "payload":
             return lambda: get_payload(name)
         if kind == "check":
-            return lambda: CHECKER.check(name, first("exports") in ("1", "true"))
+            return lambda: CHECKER.check(name)
     return unknown
 
 
@@ -375,8 +356,6 @@ def post_route(path: str, body: Callable[[], Any]) -> Route | None:
     if not path.startswith(PREFIX):
         return None
     route = path[len(PREFIX):]
-    if route == "cancel-export":
-        return lambda: cancel_export(body())
     kind, name = split_name(route)
     if name is not None:
         if kind == "file":
