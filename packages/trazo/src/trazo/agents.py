@@ -108,7 +108,7 @@ def is_authors(path: Path) -> bool:
 
 def iter_files(path: Path) -> list[Path]:
     return sorted(p for p in path.rglob("*")
-                  if p.is_file() and "__pycache__" not in p.parts and p.name != ".DS_Store")
+                  if p.is_file() and "__pycache__" not in p.parts and p.name not in (".DS_Store", MARKER_NAME))
 
 
 def shown(path: Path, root: Path) -> str:
@@ -170,7 +170,8 @@ def copy_skill(source: Path, target: Path, marker: str) -> None:
         remove_copy(target)
     target.mkdir()
     marker_path(target).write_bytes(marker.encode("utf-8"))  # as check compares it, LF on Windows too  # allow raw-write: a generated copy, made again when it differs
-    shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"), dirs_exist_ok=True)
+    shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__", ".DS_Store", MARKER_NAME),
+                    dirs_exist_ok=True)
 
 
 def check(skills: dict[str, Path], project: Project) -> list[str]:

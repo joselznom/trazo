@@ -131,6 +131,12 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(agents.main(["--check"]), 1)
         self.assertIn("out of sync", err.getvalue())
 
+    def test_a_project_skill_made_from_a_generated_copy_is_in_sync(self):
+        (self.own / "comments" / agents.MARKER_NAME).write_text("Generated from another folder.\n")
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(agents.main([]), 0)
+            self.assertEqual(agents.main(["--check"]), 0, err.getvalue())
+
     def test_sync_refuses_to_replace_a_skill_the_author_wrote(self):
         for skill in ("comments", "journal-submission"):  # a project skill's name, a trazo skill's
             with self.subTest(skill=skill):
