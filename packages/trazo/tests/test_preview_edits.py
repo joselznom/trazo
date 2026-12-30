@@ -170,7 +170,7 @@ class ObjectExports(unittest.TestCase):
         self.addCleanup(metadata.write_bytes, original)
         metadata.write_text(json.dumps({"title": "Export Document Title", "author": [
             {"name": "Structured Export Author", "affiliations": [{"name": "Export Institution"}]}]}))
-        for kind, identifier in (("section", "export-selected"), ("figure", "fig:export-second"),
+        for kind, identifier in (("section", ["export-selected"]), ("figure", "fig:export-second"),
                                  ("table", "tbl:export-second")):
             with self.subTest(kind=kind):
                 document, _ = self.docx(kind, identifier)
@@ -198,7 +198,7 @@ class ObjectExports(unittest.TestCase):
         self.assertEqual([b.get(f"{{{ns['w']}}}type") for b in breaks], ["page"])
 
     def test_section_table_and_figure_exports_preserve_numbers_and_docx_content(self):
-        section, xml = self.docx("section", "export-selected")
+        section, xml = self.docx("section", ["export-selected"])
         text = "".join(section.itertext())
         self.assertIn("Export selected", text)
         self.assertNotIn("Export first", text)

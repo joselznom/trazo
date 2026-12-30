@@ -260,7 +260,7 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
                     self.assertIn("120 [1]", fields["Abbreviations"]["text"])
                     self.assertRegex(fields["Abbreviations"]["text"], r"see tbl\.\s+1")
                     with patch.object(preview_export, "PROJECT", project):
-                        data, _, _ = preview_export.export("manuscript", "section", "abbreviations", "docx")
+                        data = preview_export.export("manuscript", "section", ["abbreviations"], "docx")[0]
                     with zipfile.ZipFile(io.BytesIO(data)) as archive:
                         document = ET.fromstring(archive.read("word/document.xml"))
                     self.assertIn("Imaging", "".join(document.itertext()))
