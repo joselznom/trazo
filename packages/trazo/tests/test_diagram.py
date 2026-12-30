@@ -8,7 +8,7 @@ from pathlib import Path
 
 import _support
 
-from trazo import diagram, table
+from trazo import diagram, table_cli
 
 
 class ValidationTests(unittest.TestCase):
@@ -96,7 +96,7 @@ class PatchTests(unittest.TestCase):
         ops = _support.ROOT / "ops.json"
         self.addCleanup(ops.unlink)
         ops.write_text('{"op": "remove", "id": "a"}', encoding="utf-16")
-        for command, name in ((diagram, "example"), (table, "results")):
+        for command, name in ((diagram, "example"), (table_cli, "results")):
             with self.subTest(command=command.__name__), contextlib.redirect_stderr(io.StringIO()) as printed:
                 self.assertEqual(command.main(["patch", name, str(ops)]), 1)
                 self.assertIn("operations are not valid JSON", printed.getvalue())
