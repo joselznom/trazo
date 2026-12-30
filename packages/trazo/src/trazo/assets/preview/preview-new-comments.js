@@ -149,8 +149,7 @@
         navId = added.id;
         useFilter("active");
         renderComments();
-        const cardEl = $(`.pv-card[data-id="${navId}"]`, panel);
-        if (cardEl) cardEl.scrollIntoView({ block: "nearest" });
+        showCard();
       }
     }
   };

@@ -148,6 +148,7 @@
     renderComments();
   });
 
+  const showCard = () => $(`.pv-card[data-id="${navId}"]`, panel)?.scrollIntoView({ block: "nearest" });
   // Jump to the next/previous open or to-check comment in this view.
   function step(dir) {
     if (!nav.length) return;
@@ -158,8 +159,7 @@
     useFilter("active");
     renderComments();
     showCommentTarget(next.c, next.hit);
-    const cardEl = $(`.pv-card[data-id="${navId}"]`, panel);
-    if (cardEl) cardEl.scrollIntoView({ block: "nearest" });
+    showCard();
   }
   for (const b of $$("[data-step]", right)) b.addEventListener("click", () => step(Number(b.dataset.step)));
 
@@ -238,8 +238,7 @@
     const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
     return r ? { node: r.startContainer, offset: r.startOffset } : null;
   }
-  const rangeHas = (range, at) => range.startContainer.ownerDocument === document
-    && range.comparePoint(at.node, at.offset) === 0;
+  const rangeHas = (range, at) => range.comparePoint(at.node, at.offset) === 0;
   // The highlights of this page under a point; where there is none, those of
   // the paragraph whose text changed (they have no range, only a margin bar).
   const marksAt = (at) => {
@@ -270,8 +269,7 @@
     useFilter("active");
     showSide("comments");
     renderComments();
-    const cardEl = $(`.pv-card[data-id="${navId}"]`, panel);
-    if (cardEl) cardEl.scrollIntoView({ block: "nearest" });
+    showCard();
   }, true);
 
   document.addEventListener("keydown", (e) => {

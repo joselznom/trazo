@@ -224,9 +224,9 @@
   }
 
   // Every redraw (a card click, a view switch, each reload of the comments)
-  // locates every comment against every element. A document's text never
-  // changes under its analysis, so a place is kept per analysis and comment
-  // until a field locateIn reads changes.
+  // locates every comment against every element, so a place is kept per
+  // analysis and comment until an in-place update or until a field locateIn
+  // reads changes.
   const placeCache = new WeakMap();  // analysis -> Map(comment id -> {fields, hit})
   function locateCached(a, c) {
     let places = placeCache.get(a);
