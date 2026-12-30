@@ -42,6 +42,14 @@ class ShellTests(PreviewBrowserTestCase):
                          "Viewer scripts did not load; reload the page.")
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-app-root')"))
 
+    def test_a_page_an_earlier_trazo_built_shows_why_the_new_build_failed(self):
+        page = preview.OUT_DIR / "manuscript.html"
+        model = '<script src="/__assets/preview/preview-model.js"></script>'
+        page.write_text(page.read_text().replace(model, '<script src="/__assets/app/app.js"></script>' + model))
+        preview.STATE["manuscript"].update(ok=False, error="unknown value key: age", version=1)
+        self.open()
+        self.wait_for("document.querySelector('.pv-banner').textContent.includes('unknown value key: age')")
+
     def test_initial_shell_waits_without_disabling_native_transitions(self):
         from trazo import server
         self.open()

@@ -1,6 +1,7 @@
 // Shared workspace services. No build step or external browser dependencies.
 (function () {
   "use strict";
+  if (window.Trazo) return;
   // A page change fades into the new page's first frame. On a loaded machine Chrome can show that
   // frame while app.css still hides the body; skip that fade rather than fade into a blank page.
   addEventListener("pagereveal", (e) => {
