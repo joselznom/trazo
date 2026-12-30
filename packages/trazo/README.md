@@ -32,8 +32,8 @@ setup made. A project lock stays unchanged when trazo is updated.
 `trazo new FOLDER [--kind report] [--no-example] [--title T]` creates a
 paper without Copier, git or a network: what `copier copy` writes, plus
 `.trazo/manifest.json`. `trazo update [FOLDER]` updates such a paper to
-the template of the trazo that runs it (so run a newer trazo, not the
-project's pinned one): unchanged files are replaced, changed ones get `<file>.new`.
+the template of the trazo that runs it (so update the plugin and run its
+setup first): unchanged files are replaced, changed ones get `<file>.new`.
 
 Each command has `--help`.
 
@@ -98,9 +98,9 @@ tables export as DOCX or Markdown. Captions, original object numbers and
 citation numbers are kept.
 Exports use the complete Markdown pipeline before selecting the object.
 `[paths] reference_doc` sets the Word style document, which must exist, and
-`[commands] pandoc` sets the HTML preview and export executable. Both old
-and new Pandoc math options are supported automatically. SVG captions use
-standard SVG foreign content for styled text and equations; view them in a
+`[commands] pandoc` sets the Pandoc of Word builds, the HTML preview and
+exports. Both old and new Pandoc math options are supported automatically.
+SVG captions use standard SVG foreign content for styled text and equations; view them in a
 browser.
 
 **Edit source** opens the Markdown of a figure with multiple panels.
@@ -128,11 +128,12 @@ reading mark for the author: not a comment, left out of the agent's list,
 and the Markdown and Word output are unchanged. Select or click highlighted
 text to remove it. The **Comments** tab shows **Active** comments (open, or
 to check after the agent's reply) in document order, and **Resolved** ones,
-the last resolved first, with **Show in text**, **Reopen**, **Delete all
-resolved** and the deleted ones. **✓ Resolve** closes a comment and **Reply**
-reopens it for the agent; each change shows a notice with **Undo** (⌘Z also
-undoes). Resolved comments are an archive: they are not painted or picked by
-a click in the text; **Show in text** lights their text for a moment.
+the last resolved first, with **Show in text** and **Reopen**. **✓ Resolve**
+closes a comment and **Reply** reopens it for the agent; each shows a notice
+with **Undo** (⌘Z also undoes). **Select** picks resolved comments to delete;
+a deletion is permanent and has no undo. Resolved comments are an archive:
+they are not painted or picked by a click in the text; **Show in text**
+lights their text for a moment.
 New comments store textual context (and the words around the quote, so the
 right one of several identical quotes is found) so navigation
 can follow a rewritten paragraph; ambiguous or deleted targets remain
@@ -162,11 +163,11 @@ Configured documents and scientific inputs are always watched;
 
 Diagrams and SVG export need Google Chrome, Edge or Chromium. Set
 `TRAZO_CHROME` or `[browser] chrome` when it is not in a usual place.
-The older `[diagrams] chrome` setting remains supported. On macOS,
-`trazo setup` downloads Chrome for Testing's headless shell into the data
-folder when none is installed.
+The older `[diagrams] chrome` setting remains supported. When none is
+installed, `trazo setup` downloads Chrome for Testing's headless shell into
+the data folder on macOS, Linux x64 and Windows x64.
 An installed browser always wins, and `--offline` skips the download.
-macOS and Linux are supported.
+macOS, Linux and Windows x64 are supported.
 All renders use temporary Chrome profiles, separate from your browsing session.
 On macOS, a sandbox that denies LaunchServices prevents even headless Chrome
 from starting. Run the command from a terminal or allow the agent to launch
@@ -300,22 +301,8 @@ the last comment change in that scope.
 
 ## Development
 
-From the trazo repository:
+See [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-```bash
-cd packages/trazo
-uv run python -m unittest discover -s tests
-```
-
-To try unreleased changes in a project, export `TRAZO_DEV` before its
-`.trazo/trazo` commands:
-
-```bash
-export TRAZO_DEV=../trazo/packages/trazo
-```
-
-Release: bump `version` in `pyproject.toml` and `src/trazo/__init__.py`,
-add a CHANGELOG entry, merge to `main`, and tag `vX.Y.Z`.
 ## Abbreviations
 
 In any document (article or report), write a Markdown definition list under
