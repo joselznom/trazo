@@ -54,7 +54,7 @@ def launch(root: Path, operation: str, output: Path, fault: str = "none", site: 
 
 def files(root: Path) -> dict[str, bytes]:
     return {str(path.relative_to(root)): path.read_bytes()
-            for folder in ("manuscript", "tables", "figures/diagrams", "notes", "output", ".build")
+            for folder in ("manuscript", "tables", "figures/diagrams", "notes", "output", ".trazo/build")
             for path in (root / folder).rglob("*")
             if path.is_file() and not path.name.endswith((".tmp", ".lock")) and "__pycache__" not in str(path)}
 

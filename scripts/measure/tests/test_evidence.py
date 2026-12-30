@@ -17,7 +17,7 @@ import faults  # noqa: E402
 from analyze_profiles import summarize  # noqa: E402
 from common import REPO, metadata  # noqa: E402
 from equivalence import normalized  # noqa: E402
-from faults import USER_FILES, clone, housekeeping, launch  # noqa: E402
+from faults import USER_FILES, clone, files, housekeeping, launch, violations  # noqa: E402
 from fixture import create  # noqa: E402
 
 
@@ -98,6 +98,16 @@ class FaultReportTests(unittest.TestCase):
     def test_a_server_that_stops_answering_after_the_fault_is_a_failure(self) -> None:
         self.assertEqual(self.campaign({"status": 500, "alive": True}), 0)
         self.assertEqual(self.campaign({"status": 500, "alive": False}), 1)
+
+    def test_a_damaged_file_in_the_build_folder_is_a_violation(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".trazo/build").mkdir(parents=True)
+            labels = root / ".trazo/build/labels.json"
+            labels.write_text('{"fig:one": 1}')
+            before = files(root)
+            labels.write_text('{"fig:one"')
+            self.assertEqual(violations(root, "build", before, before), ["invalid published JSON: .trazo/build/labels.json"])
 
     def test_a_site_that_no_longer_exists_is_an_error(self) -> None:
         with self.assertRaisesRegex(SystemExit, "No case ran"):
