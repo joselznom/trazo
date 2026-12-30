@@ -173,7 +173,8 @@ class LauncherTests(unittest.TestCase):
         server.send({"jsonrpc": "2.0", "id": 8, "method": "ping", "params": "x"})
         self.assertEqual(server.reply()["error"]["code"], -32602)
         for message in ({"jsonrpc": "2.0", "id": None, "method": "ping"}, {"jsonrpc": "2.0", "id": True, "method": "ping"},
-                        {"jsonrpc": "2.0", "id": 1.5, "method": "ping"}, {"jsonrpc": "1.0", "id": 9, "method": "ping"}):
+                        {"jsonrpc": "2.0", "id": 1.5, "method": "ping"}, {"jsonrpc": "1.0", "id": 9, "method": "ping"},
+                        [{"jsonrpc": "2.0", "id": 9, "method": "ping"}]):
             server.send(message)
             self.assertEqual(server.reply()["error"]["code"], -32600, message)
         server.send("not json")

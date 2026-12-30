@@ -16,7 +16,7 @@ use JSON::PP ();
 my @PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05");
 # Paths stay bytes for the file system; JSON gets them decoded from UTF-8.
 my $data = $ARGV[0] // "";
-my $root = $ENV{TRAZO_PLUGIN_ROOT} // "";
+my $root = $ENV{TRAZO_PLUGIN_ROOT};
 
 my $wire = JSON::PP->new->utf8->canonical->allow_nonref;
 # The tool result's text, laid out like json.dumps(indent=2) in trazo.mcp.
@@ -40,10 +40,9 @@ my $TOOL = {
 };
 
 sub chars {
-    my ($bytes) = @_;
-    my $copy = $bytes;
-    utf8::decode($copy);
-    return $copy;
+    my ($value) = @_;
+    utf8::decode($value);
+    return $value;
 }
 
 sub entries {
@@ -101,7 +100,7 @@ sub plugin_version {
 
 sub setup_status {
     my $installed = installed_version();
-    my $plugin = $root ne "" ? plugin_version() : "";
+    my $plugin = plugin_version();
     my ($next, $message);
     # plugin/mcp.sh would start the real server now: setup ran during this chat.
     if (set_up($installed) && (install_serves() || -x "$root/packages/trazo/.venv/bin/trazo")) {
@@ -128,7 +127,7 @@ sub setup_status {
     }
     my ($pandoc, $where) = existing_pandoc();
     return {
-        plugin => {root => $root ne "" ? chars($root) : undef, version => $plugin ne "" ? $plugin : undef},
+        plugin => {root => chars($root), version => $plugin ne "" ? $plugin : undef},
         install => {folder => chars($data), installed => $installed ne "" ? JSON::PP::true : JSON::PP::false,
                     version => $installed ne "" ? $installed : undef,
                     matches_plugin => $installed ne "" && $plugin ne ""
@@ -209,7 +208,7 @@ sub handle {
     } elsif ($method eq "initialize") {
         my $asked = $params->{protocolVersion};
         my $known = is_string($asked) && grep { $_ eq $asked } @PROTOCOLS;
-        my $plugin = $root ne "" ? plugin_version() : "";
+        my $plugin = plugin_version();
         send_message({id => $id, result => {
             protocolVersion => $known ? $asked : $PROTOCOLS[0],
             capabilities => {tools => {}},

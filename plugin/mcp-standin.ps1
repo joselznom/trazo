@@ -9,7 +9,7 @@ param([string]$Data = "")
 $ErrorActionPreference = "Stop"
 
 $Protocols = @("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
-$Root = if ($env:TRAZO_PLUGIN_ROOT) { $env:TRAZO_PLUGIN_ROOT } else { "" }
+$Root = $env:TRAZO_PLUGIN_ROOT
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 $In = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), $Utf8
 $Out = New-Object System.IO.StreamWriter ([Console]::OpenStandardOutput()), $Utf8
@@ -78,7 +78,6 @@ function Existing-Pandoc {
 }
 
 function Plugin-Version {
-    if ($Root -eq "") { return "" }
     try {
         $manifest = [System.IO.File]::ReadAllText((Join $Root @(".claude-plugin", "plugin.json")), $Utf8) | ConvertFrom-Json
     } catch { return "" }
@@ -94,7 +93,7 @@ function Setup-Status {
     $installed = Installed-Version
     $plugin = Plugin-Version
     # mcp.cmd would start the real server now: setup ran during this chat.
-    $checkout = $Root -ne "" -and [System.IO.File]::Exists((Join $Root @("packages", "trazo", ".venv", "Scripts", "trazo.exe")))
+    $checkout = [System.IO.File]::Exists((Join $Root @("packages", "trazo", ".venv", "Scripts", "trazo.exe")))
     if ((Set-Up $installed) -and ((Install-Serves) -or $checkout)) {
         $next = "restart"
         $message = ("trazo is now set up, but this chat started before setup and has only this stand-in " +
@@ -121,7 +120,7 @@ function Setup-Status {
     $same = $null
     if ($installed -ne "" -and $plugin -ne "") { $same = $installed -ceq $plugin }
     return [ordered]@{
-        plugin = [ordered]@{root = (Or-Null $Root); version = (Or-Null $plugin)}
+        plugin = [ordered]@{root = $Root; version = (Or-Null $plugin)}
         install = [ordered]@{folder = $Data; installed = ($installed -ne ""); version = (Or-Null $installed)
             matches_plugin = $same}
         pandoc = [ordered]@{found = ($pandoc[0] -ne ""); path = (Or-Null $pandoc[0]); where = (Or-Null $pandoc[1])}
@@ -227,9 +226,7 @@ if ((Setup-Status).next -eq "update") {
 while ($null -ne ($line = $In.ReadLine())) {
     if ($line -notmatch '\S') { continue }
     try {
-        # ConvertFrom-Json unrolls a top-level array: keep it one value.
-        $message = ,($line | ConvertFrom-Json)
-        $message = $message[0]
+        $message = $line | ConvertFrom-Json
     } catch {
         Send-Error $null -32700 "Parse error"
         continue
