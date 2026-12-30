@@ -72,13 +72,14 @@ A paper now carries much shorter agent instructions.
   keep the rules you added and delete the rest.
 - If a build now stops at `paths.reference_doc`, correct the path in
   `trazo.toml`, or delete the line to use trazo's own Word styles.
-- Only if a script of yours calls the preview's web addresses: read and write
-  comments with `/__review?scope=table` or `/__review?scope=diagram`, and read
+- Only if a script of yours calls the preview's web addresses: read comments
+  from `/__review?scope=table` or `/__review?scope=diagram`, change them by
+  sending `"scope": "table"` or `"scope": "diagram"` to `/__review`, and read
   the state from `/__workspace`. `/__build-docx` now needs the document in
   `doc`. For the options `exports=1` and `force`, run
-  `trazo diagram check --exports` and `trazo diagram export --force`. The lists
-  of diagrams and embedded charts and the reply to a diagram save no longer
-  include the fields no page read (#80).
+  `trazo diagram check NAME --exports` and `trazo diagram export NAME --force`.
+  The lists of diagrams and embedded charts and the reply to a diagram save no
+  longer include the fields no page read (#80).
 
 ## v1.3.0 (2026-12-04)
 
