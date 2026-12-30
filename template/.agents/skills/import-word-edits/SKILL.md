@@ -52,5 +52,5 @@ sources while preserving trazo's generated syntax.
 6. **Verify:** run `.trazo/trazo build --prepare=inputs`,
    `.trazo/trazo citations` and `.trazo/trazo verify`, then diff the
    rebuilt `.docx` against the reviewed file's accepted text so only flagged
-   items remain. Point the author to the preview's **Edits** and **Diff**
-   tabs to review the changes.
+   items remain. Point the author to the preview, which marks each change
+   in the text; **Edits** above the page steps through them.

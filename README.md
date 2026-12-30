@@ -124,8 +124,7 @@ your data when it makes figures, tables and the numbers in the text.
    They are saved in the paper's `output/` folder.
 
 To keep versions you can go back to, ask the agent to make the folder a
-git repository. The preview's **Diff** tab then shows what changed since
-the last saved version.
+git repository.
 
 ### What is in a paper's folder
 

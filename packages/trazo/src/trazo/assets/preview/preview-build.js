@@ -168,5 +168,5 @@
   }
 
   // Everything the side panel needs is declared above; only now may a
-  // restored tab (Source or Diff) render.
+  // restored Source tab render.
   sourceReady = true;
