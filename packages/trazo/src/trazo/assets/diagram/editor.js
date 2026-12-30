@@ -2524,7 +2524,7 @@
      is accepted when typing. Arrow keys step (Shift = 10 steps). */
   function numberField(label, value, onCommit, opts = {}) {
     const shown = value === undefined || value === null ? "" : String(round2(value));
-    const step = Number(opts.step || 0.1);
+    const step = 0.1;
     const input = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", value: shown,
       readonly: opts.readonly, placeholder: opts.placeholder || "", "data-field": opts.field || label,
       "aria-label": opts.title || label });
@@ -2562,6 +2562,7 @@
       lab.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         lab.setPointerCapture(e.pointerId);
+        holdRedraws();
         const x0 = e.clientX;
         const v0 = Number(value);
         const scrub = step * (e.shiftKey ? 10 : 1);
@@ -2573,12 +2574,11 @@
           input.value = String(v);
           onCommit(v);
         };
-        const up = () => {
-          lab.removeEventListener("pointermove", move);
-          lab.removeEventListener("pointerup", up);
-        };
         lab.addEventListener("pointermove", move);
-        lab.addEventListener("pointerup", up);
+        lab.addEventListener("lostpointercapture", () => {
+          lab.removeEventListener("pointermove", move);
+          releaseRedraws();
+        }, { once: true });
       });
     }
     return h("label", { class: `num${opts.readonly ? " ro" : ""}` }, lab, input,
@@ -2591,7 +2591,7 @@
 
   function textInput(value, onCommit, opts = {}) {
     const input = h("input", { type: "text", class: `input${opts.mono ? " mono" : ""}`, value: value || "",
-      readonly: opts.readonly, placeholder: opts.placeholder || "", "data-field": opts.field, title: opts.title || "" });
+      readonly: opts.readonly, placeholder: opts.placeholder || "", "data-field": opts.field });
     if (!opts.readonly) {
       input.addEventListener("change", () => onCommit(input.value));
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
@@ -2613,13 +2613,6 @@
   function selectBox(options, current, onPick, fieldName) {
     return h("select", { class: "select", "data-field": fieldName, onchange: (e) => onPick(e.target.value || undefined) },
       options.map((o) => h("option", { value: o.value, disabled: o.disabled, selected: (current || "") === o.value }, o.label)));
-  }
-
-  function colorNames() {
-    const t = S.tokens;
-    const names = Object.keys(t.roles);
-    for (const g of ["contenders", "datasets", "outcomes"]) names.push(...Object.keys(t[g] || {}));
-    return names;
   }
 
   function swatches(current, onPick) {
@@ -2660,10 +2653,13 @@
     current, (v) => v && onPick(v));
   }
 
+  const toggleFlag = (item, key) => setProp(item.id, key, item[key] ? undefined : true,
+    `${item[key] ? "un" : ""}${key === "locked" ? "lock" : "hide"} ${item.id}`);
+
   function flagButtons(item) {
     const flag = (key, onIcon, offIcon, onTitle, offTitle) => h("button", {
       type: "button", class: `icon-btn small toggle${item[key] ? " on" : ""}`, title: item[key] ? onTitle : offTitle,
-      onclick: () => setProp(item.id, key, item[key] ? undefined : true, `${item[key] ? "un" : ""}${key === "locked" ? "lock" : "hide"} ${item.id}`),
+      onclick: () => toggleFlag(item, key),
     }, ic(item[key] ? onIcon : offIcon));
     return h("div", { class: "flags" },
       flag("locked", "lock", "unlock", "Unlock", "Lock"),
@@ -2706,8 +2702,8 @@
   }
 
   function renderLayers() {
+    if (panelPressed) return void heldRedraws.add(renderLayers);
     const root = $("#layers");
-    if (!root) return;
     if (!S.diagram) {
       root.replaceChildren();
       $("#layer-count").textContent = "";
@@ -2723,7 +2719,7 @@
         title: item[key] ? `${key === "locked" ? "Unlock" : "Show"}` : title,
         onclick: (e) => {
           e.stopPropagation();
-          setProp(r.id, key, item[key] ? undefined : true, `${item[key] ? "un" : ""}${key === "locked" ? "lock" : "hide"} ${r.id}`);
+          toggleFlag(item, key);
         } }, ic(item[key] ? onIcon : offIcon, 15));
       const name = r.kind === "panel" && item.label ? `${r.id}  ·  ${item.label}${item.title ? ` ${item.title}` : ""}` : r.id;
       return h("div", {
@@ -2878,25 +2874,30 @@
       ic(i.level === "error" ? "error" : "warning", 15), h("span", {}, i.message))));
   }
 
-  let inspectorPressed = false;
-  let inspectorDirty = false;
+  /* Browsers send a click only when the pressed element is still in the page at the release. */
+  let panelPressed = false;
+  const heldRedraws = new Set();
+  function holdRedraws() {
+    panelPressed = true;
+  }
+  function releaseRedraws() {
+    if (!panelPressed) return;
+    setTimeout(() => {
+      panelPressed = false;
+      for (const redraw of heldRedraws) redraw();
+      heldRedraws.clear();
+    }, 0);
+  }
+  $("#layers").addEventListener("mousedown", (e) => {
+    if (e.target.closest(".layer")) holdRedraws();
+  });
   $("#inspector").addEventListener("mousedown", (e) => {
     if (!e.target.closest("button")) return;
-    inspectorPressed = true;
+    holdRedraws();
     if (S.editing) e.preventDefault();
   });
-  const releaseInspector = () => {
-    if (!inspectorPressed) return;
-    setTimeout(() => {
-      inspectorPressed = false;
-      if (inspectorDirty) {
-        inspectorDirty = false;
-        renderInspector();
-      }
-    }, 0);
-  };
-  window.addEventListener("mouseup", releaseInspector);
-  window.addEventListener("blur", releaseInspector);
+  window.addEventListener("mouseup", releaseRedraws);
+  window.addEventListener("blur", releaseRedraws);
   $("#inspector").addEventListener("click", (e) => {
     if (S.editing && e.target.closest("button")) finishTextEdit(true);
   }, true);
@@ -2918,11 +2919,7 @@
   });
 
   function renderInspector() {
-    if (inspectorPressed) {
-      inspectorDirty = true;
-      return;
-    }
-    inspectorDirty = false;
+    if (panelPressed) return void heldRedraws.add(renderInspector);
     const box = $("#inspector");
     const tabbing = !!S.pendingFocus;
     const focused = S.pendingFocus || (box.contains(document.activeElement) ? document.activeElement.dataset.field : null);
@@ -2949,6 +2946,7 @@
   function inspectDocument(box) {
     const c = S.diagram.canvas;
     const d = S.diagram;
+    const setCanvas = (key, name) => (v) => commit(`canvas ${name}`, (x) => { x.canvas[key] = v; }, { merge: true });
     box.append(
       section(null, null, h("div", { class: "title-row" }, h("span", { class: "kind-ic" }, ic("file", 18)),
         h("div", { class: "names" }, h("b", {}, S.name), h("span", {}, `${PATHS.diagrams}/${S.name}.json`))),
@@ -2965,9 +2963,9 @@
           : `Export writes SVG, PDF and PNG to ${PATHS.diagram_output}/ for the manuscript.`)),
       section("Canvas", null,
         h("div", { class: "fields three" },
-          numberField("W", c.width_mm, (v) => commit("canvas width", (x) => { x.canvas.width_mm = v; }), { positive: true, field: "cw", title: "Width (mm)", unit: false }),
-          numberField("H", c.height_mm, (v) => commit("canvas height", (x) => { x.canvas.height_mm = v; }), { positive: true, field: "ch", title: "Height (mm)", unit: false }),
-          numberField("G", c.grid, (v) => commit("canvas grid", (x) => { x.canvas.grid = v; }), { positive: true, field: "cg", title: "Grid step (mm)", unit: false })),
+          numberField("W", c.width_mm, setCanvas("width_mm", "width"), { positive: true, field: "cw", title: "Width (mm)", unit: false }),
+          numberField("H", c.height_mm, setCanvas("height_mm", "height"), { positive: true, field: "ch", title: "Height (mm)", unit: false }),
+          numberField("G", c.grid, setCanvas("grid", "grid"), { positive: true, field: "cg", title: "Grid step (mm)", unit: false })),
         h("div", { style: { marginTop: "8px" } }, segmented(Object.entries(S.tokens.widths_mm || {}).map(([name, w]) => (
           { value: String(w), label: `${w} mm`, title: `${name} column` })), String(c.width_mm),
         (v) => commit("canvas width", (x) => { x.canvas.width_mm = Number(v); }), "cwidth"))),
@@ -3027,8 +3025,8 @@
     if (item.kind === "group") {
       box.append(section("Layout", null,
         h("div", { class: "fields" },
-          numberField("X", geo[0], (v) => commit(`move ${id}`, (d) => applyMove(d, [id], v - geo[0], 0)), { field: "x" }),
-          numberField("Y", geo[1], (v) => commit(`move ${id}`, (d) => applyMove(d, [id], 0, v - geo[1])), { field: "y" }),
+          numberField("X", geo[0], (v) => commit(`move ${id}`, (d) => applyMove(d, [id], v - boxOf(id)[0], 0), { merge: true }), { field: "x" }),
+          numberField("Y", geo[1], (v) => commit(`move ${id}`, (d) => applyMove(d, [id], 0, v - boxOf(id)[1]), { merge: true }), { field: "y" }),
           numberField("W", geo[2], () => {}, { readonly: true, field: "w" }),
           numberField("H", geo[3], () => {}, { readonly: true, field: "h" })),
         h("p", { class: "note" }, `Absolute position. Children: ${item.children.join(", ")}.`)));

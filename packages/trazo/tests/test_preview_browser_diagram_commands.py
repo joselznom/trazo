@@ -61,6 +61,37 @@ class DiagramCommandsTests(DiagramEditorTestCase):
         self.assertGreater(self.evaluate("DiagramEditor.state.view.zoom"), zoom)
         self.assertIsNone(self.evaluate("DiagramEditor.state.editing"))
 
+    def test_dragging_a_number_label_follows_the_pointer_and_is_one_step_to_undo(self):
+        self.open_spec(nodes=[*self.example_nodes(), {"id": "g", "kind": "group", "children": ["a"]}])
+        for selected in ("a", "g"):
+            with self.subTest(selected=selected):
+                self.select(selected)
+                x, y = self.point("#inspector .num .lab")
+                self.mouse("mousePressed", x, y)
+                for step in range(1, 11):
+                    self.mouse("mouseMoved", x + 3 * step, y)
+                self.mouse("mouseReleased", x + 30, y)
+                self.wait_for("document.querySelector('#inspector [data-field=x]').value === '5'")
+                self.assertEqual(self.items("nodes")["a"]["x"], 5)
+                self.evaluate("DiagramEditor.run('undo')")
+                self.assertEqual(self.items("nodes")["a"]["x"], 4)
+
+    def test_a_group_goes_to_the_position_typed_with_enter(self):
+        self.open_spec(nodes=[*self.example_nodes(), {"id": "g", "kind": "group", "children": ["a", "b"]}])
+        self.select("g")
+        self.type_position("6")
+        self.key("Enter", 13)
+        self.assertEqual([node.get("x") for node in self.items("nodes").values()], [6, 57, None])
+
+    def test_a_click_on_a_layer_right_after_typing_saves_the_field_and_selects_the_layer(self):
+        self.open_spec()
+        self.select("a")
+        self.type_position("7")
+        self.click("#layers .layer[title=b]")
+        self.assertEqual(self.items("nodes")["a"]["x"], 7)
+        self.assertEqual(self.evaluate("DiagramEditor.state.sel"), ["b"])
+        self.wait_for("document.querySelector('#layers .layer.on')?.title === 'b'")
+
     def test_different_strokes_show_as_mixed_and_can_be_cleared(self):
         a, b = self.example_nodes()
         self.open_spec(nodes=[{**a, "stroke": "outline"}, {**b, "stroke": "arrow"}])
