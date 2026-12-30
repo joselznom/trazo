@@ -8,17 +8,18 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 import zipfile
-from contextlib import ExitStack, redirect_stdout
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 import _support
+from _submission_project import SubmissionProject
 
-from trazo import counts, dependencies, expand, frontmatter, numbering, preview, preview_export
-from trazo.project import DEFAULTS, ConfigError, Project, merge
+from trazo import counts, dependencies, expand, preview, preview_export
+from trazo.project import DEFAULTS, ConfigError
 
 
-class SubmissionTests(unittest.TestCase):
+class SubmissionTests(SubmissionProject, unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -41,27 +42,14 @@ class SubmissionTests(unittest.TestCase):
             "@article{second, author={Beta, B}, title={Second source}, journal={Journal}, year={2021}}\n")
         shutil.copy(_support.ROOT / "bibliography/csl/ieee.csl", self.root / "bibliography/ieee.csl")
 
-    def write(self, name, text):
-        path = self.root / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, newline="\n")  # LF on Windows too: edits keep a file's bytes
-        return path
-
-    def project(self, extra=None):
-        config = merge(DEFAULTS, {"paths": {"csl": "bibliography/ieee.csl"}})
-        return Project(self.root, merge(config, extra or {}), True)
-
     def bind(self, project):
-        stack = ExitStack()
-        self.addCleanup(stack.close)
-        for module in (expand, frontmatter, numbering, preview, preview_export, dependencies):
-            stack.enter_context(patch.object(module, "PROJECT", project))
-        stack.enter_context(patch.object(preview, "ROOT", self.root))
-        stack.enter_context(patch.object(preview, "DOCS", project.documents))
-        stack.enter_context(patch.object(preview, "FILE_HISTORY_PATH", self.root / "notes/file_history.json"))
+        super().bind(project)
+        self.enterContext(patch.object(preview_export, "PROJECT", project))
+        self.enterContext(patch.object(preview, "FILE_HISTORY_PATH", self.root / "notes/file_history.json"))
         roots = tuple(str(folder.relative_to(self.root)) for name in project.documents
                       for folder in project.document_roots(name))
-        stack.enter_context(patch.object(preview, "SOURCE_ROOTS", roots))
+        self.enterContext(patch.object(preview, "SOURCE_ROOTS", roots))
+        return project
 
     def test_settings_reject_invalid_choices_and_paths(self):
         for key, value in (("title_page", "blind"), ("declarations", "append"),
