@@ -43,7 +43,7 @@ class HeadingTests(WritingCase):
         self.write_at_end_of_heading("Old title")
         self.type(" again")
         self.leave()
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.includes('link')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('link')")
 
     def test_a_heading_with_its_own_id_has_no_warning(self):
         self.build("# Old title {#sec:old}\n\nSee [above](#sec:old) here.\n")
@@ -51,7 +51,7 @@ class HeadingTests(WritingCase):
         self.type(" again")
         self.leave()
         self.saved("# Old title again {#sec:old}\n\nSee [above](#sec:old) here.\n")
-        self.assertFalse(self.evaluate("!!document.querySelector('.pv-toast')"))
+        self.assertFalse(self.evaluate("!!document.querySelector('.pk-toast')"))
 
     def undo(self):
         for kind in ("keyDown", "keyUp"):
@@ -66,7 +66,7 @@ class HeadingTests(WritingCase):
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
         self.assertNotEqual(self.source(), "Plain words.\n")
         self.undo()
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('Undone')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Undone')")
         self.assertEqual(self.source(), "Plain words.\n")
 
     def test_cmd_z_is_refused_with_a_notice_if_the_file_changed(self):
@@ -77,7 +77,7 @@ class HeadingTests(WritingCase):
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
         self.chapter.write_text("Other words.\n", encoding="utf-8")
         self.undo()
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('Not undone')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Not undone')")
         self.assertEqual(self.source(), "Other words.\n")
 
     def test_cmd_z_takes_a_comment_made_after_the_save(self):
@@ -91,7 +91,7 @@ class HeadingTests(WritingCase):
           body: JSON.stringify({ op: 'add', doc: 'manuscript', quote: 'Plain', para: 'x', section: '', comment: 'Check this' }) }).then(() => loadComments())""")
         self.wait_for("undoLabel")
         self.undo()
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('Undone')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Undone')")
         self.assertEqual(self.source(), saved)
 
 

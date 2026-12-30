@@ -53,18 +53,10 @@
   // ready. The shell marker in app.css also guards browsers without native
   // render blocking. reveal() is only for switching views inside a shown page.
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const entrances = new WeakMap();
   let reloadPending = false;
   function reveal(element) {
-    if (!element) return;
-    entrances.get(element)?.cancel();
-    if (reducedMotion() || !element.animate) return;
-    const animation = element.animate([{ opacity: 0 }, { opacity: 1 }],
-      { duration: 180, easing: "ease-out" });
-    entrances.set(element, animation);
-    animation.finished.then(() => {
-      if (entrances.get(element) === animation) entrances.delete(element);
-    }).catch(() => {});
+    for (const animation of element.getAnimations()) animation.cancel();
+    if (!reducedMotion()) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
   }
   window.addEventListener("pageshow", () => { reloadPending = false; });
   function reload() {
@@ -92,22 +84,23 @@
   // state, and the server holds that request until the state changes or the next scan
   // is due (trazo.preview_status); catalogs and input fingerprints keep their one-second
   // cadence. Document names colliding with status metadata use workspace only.
-  const listeners = new Map();
+  let listener = null, held = false;
   let timer = null, polling = false, again = false, latest = null, workspaceAt = 0, digest = "", leaving = false;
   // Leaving the page aborts the held request: that is no lost server.
   addEventListener("pagehide", () => { leaving = true; });
   addEventListener("pageshow", () => { leaving = false; });
   function pollSoon() {
     if (polling) { again = true; return; }  // that answer may predate the request
-    if (!listeners.size) return;
+    if (!listener) return;
     clearTimeout(timer);
     timer = setTimeout(poll, 0);
   }
+  const tell = (status, error) => listener(status, error).catch(() => {});
   async function poll() {
-    if (polling || !listeners.size) return;
+    if (polling || !listener) return;
     clearTimeout(timer);
     polling = true;
-    const fast = [...listeners.values()].some(Boolean)
+    const fast = held
       && !["comments", "docx", "synced", "building", "digest", "server"].some(name => Object.hasOwn(latest?.documents || {}, name));
     let failed = false;
     const asked = writes;
@@ -126,25 +119,23 @@
           documents: Object.fromEntries(Object.keys(latest.documents).map(name => [name, result.data[name]])),
           comments: result.data.comments, docx: result.data.docx, building: result.data.building, writes: asked };
       }
-      await Promise.allSettled([...listeners.keys()].map(fn => fn(latest, null)));
+      await tell(latest, null);
     } catch (error) {
       failed = true;
-      if (!leaving) await Promise.allSettled([...listeners.keys()].map(fn => fn(null, error)));
+      if (!leaving) await tell(null, error);
     } finally {
       polling = false;
-      // The server paces held requests; a failed one waits, as before they were held.
-      // A page without them polls often while a file written from it builds, so it
-      // learns of the build within a tenth of a second.
+      // The server paces held requests; only a failed one waits. A page without them
+      // learns of the build of a file written from it within a tenth of a second.
       const wait = again ? 0 : document.hidden ? 5000 : fast ? (failed ? 250 : 0) : latest?.building ? 100 : 1000;
       again = false;
-      if (listeners.size) timer = setTimeout(poll, wait);
+      timer = setTimeout(poll, wait);
     }
   }
   function watch(fn, { preview = false } = {}) {
-    listeners.set(fn, preview);
-    if (latest) Promise.resolve().then(() => fn(latest, null));
-    if (!polling) { clearTimeout(timer); timer = setTimeout(poll, 0); }
-    return () => { listeners.delete(fn); if (!listeners.size) clearTimeout(timer); };
+    listener = fn;
+    held = preview;
+    pollSoon();
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 
@@ -153,6 +144,7 @@
     for (const [key, value] of Object.entries(attrs || {})) {
       if (value == null || value === false) continue;
       if (key === "text") node.textContent = value;
+      else if (key === "dataset" || (key === "style" && typeof value === "object")) Object.assign(node[key], value);
       else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
       else node.setAttribute(key, value === true ? "" : value);
     }
@@ -160,6 +152,31 @@
     return node;
   }
 
+  // A short notice; with `action` ({label, run}) it stays longer and offers
+  // a button (Undo after a comment change). Hovering keeps it open.
+  const notice = el("div", { class: "pk-toast", role: "status" });
+  let noticeTimer = null;
+  function closeNotice() { clearTimeout(noticeTimer); notice.remove(); }
+  function closeNoticeIn(ms) { clearTimeout(noticeTimer); noticeTimer = setTimeout(closeNotice, ms); }
+  notice.addEventListener("mouseenter", () => clearTimeout(noticeTimer));
+  notice.addEventListener("mouseleave", () => closeNoticeIn(2400));
+  function toast(content, action) {
+    notice.replaceChildren(...[content].flat());
+    if (action) notice.append(el("button", { type: "button", text: action.label, onclick: () => { closeNotice(); action.run(); } }));
+    if (!notice.isConnected) document.body.append(notice);
+    closeNoticeIn(action ? 6000 : 2400);
+  }
+
+  // The keys of an open menu: arrows, Home and End move the focus between `items()`;
+  // Escape calls `leave`, which closes the menu and gives the focus back.
+  function menuKeys(menu, items, leave) {
+    menu.addEventListener("keydown", e => {
+      const list = items(), index = list.indexOf(document.activeElement), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) { e.preventDefault(); list[(index + step + list.length) % list.length].focus(); }
+      else if (e.key === "Home" || e.key === "End") { e.preventDefault(); list.at(e.key === "Home" ? 0 : -1).focus(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); leave(); }
+    });
+  }
   function themeMenu(button, existing) {
     const menu = existing || el("div", { class: "pv-theme-menu", role: "menu", "aria-label": "Theme", hidden: true });
     if (!existing) document.body.append(menu);
@@ -192,12 +209,7 @@
       const item = e.target.closest(".pv-tm-item");
       if (item) savePrefs(item.dataset.theme ? { theme: item.dataset.theme } : { palette: item.dataset.palette });
     });
-    menu.addEventListener("keydown", e => {
-      const index = items.indexOf(document.activeElement), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (step) { e.preventDefault(); items[(index + step + items.length) % items.length].focus(); }
-      else if (["Home", "End"].includes(e.key)) { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
-      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
-    });
+    menuKeys(menu, () => items, () => close(true));
     document.addEventListener("click", e => { if (!menu.contains(e.target) && !button.contains(e.target)) close(); });
     window.addEventListener("trazo-theme", update);
     update();
@@ -217,15 +229,18 @@
     const themeButton = options.themeButton || el("button", { type: "button", class: "pk-button pk-theme", text: "◐" });
     if (!options.themeButton) host.append(themeButton);
     themeMenu(themeButton, options.themeMenu);
-    return themeButton;
   }
-  // Deleting comments in the comment panels of the preview and both editors:
-  // a trash button in a card shown in full, a selection mode for the Resolved
-  // list (its bar and ticks), and a warning first, since a deletion has no
-  // undo. `redraw` redraws the panel; `purge(body, message)` sends the
-  // deletion and resolves truthy once it is saved. The panel calls `sync`
-  // before drawing. What it adds stops its clicks, so the clickable row under
-  // it ignores them.
+  const review = {
+    load: (scope, name) => api(`/__review?scope=${scope}${name == null ? "" : "&name=" + encodeURIComponent(name)}`),
+    change: (scope, body) => api("/__review", { ...body, scope }),
+  };
+  const commentStates = { open: "Open", review: "To check", done: "Resolved" };
+  // Deleting comments: a trash button in a card shown in full, a selection mode
+  // for the Resolved list (its bar and ticks), and a warning first, since a
+  // deletion has no undo. `redraw` redraws the panel; `purge(body, message)`
+  // sends the deletion and resolves truthy once it is saved. The panel calls
+  // `sync` before drawing. What it adds stops its clicks, so the clickable row
+  // under it ignores them.
   function commentDeletion(redraw, purge) {
     const ticked = new Set();
     let picking = false;  // the Resolved list is in selection mode
@@ -261,6 +276,9 @@
       return quiet(node);
     }
     const button = (text, onclick, cls, disabled) => el("button", { type: "button", class: `pv-btn sm ${cls}`, text, onclick, disabled });
+    // The comment's tick in selection mode, else null.
+    const tick = (id) => (picking ? quiet(el("input", { type: "checkbox", class: "pk-check", "aria-label": "Select for deletion",
+      checked: ticked.has(id), onchange: (e) => toggle(id, e.target.checked) })) : null);
     // The Resolved list's bar while that list is shown and not empty, else
     // null: a Select button beside the filter, or in selection mode the
     // whole bar, in place of the filter.
@@ -293,13 +311,16 @@
         if (asking && !asking.ids.every((id) => shown.includes(id))) asking = null;
       },
       ticked: (id) => ticked.has(id),
-      // The title and click of a resolved comment's one-line row: the click
-      // shows it in full (`show`), or ticks it in selection mode.
-      row: (id, title, show) => ({ title: picking ? "Click to select it" : title,
-        onclick: () => (picking ? toggle(id, !ticked.has(id)) : show()) }),
-      // The comment's tick in selection mode, else null.
-      tick: (id) => (picking ? quiet(el("input", { type: "checkbox", class: "pk-check", "aria-label": "Select for deletion",
-        checked: ticked.has(id), onchange: (e) => toggle(id, e.target.checked) })) : null),
+      // A resolved comment in one line, a card of class `cls`: its first line and
+      // its `place`. The click shows it in full (`show`), or ticks it in selection mode.
+      row(c, cls, place, show) {
+        return el("div", { class: `${cls} done compact pk-row${ticked.has(c.id) ? " selected" : ""}`, "data-id": c.id,
+          title: picking ? "Click to select it" : `${c.resolved ? `Resolved ${c.resolved}. ` : ""}Click to show the thread`,
+          onclick: () => (picking ? toggle(c.id, !ticked.has(c.id)) : show()) },
+        tick(c.id), el("span", { class: "pk-row-ok", "aria-hidden": "true", text: "✓" }),
+        el("span", { class: "pk-row-text", text: c.comment.split("\n")[0] }), el("span", { class: "pk-row-place", text: place }));
+      },
+      tick,
       // The comment's trash button, in the panel's class, with `icon` (markup or a node).
       trash(id, cls, icon) {
         const node = el("button", { type: "button", "data-op": "delete", class: `${cls} pk-del`, "aria-label": "Delete comment", title: "Delete",
@@ -321,11 +342,7 @@
   // end of a text selection inside it: one that may fold the card.
   function plainClick(e) {
     const sel = getSelection();
-    return !e.target.closest("a, button, input, textarea") && (sel.isCollapsed || !e.currentTarget.contains(sel.anchorNode));
+    return !e.target.closest("a, button, input, textarea") && (!sel || sel.isCollapsed || !e.currentTarget.contains(sel.anchorNode));
   }
-  const review = {
-    load: (scope, name) => api(`/__review?scope=${scope}${name == null ? "" : "&name=" + encodeURIComponent(name)}`),
-    change: (scope, body) => api("/__review", { ...body, scope }),
-  };
-  window.Trazo = { api, watch, el, commentDeletion, plainClick, readPrefs, savePrefs, theme, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
+  window.Trazo = { api, watch, el, toast, commentStates, commentDeletion, plainClick, readPrefs, savePrefs, menuKeys, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
 })();

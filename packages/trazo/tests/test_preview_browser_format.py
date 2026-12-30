@@ -181,7 +181,7 @@ class FormatTests(WritingCase):
           const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
         })()""")
         self.chord("i", 73)
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('Not formatted')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Not formatted')")
         self.assertEqual(self.source(), text)
 
     def test_cmd_b_on_a_selection_across_paragraphs_starts_no_build(self):

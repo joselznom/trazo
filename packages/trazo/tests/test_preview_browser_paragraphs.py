@@ -242,7 +242,7 @@ class ParagraphTests(WritingCase):
         self.wait_for("document.querySelector('.pv-fab').hidden === false")
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-writing')"))
         self.key("Delete", 46)
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.includes('inside one paragraph')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('inside one paragraph')")
         self.assertEqual(self.source(), TEXT)
 
 

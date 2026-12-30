@@ -1,6 +1,6 @@
 // Table editor: the Comments tab. Same states and panel as the preview:
 // Active (open and to check) and Resolved (one line each, the last resolved
-// first); one action per intent; each change but a deletion (see app.js)
+// first); one action per intent; each change but a deletion (see app/app.js)
 // shows a notice with Undo.
 // editor.js calls TableEditor.comments(E) with its shared state and helpers.
 (function () {
@@ -8,7 +8,6 @@
   const T = (window.TableEditor = window.TableEditor || {});
   T.comments = function (E) {
     const { h, $, App } = E;
-    const STATE_NAME = { open: "Open", review: "To check", done: "Resolved" };
     const deletion = App.commentDeletion(() => E.renderPanel(), (body, message) => commentOp(body, message));
     const TRASH = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" '
       + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
@@ -139,11 +138,7 @@
     function commentCard(c) {
       const mode = cedit && cedit.id === c.id ? cedit.mode : null;
       if (c.status === "done" && openDone !== c.id && !mode) {
-        return h("div", { class: `te-card done compact pk-row${deletion.ticked(c.id) ? " selected" : ""}`,
-          ...deletion.row(c.id, `${c.resolved ? `Resolved ${c.resolved}. ` : ""}Click to show the thread`,
-            () => { openDone = c.id; E.renderPanel(); }) },
-        deletion.tick(c.id), h("span", { class: "te-cok", "aria-hidden": "true", text: "✓" }),
-        h("span", { class: "te-ctext", text: c.comment.split("\n")[0] }), h("span", { class: "te-cwhere", text: E.targetText(c.target) }));
+        return deletion.row(c, "te-card", E.targetText(c.target), () => { openDone = c.id; E.renderPanel(); });
       }
       const key = `${c.id}:${mode}`;
       const close = () => { delete cdrafts[key]; cedit = null; E.renderPanel(); };
@@ -161,49 +156,37 @@
         // Text typed while the request was pending belongs to the next edit.
         if (drafts === cdrafts && (drafts[key] ?? raw) === raw && cedit && cedit.id === c.id && cedit.mode === mode) close();
       };
-      const acts = h("div", { class: "te-cacts" });
-      const btn = (text, onclick, cls, title) => acts.append(h("button", { type: "button", class: `pv-btn sm${cls ? " " + cls : ""}`, text, title, onclick }));
-      const spacer = () => acts.append(h("span", { class: "te-grow" }));
-      const del = () => acts.append(deletion.trash(c.id, "te-icon te-del", TRASH));
-      const resolve = () => commentOp({ op: "update", id: c.id, status: "done" }, "Comment resolved");
+      const button = (text, onclick, cls, title) => h("button", { type: "button", class: `pv-btn sm ${cls}`, text, title, onclick });
+      const spacer = h("span", { class: "te-grow" });
+      const acts = mode ? [spacer, button("Cancel", close, "ghost"), button(mode === "edit" ? "Save" : "Send", submit, "primary")]
+        : App.commentActions(c.status, {
+          button, spacer,
+          trash: deletion.trash(c.id, "te-icon te-del", TRASH),
+          edit: () => open("edit"),
+          reply: () => open("reply"),
+          change: (status, message) => {
+            if (status === "open") openDone = null;
+            return commentOp({ op: "update", id: c.id, status }, message);
+          },
+        });
       let text = h("p", { text: c.comment }), reply = null;
       if (mode === "edit") {
         text = draftField(key, c.comment, "⌘↵ to save, Esc to cancel", "Edit comment", submit, close);
       } else if (mode === "reply") {
         reply = draftField(key, "", "Reply to the agent; sending reopens the comment (⌘↵ to send, Esc to cancel)", "Reply", submit, close);
       }
-      if (mode) {
-        spacer();
-        btn("Cancel", close, "ghost");
-        btn(mode === "edit" ? "Save" : "Send", submit, "primary");
-      } else if (c.status === "open") {
-        btn("Edit", () => open("edit"), "ghost");
-        spacer();
-        btn("✓ Resolve", resolve, "", "You handled it; it leaves the agent's list");
-        del();
-      } else if (c.status === "review") {
-        btn("Reply", () => open("reply"), "ghost", "Ask the agent for more; reopens the comment");
-        spacer();
-        btn("✓ Resolve", resolve, "primary", "The agent's change is fine");
-        del();
-      } else {
-        btn("Reopen", () => { openDone = null; commentOp({ op: "update", id: c.id, status: "open" }, "Comment reopened for the agent"); },
-          "ghost", "Send it back to the agent");
-        spacer();
-        del();
-      }
       const done = c.status === "done";
       // A second click on a resolved card folds it back to one line.
       const fold = (e) => { if (App.plainClick(e)) { openDone = null; E.renderPanel(); } };
       return h("div", { class: `te-card pk-row ${c.status}${done && deletion.ticked(c.id) ? " selected" : ""}`, onclick: done && !mode ? fold : null },
-        h("div", { class: "te-meta" }, done ? deletion.tick(c.id) : null, h("span", { class: `te-state ${c.status}`, text: STATE_NAME[c.status] || c.status,
+        h("div", { class: "te-meta" }, done ? deletion.tick(c.id) : null, h("span", { class: `te-state ${c.status}`, text: App.commentStates[c.status] || c.status,
           title: c.status === "done" && c.resolved ? `Resolved ${c.resolved}` : null }),
         h("button", { type: "button", class: "te-target", text: E.targetText(c.target), title: "Select the target",
           onclick: () => selectTarget(c.target) }), h("span", { class: "te-grow" }), h("span", { text: c.created || "" })),
         text,
         (c.replies || []).map((r) => h("div", { class: `te-reply ${r.by === "agent" ? "" : "author"}` },
           h("span", { class: "te-muted te-small", text: r.by === "agent" ? "Agent" : "You" }), h("br"), r.text)),
-        reply, acts, mode ? null : deletion.box(c.id));
+        reply, h("div", { class: "te-cacts" }, acts), mode ? null : deletion.box(c.id));
     }
     function selectTarget(t) {
       if (!t) { E.select({ kind: "table" }); return; }

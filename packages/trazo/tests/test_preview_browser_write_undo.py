@@ -172,20 +172,20 @@ class WriteUndoTests(UndoCase):
         changed = "One sentence.\n\nTwo sentences here.\n\nNext paragraph, edited elsewhere.\n"
         self.chapter.write_text(changed, encoding="utf-8")
         self.undo()
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.startsWith('Not undone')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Not undone')")
         self.assertEqual(self.source(), changed)
         self.assertIn("Two sentences here.", self.paragraphs())
 
     def test_trouble_after_an_undo_or_redo_was_written_is_shown(self):
         self.broken()
-        toast = "document.querySelector('.pv-toast')?.textContent.includes('Kept beside the file.')"
+        toast = "document.querySelector('.pk-toast')?.textContent.includes('Kept beside the file.')"
         for route, again in (("change_source", self.undo), ("change_block", self.redo)):
             real = getattr(preview, route)
             with patch.object(preview, route, lambda request, real=real: {**real(request), "warning": "Kept beside the file."}):
                 again()
                 self.wait_for(toast)
                 self.settled()
-            self.evaluate("document.querySelector('.pv-toast').remove()")
+            self.evaluate("document.querySelector('.pk-toast').remove()")
         self.assertEqual(self.source(), "One sentence.\n\nTwo sentences here.\n\nNext paragraph.\n")
 
     def test_steps_go_back_in_the_order_they_were_made_whatever_order_they_saved_in(self):

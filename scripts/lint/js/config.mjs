@@ -1,4 +1,4 @@
-export const PAGES = [["app"], ["app/app.js", "table"], ["app/app.js", "diagram"], ["app/app.js", "preview"]];
+export const PAGES = [["app"], ["app", "table"], ["app", "diagram"], ["app/app.js", "preview"]];
 
 export const TYPE_ERRORS = new Set([
   2304, 2552, 2551, 18004, // a name nothing declares, or a misspelt one

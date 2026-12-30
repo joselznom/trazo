@@ -98,7 +98,7 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         self.evaluate(f"document.querySelector('.pv-card[data-id=\"{gone}\"]').click()")
         self.wait_for(f"document.querySelector('.pv-card[data-id=\"{gone}\"] [data-op=show]')")
         self.evaluate(f"document.querySelector('.pv-card[data-id=\"{gone}\"] [data-op=show]').click()")
-        self.wait_for("document.querySelector('.pv-toast')?.textContent.includes('changed or was removed')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('changed or was removed')")
         self.assertEqual(self.evaluate(highlighted), 0)
 
     def test_resolved_comments_are_located_for_their_cards_and_lists_but_never_drawn(self):
@@ -129,7 +129,7 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelector('[data-filter=resolved]').click()")
         self.wait_for("document.querySelectorAll('.pv-card.done.compact').length === 5")
         where = lambda text: self.evaluate(
-            f"document.querySelector('.pv-card[data-id=\"{ids[text]}\"] .pv-cwhere').textContent")
+            f"document.querySelector('.pv-card[data-id=\"{ids[text]}\"] .pk-row-place').textContent")
         self.assertEqual(where("In a paragraph"), "Introduction ¶2")
         self.assertEqual(where("On a caption"), "Figure 1 caption")
         self.assertEqual(where("On a note"), "Introduction ¶3")

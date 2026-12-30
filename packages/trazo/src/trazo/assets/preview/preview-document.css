@@ -85,14 +85,7 @@ html.pv-edits-off .pv-edit-new::after, html.pv-edits-off .pv-edit-changed::after
    paragraph, one per state (open, to check, highlight; set by the viewer). */
 .pv-lost { box-shadow: var(--pv-lost); }
 .pv-tscroll .pv-lost { box-shadow: var(--pv-lost-in); }
-/* Highlights: the author's reading marks, never in Word. Violet, because yellow,
-   blue, green and red already mean comments and the agent's edits (theme.css is
-   at its size limit, so the colour lives here). */
-:root { --pv-hl-mark: rgba(192, 38, 211, 0.2); --pv-hl-mark-edge: #c026d3; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) { --pv-hl-mark: rgba(232, 121, 249, 0.3); --pv-hl-mark-edge: #e879f9; }
-}
-:root[data-theme="dark"] { --pv-hl-mark: rgba(232, 121, 249, 0.3); --pv-hl-mark-edge: #e879f9; }
+/* Highlights: the author's reading marks, never in Word. */
 ::highlight(pv-mark) { background-color: var(--pv-hl-mark); }
 .pv-flash { animation: pv-flash 1.7s ease-out; }
 @keyframes pv-flash { from { background: color-mix(in srgb, var(--pv-flash) 50%, transparent); } to { background: transparent; } }

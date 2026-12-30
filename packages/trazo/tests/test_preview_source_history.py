@@ -145,11 +145,11 @@ class UndoErrorBrowserTests(PreviewBrowserTestCase):
             history.write_bytes(damaged)
             self.evaluate("document.body.dispatchEvent(new KeyboardEvent('keydown', "
                           "{key:'z', ctrlKey:true, bubbles:true}))")
-            self.wait_for("document.querySelector('.pv-toast')?.textContent.includes('Retry')")
+            self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('Retry')")
             backups = list(history.parent.glob("file_history.corrupt-*.json"))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_bytes(), damaged)
-            self.assertIn(str(backups[0]), self.evaluate("document.querySelector('.pv-toast').textContent"))
+            self.assertIn(str(backups[0]), self.evaluate("document.querySelector('.pk-toast').textContent"))
 
 
 if __name__ == "__main__":

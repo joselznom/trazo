@@ -205,12 +205,7 @@
     if (exportMenu.hidden && exportPanel.hidden) openExportMenu(); else closeExport();
   });
   exportToggle.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") { e.preventDefault(); openExportMenu(); } });
-  exportMenu.addEventListener("keydown", (e) => {
-    const items = menuItems(), i = items.indexOf(document.activeElement);
-    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-    if (step) { e.preventDefault(); items[(i + step + items.length) % items.length].focus(); }
-    else if (e.key === "Home" || e.key === "End") { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
-  });
+  App.menuKeys(exportMenu, menuItems, () => closeExport(true));
   $('[data-act="choose"]', exportMenu).addEventListener("click", openExportPanel);
   currentItem.addEventListener("click", async () => {
     const here = currentSection();

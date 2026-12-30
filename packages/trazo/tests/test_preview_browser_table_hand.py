@@ -108,7 +108,7 @@ class HandTableTests(PreviewBrowserTestCase):
         path = self.open_hand()
         self.evaluate("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').click()")
         self.evaluate(self.PASTE)
-        self.wait_for("document.querySelector('.te-flash')?.textContent.startsWith('Pasted 2 rows')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Pasted 2 rows')")
         self.wait_for("document.querySelectorAll('tbody td[data-id=\"patients\"]').length === 3")
         rows = [item["cells"] for item in self.saved(path)["body"] if "cells" in item]
         self.assertEqual(rows[1]["patients"], "86")
@@ -127,7 +127,7 @@ class HandTableTests(PreviewBrowserTestCase):
         self.evaluate(self.PASTE)
         self.wait_for("document.querySelector('#te-save').textContent === 'Not saved: changed elsewhere'")
         self.evaluate("new Promise(resolve => setTimeout(resolve, 100))")
-        self.assertFalse(self.evaluate("!!document.querySelector('.te-flash')"))
+        self.assertFalse(self.evaluate("!!document.querySelector('.pk-toast')"))
         self.assertEqual(path.read_text(encoding="utf-8"), changed)
 
     def test_a_quoted_spreadsheet_cell_stays_one_cell(self):
@@ -176,7 +176,7 @@ class HandTableTests(PreviewBrowserTestCase):
                 self.wait_for("document.querySelector('td[data-id=\"study\"][data-row=\"0\"] em')")
                 self.evaluate("document.querySelector('td[data-id=\"study\"][data-row=\"0\"]').click()")
                 self.press("Bold")
-                self.wait_for("document.querySelector('.te-flash').textContent.includes('other formatting')")
+                self.wait_for("document.querySelector('.pk-toast').textContent.includes('other formatting')")
                 self.assertEqual(self.saved(path)["body"][1]["cells"]["study"], text)
 
     def open_new_table(self):
@@ -190,8 +190,8 @@ class HandTableTests(PreviewBrowserTestCase):
         made, second = table.spec_path("my-new-table"), table.spec_path("my-new-table-2")
         self.keep_files(doc, made, table.output_path("my-new-table"), second, table.output_path("my-new-table-2"))
         self.open_new_table()
-        self.double_click(".te-dialog button", "Create table")
-        self.wait_for("document.querySelector('.te-flash')?.textContent.includes('title')")
+        self.evaluate("document.querySelector('.te-dialog .primary').click()")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('title')")
         self.evaluate("document.querySelector('[aria-label=\"Table title\"]').value = 'My new table'")
         self.double_click(".te-dialog button", "Create table")
         self.wait_for("location.hash === '#my-new-table' && document.querySelector('td[data-row]')")
@@ -202,14 +202,14 @@ class HandTableTests(PreviewBrowserTestCase):
     def test_a_refused_new_table_leaves_the_next_notice_its_whole_time(self):
         self.open_new_table()
         self.double_click(".te-dialog button", "Create table")
-        self.wait_for("document.querySelector('.te-flash')?.textContent.includes('title')")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('title')")
         self.evaluate(f"""(async () => {{
           const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
           await wait(1400);
           {self.PASTE};
           await wait(1700);
         }})()""")
-        self.assertEqual(self.evaluate("document.querySelector('.te-flash')?.textContent"),
+        self.assertEqual(self.evaluate("document.querySelector('.pk-toast')?.textContent"),
                          "Select the cell where the range starts")
 
     MARKDOWN = ("# One\n\n| Outcome | n |\n|---|---:|\n| Response | 12 |\n\n"

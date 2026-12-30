@@ -1,4 +1,4 @@
-// Preview viewer: the shell (top bar, sidebars, views), the viewer's state, toast and tooltip.
+// Preview viewer: the shell (top bar, sidebars, views), the viewer's state and tooltip.
 // The parts of the viewer are classic scripts loaded in the order of
 // trazo.preview.VIEWER_SCRIPTS; their top-level names are shared globals.
   if (!window.PreviewModel) throw new Error("preview-model.js did not load");  // see preview-page.js
@@ -181,27 +181,7 @@
   const todoText = (k) => (!k.errors && !k.warnings ? "Nothing to fix"
     : [k.errors ? `${k.errors} to fix` : "", k.warnings ? `${k.warnings} to check` : ""].filter(Boolean).join(" · "));
 
-  // ---------------------------------------------------------------- toast, tooltip
-  let toastTimer = null;
-  // A short notice; with `action` ({label, run}) it stays longer and offers
-  // a button (Undo after a comment change). Hovering keeps it open.
-  function toast(text, action) {
-    let el = $(".pv-toast");
-    if (!el) {
-      el = h("div", { class: "pv-toast", role: "status" });
-      el.addEventListener("mouseenter", () => clearTimeout(toastTimer));
-      el.addEventListener("mouseleave", () => { toastTimer = setTimeout(() => el.remove(), 2400); });
-      document.body.append(el);
-    }
-    el.textContent = text;
-    if (action) {
-      const b = h("button", { type: "button", text: action.label });
-      b.addEventListener("click", () => { clearTimeout(toastTimer); el.remove(); action.run(); });
-      el.append(b);
-    }
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.remove(), action ? 6000 : 2400);
-  }
+  // ---------------------------------------------------------------- tooltip
   const tip = h("div", { class: "pv-tip", role: "tooltip", hidden: true });
   document.body.append(tip);
   let tipFor = null;

@@ -42,6 +42,14 @@ class ShellTests(PreviewBrowserTestCase):
                          "Viewer scripts did not load; reload the page.")
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-app-root')"))
 
+    def test_a_page_an_earlier_trazo_built_shows_why_the_new_build_failed(self):
+        page = preview.OUT_DIR / "manuscript.html"
+        model = '<script src="/__assets/preview/preview-model.js"></script>'
+        page.write_text(page.read_text().replace(model, '<script src="/__assets/app/app.js"></script>' + model))
+        preview.STATE["manuscript"].update(ok=False, error="unknown value key: age", version=1)
+        self.open()
+        self.wait_for("document.querySelector('.pv-banner').textContent.includes('unknown value key: age')")
+
     def test_initial_shell_waits_without_disabling_native_transitions(self):
         from trazo import server
         self.open()
@@ -110,7 +118,7 @@ class ShellTests(PreviewBrowserTestCase):
             with self.subTest(write=write):
                 self.evaluate(f"navigator.clipboard.writeText = () => Promise.{write}()")
                 self.evaluate("document.querySelector('.pv-para').dispatchEvent(new MouseEvent('click', {altKey: true, bubbles: true}))")
-                self.wait_for(f"document.querySelector('.pv-toast')?.textContent === {json.dumps(notice)}")
+                self.wait_for(f"document.querySelector('.pk-toast')?.textContent === {json.dumps(notice)}")
 
     def test_theme_preferences_follow_changes_and_resets_in_other_tabs(self):
         self.open()
@@ -136,7 +144,11 @@ class ShellTests(PreviewBrowserTestCase):
                 document.querySelector('.pv-theme').click();""")
             for session in peers:
                 self.wait_for(themed, session)
-            accents = [self.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--pv-accent').trim()", session)
+            accents = [self.evaluate("""(() => {
+                         const sample = document.body.appendChild(document.createElement('i'));
+                         sample.style.color = 'var(--pv-accent)';
+                         return getComputedStyle(sample).color;
+                       })()""", session)
                        for session in (self.session, *peers)]
             self.assertEqual(len(set(accents)), 1)
             for session in (self.session, *peers):

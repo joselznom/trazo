@@ -9,7 +9,7 @@ from _preview_browser import PreviewBrowserTestCase
 from trazo import preview
 
 LIST = """[...document.querySelectorAll('.pv-cgroup, .pv-card')].map(el => el.matches('.pv-cgroup')
-  ? '# ' + el.querySelector('.pv-lbl').textContent : el.querySelector('.pv-text, .pv-ctext').textContent)"""
+  ? '# ' + el.querySelector('.pv-lbl').textContent : el.querySelector('.pv-text, .pk-row-text').textContent)"""
 
 
 class CommentGroupTests(PreviewBrowserTestCase):

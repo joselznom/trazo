@@ -32,11 +32,14 @@
   const CALIBRATION_KEY = "diagram-editor-calibration";
 
   const App = window.Trazo;
+  const h = App.el;
   const PATHS = window.TRAZO_CONFIG.paths;
   App.mountTheme(document.querySelector(".bar-right"));
   document.querySelector("#back").href = App.returnUrl || "/";
   /* Overlay colours (the editor chrome, never the figure). */
-  const C = { guide: "#f0447a", spacing: "#f0447a" };
+  const C = { guide: "#f0447a", spacing: "#f0447a", sel: "var(--pv-accent)", selSoft: "var(--pv-accent-soft)",
+    hover: "var(--pv-focus)", flash: "var(--pv-accent)", frame: "var(--pv-line-strong)", frameSoft: "var(--pv-line)",
+    hint: "var(--pv-muted)", err: "var(--pv-err)", warn: "var(--pv-warn)" };
 
   const $ = (sel) => document.querySelector(sel);
   const viewport = $("#viewport");
@@ -44,22 +47,6 @@
   const paper = $("#paper");
   const gridLayer = $("#grid");
   const overlay = $("#overlay");
-
-  function h(tag, attrs, ...children) {
-    const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v === null || v === undefined || v === false) continue;
-      if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-      else if (k === "dataset") Object.assign(node.dataset, v);
-      else if (k === "style" && typeof v === "object") Object.assign(node.style, v);
-      else node.setAttribute(k, v === true ? "" : v);
-    }
-    for (const child of children.flat()) {
-      if (child === null || child === undefined || child === false) continue;
-      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-    }
-    return node;
-  }
 
   const { toast, showBanner, warned, conflict, staleInputs } = DiagramNotices(h);
 
@@ -118,17 +105,6 @@
     flashTimer: null,
     conflict: null,
   };
-
-  function overlayTheme() {
-    const css = getComputedStyle(document.documentElement);
-    const token = name => css.getPropertyValue("--pv-" + name).trim();
-    C.sel = token("accent"); C.selSoft = token("accent-soft"); C.hover = token("focus");
-    C.flash = token("accent"); C.frame = token("line-strong"); C.frameSoft = token("line");
-    C.hint = token("muted"); C.err = token("err"); C.warn = token("warn");
-    if (S.diagram) drawOverlay();
-  }
-  window.addEventListener("trazo-theme", overlayTheme);
-  overlayTheme();
 
   /* ---------- model helpers ---------- */
 

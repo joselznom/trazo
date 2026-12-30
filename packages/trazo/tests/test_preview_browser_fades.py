@@ -29,12 +29,12 @@ class FadeTests(PreviewBrowserTestCase):
 
     def test_reduced_motion_stops_the_pulse_and_slides_but_keeps_the_mark_of_a_place(self):
         self.open()
-        for motion, running in (("no-preference", ["pv-dot", "pv-toast", "pv-flash"]), ("reduce", ["pv-flash"])):
+        for motion, running in (("no-preference", ["pv-dot", "pk-toast", "pv-flash"]), ("reduce", ["pv-flash"])):
             with self.subTest(motion=motion):
                 self.chrome.call("Emulation.setEmulatedMedia", {"features": [
                     {"name": "prefers-reduced-motion", "value": motion}]}, self.session)
                 self.assertEqual(self.evaluate("""(() => {
-                  const els = ['pv-dot building', 'pv-toast', 'pv-flash'].map((name) => h('div', { class: name }));
+                  const els = ['pv-dot building', 'pk-toast', 'pv-flash'].map((name) => h('div', { class: name }));
                   document.body.append(...els);
                   const running = els.filter((el) => el.getAnimations().some(
                     (animation) => animation.effect.getComputedTiming().endTime > 100)).map((el) => el.classList[0]);

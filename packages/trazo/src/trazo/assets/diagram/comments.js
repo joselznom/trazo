@@ -2,7 +2,7 @@
  * (the author wrote it), review (the agent replied with `trazo diagram
  * resolve`; "To check"), done (only the author resolves it). Active lists
  * open and to-check comments in pin order, Resolved the last resolved first.
- * Each change but a deletion (see app.js) shows a notice with Undo. The server keeps them in
+ * Each change but a deletion (see app/app.js) shows a notice with Undo. The server keeps them in
  * .trazo/review/diagram_comments.json. A comment is pinned to an element id,
  * a point in millimetres, both, or the whole diagram.
  */
@@ -12,6 +12,7 @@
   const ed = window.DiagramEditor;
   const S = ed.state;
   const $ = (sel) => document.querySelector(sel);
+  const { el } = Trazo;
   const ic = (name, size = 14) => Icons.node(name, size);
 
   let comments = [];
@@ -45,21 +46,6 @@
     comments = [];
     undoLabel = undoId = null;
     load();
-  }
-
-  function el(tag, attrs, ...children) {
-    const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v === null || v === undefined || v === false) continue;
-      if (k === "class") node.className = v;
-      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-      else node.setAttribute(k, v === true ? "" : v);
-    }
-    for (const child of children.flat()) {
-      if (child === null || child === undefined || child === false) continue;
-      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-    }
-    return node;
   }
 
   function where(item) {
@@ -220,25 +206,15 @@
     }
   }
 
-  const STATE_LABEL = { open: "Open", review: "To check", done: "Resolved" };
-
   function card(item) {
-    const trash = () => deletion.trash(item.id, "icon-btn small del", ic("trash", 15));
     if (item.status === "done" && focusId !== item.id && editing !== item.id) {
-      /* A resolved comment is one line; a click shows the thread. */
-      const line = el("div", { class: `ccard done compact pk-row${deletion.ticked(item.id) ? " selected" : ""}`,
-        ...deletion.row(item.id, `${item.resolved ? `Resolved ${item.resolved}. ` : ""}Click to show the thread`,
-          () => { focusId = item.id; showTarget(item); }) },
-      deletion.tick(item.id), el("span", { class: "ok", "aria-hidden": "true" }, "✓"),
-      el("span", { class: "body" }, item.comment.split("\n")[0]), el("span", { class: "where" }, where(item)));
-      line.dataset.id = item.id;
-      return line;
+      return deletion.row(item, "ccard", where(item), () => { focusId = item.id; showTarget(item); });
     }
     const done = item.status === "done";
     const node = el("div", { class: `ccard pk-row ${item.status}${focusId === item.id ? " on" : ""}${done && deletion.ticked(item.id) ? " selected" : ""}` });
     node.dataset.id = item.id;
     const state = el("span", { class: `state ${item.status}`, title: item.status === "done" && item.resolved ? `Resolved ${item.resolved}` : null },
-      STATE_LABEL[item.status] || item.status);
+      Trazo.commentStates[item.status] || item.status);
     node.append(el("div", { class: "meta" }, done ? deletion.tick(item.id) : null, ic(item.target ? "target" : item.point ? "dot" : "file", 13),
       el("span", { class: "where" }, where(item)), item.created ? el("span", {}, `· ${when(item.created)}`) : null, state));
     if (editing === item.id) {
@@ -292,30 +268,15 @@
         el("button", { type: "button", class: "btn small ghost", onclick: () => { replying = null; replyDraft = ""; draw(); } }, "Cancel"),
         el("button", { type: "button", class: "btn small primary", onclick: submit }, "Send"))));
     }
-    /* One action per intent: Edit while open, Reply once the agent answered,
-     * ✓ Resolve for both, Reopen when resolved; delete is an icon. */
     if (editing !== item.id && replying !== item.id) {
-      const actions = el("div", { class: "actions" });
-      const btn = (label, fn, cls, title) => actions.append(el("button", { type: "button", class: `btn small ${cls}`, title, onclick: fn }, label));
-      const spacer = () => actions.append(el("span", { class: "sp" }));
-      const resolve = () => send({ op: "update", id: item.id, status: "done" }, "Comment resolved");
-      if (item.status === "open") {
-        btn("Edit", () => { editing = item.id; draw(); }, "ghost");
-        spacer();
-        btn("✓ Resolve", resolve, "", "You handled it; it leaves the agent's list");
-        actions.append(trash());
-      } else if (item.status === "review") {
-        btn("Reply", () => { replying = item.id; replyDraft = ""; draw(); $("#comments .reply-box textarea").focus(); }, "ghost", "Ask the agent for more; reopens the comment");
-        spacer();
-        btn("✓ Resolve", resolve, "primary", "The agent's change is fine");
-        actions.append(trash());
-      } else {
-        btn("Reopen", () => send({ op: "update", id: item.id, status: "open" }, "Comment reopened for the agent"), "ghost",
-          "Send it back to the agent");
-        spacer();
-        actions.append(trash());
-      }
-      node.append(actions, deletion.box(item.id) || "");
+      node.append(el("div", { class: "actions" }, Trazo.commentActions(item.status, {
+        button: (label, fn, cls, title) => el("button", { type: "button", class: `btn small ${cls}`, title, onclick: fn }, label),
+        spacer: el("span", { class: "sp" }),
+        trash: deletion.trash(item.id, "icon-btn small del", ic("trash", 15)),
+        edit: () => { editing = item.id; draw(); },
+        reply: () => { replying = item.id; replyDraft = ""; draw(); $("#comments .reply-box textarea").focus(); },
+        change: (status, message) => send({ op: "update", id: item.id, status }, message),
+      })), deletion.box(item.id) || "");
     }
     node.addEventListener("click", (e) => {
       if (!Trazo.plainClick(e)) return;
