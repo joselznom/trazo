@@ -121,7 +121,7 @@ def platform_key(system: str | None = None, machine_name: str | None = None) -> 
 
 
 def pandoc_asset(system: str | None = None, machine_name: str | None = None) -> Asset | None:
-    """The Pandoc zip for this platform; None where trazo downloads none."""
+    """The Pandoc archive for this platform; None where trazo downloads none."""
     return PANDOC_ASSETS.get(platform_key(system, machine_name))
 
 
@@ -261,7 +261,7 @@ def quarantine(path: Path) -> str | None:
 
 
 def install(asset: Asset, url: str, folder: Path, log=log) -> Path:
-    """Download, check and unpack a zip into folder; the binary's path."""
+    """Download, check and unpack an archive into folder; the binary's path."""
     folder.parent.mkdir(parents=True, exist_ok=True)
     for leftover in folder.parent.glob(".setup-*"):  # from a run that was killed
         shutil.rmtree(leftover, ignore_errors=True)

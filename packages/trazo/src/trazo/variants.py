@@ -38,7 +38,7 @@ STORE = Path(__file__).resolve().parent / "assets" / "template"
 FORMAT = 1
 KINDS = ("article", "report")
 PLACEHOLDERS = {"title": "PKTITLEqz7Wx3Vb", "project_name": "pkprojectqz7wx3vb"}
-# Line breaks to YAML 1.1 (metadata.yaml), though printable to Python.
+# Line breaks to YAML 1.1 (metadata.yaml), inside a range check_answers accepts.
 LINE_SEPARATORS = "\u2028\u2029"
 
 

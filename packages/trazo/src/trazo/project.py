@@ -86,7 +86,7 @@ overrides the defaults below; unknown keys are errors so typos show up.
                                   # references, keywords (maximum number)
 
     [browser]
-    chrome = ""                   # empty: $TRAZO_CHROME, legacy [diagrams], common paths
+    chrome = ""                   # empty: [diagrams], common paths; $TRAZO_CHROME wins
 
     [crossref]
     engine = "trazo"           # trazo numbers figures, tables and sections
