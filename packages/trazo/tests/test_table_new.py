@@ -19,6 +19,19 @@ class NewTests(Restore):
         self.assertIn("undone: new wide", run(["undo"])[1])
         self.assertFalse((SPECS / "wide.json").exists())
 
+    def test_undoing_a_new_table_deletes_the_file_that_render_wrote(self):
+        output = table.output_path("typed")
+        for undo in (["undo"], ["undo", "typed"]):
+            with self.subTest(undo=undo):
+                self.assertEqual(run(["new", "typed", "--hand"])[0], 0)
+                self.assertEqual(run(["render", "typed"])[0], 0)
+                self.assertIn("undone: new typed", run(undo)[1])
+                self.assertFalse(output.exists())
+        run(["new", "typed", "--hand"])
+        output.write_text("Written by the author.", encoding="utf-8")
+        run(["undo"])
+        self.assertTrue(output.exists())
+
     def test_new_without_data_names_the_command_that_writes_it(self):
         with patch.dict(PROJECT.config["commands"], {"tables": []}):
             code, _, err = run(["new", "wide", "--data", "missing"])
