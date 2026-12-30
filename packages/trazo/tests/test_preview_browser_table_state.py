@@ -64,7 +64,16 @@ class TableStateTests(PreviewBrowserTestCase):
             self.wait_for(f"!{BANNER}.hidden && {BANNER}.textContent.includes('Your last edits are not saved')")
             self.assertEqual(self.evaluate(f"{SAVE}.textContent"), "Not saved: changed elsewhere")
         self.assertEqual(self.spec.read_text(), changed)
-        self.evaluate(f"window.holdTable = false; {BANNER}.querySelector('.pv-btn').click()")
+        self.evaluate("window.holdTable = false")
+        self.double_click("#te-page td", "Site 1")
+        self.evaluate("document.querySelector('.te-cellin').value = 'First site'")
+        reload_button = self.evaluate(f"""(() => {{
+          const box = {BANNER}.querySelector('.pv-btn').getBoundingClientRect();
+          return [box.left + box.width / 2, box.top + box.height / 2];
+        }})()""")
+        self.mouse("mousePressed", *reload_button)
+        self.evaluate("new Promise(resolve => setTimeout(resolve, 50))")
+        self.mouse("mouseReleased", *reload_button)
         self.wait_for("document.querySelector('.te-cap').textContent.includes('Changed by an agent.')")
 
     def test_a_built_document_numbers_the_list_and_the_caption(self):

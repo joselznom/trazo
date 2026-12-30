@@ -41,8 +41,9 @@
     }
     // A 409. `kept`: another program wrote the file during the save, and these copies hold the edits.
     function conflict(data, reload) {
+      if ($("#te-banner.conflict:not([hidden])")) return;
       const kept = data.kept ? ` A copy of them is at ${data.kept.join(", ")}.` : "";
-      banner(`This table changed on disk since it was loaded (another edit or an agent). Your last edits are not saved.${kept}`, "err",
+      banner(`This table changed on disk since it was loaded (another edit or an agent). Your last edits are not saved.${kept}`, "err conflict",
         [h("button", { type: "button", class: "pv-btn sm", text: "Reload (lose my edits)", onclick: reload })]);
     }
     // A refused reply: one that names copies of what was not written (`kept`) stays as a banner.
