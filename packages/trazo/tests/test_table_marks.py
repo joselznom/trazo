@@ -76,6 +76,14 @@ class LabelTests(Restore):
         self.assertEqual(cell["label"], {"field": "cohort", "value": "site1", "text": "site1",
                                          "shared": False})
 
+    def test_a_whole_number_has_its_label_in_a_cell_as_in_a_block_row(self):
+        write_data("visits", [{"visit": n, "text": "x"} for n in (1, 2, -1)])
+        data = {"schema_version": 1, "data": "visits", "title": "Visits.", "maps": {"visit": {"1": "Baseline"}},
+                "rows": {"keys": ["visit"]}, "columns": [{"id": "visit", "field": "visit", "header": "Visit"}]}
+        self.assertEqual(table.build("visits", data).cells, [["Baseline"], ["2"], ["-1"]])
+        data.update(rows={"keys": ["visit"], "block": "visit"}, columns=[{"id": "text", "field": "text", "header": "Text"}])
+        self.assertEqual(table.body_items(table.build("visits", data))[0], ("block", "**Baseline**"))
+
     def test_a_value_with_dots_is_renamed_through_its_path(self):
         rename = [{"op": "set", "path": "maps.cohort.St. John", "value": "Saint John"}]
         table.patch("results", rename)

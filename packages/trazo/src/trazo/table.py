@@ -536,9 +536,8 @@ class Table(Checked):
         """A data value as cell text: its map entry (Markdown) or escaped text."""
         if value is None:
             return self.spec.get("missing", DEFAULT_MISSING)
-        mapping = self.maps.get(field, {})
-        key = value if isinstance(value, str) else str(value)
-        return mapping[key] if key in mapping else escape(key)
+        key = str(value)
+        return self.maps.get(field, {}).get(key, escape(key))
 
     def cell_text(self, leaf: Leaf, value: Any, where: str) -> str:
         if value is None:
@@ -554,7 +553,7 @@ class Table(Checked):
         if isinstance(value, str):
             return self.mapped(leaf.field, value)
         if isinstance(value, int):
-            return str(value)
+            return self.maps.get(leaf.field, {}).get(str(value), str(value))
         kind = "composite" if isinstance(value, dict) else "float"
         self.error(leaf.id, f"column {leaf.id}: {kind} values need a format "
                             f"(e.g. \"format\": \"dec2\" with formats.dec2 = \"{{value:.2f}}\")",
