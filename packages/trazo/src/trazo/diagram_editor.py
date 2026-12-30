@@ -141,7 +141,7 @@ def get_payload(name: str) -> dict[str, Any]:
     issues = dg.validate(diagram, tokens)
     if issues:
         return {"name": name, "sha256": dg.sha256_bytes(source), "payload": None, "issues": issues}
-    payload, problems, stamp = dg.render_payload(diagram, source, tokens)
+    payload, problems, stamp = dg.render_payload(diagram, tokens)
     return {"name": name, "sha256": dg.sha256_bytes(source), "payload": payload,
             "revision": render_revision(stamp, tokens),
             "font_url": FONT_URL,
@@ -188,14 +188,14 @@ def status() -> dict[str, Any]:
 def diagram_state(path):
     state = file_state(path)
     try:
-        diagram, source = dg.read_diagram(path)
+        diagram, _ = dg.read_diagram(path)
         tokens = dg.load_tokens()
         if dg.validate(diagram, tokens):
             raise ValueError("invalid diagram")
-        _, _, stamp = dg.render_payload(diagram, source, tokens)
+        _, _, stamp = dg.render_payload(diagram, tokens)
         state["revision"] = render_revision(stamp, tokens)
         state["draft"] = dg.is_draft(diagram)
-        state["export_state"] = dg.export_state(path, diagram, source, tokens)
+        state["export_state"] = dg.export_state(path, diagram, tokens)
     except (ValueError, TypeError, KeyError, OSError, dg.DiagramError) as exc:
         state.update(revision=state["sha256"], export_state="error", error=str(exc))
     return state
