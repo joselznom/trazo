@@ -3428,7 +3428,7 @@
     revealSwitch(viewport);
   }
 
-  const { renderLanding } = DiagramLanding({ S, $, h, api, fileUrl, segmented, toast, revealSwitch, paths: PATHS });
+  const { renderLanding, cannotStart } = DiagramLanding({ S, $, h, api, fileUrl, segmented, toast, revealSwitch, paths: PATHS });
 
   async function showLanding(message) {
     const mine = navigation;
@@ -3488,10 +3488,10 @@
     viewport.classList.toggle("narrow", r.width < 520);
   }
   new ResizeObserver(onViewportResize).observe(viewport);
-  window.addEventListener("hashchange", route);
 
   async function boot() {
     const [tokens, values] = await Promise.all([api("GET", "tokens"), api("GET", "values")]);
+    if (!tokens.ok) return cannotStart(reason(tokens));
     S.tokens = tokens.data;
     S.values = (values.data && values.data.values) || {};
     const embeds = await api("GET", "embeds");
@@ -3501,12 +3501,12 @@
     style.textContent = DiagramRenderer.fontFaceCss(S.tokens, "/__fonts/");
     document.head.appendChild(style);
     await DiagramRenderer.fontsReady(S.tokens);
+    window.addEventListener("hashchange", route);
     await route().finally(() => App.watch(pollStatus));
   }
 
   /* For comments.js and the tests. */
-  window.DiagramEditor = { state: S, svg: s, run, commit, render, select, save, zoomTo, setZoom, startTextEdit, finishTextEdit,
-    toMm: clientToMm, applyDiskVersion, toast, showTab, setTabBadge, setTool, zoomSelection };
+  window.DiagramEditor = { state: S, svg: s, run, commit, select, save, startTextEdit, finishTextEdit, toast, showTab, setTabBadge };
 
   boot();
 })();

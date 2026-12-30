@@ -63,6 +63,11 @@
       revealSwitch(landing);
     }
 
-    return { renderLanding };
+    function cannotStart(reason) {
+      $("#landing").replaceChildren(h("div", { class: "wrap" }, h("div", { class: "msg" },
+        `Cannot read the design tokens of the figures (tokens.json): ${reason}. Fix the file and reload this page.`)));
+    }
+
+    return { renderLanding, cannotStart };
   };
 })();

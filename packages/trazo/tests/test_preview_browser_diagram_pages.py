@@ -76,6 +76,13 @@ class DiagramPagesTests(DiagramEditorTestCase):
         self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.id)"), ["only_second"])
         self.assertEqual(self.evaluate("DiagramEditor.state.undo.length"), 0)
 
+    def test_a_damaged_tokens_file_is_reported_instead_of_loading_for_ever(self):
+        self.keep_files(diagram.TOKENS_PATH)
+        diagram.TOKENS_PATH.write_text("{bad", encoding="utf-8")
+        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/diagrams#example")}, self.session)
+        self.wait_for("document.querySelector('#landing .msg')?.textContent.includes('design tokens')")
+        self.assertIn("line 1 column 2", self.evaluate("document.querySelector('#landing').textContent"))
+
     def test_a_list_the_server_cannot_read_shows_the_error(self):
         with mock.patch.object(diagram_editor, "list_diagrams", side_effect=PermissionError(13, "Permission denied")):
             self.open_list()
