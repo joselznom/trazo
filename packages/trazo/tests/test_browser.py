@@ -93,7 +93,7 @@ class BrowserTests(unittest.TestCase):
             self.assertFalse(profile.exists(), "a failed launch left its temporary profile")
             self.assertEqual(len(os.listdir("/dev/fd")), len(before))
         finally:
-            # Also clean up descriptors leaked by the unfixed implementation.
+            # A launch that leaks descriptors must not leak them into later tests.
             for fd in set(os.listdir("/dev/fd")) - before:
                 try:
                     os.close(int(fd))
