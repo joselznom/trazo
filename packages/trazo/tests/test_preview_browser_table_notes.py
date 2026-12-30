@@ -61,8 +61,7 @@ class TableNoteTests(PreviewBrowserTestCase):
         self.assertTrue(room * 0.65 < grown < room - 10, measured)
         self.assertGreaterEqual(measured["scrolling"][0], measured["scrolling"][1] + 10)
         # Narrower window and bigger text change the room and the table; the note follows.
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 800, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(800)
         frames = "new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
         self.evaluate(frames)
         for name in tables:
@@ -72,8 +71,7 @@ class TableNoteTests(PreviewBrowserTestCase):
         self.evaluate(frames)
         for name in tables:
             self.assert_note_matches_table(in_page(name))
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(1280)
         # The enlarged viewer has the same rule, in its own box.
         self.open("?view=figures")
         in_viewer = '[document.querySelector(".pv-lb-body table"), document.querySelector(".pv-lb-body .tscroll"), document.querySelector(".pv-lb-note")]'

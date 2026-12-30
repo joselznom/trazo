@@ -32,8 +32,7 @@ class CommentFlowTests(PreviewBrowserTestCase):
         self.evaluate("""const area = document.querySelector('.pv-editor textarea');
           area.focus(); area.setSelectionRange(5, 9);""")
         self.assertEqual(self.evaluate("[document.activeElement.selectionStart, document.activeElement.selectionEnd]"), [5, 9])
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 520, "height": 400, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(520, 400)
         self.wait_for("document.querySelector('.pv-editor').getBoundingClientRect().right <= innerWidth - 7")
         moved = self.evaluate(box)
         self.assertGreaterEqual(moved["left"], 7)

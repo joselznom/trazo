@@ -32,8 +32,7 @@ class PreviewBrowserTestCase(unittest.TestCase):
 
     @classmethod
     def _restart_chrome(cls):
-        if getattr(cls, "chrome", None) is not None:
-            cls.chrome.discard()
+        cls.chrome.discard()
         cls._start_chrome()
 
     @classmethod
@@ -102,8 +101,7 @@ class PreviewBrowserTestCase(unittest.TestCase):
         self.context = context
         target = self.chrome.call("Target.createTarget", {"url": "about:blank", "browserContextId": context})["targetId"]
         self.session = self.chrome.call("Target.attachToTarget", {"targetId": target, "flatten": True})["sessionId"]
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 1280, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(1280)
         # The tests expect motion; a Mac with Reduce Motion on (GitHub's macOS runners) turns off view
         # transitions and smooth scrolling. Tests of reduced motion emulate it themselves.
         self.chrome.call("Emulation.setEmulatedMedia", {"features": [
@@ -189,10 +187,13 @@ class PreviewBrowserTestCase(unittest.TestCase):
                    if "process_request_thread" in t.name and t.ident in frames]
         return f"page: {page}\nrequests still running: {len(running)}\n" + "\n".join(running)
 
+    def resize(self, width, height=800):
+        self.chrome.call("Emulation.setDeviceMetricsOverride", {
+            "width": width, "height": height, "deviceScaleFactor": 1, "mobile": False}, self.session)
+
     def fail_fetches(self, *paths):
         """In pages opened next, fetches to these paths fail like a reset
         connection until the test sets window.serverUp; window.failed counts them."""
-        self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": f"""
           window.failed = 0;
           (() => {{
@@ -222,6 +223,10 @@ class PreviewBrowserTestCase(unittest.TestCase):
             "button": "left", "buttons": 0 if kind == "mouseReleased" else 1,
             "clickCount": 1}, self.session)
 
+    def click_at(self, x, y):
+        self.mouse("mousePressed", x, y)
+        self.mouse("mouseReleased", x, y)
+
     def mouse_double_click(self, x, y):
         for count in (1, 2):
             for kind in ("mousePressed", "mouseReleased"):
@@ -248,8 +253,7 @@ class PreviewBrowserTestCase(unittest.TestCase):
           const rect = range.getClientRects()[0];
           return [rect.left + rect.width / 2, rect.top + rect.height / 2];
         }})()""")
-        self.mouse("mousePressed", *point)
-        self.mouse("mouseReleased", *point)
+        self.click_at(*point)
 
     def close_page(self):
         context, self.context = self.context, None
@@ -345,7 +349,7 @@ class PreviewBrowserTestCase(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return asked
 
-    def key(self, key, code):
+    def key(self, key, code, **event):
         for kind in ("keyDown", "keyUp"):
             self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": key,
-                                                        "windowsVirtualKeyCode": code}, self.session)
+                                                        "windowsVirtualKeyCode": code, **event}, self.session)

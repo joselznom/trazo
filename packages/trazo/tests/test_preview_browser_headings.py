@@ -4,8 +4,6 @@ import unittest
 
 from _preview_writing import WritingCase
 
-META = 4  # the modifier bit of Cmd in Input.dispatchKeyEvent
-
 
 class HeadingTests(WritingCase):
     def saved(self, text):
@@ -54,9 +52,7 @@ class HeadingTests(WritingCase):
         self.assertFalse(self.evaluate("!!document.querySelector('.pk-toast')"))
 
     def undo(self):
-        for kind in ("keyDown", "keyUp"):
-            self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": "z", "code": "KeyZ", "modifiers": META,
-                                                        "windowsVirtualKeyCode": 90}, self.session)
+        self.chord("z", 90)
 
     def test_cmd_z_outside_the_text_undoes_the_saved_paragraph(self):
         self.build("Plain words.\n")

@@ -13,15 +13,6 @@ class MentionTests(WritingCase):
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
         self.assertEqual(self.source(), text)
 
-    def caret_after(self, word):
-        self.evaluate(f"""(() => {{
-          const walker = document.createTreeWalker(document.querySelector('.pv-writing'), NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) {{
-            const at = walker.currentNode.data.indexOf('{word}');
-            if (at >= 0) {{ getSelection().collapse(walker.currentNode, at + {len(word)}); return; }}
-          }}
-        }})()""")
-
     def at_the_end_of(self, text):
         self.build(text)
         self.write_in("words")
@@ -135,20 +126,13 @@ class MentionTests(WritingCase):
     def test_a_chip_added_while_a_save_is_on_its_way_is_saved_as_itself(self):
         self.at_the_end_of("Plain words here.\n")
         self.caret_after("Plain")
-        self.evaluate("""(() => {
-          const fetch = window.fetch;
-          window.held = [];
-          window.fetch = (url, options) => {
-            if (!String(url).includes('/__block') || window.released) return fetch(url, options);
-            return new Promise((resolve) => window.held.push(() => resolve(fetch(url, options))));
-          };
-        })()""")
+        self.hold_saves()
         self.key("Enter", 13)
         self.wait_for("window.held.length === 1")
         self.type("@cohort")
         self.menu()
         self.key("Enter", 13)
-        self.evaluate("window.released = true; window.held.splice(0).forEach((go) => go())")
+        self.release_saves()
         self.wait_for("saves === 0")
         self.leave()
         self.saved("Plain\n\n{{v:cohort.n}}words here.\n")

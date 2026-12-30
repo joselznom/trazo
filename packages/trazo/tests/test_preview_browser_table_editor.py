@@ -28,7 +28,6 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertIn("| Model", table.output_path("results").read_text())
 
     def test_editors_show_their_first_view_without_fading_and_fade_a_switch(self):
-        self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
           window.fades = 0;
           const animate = Element.prototype.animate;

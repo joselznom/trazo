@@ -7,15 +7,6 @@ from _preview_writing import TEXT, WritingCase
 
 
 class ParagraphTests(WritingCase):
-    def caret_after(self, word):
-        self.evaluate(f"""(() => {{
-          const walker = document.createTreeWalker(document.querySelector('.pv-writing'), NodeFilter.SHOW_TEXT);
-          while (walker.nextNode()) {{
-            const at = walker.currentNode.data.indexOf({json.dumps(word)});
-            if (at >= 0) {{ getSelection().collapse(walker.currentNode, at + {len(word)}); return; }}
-          }}
-        }})()""")
-
     def saved(self, text):
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
         self.assertEqual(self.source(), text)

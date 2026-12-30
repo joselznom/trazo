@@ -62,8 +62,7 @@ class WritingInPlaceTests(UndoCase):
         text = "# Writing\n\nFirst paragraph.\n\nSecond paragraph.\n\nThird one in {{v:cohort.n}} fields.\n"
         self.build(text)
         self.write_in("Second")
-        self.evaluate("""(() => { const w = document.createTreeWalker(writing.el, NodeFilter.SHOW_TEXT);
-          let n; while ((n = w.nextNode())) if (n.data.includes('Second')) { getSelection().collapse(n, n.data.indexOf('Second')); return; } })()""")
+        self.caret_before("Second")
         self.key("Backspace", 8)
         self.wait_for("!saves && !!writing")
         self.assertIn("First paragraph. Second paragraph.", self.source())

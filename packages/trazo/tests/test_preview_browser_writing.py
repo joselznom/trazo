@@ -243,13 +243,7 @@ class WritingTests(WritingCase):
             with self.subTest(choice=choice):
                 self.build(text)
                 self.write_in("quick")
-                self.evaluate("""(() => {
-                  const walker = document.createTreeWalker(document.querySelector('.pv-writing'), NodeFilter.SHOW_TEXT);
-                  while (walker.nextNode()) {
-                    const at = walker.currentNode.data.indexOf('quick');
-                    if (at >= 0) { getSelection().collapse(walker.currentNode, at); return; }
-                  }
-                })()""")
+                self.caret_before("quick")
                 self.chapter.write_text(text.replace("lazy", "sleepy"), encoding="utf-8")
                 self.type("slow ")
                 self.leave()

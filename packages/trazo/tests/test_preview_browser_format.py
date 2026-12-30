@@ -8,27 +8,15 @@ from _preview_writing import WritingCase
 
 from trazo import preview
 
-META = 4  # the modifier bit of Cmd in Input.dispatchKeyEvent
-
 
 class FormatTests(WritingCase):
-    def chord(self, key, code):
-        """Cmd, or Ctrl where Chrome sends it, with a key."""
-        for kind in ("keyDown", "keyUp"):
-            self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": f"Key{key.upper()}", "modifiers": META,
-                                                        "windowsVirtualKeyCode": code}, self.session)
-
-    def select(self, word):
-        self.mouse_double_click(*self.word_at(word))
-        self.wait_for("document.querySelector('.pv-writing') && !getSelection().isCollapsed")
-
     def saved(self, text):
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
         self.assertEqual(self.source(), text)
 
     def test_cmd_b_makes_the_selection_bold_and_again_takes_it_off(self):
         self.build("A quick brown fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.chord("b", 66)
         self.wait_for("document.querySelector('.pv-writing strong')?.textContent === 'quick'")
         self.saved("A **quick** brown fox.\n")
@@ -39,7 +27,7 @@ class FormatTests(WritingCase):
 
     def test_the_bar_sets_the_formats_apart_and_presses_the_ones_the_selection_has(self):
         self.build("A **quick** brown fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.wait_for("document.querySelector('.pv-fab [data-select=underline]')")
         bar = """Array.from(document.querySelectorAll('.pv-fab > *'),
           (el) => el.matches('.pv-fab-sep') ? '|' : el.textContent + (el.getAttribute('aria-pressed') === 'true' ? '*' : ''))"""
@@ -73,7 +61,7 @@ class FormatTests(WritingCase):
 
     def test_taking_bold_off_leaves_the_italic_it_had_inside(self):
         self.build("A ***quick brown*** fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.chord("b", 66)
         self.wait_for("!saves && document.querySelector('.pv-save-state').textContent === 'Saved'")
         self.assertEqual(self.source(), "A *quick* ***brown*** fox.\n")
@@ -102,7 +90,7 @@ class FormatTests(WritingCase):
 
     def test_a_style_stops_at_the_word_when_the_selection_takes_a_space(self):
         self.build("A quick brown fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.evaluate("""(() => {
           const node = document.querySelector('.pv-writing .pv-src').nextSibling;
           const range = document.createRange();
@@ -115,7 +103,7 @@ class FormatTests(WritingCase):
 
     def test_the_selection_is_counted_in_characters(self):
         self.build("A 😀🧪 quick brown fox.\n")
-        self.select("quick")
+        self.select_word("quick")
         self.chord("b", 66)
         self.wait_for("document.querySelector('.pv-writing strong')?.textContent === 'quick'")
         self.saved("A 😀🧪 **quick** brown fox.\n")
@@ -141,13 +129,8 @@ class FormatTests(WritingCase):
         self.build("A quick brown end.\n")
         self.write_in("quick")
         self.type("x")
+        self.hold_saves()
         self.evaluate("""(() => {
-          const fetch = window.fetch;
-          window.held = [];
-          window.fetch = (url, options) => {
-            if (!String(url).includes('/__block') || window.released) return fetch(url, options);
-            return new Promise((resolve) => window.held.push(() => resolve(fetch(url, options))));
-          };
           const node = [...document.querySelector('.pv-writing').childNodes].filter(n => n.nodeType === 3).pop();
           const range = document.createRange();
           range.setStart(node, 0); range.setEnd(node, 1);
@@ -164,7 +147,7 @@ class FormatTests(WritingCase):
         })()""")
         self.type("final")
         self.leave()
-        self.evaluate("window.released = true; window.held.splice(0).forEach((go) => go())")
+        self.release_saves()
         self.wait_for("saves === 0")
         self.assertIn("final", self.source())
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-bar')"))
@@ -172,7 +155,7 @@ class FormatTests(WritingCase):
     def test_a_refused_format_says_so_and_leaves_the_text(self):
         text = "A **quick** fox.\n"
         self.build(text)
-        self.select("fox")
+        self.select_word("fox")
         self.evaluate("""(() => {
           const page = document.querySelector('.pv-writing');
           const range = document.createRange();
@@ -233,7 +216,7 @@ class FormatTests(WritingCase):
             "twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty sigma end.\n"
         )
         self.build(text)
-        self.select("epsilon")
+        self.select_word("epsilon")
         self.wait_for("document.querySelector('.pv-fab [data-select=strong]')")
         self.click_text(".pv-fab [data-select=strong]")
         self.wait_for("document.querySelector('.pv-writing strong')?.textContent === 'epsilon'")
@@ -249,7 +232,7 @@ class FormatTests(WritingCase):
 
     def test_selecting_again_after_deleting_text_in_writing_mode_uses_fresh_text_nodes(self):
         self.build("First word and several extra words before the final target word here.\n")
-        self.select("several")
+        self.select_word("several")
         self.wait_for("document.querySelector('.pv-fab').hidden === false")
         self.key("Backspace", 8)
         self.wait_for("document.querySelector('.pv-fab').hidden === true")

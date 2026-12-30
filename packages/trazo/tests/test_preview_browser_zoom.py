@@ -186,8 +186,7 @@ class ZoomTests(PreviewBrowserTestCase):
         self.wait_for("Math.abs(document.querySelector('.pv-page').getBoundingClientRect().width - "
                       "Math.min(860, document.querySelector('.pv-scroller').clientWidth - 48)) < 2")
         self.assertEqual(self.evaluate(sizes)["body"], 22)
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 800, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(800)
         self.wait_for("document.querySelector('.pv-app-root').classList.contains('pv-narrow')")
         self.assertEqual(self.evaluate(sizes)["body"], 22)
         self.evaluate("document.querySelector('.pv-type summary').click(); document.querySelector('.pv-font-reset').click()")

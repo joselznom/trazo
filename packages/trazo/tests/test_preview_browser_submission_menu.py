@@ -109,8 +109,7 @@ class SubmissionMenuTests(PreviewBrowserTestCase):
         self.wait_for("location.search === '?view=figures'")
         self.assertEqual(self.evaluate(state), [False, ["figures"]])
         # Narrow: the tabs scroll sideways; the menu stays on screen, under its button.
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 420, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(420)
         self.open()
         self.evaluate("document.querySelector('.pv-subm-toggle').scrollIntoView({inline: 'end'})")
         self.evaluate("new Promise(resolve => setTimeout(resolve, 200))")  # its scroll closes the menu

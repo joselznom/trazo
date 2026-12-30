@@ -16,7 +16,6 @@ class ShellTests(PreviewBrowserTestCase):
     def test_viewer_scripts_load_without_errors(self):
         # The parts share their globals: one that uses a later part's name
         # while loading throws here.
-        self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
           window.scriptErrors = [];
           addEventListener('error', e => scriptErrors.push(`${e.message} (${e.filename}:${e.lineno})`));
@@ -53,7 +52,6 @@ class ShellTests(PreviewBrowserTestCase):
     def test_initial_shell_waits_without_disabling_native_transitions(self):
         from trazo import server
         self.open()
-        self.chrome.call("Page.enable", None, self.session)
         decorate = server.decorate_page
         get = preview.Handler.do_GET
         for native in (False, True):
@@ -273,7 +271,6 @@ class ShellTests(PreviewBrowserTestCase):
         self.assertTrue(before["label"] and before["count"])
         # After the reload the server does not answer yet: what shows comes
         # from the previous page.
-        self.chrome.call("Page.enable", None, self.session)
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
           (() => {
             const fetch = window.fetch;
@@ -286,8 +283,7 @@ class ShellTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate(shown), before)
 
     def test_sidebar_controls_remain_inside_tablet_viewport(self):
-        self.chrome.call("Emulation.setDeviceMetricsOverride", {
-            "width": 800, "height": 800, "deviceScaleFactor": 1, "mobile": False}, self.session)
+        self.resize(800)
         self.open()
         self.evaluate("document.fonts.ready")
         bounds = self.evaluate("""(() => {

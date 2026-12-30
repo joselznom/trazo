@@ -80,7 +80,7 @@ class WriteUndoTests(UndoCase):
     def test_cmd_z_splits_a_joined_paragraph_again(self):
         self.build(TEXT)
         self.write_in("Next")
-        self.caret_before_next()
+        self.caret_before("Next")
         self.key("Backspace", 8)
         self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here. Next paragraph.') && !saves")
         self.assertEqual(self.source(), "One sentence. Two sentences here. Next paragraph.\n")
@@ -280,7 +280,7 @@ class WriteUndoTests(UndoCase):
         self.select_word("paragraph")
         with self.held("change_format"):
             self.chord("b", 66)
-            self.caret_before_next()
+            self.caret_before("Next")
             self.key("Backspace", 8)
         self.wait_for(f"{PARAGRAPHS}.includes('One sentence. Two sentences here. Next paragraph.')")
         self.settled()

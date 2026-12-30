@@ -9,34 +9,19 @@ from trazo import diagram
 
 class DiagramEditorBrowserTests(DiagramEditorTestCase):
     def test_pointer_move_before_geometry_loads_does_not_throw(self):
-        self.chrome.call("Page.enable", None, self.session)
-        self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
-          (() => {
-            const origFetch = window.fetch;
-            window.__releasePayload = null;
-            window.__payloadHeld = false;
-            window.fetch = (url, options) => {
-              if (String(url).includes('/__diagrams/payload/')) {
-                window.__payloadHeld = true;
-                return new Promise((resolve, reject) => {
-                  window.__releasePayload = () => origFetch(url, options).then(resolve, reject);
-                });
-              }
-              return origFetch(url, options);
-            };
-          })();"""}, self.session)
+        self.hold_fetch("/__diagrams/payload/", "payloadHeld", "releasePayload", at_load=True)
         self.chrome.call(
             "Page.navigate",
             {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
             self.session,
         )
-        self.wait_for("document.readyState === 'complete' && window.__payloadHeld === true")
+        self.wait_for("document.readyState === 'complete' && window.payloadHeld === true")
         x, y = self.point("#viewport")
         self.mouse("mouseMoved", x, y)
         self.mouse("mousePressed", x, y)
         self.mouse("mouseMoved", x + 40, y + 20)
         self.mouse("mouseReleased", x + 40, y + 20)
-        self.evaluate("window.__releasePayload && window.__releasePayload()")
+        self.evaluate("window.releasePayload()")
         self.wait_for("!!document.querySelector('#paper svg')")
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
@@ -51,30 +36,15 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
     def test_inspector_align_while_editing_text_keeps_both_changes(self):
-        self.chrome.call("Page.enable", None, self.session)
-        self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
-          (() => {
-            const origFetch = window.fetch;
-            window.__checkHeld = false;
-            window.__releaseCheck = null;
-            window.fetch = (url, options) => {
-              if (String(url).includes('/__diagrams/check/example')) {
-                window.__checkHeld = true;
-                return new Promise((resolve, reject) => {
-                  window.__releaseCheck = () => origFetch(url, options).then(resolve, reject);
-                });
-              }
-              return origFetch(url, options);
-            };
-          })();"""}, self.session)
+        self.hold_fetch("/__diagrams/check/example", "checkHeld", "releaseCheck", at_load=True)
         self.open_diagram("example")
-        self.wait_for("window.__checkHeld === true")
+        self.wait_for("window.checkHeld === true")
         self.evaluate("DiagramEditor.startTextEdit('a', true)")
         self.wait_for("!!document.querySelector('.text-editor')")
         self.chrome.call("Input.insertText", {"text": "DRAFT"}, self.session)
         x, y = self.point('button[title="Centre"]')
         self.mouse("mousePressed", x, y)
-        self.evaluate("window.__releaseCheck && window.__releaseCheck()")
+        self.evaluate("window.releaseCheck()")
         self.wait_for("document.querySelector('#lint .source-note')?.textContent.includes('Checked on disk')")
         self.mouse("mouseReleased", x, y)
         self.wait_for("!document.querySelector('.text-editor')")
@@ -170,8 +140,7 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         self.assertEqual(self.evaluate("[...document.querySelectorAll('#layers .lid')].map((n) => n.textContent)"),
                          ["valueOf", "b", "constructor", "ab"])
         x, y = self.node_client_point("constructor")
-        self.mouse("mousePressed", x + 30, y)
-        self.mouse("mouseReleased", x + 30, y)
+        self.click_at(x + 30, y)
         self.assertEqual(self.evaluate("DiagramEditor.state.sel"), ["constructor"])
 
     def test_groups_and_raw_items_with_such_ids_can_be_selected(self):
@@ -227,31 +196,16 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         second_path.write_text(json.dumps(second_spec, indent=2) + "\n", encoding="utf-8")
         self.addCleanup(second_path.unlink, missing_ok=True)
 
-        self.chrome.call("Page.enable", None, self.session)
-        self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
-          (() => {
-            const origFetch = window.fetch;
-            window.__releaseSecond = null;
-            window.__secondHeld = false;
-            window.fetch = (url, options) => {
-              if (String(url).includes('/__diagrams/file/example2')) {
-                window.__secondHeld = true;
-                return new Promise((resolve, reject) => {
-                  window.__releaseSecond = () => origFetch(url, options).then(resolve, reject);
-                });
-              }
-              return origFetch(url, options);
-            };
-          })();"""}, self.session)
+        self.hold_fetch("/__diagrams/file/example2", "secondHeld", "releaseSecond", at_load=True)
         self.open_diagram("example")
         self.evaluate("location.hash = 'example2'")
-        self.wait_for("window.__secondHeld === true")
+        self.wait_for("window.secondHeld === true")
 
         self.evaluate("DiagramEditor.startTextEdit('a', true)")
         if self.evaluate("!!document.querySelector('.text-editor')"):
             self.chrome.call("Input.insertText", {"text": "LEAKED"}, self.session)
 
-        self.evaluate("window.__releaseSecond && window.__releaseSecond()")
+        self.evaluate("window.releaseSecond()")
         self.wait_for(
             "DiagramEditor.state.name === 'example2' && !!document.querySelector('#paper svg')"
         )
@@ -281,8 +235,7 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         self.assertIsNone(self.evaluate("DiagramEditor.state.geo"))
         self.assertEqual(self.evaluate("DiagramEditor.state.boxes"), {})
         self.mouse("mouseMoved", *old_point)
-        self.mouse("mousePressed", *old_point)
-        self.mouse("mouseReleased", *old_point)
+        self.click_at(*old_point)
         self.assertEqual(self.js_errors(), [])
         self.assertIsNone(self.evaluate("DiagramEditor.state.hover"))
         self.assertEqual(self.evaluate("DiagramEditor.state.sel"), [])

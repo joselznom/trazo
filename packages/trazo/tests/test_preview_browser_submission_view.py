@@ -61,9 +61,7 @@ class SubmissionViewTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("window.copied"), ["Objectives: one “quoted”.\n\nResults: two."])
         # The buttons work from the keyboard.
         self.evaluate("document.querySelector('.pv-subm-copy[aria-label=\"Copy Funding\"]').focus()")
-        for kind in ("keyDown", "keyUp"):
-            self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": "Enter", "code": "Enter",
-                                                        "windowsVirtualKeyCode": 13, "text": "\r"}, self.session)
+        self.key("Enter", 13, text="\r")
         self.wait_for("window.copied.length === 2")
         self.assertEqual(self.evaluate("window.copied[1]"), "Grant 42.")
         self.wait_for("document.querySelector('.pv-subm-copy[aria-label=\"Copy Abstract\"]').textContent === 'Copy'")
