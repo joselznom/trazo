@@ -10,7 +10,6 @@ html:not(:has(#pk-shell-ready)) body { visibility: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
-  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 
 .pk-button { border: 1px solid var(--pv-line-strong); border-radius: 6px; padding: 5px 8px; color: var(--pv-ink); background: var(--pv-card); cursor: pointer; font: 12px/1.4 var(--pv-sans); white-space: nowrap; }
@@ -36,12 +35,10 @@ html:not(:has(#pk-shell-ready)) body { visibility: hidden; }
   white-space: nowrap; text-align: center; text-decoration: none;
 }
 .pv-btn:hover:not(:disabled) { background: var(--pv-hover); }
-.pv-btn:hover { text-decoration: none; }
 .pv-btn.primary { background: var(--pv-accent); border-color: var(--pv-accent); color: var(--pv-on-accent); }
 .pv-btn.primary:hover:not(:disabled) { filter: brightness(1.1); }
 .pv-btn.sm { padding: 3px 9px; font-size: 12px; }
 .pv-btn.ghost { border-color: transparent; background: transparent; color: var(--pv-ink-2); }
-.pv-btn.ghost:hover:not(:disabled) { background: var(--pv-hover); }
 .pv-icon-btn { flex: none; width: 30px; height: 30px; display: inline-grid; place-items: center; border-radius: 6px; color: var(--pv-ink-2); text-align: center; }
 .pv-icon-btn:hover:not(:disabled) { background: var(--pv-hover); color: var(--pv-ink); }
 .pv-icon-btn[aria-pressed="true"] { color: var(--pv-accent); background: var(--pv-accent-soft); }
