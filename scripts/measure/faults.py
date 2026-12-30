@@ -199,6 +199,8 @@ def main() -> int:
                 if not problems:
                     shutil.rmtree(root)
         shutil.rmtree(normal)
+    if not cases:
+        raise SystemExit("No case ran: no reached site matches --site and --fault")
     lines = ["# Write fault results", "", f"{len(cases)} injections, {sum(bool(c['violations']) for c in cases)} invariant failures.", "",
              "Only dynamically reached Python write/publication boundaries are covered. External executables and unvisited sites are not covered.", "",
              "| Case | Site | Triggered | Recovered | Violations |", "| --- | --- | --- | --- | --- |"]

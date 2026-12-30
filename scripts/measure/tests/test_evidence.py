@@ -90,6 +90,10 @@ class FaultReportTests(unittest.TestCase):
         self.assertEqual(self.campaign({"status": 500, "alive": True}), 0)
         self.assertEqual(self.campaign({"status": 500, "alive": False}), 1)
 
+    def test_a_site_that_no_longer_exists_is_an_error(self) -> None:
+        with self.assertRaisesRegex(SystemExit, "No case ran"):
+            self.campaign({"status": 500, "alive": True}, "--site", "open | a.py:2:save")
+
 
 class ProfileSummaryTests(unittest.TestCase):
     def test_each_cold_sample_reads_its_own_profile_and_warm_samples_share_one(self) -> None:
