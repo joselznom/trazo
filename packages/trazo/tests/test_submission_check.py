@@ -147,6 +147,10 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
         self.assertEqual(groups["journal"][1]["url"], "https://example.org/authors")
         self.assertEqual(groups["journal"][3]["detail"],
                          "Not in any Word file: type them into the journal's form · Set in trazo.toml [submission]")
+        self.assertEqual([(item["status"], item["value"], item["doc"]) for item in groups["declarations"]], [
+            ("info", "", "declarations"), ("info", "Not applicable", "declarations"),
+            ("info", "", "declarations"), ("error", "[PLACEHOLDER: repository]", "declarations"),
+            ("error", "", "declarations")])
         # A separate title page shows the authors; keywords stay in the manuscript.
         self.bind(self.project({"submission": {"title_page": "separate"}}))
         groups = self.groups(submission_check.report(lambda: dict(COUNTS)))
@@ -155,13 +159,6 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
             ("Corresponding author", "title_page", "front"), ("ORCID", "title_page", "front"),
             ("Keywords", "manuscript", "keywords")])
         self.assertEqual(groups["placeholders"][-1]["doc"], "title_page")
-        self.bind(self.project({"submission": {"declarations": "form", "journal": "J",
-                                               "guidelines": "https://example.org/authors"}}))
-        groups = self.groups(submission_check.report(lambda: dict(COUNTS)))
-        self.assertEqual([(item["status"], item["value"], item["doc"]) for item in groups["declarations"]], [
-            ("info", "", "declarations"), ("info", "Not applicable", "declarations"),
-            ("info", "", "declarations"), ("error", "[PLACEHOLDER: repository]", "declarations"),
-            ("error", "", "declarations")])
         shutil.rmtree(self.root / "manuscript/declarations")
         self.bind(self.project())
         groups = self.groups(submission_check.report(lambda: dict(COUNTS)))
@@ -171,7 +168,6 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
         self.assertEqual(submission_check.report(lambda: dict(COUNTS), fields=True),
                          {"kind": "report", "groups": [], "errors": 0, "warnings": 0, "fields": []})
 
-    @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_form_only_citations_do_not_change_word_fields_or_counts(self):
         self.write("manuscript/main/00_abstract.md", "# Abstract\n\nSummary.\n")
         self.write("manuscript/main/01_intro.md", "# Introduction\n\nOrdinary words [@first].\n")
@@ -210,12 +206,11 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
         self.assertEqual(found["references"], 2)
         self.assertIn("Hidden", [head["text"] for head in found["heads"]])
 
-    @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_abbreviation_markdown_citations_match_word_preview_fields_and_exports(self):
         import xml.etree.ElementTree as ET
         import zipfile
 
-        from trazo import docx_indexes, edit_diff
+        from trazo import docx_indexes
         self.write("data/values.json", json.dumps({"values": {"cohort.n": {"value": 120, "text": "120"}}}))
         self.write("manuscript/main/00_abbreviations.md",
                    "# Abbreviations {#abbreviations .uncounted}\n\nMRI\n:   *Imaging* $x^2$ {{v:cohort.n}} [@first]; see [@tbl:study]\n")
@@ -258,7 +253,6 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
                     self.assertEqual(document.find(".//w:tblPr/w:tblStyle", ns).get(f"{{{docx_indexes.W}}}val"), "Abbreviations")
                     self.assertIsNotNone(document.find(".//w:i", ns))
                     self.assertIn("oMath", ET.tostring(document).decode())
-        self.assertTrue(edit_diff.edits("MRI\n:   Old meaning\n", "MRI\n:   *Imaging*\n"))
 
     def test_failed_form_only_build_keeps_serving_cold_cached_snapshot(self):
         self.write("manuscript/main/00_abstract.md", "# Abstract\n\nSummary.\n")

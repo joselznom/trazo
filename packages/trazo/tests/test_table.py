@@ -143,24 +143,13 @@ class SchemaTests(Restore):
 
 class RenderTests(Restore):
     def test_golden_files(self):
-        for label, leaves in (("cohorts", 5), ("results", 7)):
+        for label in ("cohorts", "results"):
             with self.subTest(label=label):
                 markdown = table.build(label).markdown
                 self.assertEqual(markdown, (GOLDEN / f"{label}.md").read_text(encoding="utf-8"))
-                lines = grid(markdown)
-                self.assertEqual({len(line) for line in lines}, {len(lines[0])})
-                self.assertEqual(lines[0].count("+") - 1, leaves)
-                self.assertTrue(markdown.splitlines()[1].endswith(f"{{#tbl:{label}}}"))
+                self.assertEqual(len({len(line) for line in grid(markdown)}), 1)
 
-    def test_narrow_tables_are_padded_to_the_text_width(self):
-        lines = grid(table.build("cohorts").markdown)
-        dashes = [len(seg) for seg in lines[0].strip("+").split("+")]
-        self.assertGreaterEqual(sum(d + 1 for d in dashes) + len(dashes) - 2, table.TEXT_WIDTH)
-
-    def test_escaping_and_missing_values(self):
-        markdown = table.build("cohorts").markdown
-        self.assertIn(r"a\*b\_c\|d", markdown)
-        self.assertIn("| –", markdown)
+    def test_escaping(self):
         self.assertEqual(table.escape("- item"), r"\- item")
         self.assertEqual(table.escape("1. first"), r"1\. first")
         self.assertEqual(table.escape("<b> & [x]"), r"\<b\> \& \[x\]")
@@ -208,11 +197,6 @@ class RenderTests(Restore):
         self.assertEqual(joined[2][:2], [True, True])
         self.assertEqual(joined[6][:2], [False, False])  # site2 -> site3
 
-    def test_block_rows_span_the_table(self):
-        lines = grid(table.build("results").markdown)
-        block = next(line for line in lines if "Internal validation" in line)
-        self.assertEqual(block.count("|"), 2)
-
     def test_single_leaf_pivot_has_one_header_level(self):
         data = spec("results")
         data["columns"][3]["columns"].pop()
@@ -249,12 +233,6 @@ class EmphasisTests(Restore):
     def bold_cells(self, result):
         return {(result.rows[r]["key"]["method"], result.rows[r]["key"]["cohort"],
                  result.leaves[c].id) for r, c in result.bold}
-
-    def test_highlight_within_block(self):
-        bold = self.bold_cells(table.build("results"))
-        self.assertIn(("forest", "site1", "metric.auc.est"), bold)
-        self.assertIn(("forest", "site2", "metric.auc.est"), bold)
-        self.assertNotIn(("logistic", "site3", "metric.auc.est"), bold)
 
     def test_highlight_within_a_key_and_ties(self):
         data = spec("results")

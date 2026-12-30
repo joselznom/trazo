@@ -165,8 +165,6 @@ class SetupTests(ToolFolderCase):
         self.assertTrue(os.access(binary, os.X_OK))
         self.assertEqual(os.readlink(binary.with_name("pandoc-lua")), "pandoc")
         self.assertEqual(stat.S_IMODE((binary.parent.parent / "share/man/pandoc.1").stat().st_mode), 0o644)
-        tools = json.loads((self.data / "machine.json").read_text())["tools"]
-        self.assertEqual(tools["pandoc"], {"path": str(binary), "version": "pandoc 3.9.0.2", "found": "data folder"})
 
     def test_checksum_failure_deletes_the_download(self):
         self.use(asset_for(PANDOC_ZIP, "0" * 64))

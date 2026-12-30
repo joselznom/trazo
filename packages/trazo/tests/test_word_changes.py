@@ -200,23 +200,6 @@ class WordChangesTests(unittest.TestCase):
             b'<w:p><w:r><w:t>Comment paragraph two.</w:t></w:r></w:p>'
             b'</w:comment></w:comments>'
         )
-        ct = parts["[Content_Types].xml"].decode("utf-8")
-        if "word/comments.xml" not in ct:
-            ct = ct.replace(
-                "</Types>",
-                '<Override PartName="/word/comments.xml" '
-                'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"/></Types>',
-            )
-            parts["[Content_Types].xml"] = ct.encode("utf-8")
-        rels = parts["word/_rels/document.xml.rels"].decode("utf-8")
-        if "comments.xml" not in rels:
-            rels = rels.replace(
-                "</Relationships>",
-                '<Relationship Id="rId999" '
-                'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments" '
-                'Target="comments.xml"/></Relationships>',
-            )
-            parts["word/_rels/document.xml.rels"] = rels.encode("utf-8")
 
         edited = self.tmp / "styled_edited.docx"
         with zipfile.ZipFile(edited, "w") as zout:

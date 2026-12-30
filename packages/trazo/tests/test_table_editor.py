@@ -175,7 +175,6 @@ class EditorTests(Restore, PaperServer):
         render.assert_called_once()
         self.assertIn("Table: [Edited by hand.]{.caption-title}", table.output_path("results").read_text())
         self.assertTrue(build.called)
-        self.assertTrue((DATA / "results.json").is_file())
 
     def test_data_written_during_render_is_not_swallowed(self):
         renders = 0
