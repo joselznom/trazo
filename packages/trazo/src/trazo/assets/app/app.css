@@ -70,7 +70,6 @@ html:not(:has(#pk-shell-ready)) body { visibility: hidden; }
 .pk-confirm { flex-basis: 100%; margin-top: 8px; padding: 9px 10px; border: 1px solid var(--pv-err); border-radius: 8px; background: var(--pv-card); color: var(--pv-ink); font: 12px/1.45 var(--pv-sans); white-space: normal; cursor: default; }
 .pk-confirm b { display: block; margin-bottom: 2px; font-weight: 600; }
 .pk-confirm-acts { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
-.pk-confirm .pv-btn { padding: 3px 9px; border: 1px solid var(--pv-line-strong); background: var(--pv-card); color: var(--pv-ink); font-size: 12px; }
 .pk-confirm .pk-danger, .pk-confirm .pk-danger:hover, .pk-bar .pk-danger, .pk-bar .pk-danger:hover { background: var(--pv-err); border-color: var(--pv-err); color: #fff; }
 .pk-check { flex: none; margin: 0; accent-color: var(--pv-accent); cursor: pointer; }
 @media (hover: hover) { .pk-row:not(:hover, :focus-within, .selected) .pk-del { opacity: 0; } }
