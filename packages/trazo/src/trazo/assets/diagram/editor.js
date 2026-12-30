@@ -36,10 +36,7 @@
   App.mountTheme(document.querySelector(".bar-right"));
   document.querySelector("#back").href = App.returnUrl || "/";
   /* Overlay colours (the editor chrome, never the figure). */
-  const C = {
-    sel: "#3166e8", selSoft: "#e9effd", hover: "#9db7f3", guide: "#f0447a", spacing: "#f0447a",
-    flash: "#e4572e", frame: "#a3aec0", frameSoft: "#c9d0dc", hint: "#7d889c", err: "#d1242f", warn: "#c47b00",
-  };
+  const C = { guide: "#f0447a", spacing: "#f0447a" };
 
   const $ = (sel) => document.querySelector(sel);
   const viewport = $("#viewport");
@@ -559,7 +556,6 @@
         halo ? { stroke: "#fff", "stroke-width": 3 * px, "paint-order": "stroke", "stroke-linejoin": "round" } : {},
         attrs), overlay);
       t.textContent = text;
-      return t;
     };
     const fmt = (v) => String(round2(v));
     /* Frame title above the paper, as in design tools (hidden while an element tag sits there). */
@@ -618,9 +614,8 @@
       const b = boxOf(one);
       const hs = HANDLE_PX * px;
       for (const [name, fx, fy] of HANDLES) {
-        const r = s("rect", { x: b[0] + b[2] * fx - hs / 2, y: b[1] + b[3] * fy - hs / 2, width: hs, height: hs,
+        s("rect", { x: b[0] + b[2] * fx - hs / 2, y: b[1] + b[3] * fy - hs / 2, width: hs, height: hs,
           class: `handle h-${name}`, "data-handle": name, "vector-effect": "non-scaling-stroke" }, overlay);
-        r.dataset.handle = name;
       }
     }
     const drag = S.drag;
@@ -788,12 +783,12 @@
 
   /* Memoised per render: lintGeometry compares every pair of boxes, and the
      lint list, the canvas marks and the inspector all ask for it. */
-  let issuesMemo = { geo: null, server: null, sha: null, out: [] };
+  let issuesMemo = { geo: null, server: null, json: null, out: [] };
   function displayedIssues() {
-    if (issuesMemo.geo === S.geo && issuesMemo.server === S.serverIssues && issuesMemo.sha === S.disk.sha
+    if (issuesMemo.geo === S.geo && issuesMemo.server === S.serverIssues
         && issuesMemo.json === S.disk.json) return issuesMemo.out;
     const out = computeIssues();
-    issuesMemo = { geo: S.geo, server: S.serverIssues, sha: S.disk.sha, json: S.disk.json, out };
+    issuesMemo = { geo: S.geo, server: S.serverIssues, json: S.disk.json, out };
     return out;
   }
 
@@ -830,7 +825,6 @@
     const issues = S.diagram ? displayedIssues() : [];
     const errors = issues.filter((item) => item.level === "error").length;
     setTabBadge("lint", issues.length, errors ? "err" : "");
-    if (!root) return;
     if (!S.diagram) {
       root.replaceChildren();
       return;
