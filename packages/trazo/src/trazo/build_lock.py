@@ -3,8 +3,8 @@
 Everything that writes build records (<build>/steps.json) or build outputs
 takes the lock: `trazo build` (also --prepare; the MCP `build` tool and
 the preview's Word job run it), `run`, `verify`, a table render
-(table.render_one: `table render`, the table editor, the preview's spec
-tables), a diagram export (`diagram export`, the preview's export job) and
+(`table render`, and table.render_one for the table editor and the preview's
+spec tables), a diagram export (`diagram export`, the preview's export job) and
 the preview's tables stage. A caller that finds it taken prints one line and
 waits (Ctrl+C or killing the process stops it). With $TRAZO_BUILD_LOCK_WAIT
 (seconds) the first lock a process takes waits that long at most, then the
