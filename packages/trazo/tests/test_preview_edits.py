@@ -43,6 +43,19 @@ class SourceEdits(unittest.TestCase):
         self.assertEqual(self.path.read_text(), original)
         self.assertTrue(changed["can_undo"])
 
+    def test_a_caption_after_code_or_quotes_that_pandoc_reads_as_text_is_edited(self):
+        figure = "![Título.](figures/output/diagrams/a.png){#fig:edit}"
+        for before, after in (("Comments open with `<!--` here.\n\n", ""),
+                              ("They said ``yes''.\n\n", "\n\nThey said ``no''.")):
+            for newline in ("\n", "\r\n"):
+                with self.subTest(before=before, newline=newline):
+                    original = (before + figure + after).replace("\n", newline)
+                    self.path.write_bytes(original.encode())
+                    state = preview.get_figure_text("manuscript", "fig:edit")
+                    preview.change_figure_text({"doc": "manuscript", "id": "fig:edit",
+                        "caption": "Más corto.", "base_sha256": state["sha256"]})
+                    self.assertEqual(self.path.read_bytes().decode(), original.replace("Título.", "Más corto."))
+
     def test_markdown_table_caption_preserves_source_and_guards_saves_and_undo(self):
         original = ("# Tables\n\n<!-- Table: Commented {#tbl:edit.v1} -->\n\n"
             "```markdown\nTable: Example {#tbl:edit.v1}\n```\n\n"

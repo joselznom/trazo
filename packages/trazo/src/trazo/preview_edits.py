@@ -20,6 +20,9 @@ def closing(text, start, left, right):
     return None
 
 
+COMMENT_OR_CODE = re.compile(r"<!--[\s\S]*?(?:-->|$)|(`+)(?!`)(?:(?!\n[ \t\r]*\n)[\s\S])*?(?<!`)\1(?!`)")
+
+
 def markdown_context(text):
     """Mask code and comments without changing source offsets."""
     masked, fence = [], None
@@ -35,9 +38,7 @@ def markdown_context(text):
             masked.append(" " * len(line) if fence else line)
     plain = "".join(masked)
     # Preserve offsets while hiding examples and commented-out images.
-    plain = re.sub(r"<!--[\s\S]*?(?:-->|$)", lambda m: " " * len(m[0]), plain)
-    plain = re.sub(r"(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)", lambda m: " " * len(m[0]), plain)
-    return plain
+    return COMMENT_OR_CODE.sub(lambda m: " " * len(m[0]), plain)
 
 
 def image_captions(text, identifier):
