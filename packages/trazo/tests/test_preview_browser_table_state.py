@@ -144,6 +144,26 @@ class TableStateTests(PreviewBrowserTestCase):
         self.assertNotIn("fresh", self.evaluate("document.querySelector('#te-list').textContent"))
         self.assertFalse(fresh.exists())
 
+    def test_a_row_key_is_removed_with_its_order(self):
+        spec, data = table.spec_path("places"), table.data_path("places")
+        self.keep_files(spec, data, table.output_path("places"))
+        data.write_text(json.dumps({"schema_version": 1, "generator": "test", "inputs": {}, "records": [
+            {"site": "Paris", "site.country": "FR"}, {"site": "Madrid", "site.country": "ES"}]}), encoding="utf-8")
+        spec.write_text(json.dumps({
+            "schema_version": 1, "data": "places", "title": "Places.",
+            "rows": {"keys": ["site", "site.country"],
+                     "order": {"site": ["Madrid", "Paris"], "site.country": ["FR", "ES"]}},
+            "columns": [{"id": "site", "field": "site", "header": "Site"}]}), encoding="utf-8")
+        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/tables#places")}, self.session)
+        self.wait_for("document.querySelector('#te-check')?.textContent.includes('Check: ok')")
+        self.table_settled()
+        self.evaluate("document.querySelector('#te-advanced').click()")
+        self.evaluate("document.querySelector('[aria-label=\"Remove row key site.country\"]').click()")
+        self.wait_for(f"{SAVE}.textContent.startsWith('Saved')")
+        self.assertEqual(json.loads(spec.read_text(encoding="utf-8"))["rows"],
+                         {"keys": ["site"], "order": {"site": ["Madrid", "Paris"]}})
+        self.assertIn("Check: ok", self.evaluate("document.querySelector('#te-check').textContent"))
+
     def test_the_table_loads_once_the_server_answers(self):
         self.fail_fetches("/__catalog", "/__table")
         self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/tables#results")}, self.session)

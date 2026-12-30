@@ -98,7 +98,8 @@
       k, h("span", { class: "te-muted", text: fieldType(k) }),
       keys.length > 1 ? h("button", { type: "button", "aria-label": `Remove row key ${k}`, text: "✕",
         onclick: () => E.save([{ op: "set", path: "rows.keys", value: keys.filter((x) => x !== k) },
-          ...(rowsSpec.block === k ? [{ op: "set", path: "rows.block", value: null }] : [])]) }) : null));
+          ...(rowsSpec.block === k ? [{ op: "set", path: "rows.block", value: null }] : []),
+          ...((rowsSpec.order || {})[k] ? [{ op: "set", path: "rows.order", value: { ...rowsSpec.order, [k]: undefined } }] : [])]) }) : null));
       const candidates = fieldNames().filter((f) => !keys.includes(f) && !fieldType(f).includes("composite"));
       if (candidates.length) {
         chips.push(selectCtl([["", "+ key"], ...candidates.map((f) => [f, f])], "", (v) => {
