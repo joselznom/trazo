@@ -25,6 +25,8 @@ CASES = [
      "with TemporaryDirectory() as folder:\n    Path(folder, 'x').write_text(text)"),
     ("undecodable", SOURCE, "try:\n    path.read_text()\nexcept OSError:\n    pass",
      "try:\n    path.read_text()\nexcept (OSError, ValueError):\n    pass"),
+    ("undecodable", SOURCE, "try:\n    data.decode()\nexcept OSError:\n    pass",
+     "try:\n    data.decode()\nexcept (OSError, UnicodeError):\n    pass"),
     ("undecodable", SOURCE, "try:\n    json.loads(path.read_bytes())\nexcept json.JSONDecodeError:\n    pass",
      "try:\n    json.loads(text)\nexcept json.JSONDecodeError:\n    pass"),
     ("patched-process", TESTS, "patch('time.sleep')", "patch.object(watcher, 'pause')"),

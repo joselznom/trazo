@@ -94,7 +94,7 @@ def _misses_decode_errors(node: ast.Try) -> bool:
     caught = set().union(*(_caught(h) for h in node.handlers))
     if not caught & {"OSError", "FileNotFoundError", "JSONDecodeError", "TOMLDecodeError"}:
         return False
-    if caught & {"UnicodeDecodeError", "ValueError", "Exception", "BaseException"}:
+    if caught & {"UnicodeDecodeError", "UnicodeError", "ValueError", "Exception", "BaseException"}:
         return False
     return any(_decodes(c) for part in node.body for c in _calls(part))
 
