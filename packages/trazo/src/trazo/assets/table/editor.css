@@ -8,7 +8,6 @@ html.te-app body { background: var(--pv-bg); color: var(--pv-ink); font: 13px/1.
 .te-app button { cursor: pointer; }
 .te-app button:disabled { cursor: default; opacity: .45; }
 .te-app code, .te-mono { font-family: var(--pv-mono); font-size: 12px; }
-.te-app [hidden] { display: none !important; }
 
 /* Top bar */
 .te-top { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; flex: none;
@@ -32,7 +31,6 @@ button.te-pill:hover:not(:disabled) { background: var(--pv-hover); }
 .te-icon { width: 30px; height: 30px; display: inline-grid; place-items: center; border: 0; border-radius: 6px;
   background: transparent; color: var(--pv-ink-2); flex: none; }
 .te-icon:hover:not(:disabled) { background: var(--pv-hover); }
-.te-icon:disabled { opacity: .4; cursor: default; }
 .te-drawer-btn { display: none; }
 
 /* Layout */
@@ -172,7 +170,7 @@ textarea.te-in { height: auto; min-height: 58px; padding: 6px 8px; resize: verti
 .te-kchip[draggable="true"] { cursor: grab; }
 .te-kchip button { border: 0; background: transparent; padding: 0; color: var(--pv-muted); }
 .te-kchip.add { border-style: dashed; color: var(--pv-muted); font-family: var(--pv-sans); }
-.te-kchip.drop, .te-order li.drop { box-shadow: inset 3px 0 0 var(--pv-accent); }
+.te-order li.drop { box-shadow: inset 3px 0 0 var(--pv-accent); }
 .te-order { list-style: none; margin: 0; padding: 0; border: 1px solid var(--pv-line); border-radius: 6px; background: var(--pv-card); }
 .te-order li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font-size: 12.5px; }
 .te-order li + li { border-top: 1px solid var(--pv-line); }
@@ -197,7 +195,6 @@ textarea.te-in { height: auto; min-height: 58px; padding: 6px 8px; resize: verti
 .te-cempty { padding: 28px 14px; text-align: center; color: var(--pv-muted); }
 .te-cempty b { display: block; margin-bottom: 4px; color: var(--pv-ink-2); font-weight: 600; }
 .te-card { margin: 10px 12px; padding: 10px 12px; border: 1px solid var(--pv-line); border-radius: 8px; background: var(--pv-card); box-shadow: var(--pv-shadow-card); }
-.te-card.on { box-shadow: 0 0 0 2px var(--pv-accent); }
 .te-card > textarea { margin-top: 6px; }
 /* A resolved comment is one line until clicked. */
 .te-card.compact { display: flex; align-items: center; gap: 8px; margin: 2px 12px; padding: 6px 8px; border-color: transparent;
@@ -250,5 +247,5 @@ table.te-data td.wrap { white-space: normal; min-width: 160px; }
   .te-work { overflow: visible; }
   .te-right { border-left: 0; border-top: 1px solid var(--pv-line); min-height: 60vh; overflow: visible; }
   .te-page { padding: 24px 16px; width: calc(100% - 16px); }
-  .te-hide-sm, .te-crumb .te-lbl { display: none; }
+  .te-hide-sm { display: none; }
 }

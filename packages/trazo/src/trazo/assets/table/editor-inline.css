@@ -21,8 +21,7 @@
 table.te-t td.te-label, table.te-t th { cursor: text; }
 table.te-t td.te-num { cursor: default; }
 table.te-t .te-editing { padding: 0; box-shadow: inset 0 0 0 2px var(--pv-accent); }
-.te-cellin { width: 100%; min-width: 6em; box-sizing: border-box; border: 0; outline: 0; padding: 6px 8px;
-  font: inherit; color: inherit; background: var(--pv-card); }
+.te-cellin { width: 100%; min-width: 6em; border: 0; outline: 0; padding: 6px 8px; background: var(--pv-card); }
 .te-advbar { flex: none; border-top: 1px solid var(--pv-line); padding: 8px 14px; font-size: 12.5px; color: var(--pv-ink-2); }
 .te-mchip { min-width: 26px; height: 24px; border: 1px solid var(--pv-line-strong); border-radius: 5px;
   background: var(--pv-card); cursor: pointer; font-size: 12px; }
