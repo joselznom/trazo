@@ -168,6 +168,24 @@ class CommentGroupTests(PreviewBrowserTestCase):
                 self.assertEqual(self.evaluate(shown(quote)), at_once)
                 self.wait_for(shown(quote))
 
+    def test_comments_that_cannot_be_read_say_why_until_they_can(self):
+        self.fail_fetches("/__review")
+        self.add("Methods words here.", "Still here")
+        text = "document.querySelector('[data-pane=comments] .pv-pane-scroll').textContent"
+        self.open()
+        self.wait_for(f"{text}.includes('Failed to fetch')")
+        self.evaluate("window.serverUp = true")
+        self.wait_for(f"{text}.includes('Still here')")
+        saved = preview.COMMENTS_PATH.read_text()
+        preview.COMMENTS_PATH.write_text("[")
+        self.open()
+        self.evaluate("window.serverUp = true")
+        self.wait_for(f"{text}.includes('comments.json is malformed')")
+        self.assertNotIn("No comments", self.evaluate(text))
+        preview.COMMENTS_PATH.write_text(saved)
+        self.wait_for(f"{text}.includes('Still here')")
+        self.assertNotIn("malformed", self.evaluate(text))
+
 
 if __name__ == "__main__":
     unittest.main()

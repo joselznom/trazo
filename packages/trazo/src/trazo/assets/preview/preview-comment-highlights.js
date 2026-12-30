@@ -90,7 +90,9 @@
     for (const b of $$("[data-step]", right)) b.disabled = nav.length === 0;
 
     panel.textContent = "";
-    const empty = (title, text) => panel.append(h("div", { class: "pv-empty" }, h("b", { text: title }), text || null));
+    const notice = (title, text) => panel.append(h("div", { class: "pv-empty" }, h("b", { text: title }), text || null));
+    const empty = (title, text) => { if (!commentsError) notice(title, text); };
+    if (commentsError) notice("The comments could not be read", commentsError);
     if (inFigs && !figsLoaded) {
       empty("Loading…");
     } else if (cfilter === "active") {
@@ -198,7 +200,7 @@
     }
     return payload;
   }
-  let commentsReady = false;
+  let commentsError = "";  // why the last load failed; each poll tries again (preview.js)
   let redrawPending = false;
   panel.addEventListener("focusout", () => {
     // Run a redraw that was skipped while a textarea had focus.
@@ -221,8 +223,11 @@
       comments = payload.comments;
       undoLabel = payload.undo;
       undoId = payload.undo_id;
-    } catch (e) { if (!commentsReady) comments = []; }
-    commentsReady = true;
+      commentsError = "";
+    } catch (e) {
+      if (seq !== commentLoadSeq || e.message === commentsError) return;
+      commentsError = e.message;
+    }
     // Drafts survive a redraw, but do not move the caret while typing.
     const active = document.activeElement;
     if (active && active.tagName === "TEXTAREA" && panel.contains(active)) redrawPending = true;
