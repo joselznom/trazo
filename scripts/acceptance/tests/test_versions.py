@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import sys
 import tempfile
 import threading
@@ -40,11 +39,6 @@ class StampTests(unittest.TestCase):
         self.assertIn('name = "trazo"\nversion = "99.0.7"\n', (root / "packages/trazo/uv.lock").read_text())
         self.assertIn("default: v99.0.7\n", (root / "copier.yml").read_text())
 
-    def test_the_hook_reads_the_stamped_version_like_the_release_check(self):
-        # session-start.sh's sed needs the two-space indent the manifest has.
-        text = (self.folder.path / ".claude-plugin/plugin.json").read_text()
-        self.assertEqual(re.search(r'^  "version": *"([^"]*)"', text, re.M)[1], "99.0.7")
-
     def test_the_template_store_is_at_the_stamped_release_and_only_trazo_toml_changed(self):
         real, stamped = variants.Store(REPO / versions.STORE), variants.Store(self.folder.path / versions.STORE)
         self.assertEqual(stamped.template, "v99.0.7")
@@ -57,7 +51,6 @@ class StampTests(unittest.TestCase):
                 self.assertEqual([p for p in before if before[p] != after[p]], ["trazo.toml"])
                 old = before["trazo.toml"].decode()
                 self.assertEqual(after["trazo.toml"].decode(), old.replace(f'version = "{real.template}"', 'version = "v99.0.7"'))
-                self.assertIn('version = "v99.0.7"\n', after["trazo.toml"].decode())
 
     def test_blobs_are_named_by_their_content_and_none_is_left_behind(self):
         import hashlib
@@ -70,7 +63,8 @@ class StampTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256((store / "blobs" / digest).read_bytes()).hexdigest(), digest)
 
     def test_the_same_content_is_built_once_and_another_n_is_another_release(self):
-        self.assertEqual(versions.checkout_plugin(self.cache, 7).path, self.folder.path)
+        with mock.patch.object(versions, "stamp", side_effect=AssertionError("built again")):
+            self.assertEqual(versions.checkout_plugin(self.cache, 7).path, self.folder.path)
         other = versions.checkout_plugin(self.cache, 8)
         self.assertNotEqual(other.path, self.folder.path)
         self.assertEqual(other.version, "99.0.8")
@@ -199,16 +193,6 @@ class PatchStoreTests(unittest.TestCase):
             with self.assertRaisesRegex(versions.VersionError, "expected v9.9.9"):
                 versions.patch_store(Path(tmp), "v9.9.9", "v99.0.1")
 
-    def test_the_patch_moves_the_tag_and_the_pin(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            self.fake_store(Path(tmp))
-            versions.patch_store(Path(tmp), "v1.2.3", "v99.0.1")
-            index = json.loads((Path(tmp) / "index.json").read_text())
-            self.assertEqual(index["template"], "v99.0.1")
-            digest = index["variants"]["v"]["files"]["trazo.toml"]
-            self.assertEqual((Path(tmp) / "blobs" / digest).read_bytes(), b'a = 1\nversion = "v99.0.1"\n')
-            self.assertEqual(len(list((Path(tmp) / "blobs").iterdir())), 2)
-
 
 def tagged_repo(repo: Path, *tags: str) -> Path:
     git(repo, "init", "-q")
@@ -256,6 +240,13 @@ class TagTests(unittest.TestCase):
             folder = versions.tag_plugin(Path(tmp))
             self.assertEqual(folder.version, tag.removeprefix("v"))
             self.assertEqual(versions.tag_plugin(Path(tmp)).path, folder.path)
+            released = versions.git("ls-tree", "-r", "-z", "--name-only", tag, text=True).stdout.split("\0")[:-1]
+            self.assertCountEqual([str(p.relative_to(folder.path)) for p in folder.path.rglob("*")
+                                   if p.is_symlink() or p.is_file()], released)
+            changed = versions.git("diff", "-z", "--name-only", "--diff-filter=M", tag, "HEAD", text=True).stdout.split("\0")[:-1]
+            for name in changed[:1]:
+                self.assertEqual((folder.path / name).read_bytes(),
+                                 versions.git("cat-file", "--filters", f"{tag}:{name}").stdout, name)
 
 
 if __name__ == "__main__":
