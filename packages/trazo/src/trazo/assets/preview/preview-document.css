@@ -1,5 +1,4 @@
 /* The document page: paragraphs, comments and highlights in the text, figures and tables. */
-/* ---------- document page ---------- */
 .pv-doc-wrap { padding: 28px 24px 72px; width: max(100%, calc(var(--pv-page-width, 860px) * var(--pv-zoom, 1) + 48px)); }
 .pv-page {
   position: relative; width: var(--pv-page-width, 860px); margin: 0 auto; zoom: var(--pv-zoom, 1);
@@ -37,7 +36,6 @@
 .pv-page hr { border: 0; border-top: 1px solid var(--pv-page-line); }
 .pv-page a { color: var(--pv-accent); text-decoration: none; cursor: pointer; }
 .pv-page a:hover { text-decoration: underline; }
-.pv-page .citation a { color: var(--pv-accent); }
 .pv-page img { max-width: 100%; height: auto; }
 .pv-page math[display="block"] { overflow-x: auto; max-width: 100%; }
 .pv-val { border-bottom: 1px dotted var(--pv-page-muted); cursor: help; }

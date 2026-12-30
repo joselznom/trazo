@@ -12,7 +12,7 @@
       b.tabIndex = on ? 0 : -1;
     }
     for (const p of paneEls) p.hidden = p.dataset.pane !== t;
-    syncRight();
+    syncSource();
   }
   function showSide(t) {
     if (S.narrow) S.drawer = "right"; else S.right = true;
@@ -30,11 +30,6 @@
     setTab(list[to].dataset.tab);
     e.preventDefault();
   });
-  // The Source tab loads when it is shown.
-  function syncRight() {
-    if (!sourceReady) return;
-    syncSource();
-  }
 
   // ---------------------------------------------------------------- unsaved work
   // Anything that would be lost on reload registers here.
@@ -58,47 +53,29 @@
   let spyFile = null, followed = null, started = false;
   function onSpyHeading(el) {
     const f = fileOfEl(el);
-    if (f && f.file !== spyFile) { spyFile = f.file; if (started) syncRight(); }
+    if (f && f.file !== spyFile) { spyFile = f.file; if (started) syncSource(); }
   }
 
-  // A tiny editor interface; a CodeMirror wrapper can implement the same.
-  function createTextEditor(parent) {
-    const ta = document.createElement("textarea");
-    ta.className = "pv-src-text";
-    ta.setAttribute("aria-label", "Markdown source");
-    ta.spellcheck = false;
-    parent.append(ta);
-    const offsetOfLine = (n) => {
-      const v = ta.value;
-      let at = 0;
-      for (let i = 1; i < n; i++) {
-        const k = v.indexOf("\n", at);
-        if (k < 0) return v.length;
-        at = k + 1;
-      }
-      return at;
-    };
-    return {
-      getValue: () => ta.value,
-      setValue: (v) => { ta.value = v; },
-      focus: () => ta.focus(),
-      getSelection: () => [ta.selectionStart, ta.selectionEnd],
-      setSelection: (a, b) => ta.setSelectionRange(a, b),
-      selectLines(first, last) {
-        const a = offsetOfLine(first);
-        ta.setSelectionRange(a, Math.max(a, Math.min(ta.value.length, offsetOfLine(last + 1) - 1)));
-      },
-      // Approximate: soft-wrapped lines have no fixed height.
-      scrollToLine(n) {
-        const share = offsetOfLine(n) / Math.max(1, ta.value.length);
-        ta.scrollTop = Math.max(0, ta.scrollHeight * share - ta.clientHeight / 3);
-      },
-      getScroll: () => ta.scrollTop,
-      setScroll: (y) => { ta.scrollTop = y; },
-      onChange: (fn) => ta.addEventListener("input", () => fn(ta.value)),
-      show: (visible) => { ta.hidden = !visible; },
-      setReadOnly: (readOnly) => { ta.readOnly = readOnly; },
-    };
+  const srcText = h("textarea", { class: "pv-src-text", "aria-label": "Markdown source", spellcheck: "false" });
+  const srcSelection = () => [srcText.selectionStart, srcText.selectionEnd];
+  function offsetOfLine(n) {
+    const v = srcText.value;
+    let at = 0;
+    for (let i = 1; i < n; i++) {
+      const k = v.indexOf("\n", at);
+      if (k < 0) return v.length;
+      at = k + 1;
+    }
+    return at;
+  }
+  function selectLines(first, last) {
+    const a = offsetOfLine(first);
+    srcText.setSelectionRange(a, Math.max(a, Math.min(srcText.value.length, offsetOfLine(last + 1) - 1)));
+  }
+  // Approximate: soft-wrapped lines have no fixed height.
+  function scrollToLine(n) {
+    const share = offsetOfLine(n) / Math.max(1, srcText.value.length);
+    srcText.scrollTop = Math.max(0, srcText.scrollHeight * share - srcText.clientHeight / 3);
   }
 
   srcBox.innerHTML =
@@ -118,27 +95,21 @@
   const srcMsg = $(".pv-src-msg", srcBox);
   const srcConflict = $(".pv-src-conflict", srcBox);
   const copiesNote = $('[data-note="copies"]', srcBox), inexactNote = $('[data-note="inexact"]', srcBox);
-  const srcBody = $(".pv-src-body", srcBox);
   const saveBtn = $('[data-op="save"]', srcBox);
   const undoBtn = $('[data-op="undo-save"]', srcBox);
-  const editor2 = createTextEditor(srcBody);
-  const diffEl = document.createElement("div");
-  diffEl.className = "pv-src-diff";
-  diffEl.hidden = true;
-  srcBody.append(diffEl);
+  const diffEl = h("div", { class: "pv-src-diff", hidden: true });
+  $(".pv-src-body", srcBox).append(srcText, diffEl);
   for (const f of FILES) {
-    const o = document.createElement("option");
-    o.value = f.file;
-    o.textContent = f.file.split("/").pop() + (f.title ? " · " + f.title : "");
-    srcSelect.append(o);
+    srcSelect.append(h("option", { value: f.file, text: f.file.split("/").pop() + (f.title ? " · " + f.title : "") }));
   }
 
   // One buffer per file, so edits survive switching sections.
   const buffers = new Map(), loads = new Map(), sourceBusy = new Set();
   let sourceViewSeq = 0;
-  let cur = null, restore = null;
-  try { restore = JSON.parse(sget("preview-src:" + location.pathname)); } catch (e) { restore = null; }
+  let cur = null, restore = sgetJson("preview-src:" + location.pathname);
   const isDirty = (b) => b.text !== b.base;
+  // Also with the text as loaded: the author still has to pick a version.
+  const isUnsettled = (b) => isDirty(b) || b.conflict !== null;
   const setMsg = (t) => { srcMsg.textContent = t || ""; };
   const toDisk = (b) => (b.eol === "\r\n" ? b.text.replace(/\n/g, "\r\n") : b.text);
   const fromState = (st) => {
@@ -146,7 +117,7 @@
     return { text, base: text, eol: st.text.includes("\r\n") ? "\r\n" : "\n",
       sha: st.sha256, canUndo: st.can_undo, conflict: null, sel: [0, 0], scroll: 0 };
   };
-  unsavedChecks.push(() => sourceBusy.size > 0 || [...buffers.values()].some(isDirty));
+  unsavedChecks.push(() => sourceBusy.size > 0 || [...buffers.values()].some(isUnsettled));
   const fileMsg = (file, text) => { if (cur === file) setMsg(text); };
   // What the server says about other programs' writes (trazo.source_publish):
   // the copies it kept of a file, and whether this disk can lose a write made
@@ -178,18 +149,17 @@
     const b = fromState(state);
     buffers.set(file, b);
     if (cur === file) {
-      editor2.setValue(b.text);
+      srcText.value = b.text;
       diffEl.hidden = true;
-      editor2.show(true);
+      srcText.hidden = false;
     }
   }
 
   async function fetchSource(file) {
-    const res = await fetch(`/__source?file=${encodeURIComponent(file)}`, { cache: "no-store" });
-    const payload = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(payload.error || res.status);
-    noteState(file, payload);
-    return payload;
+    const { ok, status, data } = await App.api(`/__source?file=${encodeURIComponent(file)}`);
+    if (!ok) throw new Error(data.error || status);
+    noteState(file, data);
+    return data;
   }
   async function postJson(path, body) {
     const result = await App.api(path, body);
@@ -199,7 +169,7 @@
   function updateSourceUi() {
     const b = cur && buffers.get(cur);
     const busy = sourceBusy.has(cur);
-    editor2.setReadOnly(!b || busy);
+    srcText.readOnly = !b || busy;
     srcState.textContent = !b ? "" : isDirty(b) ? "● unsaved changes" : "saved";
     srcState.classList.toggle("dirty", !!b && isDirty(b));
     saveBtn.disabled = !b || busy || !isDirty(b);
@@ -217,21 +187,28 @@
     $(".dirty", rtabs).hidden = ![...buffers.values()].some(isDirty);
   }
 
+  function showBuffer(b) {
+    srcText.value = b.text;
+    srcText.setSelectionRange(b.sel[0], b.sel[1]);
+    srcText.scrollTop = b.scroll;
+    updateSourceUi();
+  }
+
   async function showFile(file) {
     ++sourceViewSeq;
     if (cur && buffers.has(cur)) {
       const b = buffers.get(cur);
-      b.text = editor2.getValue();
-      b.sel = editor2.getSelection();
-      b.scroll = editor2.getScroll();
+      b.text = srcText.value;
+      b.sel = srcSelection();
+      b.scroll = srcText.scrollTop;
     }
     cur = file;
     srcSelect.value = file;
     diffEl.hidden = true;
-    editor2.show(true);
+    srcText.hidden = false;
     updateSourceUi();
     if (!buffers.has(file)) {
-      editor2.setValue("");
+      srcText.value = "";
       setMsg("Loading…");
       try {
         if (!loads.has(file)) loads.set(file, fetchSource(file));
@@ -246,30 +223,23 @@
       } catch (e) { loads.delete(file); fileMsg(file, "Could not load: " + e.message); updateSourceUi(); return false; }
       if (cur !== file) return false;  // the user moved on meanwhile
     }
-    const b = buffers.get(file);
-    editor2.setValue(b.text);
-    editor2.setSelection(b.sel[0], b.sel[1]);
-    editor2.setScroll(b.scroll);
-    updateSourceUi();
+    showBuffer(buffers.get(file));
     return true;
   }
 
   // After an in-place update the files may be newer than their copies here:
   // those without unsaved edits are read again, the one shown in its place.
   async function refreshCleanSources() {
-    for (const [file, b] of [...buffers]) if (file !== cur && !isDirty(b) && !sourceBusy.has(file)) buffers.delete(file);
+    for (const [file, b] of [...buffers]) if (file !== cur && !isUnsettled(b) && !sourceBusy.has(file)) buffers.delete(file);
     const file = cur, b = file && buffers.get(file);
-    if (!b || isDirty(b) || sourceBusy.has(file)) return;
+    if (!b || isUnsettled(b) || sourceBusy.has(file)) return;
     const state = await fetchSource(file).catch(() => null);
-    if (!state || cur !== file || buffers.get(file) !== b || isDirty(b) || state.sha256 === b.sha) return;
+    if (!state || cur !== file || buffers.get(file) !== b || isUnsettled(b) || state.sha256 === b.sha) return;
     const fresh = fromState(state);
-    fresh.sel = editor2.getSelection();
-    fresh.scroll = editor2.getScroll();
+    fresh.sel = srcSelection();
+    fresh.scroll = srcText.scrollTop;
     buffers.set(file, fresh);
-    editor2.setValue(fresh.text);
-    editor2.setSelection(fresh.sel[0], fresh.sel[1]);
-    editor2.setScroll(fresh.scroll);
-    updateSourceUi();
+    showBuffer(fresh);
   }
 
   // The Source tab follows the section in view while it has no unsaved edits
@@ -287,9 +257,9 @@
     }
   }
   srcSelect.addEventListener("change", () => showFile(srcSelect.value));
-  editor2.onChange((v) => {
+  srcText.addEventListener("input", () => {
     const b = buffers.get(cur);
-    if (b) { b.text = v; updateSourceUi(); }
+    if (b) { b.text = srcText.value; updateSourceUi(); }
   });
 
   async function persistSource(file, b) {

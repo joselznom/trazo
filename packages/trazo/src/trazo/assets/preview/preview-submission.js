@@ -131,8 +131,7 @@
   // Source tab when it has one. Another document's page does it on load.
   function goToItem(item) {
     if (item.doc !== doc) {
-      const { file, line, end_line, edit, hash, section, block } = item;
-      sset(`preview-open-source:/${item.doc}.html`, JSON.stringify({ file, line, end_line, edit, hash, section, block }));
+      sset(`preview-open-source:/${item.doc}.html`, JSON.stringify(item));
       location.assign(`/${encodeURIComponent(item.doc)}.html`);
       return;
     }
@@ -166,10 +165,10 @@
     showSide("source");
     followed = (el && fileOfEl(el)?.file) || item.file;  // the section in view does not take the editor away
     if (!(await showFile(item.file))) return;
-    editor2.selectLines(item.line, item.end_line || item.line);
-    editor2.scrollToLine(item.line);
+    selectLines(item.line, item.end_line || item.line);
+    scrollToLine(item.line);
     setMsg(`Line ${item.line}`);
-    editor2.focus();
+    srcText.focus();
   }
 
   // The whole row is one link (no other control inside it).

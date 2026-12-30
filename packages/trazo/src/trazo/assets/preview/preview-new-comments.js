@@ -19,8 +19,7 @@
     fab.textContent = "";
     fab.append(...buttons);
     fab.hidden = false;
-    fab.style.top = `${Math.max(8, Math.min(box.bottom + 6, window.innerHeight - fab.offsetHeight - 8))}px`;
-    fab.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - fab.offsetWidth - 8))}px`;
+    placeAt(fab, box.left, box.bottom + 6);
   }
   const unmarkButton = () => fabButton("unmark", "unhighlight", "Remove highlight", "Remove this reading mark");
   const editor = h("div", { class: "pv-editor", hidden: true, role: "dialog", "aria-label": "Add comment" });
@@ -31,10 +30,7 @@
   let pending = null, pendingMarks = [];
   const moveEditor = $(".pv-editor-move", editor);
   let editorDrag = null;
-  function placeEditor(left, top) {
-    editor.style.left = `${clamp(left, 8, Math.max(8, innerWidth - editor.offsetWidth - 8))}px`;
-    editor.style.top = `${clamp(top, 8, Math.max(8, innerHeight - editor.offsetHeight - 8))}px`;
-  }
+  const placeEditor = (left, top) => placeAt(editor, left, top);
   const fitEditor = () => {
     if (!editor.hidden) { const box = editor.getBoundingClientRect(); placeEditor(box.left, box.top); }
   };
@@ -51,8 +47,6 @@
   });
   const endEditorDrag = () => { editorDrag = null; editor.classList.remove("dragging"); };
   moveEditor.addEventListener("lostpointercapture", endEditorDrag);
-  moveEditor.addEventListener("pointerup", endEditorDrag);
-  moveEditor.addEventListener("pointercancel", endEditorDrag);
   moveEditor.addEventListener("keydown", (e) => {
     const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!delta || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -114,8 +108,7 @@
     }
     if (!pending) return;
     if (action === "highlight") {
-      const anchor = pending;
-      if (await send({ op: "add", ...anchor, kind: "highlight", comment: "Highlight" }, "Highlighted")) {
+      if (await send({ op: "add", ...pending, kind: "highlight", comment: "Highlight" }, "Highlighted")) {
         pending = null; window.getSelection().removeAllRanges();
       }
       return;
@@ -149,8 +142,7 @@
         navId = added.id;
         useFilter("active");
         renderComments();
-        const cardEl = $(`.pv-card[data-id="${navId}"]`, panel);
-        if (cardEl) cardEl.scrollIntoView({ block: "nearest" });
+        showCard();
       }
     }
   };

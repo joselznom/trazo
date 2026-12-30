@@ -13,7 +13,6 @@
   let edits = [];      // [{file, id, line, old, new, seen}] in page order
   let editAt = -1;     // the selected edit
   let editAnchor = null;  // the mark its bar sits under
-  const editKey = (e) => `${e.file}\n${e.id}`;
   // A block mark's element is the block it starts; a block may start several
   // edits' marks, so data-edit-block lists their ids.
   setUpBlocks((root) => { for (const mark of within(root, ".pv-blk")) {
@@ -89,7 +88,7 @@
     const selected = edits[editAt];
     edits = found;
     if (selected) {
-      const at = edits.findIndex((e) => editKey(e) === editKey(selected));
+      const at = edits.findIndex((e) => e.id === selected.id);
       if (at < 0 || (editAnchor !== editsToggle && !marksOf(selected.id).length)) hideEditBar();
       else if (editAnchor?.isConnected) editAt = at;
       else selectEdit(at, false);
@@ -114,8 +113,7 @@
     if (!anchor || !anchor.isConnected || !anchor.getClientRects().length) { editBar.hidden = true; return; }
     const rects = anchor.getClientRects(), r = rects[anchor.matches(".pv-edit-ins, .pv-edit-del") ? rects.length - 1 : 0];
     editBar.hidden = false;
-    editBar.style.top = `${Math.max(8, Math.min(r.bottom + 6, window.innerHeight - editBar.offsetHeight - 8))}px`;
-    editBar.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - editBar.offsetWidth - 8))}px`;
+    placeAt(editBar, r.left, r.bottom + 6);
   }
   scroller.addEventListener("scroll", () => { if (!editBar.hidden) placeEditBar(); }, { passive: true });
   window.addEventListener("resize", () => { if (!editBar.hidden) placeEditBar(); });
@@ -188,11 +186,11 @@
     const { ok, payload } = await postJson("/__edits", { op, edits: list.map(({ file, id }) => ({ file, id })) });
     if (!ok) { toast(`Could not ${op} the edits: ${payload.error || "the server refused"}`); return null; }
     hideEditBar();
-    const missed = new Set((payload.missed || []).map(editKey));
-    const done = list.filter((e) => !missed.has(editKey(e)));
-    const keys = new Set(done.map(editKey));
+    const missed = new Set(payload.missed.map((e) => e.id));
+    const done = list.filter((e) => !missed.has(e.id));
+    const ids = new Set(done.map((e) => e.id));
     for (const e of done) settle(e, op);
-    edits = edits.filter((e) => !keys.has(editKey(e)));
+    edits = edits.filter((e) => !ids.has(e.id));
     renderEditsUi();
     // The list keeps matching the marks until the rebuilt page replaces both.
     if (missed.size) toast(`${plural(missed.size, "edit")} changed since the page was built and stayed as they are; the page reloads with them.`);
@@ -240,7 +238,12 @@
     else if (op === "reject" && e) applyEdits(op, [e], "Edit rejected");
   });
   for (const button of $$("button", editBar)) {
-    button.addEventListener("mouseenter", () => { tipFor = button; tip.textContent = button.dataset.tip || ""; placeTip(button); });
+    button.addEventListener("mouseenter", () => {
+      if (!button.dataset.tip) return;
+      tipFor = button;
+      tip.textContent = button.dataset.tip;
+      placeTip(button);
+    });
     button.addEventListener("mouseleave", hideTip);
   }
   function takeClickInMark(ev) {

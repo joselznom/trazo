@@ -17,7 +17,7 @@
     if (S.narrow) S.drawer = S.drawer === side ? null : side;
     else { S[side] = !S[side]; savePrefs({ left: S.left, right: S.right }); }
     applyLayout();
-    syncRight();
+    syncSource();
   }
   const closeDrawer = () => { if (S.narrow && S.drawer) { S.drawer = null; applyLayout(); } };
   for (const b of $$("[data-side]", bar)) b.addEventListener("click", () => toggleSide(b.dataset.side));

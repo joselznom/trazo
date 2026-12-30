@@ -44,8 +44,8 @@
     `<span class="pv-mi-ic">${ICONS.pick}</span><span class="pv-mi-t">Choose sections…</span><kbd>${MOD}E</kbd><span class="pv-mi-s">Any combination, as one DOCX</span></button>` +
     `<div class="pv-mi-foot" hidden></div></div>` +
     `<div class="pv-export-panel" id="pv-export-panel" role="dialog" aria-labelledby="pv-export-title" hidden></div></div>` +
-    `<div class="pv-themebox"><button type="button" class="pv-icon-btn pv-theme" aria-haspopup="menu" aria-expanded="false" aria-controls="pv-theme-menu">${ICONS.theme}</button>` +
-    `<div class="pv-theme-menu" id="pv-theme-menu" role="menu" aria-label="Theme" hidden></div></div>` +
+    `<button type="button" class="pv-icon-btn pv-theme" aria-haspopup="menu" aria-expanded="false" aria-controls="pv-theme-menu">${ICONS.theme}</button>` +
+    `<div class="pv-theme-menu" id="pv-theme-menu" role="menu" aria-label="Theme" hidden></div>` +
     `<button type="button" class="pv-icon-btn" data-side="right" aria-label="Toggle review sidebar" aria-pressed="true" title="Toggle review sidebar ( ] )">${ICONS.right}</button>` +
     `</header>` +
     `<div class="pv-banners"></div>` +
@@ -172,11 +172,10 @@
   let comments = [];
   var sourceReady = false;  // set later; read by early callers
   // The last submission report (see the Submission view), kept for the tab.
-  let submission = null, submissionError = "", submissionSeq = 0;
+  let submission = sgetJson("preview-submission"), submissionError = "", submissionSeq = 0;
   // Fresh checks (see loadSubmission()): how many full ones are on their way
   // and when the last of any kind was asked for.
   let submissionChecking = 0, submissionAsked = Date.now();
-  try { submission = JSON.parse(sget("preview-submission")); } catch (e) { submission = null; }
   const tallyOf = (items) => ({ errors: items.filter((i) => i.status === "error").length,
     warnings: items.filter((i) => i.status === "warn").length });
   const todoText = (k) => (!k.errors && !k.warnings ? "Nothing to fix"

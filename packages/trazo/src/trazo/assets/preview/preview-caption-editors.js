@@ -36,8 +36,7 @@
     host.append(box);
     cancel.focus();
   }
-  let tableComments = {};  // label -> open table comments (GET /__tables)
-  const tableEditors = new Map();  // "caption:" + label -> editor state
+  const tableEditors = new Map();  // label -> editor state
   unsavedChecks.push(() => [...tableEditors.values()].some((t) => t.frame.unsaved()));
   const tableOpenKey = (name) => "preview-tbl:/" + name + ".html";
   const escapeBraces = (t) => t.replace(/ /g, " ").replace(/[{}]/g, (m) => m + m);
@@ -47,11 +46,9 @@
     n.nodeType === Node.TEXT_NODE ? (template ? escapeBraces(n.textContent) : n.textContent).replace(/\n+/g, breaks || "$&")
       : n.classList && n.classList.contains("pv-chip-v") ? n.dataset.value
       : n.nodeName === "BR" ? breaks : serializeField(n, template, breaks)).join("");
-  const CAPTION_FIELDS = ["title", "legend", "note"];
-  const fieldName = (key) => key === "title" ? "Title" : key === "legend" ? "Legend" : key === "note" ? "Note" : key.split(".")[1];
+  const FIELD_NAMES = { title: "Title", legend: "Legend", note: "Note" };
   // A note's paragraphs as the server writes them, to compare drafts.
   const notePlain = (text) => text.split(/\n\s*\n/).map((p) => p.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n\n");
-  const tableEditorKey = (label) => "caption:" + label;
 
   function chipFor(seg) {
     const chip = document.createElement("span");
@@ -70,8 +67,7 @@
   }
 
   function openTableEditor(table, label) {
-    const key = tableEditorKey(label);
-    if (tableEditors.has(key)) { goToEl(tableEditors.get(key).box); return; }
+    if (tableEditors.has(label)) { goToEl(tableEditors.get(label).box); return; }
     const endpoint = "/__table-caption";
     const identity = { doc, id: "tbl:" + label };
     const fields = new Map();
@@ -90,7 +86,7 @@
       load: () => getJson(`${endpoint}?${new URLSearchParams(identity)}`),
       send: (op, sha) => postJson(endpoint, op === "undo" ? { op, ...identity } : { ...identity, base_sha256: sha, changes: changes() }),
       accept,
-      removed: () => { tableEditors.delete(key); if (sget(tableOpenKey(doc)) === key) sdel(tableOpenKey(doc)); },
+      removed: () => { tableEditors.delete(label); if (sget(tableOpenKey(doc)) === label) sdel(tableOpenKey(doc)); },
       saved: "Saved. The tables regenerate and the page reloads.",
       restored: "Restored. The tables regenerate and the page reloads.",
       discard: "Discard your unsaved edits to this table caption?",
@@ -100,8 +96,8 @@
     const box = st.box = frame.box;
     st.frame = frame;
     (table.closest(".pv-tscroll") || table).before(box);
-    tableEditors.set(key, st);
-    sset(tableOpenKey(doc), key);
+    tableEditors.set(label, st);
+    sset(tableOpenKey(doc), label);
     const insert = $('[data-op="insert"]', box);
 
     function changes() {
@@ -124,7 +120,7 @@
       const f = st.focus && fields.get(st.focus);
       insert.hidden = ![...fields.values()].some((x) => x.values.length);  // e.g. Markdown captions
       insert.disabled = busy || !f || !f.values.length;
-      insert.replaceChildren(new Option(f && f.values.length ? `Insert value in ${fieldName(f.key)}…` : "Insert value…", ""),
+      insert.replaceChildren(new Option(f && f.values.length ? `Insert value in ${FIELD_NAMES[f.key]}…` : "Insert value…", ""),
         ...(f ? f.values.map((v, i) => new Option(v.row ? v.value : `${v.value} = ${v.shown}`, String(i))) : []));
     }
 
@@ -139,13 +135,12 @@
         list = Object.keys(parts).map((k) => ({ key: k, base: parts[k], segments: [{ text: parts[k] }], values: [] }));
       }
       for (const field of list) {
-        if (!CAPTION_FIELDS.includes(field.key)) continue;
         const ed = h("div", { class: "pv-tf-text", contenteditable: "true", role: "textbox", "data-key": field.key,
-          "data-template": String(payload.kind !== "markdown"), "aria-label": "Table " + fieldName(field.key).toLowerCase() });
+          "data-template": String(payload.kind !== "markdown"), "aria-label": "Table " + FIELD_NAMES[field.key].toLowerCase() });
         if (field.key === "note") Object.assign(ed.dataset, { paragraphs: "true",
           placeholder: "Below the table: abbreviations, symbols, sources. Each line is a paragraph." });
         fillField(ed, field);
-        frame.main.append(h("div", { class: "pv-tf-row" }, h("span", { class: "pv-tf-name", text: fieldName(field.key) }), ed));
+        frame.main.append(h("div", { class: "pv-tf-row" }, h("span", { class: "pv-tf-name", text: FIELD_NAMES[field.key] }), ed));
         fields.set(field.key, { key: field.key, ed, values: field.values, base: field.base ?? serializeField(ed) });
       }
     }
@@ -203,8 +198,7 @@
   } });
   // Reopen after live reload or a gallery action in another document.
   {
-    const saved = sget(tableOpenKey(doc));
-    const openLabel = saved && saved.startsWith("caption:") && saved.slice("caption:".length);
+    const openLabel = sget(tableOpenKey(doc));
     const openTable = openLabel && document.getElementById("tbl:" + openLabel);
     if (openTable) openTableEditor(openTable, openLabel);
   }

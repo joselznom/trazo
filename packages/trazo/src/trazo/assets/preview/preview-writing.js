@@ -131,8 +131,7 @@
       requestAnimationFrame(restoreCaret);
       return;
     }
-    let kept = null;
-    try { kept = JSON.parse(sget(caretKey)); } catch (e) { kept = null; }
+    const kept = sgetJson(caretKey);
     sdel(caretKey);
     const found = kept && [...blockMark].find(([, mark]) => mark && mark.dataset.h === kept.h && mark.dataset.file === kept.file);
     const el = found && found[0];
@@ -263,8 +262,9 @@
   }
 
   function blockSaved(ed, payload, group, sent) {
+    const typedSince = ed.area && ed.area.value !== sent.markdown;
     clearFailure(ed);
-    closeMarkdown(ed);
+    if (!typedSince) closeMarkdown(ed);
     // Each paragraph now is what this save wrote, whatever was queued after it.
     const written = sent.after === undefined ? [] : sent.after.split(BREAK);
     group.forEach((part, i) => {
@@ -272,8 +272,11 @@
       if (written[i] !== undefined) part.before = written[i];
       for (const chip of $$("[data-new]", part.el)) if (chipChar(chip) in (sent.mentions || {})) chip.dataset.saved = "";
     });
-    if (!payload.parts.length) dropParagraph(ed);
-    showSaveState("Saved", true);
+    if (typedSince) showFailure(ed, 0, { error: "you kept typing while it was being saved", markdown: ed.area.value });
+    else {
+      if (!payload.parts.length) dropParagraph(ed);
+      showSaveState("Saved", true);
+    }
     // A heading without an id of its own gets one from its text: a link to the old one breaks.
     const anchor = ed.el.closest("section")?.id || ed.el.id, notes = [];
     if (isHeading(ed.el) && ed.mark.dataset.auto && anchor && $$(`a[href="#${CSS.escape(anchor)}"]`, page).length)
@@ -334,6 +337,8 @@
 
   // Plan B: the block's Markdown in place of its text, there until it is saved.
   function editMarkdown(ed, markdown) {
+    if (ed.box) { ed.area.focus(); return; }
+    if (saves) return;  // the answer on its way may change this Markdown
     const area = ed.area = h("textarea", { class: "pv-write-md", "aria-label": "Markdown of this paragraph" });
     area.value = markdown;
     area.rows = Math.max(3, Math.ceil(markdown.length / 70));

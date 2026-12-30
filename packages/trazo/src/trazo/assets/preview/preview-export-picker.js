@@ -186,8 +186,7 @@
     exportToggle.setAttribute("aria-expanded", "true");
     placeExport(exportMenu);
     renderIndexes();
-    const first = menuItems()[0];
-    if (first) first.focus();
+    menuItems()[0].focus();
   }
   function openExportPanel() {
     exportMenu.hidden = true;

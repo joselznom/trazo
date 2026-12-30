@@ -53,6 +53,8 @@
     return item.tagName === "LI" && item.querySelector(":scope > p") === el ? item : null;
   }
 
+  const holdsSublist = (el) => !!itemOf(el)?.querySelector(SUBLIST);
+
   // A new paragraph next to this one, or in a list a new item.
   function newParagraph(ed, contents, above) {
     const mark = h("span", { class: "pv-src", "data-file": ed.mark.dataset.file, "data-h": "" });
@@ -81,9 +83,9 @@
   }
 
   function breakParagraph() {
-    const ed = writing, selection = getSelection(), item = itemOf(ed.el);
+    const ed = writing, selection = getSelection();
     if (isHeading(ed.el)) { goTo(true, true); return ""; }  // a heading stays one line: Enter goes on to the text
-    if (item && item.querySelector(SUBLIST)) return;  // the new item would take the sublist from this one
+    if (holdsSublist(ed.el)) return;  // the new item would take the sublist from this one
     const step = newStep("break", ed, [ed.el]);
     if (!selection.isCollapsed) selection.deleteFromDocument();
     if (!textOf(ed.el)) return;  // the file has no empty paragraphs
@@ -183,8 +185,11 @@
     if (!writing) return;
     e.preventDefault();
     const text = e.clipboardData.getData("text/plain");
-    const pieces = (isHeading(writing.el) ? [text] : text.split(/\r?\n[ \t]*\r?\n\s*/))
+    if (!text) return;
+    const oneBlock = isHeading(writing.el) || holdsSublist(writing.el);
+    const pieces = (oneBlock ? [text] : text.split(/\r?\n[ \t]*\r?\n\s*/))
       .map((piece) => piece.replace(/\s+/g, " ")).filter((piece) => piece.trim());
+    if (!pieces.length) pieces.push(" ");
     const paste = () => {
       let gap = "";  // the space before the text that follows, kept after the last piece
       pieces.forEach((piece, i) => {

@@ -144,7 +144,7 @@ PAGE_STATE = """({
     return n && {type: n.type, status: n.responseStatus, responseEnd: Math.round(n.responseEnd),
       domContentLoaded: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd)}; })(),
   viewer: (() => { const t = (f) => { try { return f(); } catch (e) { return 'unset: ' + e.name; } };
-    return {started: t(() => started), polling: t(() => polling), showBuild: t(() => typeof showBuild),
+    return {started: t(() => started), showBuild: t(() => typeof showBuild),
       watching: t(() => typeof Trazo === 'object')}; })(),
   failedResources: performance.getEntriesByType('resource')
     .filter(e => e.responseStatus !== 200 || (e.initiatorType === 'script' && e.decodedBodySize === 0))

@@ -82,9 +82,10 @@
     const response = await fetch(url, { method: verb,
       cache: "no-store", headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body) });
-    const data = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
+    let ok = response.ok;
+    const data = await response.json().catch(() => { ok = false; return { error: `HTTP ${response.status}` }; });
     if (verb !== "GET") { writes++; pollSoon(); }  // a save starts a build: learn of it now, not at the next poll
-    return { ok: response.ok, status: response.status, data };
+    return { ok, status: response.status, data };
   }
 
   // One request at a time. Between workspace scans a preview page asks for document

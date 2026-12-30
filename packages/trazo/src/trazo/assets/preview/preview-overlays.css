@@ -89,13 +89,12 @@
 }
 @media (max-width: 1100px) { .pv-bs-label { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms; animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }
+  *:not(.pv-flash), *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
 }
 .pv-exports { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; font: 12px var(--pv-sans); margin: 6px; }
-.pk-abbreviations table, .pk-abbreviations th, .pk-abbreviations td {
-  border: none;
-}
-.pk-abbreviations th, .pk-abbreviations td { text-align: left; }
 abbr[title] { text-decoration: underline dotted; text-underline-offset: 3px; }
 .pv-at-menu { position: fixed; z-index: 60; display: grid; width: 340px; max-width: calc(100vw - 16px); padding: 3px; border: 1px solid var(--pv-line); border-radius: 8px; background: var(--pv-card); color: var(--pv-ink); box-shadow: var(--pv-shadow-pop); font: 12.5px/1.35 var(--pv-sans); }
 .pv-at-menu button { display: flex; gap: 8px; padding: 4px 7px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

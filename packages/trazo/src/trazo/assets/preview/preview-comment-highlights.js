@@ -90,7 +90,9 @@
     for (const b of $$("[data-step]", right)) b.disabled = nav.length === 0;
 
     panel.textContent = "";
-    const empty = (title, text) => panel.append(h("div", { class: "pv-empty" }, h("b", { text: title }), text || null));
+    const notice = (title, text) => panel.append(h("div", { class: "pv-empty" }, h("b", { text: title }), text || null));
+    const empty = (title, text) => { if (!commentsError) notice(title, text); };
+    if (commentsError) notice("The comments could not be read", commentsError);
     if (inFigs && !figsLoaded) {
       empty("Loading…");
     } else if (cfilter === "active") {
@@ -148,6 +150,7 @@
     renderComments();
   });
 
+  const showCard = () => $(`.pv-card[data-id="${navId}"]`, panel)?.scrollIntoView({ block: "nearest" });
   // Jump to the next/previous open or to-check comment in this view.
   function step(dir) {
     if (!nav.length) return;
@@ -158,8 +161,7 @@
     useFilter("active");
     renderComments();
     showCommentTarget(next.c, next.hit);
-    const cardEl = $(`.pv-card[data-id="${navId}"]`, panel);
-    if (cardEl) cardEl.scrollIntoView({ block: "nearest" });
+    showCard();
   }
   for (const b of $$("[data-step]", right)) b.addEventListener("click", () => step(Number(b.dataset.step)));
 
@@ -175,6 +177,7 @@
       payload = res.data;
       if (!res.ok) {
         alert("Could not save the change: " + (payload.error || res.status));
+        redrawComments();
         loadComments();  // e.g. a refused undo removed its entry: refresh the Undo label
         return false;
       }
@@ -198,7 +201,7 @@
     }
     return payload;
   }
-  let commentsReady = false;
+  let commentsError = "", commentLoads = 0;
   let redrawPending = false;
   panel.addEventListener("focusout", () => {
     // Run a redraw that was skipped while a textarea had focus.
@@ -210,8 +213,15 @@
       }
     }, 0);
   });
+  function redrawComments() {
+    // Drafts survive a redraw, but do not move the caret while typing.
+    const active = document.activeElement;
+    if (active && active.tagName === "TEXTAREA" && panel.contains(active)) redrawPending = true;
+    else renderComments();
+  }
   async function loadComments() {
     const scope = commentScope(), seq = ++commentLoadSeq;
+    commentLoads++;
     try {
       // The payload holds the comments of every document (`doc` only scopes Undo).
       const result = await App.review.load("document", scope);
@@ -221,12 +231,12 @@
       comments = payload.comments;
       undoLabel = payload.undo;
       undoId = payload.undo_id;
-    } catch (e) { if (!commentsReady) comments = []; }
-    commentsReady = true;
-    // Drafts survive a redraw, but do not move the caret while typing.
-    const active = document.activeElement;
-    if (active && active.tagName === "TEXTAREA" && panel.contains(active)) redrawPending = true;
-    else renderComments();
+      commentsError = "";
+    } catch (e) {
+      if (seq !== commentLoadSeq || e.message === commentsError) return;
+      commentsError = e.message;
+    } finally { commentLoads--; }
+    redrawComments();
   }
 
   // The text position under a point of the page.
@@ -238,8 +248,7 @@
     const r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
     return r ? { node: r.startContainer, offset: r.startOffset } : null;
   }
-  const rangeHas = (range, at) => range.startContainer.ownerDocument === document
-    && range.comparePoint(at.node, at.offset) === 0;
+  const rangeHas = (range, at) => range.comparePoint(at.node, at.offset) === 0;
   // The highlights of this page under a point; where there is none, those of
   // the paragraph whose text changed (they have no range, only a margin bar).
   const marksAt = (at) => {
@@ -270,8 +279,7 @@
     useFilter("active");
     showSide("comments");
     renderComments();
-    const cardEl = $(`.pv-card[data-id="${navId}"]`, panel);
-    if (cardEl) cardEl.scrollIntoView({ block: "nearest" });
+    showCard();
   }, true);
 
   document.addEventListener("keydown", (e) => {

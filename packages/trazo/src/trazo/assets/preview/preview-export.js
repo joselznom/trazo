@@ -2,7 +2,6 @@
 // The parts of the viewer are classic scripts loaded in the order of
 // trazo.preview.VIEWER_SCRIPTS; their top-level names are shared globals.
   if (!window.PreviewModel) throw new Error("preview-model.js did not load");  // see preview-page.js
-  // ---------------------------------------------------------------- Figures & Tables
   async function downloadExport(name, kind, ids, format, extra = {}) {
     const query = new URLSearchParams({ doc: name, kind, format });
     for (const id of Array.isArray(ids) ? ids : [ids]) query.append("id", id);
@@ -32,8 +31,8 @@
   // journal's copy); a copy for coauthors can keep them. Remembered with the
   // indexes; section exports never carry the title block.
   const AUTHORS_KIND = { key: "authors", pill: "Authors", name: "authors", title: "Authors and affiliations", min: 1 };
-  const offersAuthors = !!window.TRAZO_CONFIG?.separate_title_page
-    && !(window.TRAZO_CONFIG.submission_parts || []).includes(doc);
+  const offersAuthors = window.TRAZO_CONFIG.separate_title_page
+    && !window.TRAZO_CONFIG.submission_parts.includes(doc);
   const MENU_KINDS = offersAuthors ? [AUTHORS_KIND, ...INDEX_KINDS] : INDEX_KINDS;
   const storedIndexes = (App.readPrefs(prefs).exportIndexes || {})[doc] || {};
   const exportIndexes = Object.fromEntries(MENU_KINDS.map(({ key }) => [key, storedIndexes[key] === true]));
@@ -70,10 +69,7 @@
         e.stopPropagation();
         if (pill.getAttribute("aria-disabled") === "true") return;
         exportIndexes[kind.key] = !exportIndexes[kind.key];
-        const all = App.readPrefs(prefs).exportIndexes;
-        const others = all && typeof all === "object" && !Array.isArray(all)
-          ? Object.fromEntries(Object.entries(all).filter(([, v]) => v && typeof v === "object")) : {};
-        savePrefs({ exportIndexes: { ...others, [doc]: { ...exportIndexes } } });
+        savePrefs({ exportIndexes: { ...App.readPrefs(prefs).exportIndexes, [doc]: { ...exportIndexes } } });
         renderIndexes();
       });
       group.append(pill);
@@ -105,8 +101,7 @@
   // The full build of this document. A line under it says which indexes it
   // adds and unfolds their pills. Section exports choose
   // theirs in the picker (Current section never adds any).
-  const BUILDS = (window.TRAZO_CONFIG || {}).builds;
-  const docxPath = BUILDS ? BUILDS[doc] || "" : "output/manuscript.docx";
+  const docxPath = window.TRAZO_CONFIG.builds[doc];
   const fullLabel = `Full ${(DOCS[doc] || doc).toLowerCase()}`;
   $(".pv-mi-t", docxBtn).textContent = fullLabel;
   $(".pv-mi-s", docxBtn).textContent = docxPath ? `Builds ${docxPath}` : "No full build for this document";

@@ -139,6 +139,89 @@ class WritingTests(WritingCase):
         self.evaluate("[...document.querySelectorAll('.pv-write-bar button')].find(b => b.textContent === \"Take the file's\").click()")
         self.wait_for("!document.querySelector('.pv-write-bar') && !document.querySelector('.pv-write-failed')")
 
+    def test_edit_markdown_pressed_again_returns_to_the_open_box(self):
+        self.build("Plain words here.\n")
+        with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
+            self.write_in("words")
+            self.type("my ")
+            self.leave()
+            self.wait_for("document.querySelector('.pv-write-bar')")
+        self.click_text(".pv-write-bar button")
+        self.wait_for("document.activeElement.classList.contains('pv-write-md')")
+        self.type("typed ")
+        kept = self.evaluate("document.activeElement.value")
+        self.assertIn("typed ", kept)
+        self.click_text(".pv-write-bar button")
+        self.wait_for("document.activeElement.classList.contains('pv-write-md')")
+        self.assertEqual(self.evaluate("[...document.querySelectorAll('.pv-write-md')].map(area => area.value)"), [kept])
+        self.click_text(".pv-write-box .pv-actions button")
+        self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-box')"))
+
+    def open_refused_markdown(self):
+        self.build("Plain words here.\n")
+        with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
+            self.write_in("words")
+            self.type("my ")
+            self.leave()
+            self.wait_for("document.querySelector('.pv-write-bar')")
+        self.click_text(".pv-write-bar button")
+        self.wait_for("document.activeElement.classList.contains('pv-write-md')")
+
+    def hold_saves(self):
+        self.evaluate("""(() => {
+          const fetch = window.fetch;
+          window.fetch = (url, options) => (String(url).startsWith("/__block")
+            ? new Promise(resolve => { window.release = () => { window.fetch = fetch; resolve(fetch(url, options)); }; })
+            : fetch(url, options));
+        })()""")
+
+    def press(self, text):
+        self.evaluate(f"[...document.querySelectorAll('.pv-write-box button')].find(b => b.textContent === {json.dumps(text)}).click()")
+
+    def assert_text_typed_during_the_save_is_kept(self):
+        box = "document.querySelector('.pv-write-md')"
+        self.evaluate(f"{box}.focus()")
+        self.type("LATE ")
+        self.evaluate("window.release()")
+        self.wait_for("saves === 0")
+        self.assertIn("LATE ", self.evaluate(f"{box}?.value || ''"))
+        self.assertTrue(self.evaluate("hasUnsaved()"))
+        self.assertIn("you kept typing", self.evaluate("document.querySelector('.pv-write-bar').textContent"))
+        self.assertNotIn("LATE", self.source())
+        self.press("Save")
+        self.wait_for(f"saves === 0 && !{box}")
+        self.assertIn("LATE ", self.source())
+
+    def test_text_typed_in_the_markdown_box_while_it_is_being_saved_stays_in_it(self):
+        self.open_refused_markdown()
+        self.hold_saves()
+        self.press("Save")
+        self.wait_for("window.release")
+        self.assert_text_typed_during_the_save_is_kept()
+
+    def test_text_typed_after_keep_mine_during_a_save_stays_in_the_box(self):
+        self.open_refused_markdown()
+        self.chapter.write_text("Plain words here tomorrow.\n", encoding="utf-8")
+        self.press("Save")
+        self.wait_for("document.querySelector('.pv-write-bar').textContent.includes('changed on disk')")
+        self.hold_saves()
+        self.press("Save")
+        self.wait_for("window.release")
+        self.press("Keep mine")
+        self.assert_text_typed_during_the_save_is_kept()
+
+    def test_no_markdown_box_opens_while_a_save_may_change_the_text(self):
+        self.open_refused_markdown()
+        self.hold_saves()
+        self.press("Save")
+        self.wait_for("window.release")
+        self.press("Cancel")
+        self.click_text(".pv-write-bar button")
+        self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-md')"))
+        self.evaluate("window.release()")
+        self.wait_for("saves === 0")
+        self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-bar')"))
+
     def test_a_refused_save_stays_flagged_if_the_author_comes_and_goes(self):
         self.build("Plain words here.\n")
         with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):

@@ -23,15 +23,13 @@ def diagram_for(source):
 
 def diagram_links():
     from . import diagram
-    names, sources = [], {}
+    sources = {}
     for path in diagram.all_diagrams():
         if not diagram.NAME_RE.fullmatch(path.stem) or path.is_symlink():
             continue
         for output in diagram.export_paths(path.stem):
             sources[diagram.rel(output)] = path.stem
-        if (diagram.EXTERNAL_DIR / (path.stem + ".png")).is_file():
-            names.append(path.stem)
-    return {"names": names, "sources": sources}
+    return {"sources": sources}
 
 
 class Objects(HTMLParser):

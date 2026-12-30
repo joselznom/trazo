@@ -8,62 +8,36 @@
     while (s < a.length && s < b.length && a[s] === b[s]) s++;
     let ea = a.length, eb = b.length;
     while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) { ea--; eb--; }
-    const A = a.slice(s, ea), B = b.slice(s, eb), n = A.length, m = B.length;
-    const ops = a.slice(0, s).map((x) => ["=", x]);
-    if (n * m > 4e6) {
-      A.forEach((x) => ops.push(["-", x]));
-      B.forEach((x) => ops.push(["+", x]));
-    } else {
-      const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-      for (let i = n - 1; i >= 0; i--)
-        for (let j = m - 1; j >= 0; j--)
-          dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-      let i = 0, j = 0;
-      while (i < n || j < m) {
-        if (i < n && j < m && A[i] === B[j]) { ops.push(["=", A[i]]); i++; j++; }
-        else if (j >= m || (i < n && dp[i + 1][j] >= dp[i][j + 1])) { ops.push(["-", A[i]]); i++; }
-        else { ops.push(["+", B[j]]); j++; }
-      }
+    const runs = (ea - s) * (eb - s) > 4e6 ? [[s, ea, s, eb]]
+      : unmatched(a.slice(s, ea), b.slice(s, eb), (x, y) => x === y, [s, s]);
+    const ops = [];
+    let i = 0;
+    for (const [aStart, aEnd, bStart, bEnd] of runs) {
+      while (i < aStart) ops.push(["=", a[i++]]);
+      while (i < aEnd) ops.push(["-", a[i++]]);
+      for (const x of b.slice(bStart, bEnd)) ops.push(["+", x]);
     }
-    for (let k = ea; k < a.length; k++) ops.push(["=", a[k]]);
+    while (i < a.length) ops.push(["=", a[i++]]);
     return ops;
   }
 
   function wordSpans(line, other, cls) {
-    const row = document.createElement("div");
-    row.className = "pv-diff-" + cls;
-    row.append(cls === "del" ? "− " : "+ ");
+    const row = h("div", { class: "pv-diff-" + cls }, cls === "del" ? "− " : "+ ");
     const tok = (t) => t.split(/(\s+)/);
     const ops = cls === "del" ? lcsDiff(tok(line), tok(other)) : lcsDiff(tok(other), tok(line));
     for (const [op, t] of ops) {
       if (op === "=") row.append(t);
-      else if ((op === "-") === (cls === "del")) {
-        const mark = document.createElement("mark");
-        mark.textContent = t;
-        row.append(mark);
-      }
+      else if ((op === "-") === (cls === "del")) row.append(h("mark", { text: t }));
     }
     return row;
   }
 
   function renderDiff(disk, local) {
     const ops = lcsDiff(disk.split("\n"), local.split("\n"));
-    diffEl.textContent = "";
-    const head = document.createElement("div");
-    head.className = "pv-diff-head";
-    head.append("On disk (−) vs your edits (+). ");
-    const back = document.createElement("button");
-    back.type = "button";
-    back.textContent = "Back to editor";
-    back.addEventListener("click", () => { diffEl.hidden = true; editor2.show(true); });
-    head.append(back);
-    diffEl.append(head);
-    const line = (cls, mark, t) => {
-      const d = document.createElement("div");
-      d.className = "pv-diff-" + cls;
-      d.textContent = mark + t;
-      return d;
-    };
+    const back = h("button", { type: "button", text: "Back to editor" });
+    back.addEventListener("click", () => { diffEl.hidden = true; srcText.hidden = false; });
+    diffEl.replaceChildren(h("div", { class: "pv-diff-head" }, "On disk (−) vs your edits (+). ", back));
+    const line = (cls, mark, t) => h("div", { class: "pv-diff-" + cls, text: mark + t });
     const context = (t) => diffEl.append(line("eq", "  ", t));
     const pending = [];
     let k = 0;
@@ -84,7 +58,7 @@
     }
     if (!diffEl.querySelector(".pv-diff-del, .pv-diff-add")) diffEl.append(line("gap", "", "No differences."));
     diffEl.hidden = false;
-    editor2.show(false);
+    srcText.hidden = true;
   }
 
   async function viewDiff() {
@@ -100,9 +74,10 @@
     const file = cur, b = buffers.get(file);
     if (!b || sourceBusy.has(file) || !confirm("Overwrite the version on disk with your text?")) return;
     await sourceOperation(file, async () => {
-      b.sha = (await fetchSource(file)).sha256;
+      const disk = fromState(await fetchSource(file));
+      b.sha = disk.sha; b.base = disk.text;
       b.conflict = null;
-      if (cur === file) { diffEl.hidden = true; editor2.show(true); }
+      if (cur === file) { diffEl.hidden = true; srcText.hidden = false; }
       await persistSource(file, b);
     });
   }
@@ -139,8 +114,7 @@
       m.replaceWith(document.createTextNode(tex ? ` ${tex.textContent} ` : " "));
     });
     const b = buffers.get(f.file);
-    if (!b) return;
-    b.text = editor2.getValue();
+    b.text = srcText.value;
     const seq = sourceViewSeq, sourceText = b.text;
     setMsg("Locating…");
     try {
@@ -154,16 +128,16 @@
         if (!(await showFile(payload.file))) return;
       }
       if (payload.score < 0.45) {
-        editor2.setSelection(0, 0);
-        editor2.setScroll(0);
+        srcText.setSelectionRange(0, 0);
+        srcText.scrollTop = 0;
         setMsg("No close match in the source; opened at the top.");
       } else {
-        editor2.selectLines(payload.start_line, payload.end_line);
-        editor2.scrollToLine(payload.start_line);
+        selectLines(payload.start_line, payload.end_line);
+        scrollToLine(payload.start_line);
         setMsg(payload.include
           ? `Content comes from ${payload.include}; opened at its !include line ${payload.start_line}`
           : `Lines ${payload.start_line}–${payload.end_line}`);
       }
-      editor2.focus();
+      srcText.focus();
     } catch (e) { setMsg("Could not reach the preview server: " + e.message); }
   }

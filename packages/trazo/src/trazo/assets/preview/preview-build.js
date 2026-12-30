@@ -6,8 +6,12 @@
   // Substituted values and in-text citations (hover or focus).
   let valuesPromise = null;
   pageRefreshes.push(() => { valuesPromise = null; });  // a new build may bring new values
-  const loadValues = () => (valuesPromise = valuesPromise
-    || fetch("/__values", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})));
+  async function askValues() {
+    const { ok, data } = await App.api("/__values").catch(() => ({ ok: false }));
+    if (!ok) valuesPromise = null;
+    return ok ? data : null;
+  }
+  const loadValues = () => (valuesPromise = valuesPromise || askValues());
   setUpBlocks((root) => within(root, ".pv-val").forEach((el) => { el.tabIndex = 0; }));
   const TIP_TARGET = ".pv-val, .citation a[href^='#ref-']";
   async function showTip(target) {
@@ -21,10 +25,10 @@
     };
     if (target.classList.contains("pv-val")) {
       const key = target.dataset.key;
-      const info = (await loadValues())[key];
+      const values = await loadValues(), info = values?.[key];
       if (tipFor !== target) return;
       tip.append(h("code", { text: `{{v:${key}}}` }));
-      line(info ? `Value: ${info.text}` : "Unknown key");
+      line(info ? `Value: ${info.text}` : values ? "Unknown key" : "The values could not be read");
       if (info && info.source) line(`Source: ${info.source}`);
     } else {
       const group = target.closest(".citation");
@@ -53,9 +57,7 @@
   window.addEventListener("resize", hideTip);
 
   function followLink(a) {
-    let id = a.getAttribute("href").slice(1);
-    try { id = decodeURIComponent(id); } catch (err) { /* keep as is */ }
-    const target = document.getElementById(id);
+    const target = document.getElementById(Model.decoded(a.getAttribute("href").slice(1)));
     if (!target || !page.contains(target)) return false;
     scrollToEl(target, true);
     flash(target);
@@ -116,26 +118,20 @@
     renderDocx(d);
   };
   const cancelDocx = async () => {
-    try {
-      await fetch("/__cancel-docx", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: "{}" });
-    } catch (e) { /* the next poll shows the state */ }
+    try { await App.api("/__cancel-docx", {}); }
+    catch (e) { /* the next poll shows the state */ }
   };
   let docxShown = null, docxHideTimer = null;
   docxBtn.addEventListener("click", async () => {
-    if (docxBtn.classList.contains("busy")) return;
     try {
-      const res = await fetch("/__build-docx", { method: "POST",
-        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ doc, ...wantedBuild(documentCounts()) }) });
-      const payload = await res.json().catch(() => ({}));
-      if (!res.ok) { docxMessage("error", payload.error || `Error ${res.status}`, "", null); return; }
-      renderDocx(payload);
+      const { ok, status, data } = await App.api("/__build-docx", { doc, ...wantedBuild(documentCounts()) });
+      if (!ok) { docxMessage("error", data.error || `Error ${status}`, "", null); return; }
+      renderDocx(data);
     } catch (e) {
       docxMessage("error", "Could not reach the preview server: " + e.message, "", null);
     }
   });
   function renderDocx(d) {
-    if (!d) return;
     // Polled every 0.8 s: redraw only on change, so log text stays selectable.
     const sig = JSON.stringify([d, docxDismissed]);
     if (sig === docxShown) return;
@@ -143,7 +139,7 @@
     clearTimeout(docxHideTimer);
     const running = d.state === "running";
     docxBtn.classList.toggle("busy", running);
-    docxBtn.disabled = running;
+    docxBtn.disabled = running || !docxPath;
     $(".pv-mi-t", docxBtn).textContent = running ? `Building ${(DOCS[d.doc] || "document").toLowerCase()}…` : fullLabel;
     const note = $(".pv-mi-foot", app);
     note.textContent = running ? `Building since ${d.started}…` : d.state === "ok" ? `Last build ${d.finished}`

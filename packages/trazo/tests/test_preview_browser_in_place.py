@@ -100,6 +100,18 @@ class InPlaceTests(WritingCase):
         self.wait_for("document.querySelector('[data-label=\"Introduction ¶2\"]')?.textContent.includes('rewritten')")
         self.assertEqual(self.evaluate(cites), 1)
 
+    def test_go_to_text_finds_a_figure_whose_caption_changed_while_it_was_enlarged(self):
+        self.open()
+        self.evaluate("window.samePage = true; document.querySelector('[id=\"fig:external\"] img').click()")
+        page = preview.OUT_DIR / "manuscript.html"
+        page.write_text(page.read_text().replace("External image.", "External image, rewritten."))
+        with preview.LOCK:
+            preview.STATE["manuscript"]["version"] += 1
+        self.wait_for("document.getElementById('fig:external').textContent.includes('rewritten')")
+        self.evaluate("document.querySelector('[data-lb=go]').click()")
+        self.wait_for("document.getElementById('fig:external').classList.contains('pv-flash')")
+        self.assertTrue(self.evaluate("window.samePage === true"))
+
     def test_an_image_rebuilt_at_the_same_path_reloads_the_page(self):
         image = _support.ROOT / "figures/output/diagrams/ordinary.png"
         self.keep_files(image)

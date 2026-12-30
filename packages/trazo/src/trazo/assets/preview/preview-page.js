@@ -19,7 +19,7 @@
     throw new Error("preview-model.js did not load");
   }
   const doc = window.PREVIEW_DOC;
-  const DOCS = window.PREVIEW_TITLES || { manuscript: "Manuscript", supplementary: "Supplementary" };
+  const DOCS = window.PREVIEW_TITLES;
   const docNames = Object.keys(DOCS);
   const params = new URLSearchParams(location.search);
   const squash = Model.squash;
@@ -28,6 +28,10 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  function placeAt(el, left, top) {
+    el.style.top = `${clamp(top, 8, Math.max(8, innerHeight - el.offsetHeight - 8))}px`;
+    el.style.left = `${clamp(left, 8, Math.max(8, innerWidth - el.offsetWidth - 8))}px`;
+  }
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const fmt = (n) => n.toLocaleString("en");
   const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -44,6 +48,7 @@
   }
   // Browser storage can be missing or refuse writes (private windows).
   const sget = (key) => { try { return sessionStorage.getItem(key); } catch (e) { return null; } };
+  const sgetJson = (key) => { try { return JSON.parse(sget(key)); } catch (e) { return null; } };
   const sset = (key, value) => { try { sessionStorage.setItem(key, value); } catch (e) { /* ignore */ } };
   const sdel = (key) => { try { sessionStorage.removeItem(key); } catch (e) { /* ignore */ } };
   const App = window.Trazo;
@@ -117,10 +122,15 @@
   };
   function paraMark(el) {
     const mark = h("button", { type: "button", class: "pv-para" });
-    mark.addEventListener("click", (e) => {
+    mark.addEventListener("click", async (e) => {
       if (!e.altKey) { openSourceAt(el); return; }
       const label = el.dataset.label;
-      try { navigator.clipboard.writeText(label); } catch (err) { /* ignore */ }
+      try {
+        await navigator.clipboard.writeText(label);
+      } catch (err) {
+        toast(`Could not copy the label “${label}”`);
+        return;
+      }
       mark.classList.add("copied");
       toast(`Copied label “${label}”`);
       setTimeout(() => mark.classList.remove("copied"), 900);
@@ -149,7 +159,7 @@
   markParagraphs();
 
   // "Edit diagram" under figures exported from figures/diagrams/<name>.json.
-  const DIAGRAMS = window.PREVIEW_DIAGRAMS || { names: [] };
+  const DIAGRAMS = window.PREVIEW_DIAGRAMS;
   const diagramHref = (name, from) => App.editorLink("/diagrams", name, from);
   const diagramTitle = (name) => `Open ${window.TRAZO_CONFIG.paths.diagrams}/${name}.json in the diagram editor`;
   function diagramButtons() {

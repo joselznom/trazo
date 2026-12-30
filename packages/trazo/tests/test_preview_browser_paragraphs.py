@@ -20,6 +20,13 @@ class ParagraphTests(WritingCase):
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
         self.assertEqual(self.source(), text)
 
+    def paste(self, text):
+        self.evaluate(f"""(() => {{
+          const data = new DataTransfer();
+          data.setData('text/plain', {json.dumps(text)});
+          document.activeElement.dispatchEvent(new ClipboardEvent('paste', {{ clipboardData: data, bubbles: true, cancelable: true }}));
+        }})()""")
+
     def test_enter_breaks_the_paragraph_and_the_caret_stays_with_the_second_part(self):
         self.build("One sentence. Two [@smith2020] sentences.\n")
         self.write_in("sentence")
@@ -72,11 +79,7 @@ class ParagraphTests(WritingCase):
         self.build("One **bold words** here.\n")
         self.write_in("bold")
         self.caret_after("bold")
-        self.evaluate("""(() => {
-          const data = new DataTransfer();
-          data.setData('text/plain', ' first\\n\\nsecond\\n\\nthird');
-          document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-        })()""")
+        self.paste(" first\n\nsecond\n\nthird")
         self.wait_for("document.querySelector('.pv-write-bar') && !saves")
         self.assertEqual(self.source(), "One **bold words** here.\n")
         text = self.evaluate("document.querySelector('.pv-write-failed').textContent")
@@ -191,13 +194,25 @@ class ParagraphTests(WritingCase):
         self.build("Onehere.\n")
         self.write_in("Onehere")
         self.caret_after("One")
-        self.evaluate("""(() => {
-          const data = new DataTransfer();
-          data.setData('text/plain', ' first \\n\\nsecond');
-          document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-        })()""")
+        self.paste(" first \n\nsecond")
         self.leave()
         self.saved("One first\n\nsecondhere.\n")
+
+    def test_pasting_a_space_puts_it_in(self):
+        self.build("Onehere.\n")
+        self.write_in("Onehere")
+        self.caret_after("One")
+        self.paste(" ")
+        self.leave()
+        self.saved("One here.\n")
+
+    def test_a_paste_of_paragraphs_in_an_item_with_a_sublist_keeps_them_apart_with_a_space(self):
+        self.build("- First words.\n\n  - Nested.\n\n- Second.\n")
+        self.write_in("First")
+        self.caret_after("First words.")
+        self.paste(" Alpha.\n\nBeta.")
+        self.leave()
+        self.saved("- First words. Alpha. Beta.\n\n  - Nested.\n\n- Second.\n")
 
     def test_enter_leaves_an_item_with_a_sublist_alone(self):
         text = "- First words.\n\n  - Nested.\n\n- Second.\n"

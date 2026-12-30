@@ -168,6 +168,50 @@ class CommentGroupTests(PreviewBrowserTestCase):
                 self.assertEqual(self.evaluate(shown(quote)), at_once)
                 self.wait_for(shown(quote))
 
+    def test_comments_that_cannot_be_read_say_why_until_they_can(self):
+        self.fail_fetches("/__review")
+        self.add("Methods words here.", "Still here")
+        text = "document.querySelector('[data-pane=comments] .pv-pane-scroll').textContent"
+        self.open()
+        self.wait_for(f"{text}.includes('Failed to fetch')")
+        self.evaluate("window.serverUp = true")
+        self.wait_for(f"{text}.includes('Still here')")
+        saved = preview.COMMENTS_PATH.read_text()
+        preview.COMMENTS_PATH.write_text("[")
+        self.open()
+        self.evaluate("window.serverUp = true")
+        self.wait_for(f"{text}.includes('comments.json is malformed')")
+        self.assertNotIn("No comments", self.evaluate(text))
+        preview.COMMENTS_PATH.write_text(saved)
+        self.wait_for(f"{text}.includes('Still here')")
+        self.assertNotIn("malformed", self.evaluate(text))
+
+    def test_comments_that_answer_slower_than_the_page_asks_are_shown(self):
+        self.add("Methods words here.", "Still here")
+        saved = preview.COMMENTS_PATH.read_text()
+        preview.COMMENTS_PATH.write_text("[")
+        self.open()
+        text = "document.querySelector('[data-pane=comments] .pv-pane-scroll').textContent"
+        self.wait_for(f"{text}.includes('comments.json is malformed')")
+        self.evaluate("""(() => {
+          const fetch = window.fetch;
+          window.fetch = (url, options) => (String(url).startsWith("/__review")
+            ? new Promise(resolve => setTimeout(resolve, 1500)).then(() => fetch(url, options)) : fetch(url, options));
+        })()""")
+        preview.COMMENTS_PATH.write_text(saved)
+        self.wait_for(f"{text}.includes('Still here')")
+
+    def test_a_refused_deletion_closes_its_question_while_comments_cannot_be_read(self):
+        self.add("Methods words here.", "Still here")
+        self.open_comments()
+        preview.COMMENTS_PATH.write_text("[")
+        self.wait_for("document.querySelector('.pv-empty')?.textContent.includes('comments.json is malformed')")
+        self.evaluate("window.alert = text => { window.refusal = text; }")
+        self.evaluate("document.querySelector('.pv-card .pk-del').click()")
+        self.evaluate("[...document.querySelectorAll('.pk-confirm button')].find(b => b.textContent === 'Delete').click()")
+        self.wait_for("window.refusal?.includes('comments.json is malformed')")
+        self.wait_for("!document.querySelector('.pk-confirm')")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,11 +22,7 @@
   const here = () => (getSelection().rangeCount ? pointsOf(getSelection().getRangeAt(0)) : null);
   function select(points) {
     if (!points) return;
-    const range = document.createRange();
-    range.setStart(...points.start);
-    range.setEnd(...points.end);
-    getSelection().removeAllRanges();
-    getSelection().addRange(range);
+    getSelection().setBaseAndExtent(...points.start, ...points.end);
   }
 
   // The blocks `els` (with one parent): their places among its children, their

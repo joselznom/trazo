@@ -66,7 +66,8 @@ class PreviewBrowserTestCase(unittest.TestCase):
 <figure id="fig:diagram"><img src="figures/output/diagrams/example.png">
 <figcaption>Figure 2. Diagram caption.</figcaption></figure></section>'''
             config = {"PREVIEW_DOC": name, "PREVIEW_TITLES": preview.PROJECT.titles,
-                      "PREVIEW_FILES": [], "PREVIEW_DIAGRAMS": {"names": ["example"]}}
+                      "PREVIEW_FILES": [],
+                      "PREVIEW_DIAGRAMS": {"sources": {"figures/output/diagrams/example.png": "example"}}}
             script = "".join(f"window.{key} = {json.dumps(value)};" for key, value in config.items())
             (root / f"{name}.html").write_text(
                 '<!doctype html><html><head><meta charset="utf-8">'

@@ -8,10 +8,7 @@
   // them (trazo's counts.py, with trazo.toml [counts] and the [limits]
   // of the first document); a page served without them shows none. An
   // in-place update brings the new page's (setCounts).
-  let COUNTS = window.PREVIEW_COUNTS || null;
-  let outlineHeads = Model.outline(page, COUNTS);
-  let tally = COUNTS || {};
-  let limits = (COUNTS && COUNTS.limits) || {};
+  let COUNTS, outlineHeads, tally, limits, COUNT_ROWS, countsTitle, countsBox;
   const hasLimit = (key) => limits[key] > 0;
   const missing = (key) => tally[key] == null;
   const overLimit = (key) => hasLimit(key) && !missing(key) && tally[key] > limits[key];
@@ -26,7 +23,6 @@
   };
   const rowsOf = (counts) => counts?.total ? [["words", "Total", "words"]] : [["words", "Main text", "words"], ["abstract", "Abstract", "words"],
     ["figures", "Figures"], ["tables", "Tables"], ["references", "References"]];
-  let COUNT_ROWS = rowsOf(COUNTS);
   const countText = (key) => (missing(key) ? "—" : fmt(tally[key])) + (hasLimit(key) ? ` / ${fmt(limits[key])}` : "");
   const titleOfCounts = () => !COUNTS ? "" : [
     ...COUNT_ROWS.filter(([key]) => !missing(key) || hasLimit(key)).map(([key, name, unit]) =>
@@ -34,7 +30,6 @@
     COUNTS.left_out.length
       ? `Not in the main text: ${COUNTS.left_out.map(([text, n]) => `${text} (${fmt(n)})`).join(", ")}` : "",
   ].filter(Boolean).join("\n");
-  let countsTitle = titleOfCounts();
   // Words as meters (a bar only with a limit), figures, tables and references
   // as tiles. Without a limit a count is just the number. Built again only
   // with new counts.
@@ -74,7 +69,6 @@
     }
     return box;
   };
-  let countsBox = buildCountsBox();
   function setCounts(counts) {
     COUNTS = counts;
     tally = COUNTS || {};
@@ -84,10 +78,9 @@
     countsBox = buildCountsBox();
     outlineHeads = Model.outline(page, COUNTS);
   }
-  const wordsOf =() => (view === "figures" || !COUNTS ? "" : `${countText("words")} words`);
+  setCounts(window.PREVIEW_COUNTS || null);
   let activeHead = -1, ixButtons = [], lastLocated = [];
   const collapsed = new Set();
-  const badgeOf = (c) => c.status === "open" ? "open" : "review";
 
   // Comment counts per heading (own text plus sub-headings), live comments only.
   function headingCounts() {
@@ -108,7 +101,7 @@
         const head = u && u.querySelector("h1, h2");
         at = head ? outlineHeads.findIndex((x) => x.el === head) : -1;
       }
-      if (at >= 0) count[at][badgeOf(c)] += 1;
+      if (at >= 0) count[at][c.status] += 1;
     }
     return outlineHeads.map((head, i) => {
       const sum = { ...count[i] };
@@ -176,8 +169,7 @@
       for (let li = b.closest("li").parentElement.closest("li.pv-node"); li; li = li.parentElement.closest("li.pv-node")) {
         if (!collapsed.has(li.dataset.i)) continue;  // open the branches above it
         collapsed.delete(li.dataset.i);
-        const caret = $(":scope > .pv-row > .pv-caret", li);
-        if (caret) caret.setAttribute("aria-expanded", "true");
+        $(":scope > .pv-row > .pv-caret", li).setAttribute("aria-expanded", "true");
         $(":scope > ul.pv-sub", li).hidden = false;
       }
       const sr = leftBody.getBoundingClientRect(), br = b.getBoundingClientRect();
@@ -238,7 +230,7 @@
     // Red only for the words it shows; the other limits are in the panel.
     wordsEl.classList.toggle("over", view !== "figures" && overLimit("words"));
     wordsEl.title = view === "figures" ? "" : countsTitle;
-    if (view !== "figures") { wordsEl.textContent = wordsOf(); return; }
+    if (view !== "figures") { wordsEl.textContent = COUNTS ? `${countText("words")} words` : ""; return; }
     const all = figItems();
     wordsEl.textContent = figsLoaded
       ? `${plural(all.filter((i) => i.kind === "figure").length, "figure")} · ${plural(all.filter((i) => i.kind === "table").length, "table")}` : "";

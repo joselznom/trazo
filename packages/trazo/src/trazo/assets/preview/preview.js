@@ -38,23 +38,15 @@
 
   // ---------------------------------------------------------------- start
   // Land on a place asked for by the address: #<id> (a figure, table or
-  // section), ?at=<label> (a paragraph; links between documents) or the old
-  // ?s=<section id>.
+  // section) or ?at=<label> (a paragraph; links between documents).
   function landOn() {
     if (view !== "doc") return false;
     const at = params.get("at");
-    let id = location.hash.slice(1);
-    try { id = decodeURIComponent(id); } catch (e) { /* keep as is */ }
-    let target = null;
-    if (at) target = model.labelled.find((el) => el.dataset.label === at) || null;
-    else if (id) target = document.getElementById(id);
-    else if (params.get("s")) {
-      const section = document.getElementById(params.get("s"));
-      target = section && (section.querySelector("h1, h2") || section);
-    }
+    const id = Model.decoded(location.hash.slice(1));
+    const target = at ? model.labelled.find((el) => el.dataset.label === at) : document.getElementById(id);
     if (!target || !page.contains(target)) return false;
     history.replaceState(null, "", location.pathname);
-    scrollToEl(target, !!(at || id));
+    scrollToEl(target, true);
     flash(target);
     return true;
   }
@@ -66,16 +58,14 @@
   applyView();
   // A row of the Submission view on another document's page asked for its
   // place (and source line) here; see goToItem().
-  let handoff = null;
-  try { handoff = JSON.parse(sget("preview-open-source:" + location.pathname)); } catch (e) { handoff = null; }
+  const handoff = sgetJson("preview-open-source:" + location.pathname);
   sdel("preview-open-source:" + location.pathname);
   const handoffEl = handoff && view === "doc" ? landOnPlace(handoff) : null;
   // Restore the scroll position after a live reload (unless the address or
   // a Submission row asks for a place); the section in view then decides
   // which file the Source tab starts with.
   if (!landOn() && !handoffEl) {
-    let saved = null;
-    try { saved = JSON.parse(sget(readingKey)); } catch (e) { /* pixel fallback */ }
+    const saved = sgetJson(readingKey);
     const canRestore = view === "doc" && saved && Number.isFinite(saved.offset);
     let anchor = canRestore
       && ((saved.id && document.getElementById(saved.id))
@@ -117,7 +107,7 @@
     if (view === "figures") applyFigsZoom();
     else if (zoom === "fit") applyZoom();
   }).observe(scroller);
-  mqNarrow.addEventListener("change", () => { followWidth(); syncRight(); });
+  mqNarrow.addEventListener("change", () => { followWidth(); syncSource(); });
   followWidth();
   setTab(tab);
   started = true;
@@ -125,7 +115,7 @@
   loadComments();
   loadEdits();
   if (view !== "submission") loadSubmission();  // applyView() opened the view
-  if (handoff && handoff.edit && handoff.file) openSourceLine({ ...handoff, doc }, handoffEl);
+  if (handoff && handoff.edit && handoff.file) openSourceLine(handoff, handoffEl);
   window.addEventListener("focus", () => loadSubmission());  // e.g. after `trazo build --submission`
   if (view === "figures") {
     const want = pos.figures;  // the cards appear after the documents are fetched
@@ -143,18 +133,13 @@
     sset(scrollKey("doc"), String(pos.doc));
     sset(scrollKey("figures"), String(pos.figures));
     sset(scrollKey("submission"), String(pos.submission));
-    if (cur && tab === "source") {
-      const b = buffers.get(cur);
-      sset("preview-src:" + location.pathname, JSON.stringify({
-        file: cur, sel: editor2.getSelection(), scroll: editor2.getScroll(), dirty: !!b && isDirty(b) }));
-    }
+    if (cur && tab === "source")
+      sset("preview-src:" + location.pathname, JSON.stringify({ file: cur, sel: srcSelection(), scroll: srcText.scrollTop }));
   });
 
   // ---------------------------------------------------------------- live reload
   let loaded = null;
   async function poll(all, offline) {
-    if (polling) return;  // one request at a time
-    polling = true;
     try {
       if (offline) throw offline;
       const status = all.documents[doc];
@@ -191,7 +176,7 @@
         const how = view === "doc" ? await updatePage(wrote) : "reload";
         if (how === "done" || how === "partial") { loaded[doc] = versions[doc]; blocksHeld = how === "partial"; }
         // Also with the caret in the text: it comes back (restoreCaret).
-        else if (how === "reload" && !wrote() && !hasUnsaved() && App.reload()) { polling = false; return; }
+        else if (how === "reload" && !wrote() && !hasUnsaved() && App.reload()) return;
       }
       hold.hidden = !(busy && (versions[doc] !== loaded[doc] || blocksHeld || (view !== "doc" && stale)));
       if (view === "doc") for (const n of docNames) if (n !== doc) loaded[n] = versions[n];  // not shown here
@@ -209,7 +194,7 @@
       docxFinished = finished;
       checkSubmissionNow();
       renderDocx(all.docx);
-      if (commentStamp !== null && all.comments !== commentStamp) loadComments();
+      if (commentStamp !== null && (all.comments !== commentStamp || (commentsError && !commentLoads))) loadComments();
       commentStamp = all.comments;
       const state = !status.ok ? "error" : status.warnings.length ? "warn" : "ok";
       const text = status.ok ? status.warnings.join("\n") : status.error;
@@ -226,9 +211,6 @@
       showBuild("off", "Offline", "The preview server does not answer.");
       resolveStatus();
     }
-    polling = false;
-    // A hidden tab polls slowly; it catches up as soon as it is shown again.
-
   }
-  let polling = false, commentStamp = null, docxFinished = null, blocksHeld = false;
+  let commentStamp = null, docxFinished = null, blocksHeld = false;
   App.watch(poll, { preview: true });

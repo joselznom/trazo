@@ -103,6 +103,15 @@ class ShellTests(PreviewBrowserTestCase):
                 finally:
                     self.chrome.call("Page.removeScriptToEvaluateOnNewDocument", {"identifier": script}, self.session)
 
+    def test_the_notice_of_a_copied_label_tells_whether_the_copy_worked(self):
+        self.open()
+        for write, notice in (("resolve", "Copied label “Introduction ¶1”"),
+                              ("reject", "Could not copy the label “Introduction ¶1”")):
+            with self.subTest(write=write):
+                self.evaluate(f"navigator.clipboard.writeText = () => Promise.{write}()")
+                self.evaluate("document.querySelector('.pv-para').dispatchEvent(new MouseEvent('click', {altKey: true, bubbles: true}))")
+                self.wait_for(f"document.querySelector('.pv-toast')?.textContent === {json.dumps(notice)}")
+
     def test_theme_preferences_follow_changes_and_resets_in_other_tabs(self):
         self.open()
         peers = []

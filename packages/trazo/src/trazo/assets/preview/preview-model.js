@@ -107,13 +107,7 @@
     let path;
     try { path = decodeURIComponent(src).replace(/^(?:\.\/|\/)/, "").split(/[?#]/)[0]; }
     catch (e) { return null; }
-    const links = window.PREVIEW_DIAGRAMS || { names: [] };
-    if (links.sources?.[path]) return links.sources[path];
-    // Older generated pages supplied names only; keep their links working.
-    const output = window.TRAZO_CONFIG?.paths.diagram_output || "figures/output/diagrams";
-    if (!path.startsWith(output + "/")) return null;
-    const name = path.slice(output.length + 1).replace(/\.(?:png|svg|pdf)$/, "");
-    return links.names.includes(name) ? name : null;
+    return window.PREVIEW_DIAGRAMS.sources[path] || null;
   }
   function items(root, doc) {
     const out = [];
@@ -163,22 +157,23 @@
     return out;
   }
 
+  function decoded(text) {
+    try { return decodeURIComponent(text); } catch (e) { return text; }
+  }
+
   // Places that cite each figure or table: links `#<id>` in the text (the
   // preview build links cross-references), one per labelled
   // element. `at` is the label of the citing element, if it has one.
   function citations(root, list) {
     const byId = new Map(list.map((it) => [it.id, it]));
     for (const a of root.querySelectorAll('a[href^="#"]')) {
-      let id = a.getAttribute("href").slice(1);
-      try { id = decodeURIComponent(id); } catch (e) { /* keep as is */ }
-      const item = byId.get(id);
+      const item = byId.get(decoded(a.getAttribute("href").slice(1)));
       if (!item || item.el.contains(a) || inside(root, a, "#refs")) continue;
-      cite(root, item, a, "");
+      cite(item, a, "");
     }
   }
-  function cite(root, item, a, from) {
-    const host = a.closest("[data-label]");
-    const at = host && root.contains(host) ? host : null;
+  function cite(item, a, from) {
+    const at = a.closest("[data-label]");
     const sect = a.closest("section");
     const head = sect && sect.querySelector("h1, h2, h3, h4");
     const where = at ? at.dataset.label : head ? head.textContent.trim() : "Document";
@@ -195,10 +190,9 @@
         const m = link.getAttribute("href").match(/^([^/?#]+)\.html#(.+)$/);
         const target = m && m[1] !== a.doc && analyses[m[1]];
         if (!target) continue;
-        let id = m[2];
-        try { id = decodeURIComponent(id); } catch (e) { /* keep as is */ }
+        const id = decoded(m[2]);
         const item = target.items.find((it) => it.id === id);
-        if (item) cite(a.root, item, link, a.doc);
+        if (item) cite(item, link, a.doc);
       }
     }
   }
@@ -230,5 +224,5 @@
     return analyse(new DOMParser().parseFromString(html, "text/html").body, doc);
   }
 
-  window.PreviewModel = { squash, label, sections, titleOf, outline, items, citations, crossCitations, analyse, parse, diagramOf, srcOf, blocks };
+  window.PreviewModel = { squash, label, sections, titleOf, outline, items, citations, crossCitations, analyse, parse, diagramOf, srcOf, blocks, decoded };
 })();
