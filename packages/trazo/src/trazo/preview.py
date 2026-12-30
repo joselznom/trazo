@@ -112,7 +112,6 @@ read that state from here when they run.
 import argparse
 import json
 import os
-import sys
 import threading
 import time
 from typing import cast
@@ -370,7 +369,3 @@ def main(argv=None):
         results = [build(name) for name in DOCS]
         raise SystemExit(0 if all(results) else 1)
     serve_from_terminal(args.port, ".trazo/trazo preview serve")
-
-
-if __name__ == "__main__":
-    sys.exit(main())

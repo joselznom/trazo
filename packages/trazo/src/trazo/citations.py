@@ -68,7 +68,3 @@ def main(argv=None):
         return 1
     print("\nCitation check passed.")
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

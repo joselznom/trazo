@@ -95,7 +95,6 @@ import hashlib
 import json
 import math
 import re
-import sys
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -1412,7 +1411,3 @@ def main(argv: list[str] | None = None) -> int:
     """`trazo table` (trazo.table_cli)."""
     from .table_cli import main as cli_main
     return cli_main(argv)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
