@@ -10,6 +10,13 @@ from trazo import preview
 
 
 class WritingTests(WritingCase):
+    def refuse_a_save(self):
+        with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
+            self.write_in("words")
+            self.type("my ")
+            self.leave()
+            self.wait_for("document.querySelector('.pv-write-bar')")
+
     def test_a_click_writes_where_it_lands_and_leaving_saves(self):
         self.build()
         before = self.word_at("second")
@@ -53,15 +60,11 @@ class WritingTests(WritingCase):
         self.key("Backspace", 8)
         self.leave()
         self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved'")
-        self.assertNotIn("smith2020", self.source())
+        self.assertEqual(self.source(), "Keep going.\n")
 
     def test_a_refused_save_keeps_the_text_and_offers_the_markdown(self):
         self.build("Plain words here.\n")
-        with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
-            self.write_in("words")
-            self.type("my ")
-            self.leave()
-            self.wait_for("document.querySelector('.pv-write-bar')")
+        self.refuse_a_save()
         self.assertIn("it does not read the same", self.evaluate("document.querySelector('.pv-write-bar').textContent"))
         self.assertIn("my ", self.evaluate("document.querySelector('.pv-write-failed').textContent"))
         self.assertEqual(self.source(), "Plain words here.\n")
@@ -104,11 +107,7 @@ class WritingTests(WritingCase):
         for marker in ("", "- "):
             with self.subTest(marker=marker):
                 self.build(f"{marker}Plain words here today.\n")
-                with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
-                    self.write_in("words")
-                    self.type("my ")
-                    self.leave()
-                    self.wait_for("document.querySelector('.pv-write-bar')")
+                self.refuse_a_save()
                 self.evaluate("[...document.querySelectorAll('.pv-write-bar button')].find(b => b.textContent === 'Edit Markdown').click()")
                 self.wait_for("document.activeElement.classList.contains('pv-write-md')")
                 self.evaluate("document.activeElement.value = 'Plain *new* words here today.'")
@@ -123,11 +122,7 @@ class WritingTests(WritingCase):
 
     def test_closing_the_markdown_leaves_the_choices_of_a_failed_save(self):
         self.build("Plain words here today.\n")
-        with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
-            self.write_in("words")
-            self.type("my ")
-            self.leave()
-            self.wait_for("document.querySelector('.pv-write-bar')")
+        self.refuse_a_save()
         self.evaluate("[...document.querySelectorAll('.pv-write-bar button')].find(b => b.textContent === 'Edit Markdown').click()")
         self.wait_for("document.activeElement.classList.contains('pv-write-md')")
         self.chapter.write_text("Plain words here tomorrow.\n", encoding="utf-8")
@@ -141,11 +136,7 @@ class WritingTests(WritingCase):
 
     def test_edit_markdown_pressed_again_returns_to_the_open_box(self):
         self.build("Plain words here.\n")
-        with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
-            self.write_in("words")
-            self.type("my ")
-            self.leave()
-            self.wait_for("document.querySelector('.pv-write-bar')")
+        self.refuse_a_save()
         self.click_text(".pv-write-bar button")
         self.wait_for("document.activeElement.classList.contains('pv-write-md')")
         self.type("typed ")
@@ -159,11 +150,7 @@ class WritingTests(WritingCase):
 
     def open_refused_markdown(self):
         self.build("Plain words here.\n")
-        with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
-            self.write_in("words")
-            self.type("my ")
-            self.leave()
-            self.wait_for("document.querySelector('.pv-write-bar')")
+        self.refuse_a_save()
         self.click_text(".pv-write-bar button")
         self.wait_for("document.activeElement.classList.contains('pv-write-md')")
 
@@ -274,7 +261,6 @@ class WritingTests(WritingCase):
         self.build(TEXT.replace("fields.", "fields." + removed))
         self.mark_reviewed()
         self.build()
-        self.wait_for_banners()
         struck = "(() => { const box = document.querySelector('.pv-edit-del').getBoundingClientRect(); return [box.top, box.height]; })()"
         shown = self.evaluate(struck)
         self.write_in("fox")
