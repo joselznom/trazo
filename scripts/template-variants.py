@@ -34,8 +34,6 @@ from template_snapshot import COPIER, snapshot  # noqa: E402
 from trazo import variants  # noqa: E402
 
 MAX_BLOB = 256 * 1024  # the repository's limit for a tracked file
-# Where the template comes from, the URL copier.yml's header copies from.
-SRC_PATH = "https://github.com/joselznom/trazo"
 
 
 def render(source: Path, ref: str, kind: str, example: bool, target: Path) -> None:
@@ -76,8 +74,7 @@ def build(work: Path, source: Path | None = None, ref: str = "HEAD") -> tuple[di
     if source is None:
         source = snapshot(work / "template")
     refuse_tasks(source)
-    index = {"format": variants.FORMAT, "template": "", "src_path": SRC_PATH,
-             "copier": COPIER.split("==")[1], "placeholders": variants.PLACEHOLDERS,
+    index = {"format": variants.FORMAT, "template": "", "copier": COPIER.split("==")[1],
              "skip_if_exists": skip_if_exists(source), "variants": {}}
     blobs: dict[str, bytes] = {}
     for kind in variants.KINDS:
@@ -111,8 +108,7 @@ def build(work: Path, source: Path | None = None, ref: str = "HEAD") -> tuple[di
                         sys.exit(f"{name}: {rel} uses {', '.join(unknown)}; add its escaping "
                                  "to trazo.variants.FILLS")
                     filled[rel] = names
-            index["variants"][name] = {"kind": kind, "example": example, "files": files,
-                                       "executable": executable, "dirs": dirs, "filled": filled}
+            index["variants"][name] = {"files": files, "executable": executable, "dirs": dirs, "filled": filled}
     return index, blobs
 
 

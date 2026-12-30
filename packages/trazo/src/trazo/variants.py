@@ -11,12 +11,9 @@ index.json:
 
     {"format": 1,
      "template": "v0.7.0",        # the template tag
-     "src_path": "https://github.com/joselznom/trazo",  # where it comes from
      "copier": "9.19.1",          # the Copier that rendered them
-     "placeholders": {"title": "...", "project_name": "..."},
      "skip_if_exists": [...],     # copier.yml _skip_if_exists
      "variants": {"article-example": {
-         "kind": "article", "example": true,
          "files": {"README.md": "<sha256 of the stored content>", ...},
          "executable": [".trazo/trazo", ...],
          "dirs": ["data", ...],   # folders Copier creates empty
