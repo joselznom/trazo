@@ -9,7 +9,6 @@
 (function () {
   "use strict";
 
-  const SVG_NS = "http://www.w3.org/2000/svg";
   const ed = window.DiagramEditor;
   const S = ed.state;
   const $ = (sel) => document.querySelector(sel);
@@ -157,16 +156,11 @@
     if (!first) load(); // the first poll only records the stamp; the page load already fetched them
   };
 
-  function openTab() {
-    ed.showTab("comments");
-  }
-
   const isLive = (c) => c.status === "open" || c.status === "review";
   const resolvedAt = (c) => c.resolved || c.created || "";
 
   function draw() {
     const root = $("#comments");
-    if (!root) return;
     /* Active: open and to check, in pin order. Resolved: the last resolved first. */
     const live = comments.filter(isLive);
     const review = live.filter((c) => c.status === "review").length;
@@ -329,16 +323,12 @@
 
   /* Select the comment's target on the canvas (that redraws the panel). */
   function showTarget(item) {
-    if (item.target && S.diagram && findTarget(item.target)) {
+    if (item.target && S.diagram && S.boxes[item.target]) {
       ed.select([item.target]);
     } else {
       draw();
       redrawPins();
     }
-  }
-
-  function findTarget(id) {
-    return S.boxes && S.boxes[id];
   }
 
   async function sendReply(item) {
@@ -384,7 +374,6 @@
   /* Pins on the overlay: numbered speech-bubble markers. */
   S.drawComments = function drawPins() {
     const overlay = $("#overlay");
-    if (!overlay || !S.view) return;
     const z = S.view.zoom;
     const r = 9 / z;
     let n = 0;
@@ -403,42 +392,22 @@
       }
       if (x === null) continue;
       const color = item.status === "review" ? "#e4572e" : "#3166e8";
-      const g = document.createElementNS(SVG_NS, "g");
-      g.setAttribute("transform", `translate(${x} ${y})`);
-      const bubble = document.createElementNS(SVG_NS, "path");
+      const g = ed.svg("g", { transform: `translate(${x} ${y})` }, overlay);
       /* A round marker with its tip at the pinned point (bottom-left). */
-      bubble.setAttribute("d", `M0 0 L0 ${-r} A${r} ${r} 0 1 1 ${r} 0 Z`);
-      bubble.setAttribute("fill", color);
-      bubble.setAttribute("stroke", "#fff");
-      bubble.setAttribute("stroke-width", "1.5");
-      bubble.setAttribute("vector-effect", "non-scaling-stroke");
-      bubble.setAttribute("pointer-events", "all");
-      bubble.setAttribute("data-role", "comment");
-      bubble.setAttribute("data-comment", item.id);
-      bubble.style.cursor = "pointer";
-      if (focusId === item.id) bubble.setAttribute("stroke-width", "3");
-      const label = document.createElementNS(SVG_NS, "text");
-      label.setAttribute("x", String(r * 0.95));
-      label.setAttribute("y", String(-r * 0.62));
-      label.setAttribute("font-size", String(10 / z));
-      label.setAttribute("font-weight", "700");
-      label.setAttribute("font-family", "-apple-system, system-ui, sans-serif");
-      label.setAttribute("fill", "#fff");
-      label.setAttribute("text-anchor", "middle");
-      label.setAttribute("pointer-events", "none");
-      label.textContent = String(n);
-      const title = document.createElementNS(SVG_NS, "title");
-      title.textContent = item.comment;
-      bubble.append(title);
-      g.append(bubble, label);
-      overlay.appendChild(g);
+      const bubble = ed.svg("path", { d: `M0 0 L0 ${-r} A${r} ${r} 0 1 1 ${r} 0 Z`, fill: color, stroke: "#fff",
+        "stroke-width": focusId === item.id ? 3 : 1.5, "vector-effect": "non-scaling-stroke", "pointer-events": "all",
+        "data-role": "comment", "data-comment": item.id, style: "cursor: pointer;" }, g);
+      ed.svg("title", {}, bubble).textContent = item.comment;
+      ed.svg("text", { x: r * 0.95, y: -r * 0.62, "font-size": 10 / z, "font-weight": 700,
+        "font-family": "-apple-system, system-ui, sans-serif", fill: "#fff", "text-anchor": "middle",
+        "pointer-events": "none" }, g).textContent = String(n);
     }
   };
 
   window.DiagramComments = {
     pin(spec) {
       pin = spec || {};
-      openTab();
+      ed.showTab("comments");
       draw();
       const area = $("#comments") && $("#comments").querySelector(".composer textarea");
       if (area) area.focus();
@@ -447,9 +416,9 @@
       focusId = id;
       const item = comments.find((c) => c.id === id);
       if (item) filter = item.status === "done" ? "resolved" : "active";
-      openTab();
+      ed.showTab("comments");
       draw();
-      if (item && item.target && findTarget(item.target)) ed.select([item.target]);
+      if (item && item.target && S.boxes[item.target]) ed.select([item.target]);
     },
   };
 

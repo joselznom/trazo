@@ -3592,8 +3592,8 @@
     await route().finally(() => App.watch(pollStatus));
   }
 
-  /* For scripted checks in headless Chrome. */
-  window.DiagramEditor = { state: S, run, commit, render, select, save, zoomTo, setZoom, startTextEdit, finishTextEdit,
+  /* For comments.js and the tests. */
+  window.DiagramEditor = { state: S, svg: s, run, commit, render, select, save, zoomTo, setZoom, startTextEdit, finishTextEdit,
     toMm: clientToMm, applyDiskVersion, toast, showTab, setTabBadge, setTool, zoomSelection };
 
   boot();
