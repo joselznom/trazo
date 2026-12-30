@@ -114,8 +114,7 @@
     if (!anchor || !anchor.isConnected || !anchor.getClientRects().length) { editBar.hidden = true; return; }
     const rects = anchor.getClientRects(), r = rects[anchor.matches(".pv-edit-ins, .pv-edit-del") ? rects.length - 1 : 0];
     editBar.hidden = false;
-    editBar.style.top = `${Math.max(8, Math.min(r.bottom + 6, window.innerHeight - editBar.offsetHeight - 8))}px`;
-    editBar.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - editBar.offsetWidth - 8))}px`;
+    placeAt(editBar, r.left, r.bottom + 6);
   }
   scroller.addEventListener("scroll", () => { if (!editBar.hidden) placeEditBar(); }, { passive: true });
   window.addEventListener("resize", () => { if (!editBar.hidden) placeEditBar(); });

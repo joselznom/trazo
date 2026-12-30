@@ -49,8 +49,7 @@
     const range = document.createRange();
     range.setStart(mention.node, mention.start);
     const box = range.getClientRects()[0] || writing.el.getBoundingClientRect();
-    mentionMenu.style.top = `${Math.max(8, Math.min(box.bottom + 4, innerHeight - mentionMenu.offsetHeight - 8))}px`;
-    mentionMenu.style.left = `${Math.max(8, Math.min(box.left, innerWidth - mentionMenu.offsetWidth - 8))}px`;
+    placeAt(mentionMenu, box.left, box.bottom + 4);
   }
 
   async function updateMentions() {

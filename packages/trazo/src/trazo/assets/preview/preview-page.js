@@ -28,6 +28,10 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  function placeAt(el, left, top) {
+    el.style.top = `${clamp(top, 8, Math.max(8, innerHeight - el.offsetHeight - 8))}px`;
+    el.style.left = `${clamp(left, 8, Math.max(8, innerWidth - el.offsetWidth - 8))}px`;
+  }
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const fmt = (n) => n.toLocaleString("en");
   const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;

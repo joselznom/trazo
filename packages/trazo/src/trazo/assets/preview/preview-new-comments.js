@@ -19,8 +19,7 @@
     fab.textContent = "";
     fab.append(...buttons);
     fab.hidden = false;
-    fab.style.top = `${Math.max(8, Math.min(box.bottom + 6, window.innerHeight - fab.offsetHeight - 8))}px`;
-    fab.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - fab.offsetWidth - 8))}px`;
+    placeAt(fab, box.left, box.bottom + 6);
   }
   const unmarkButton = () => fabButton("unmark", "unhighlight", "Remove highlight", "Remove this reading mark");
   const editor = h("div", { class: "pv-editor", hidden: true, role: "dialog", "aria-label": "Add comment" });
@@ -31,10 +30,7 @@
   let pending = null, pendingMarks = [];
   const moveEditor = $(".pv-editor-move", editor);
   let editorDrag = null;
-  function placeEditor(left, top) {
-    editor.style.left = `${clamp(left, 8, Math.max(8, innerWidth - editor.offsetWidth - 8))}px`;
-    editor.style.top = `${clamp(top, 8, Math.max(8, innerHeight - editor.offsetHeight - 8))}px`;
-  }
+  const placeEditor = (left, top) => placeAt(editor, left, top);
   const fitEditor = () => {
     if (!editor.hidden) { const box = editor.getBoundingClientRect(); placeEditor(box.left, box.top); }
   };
