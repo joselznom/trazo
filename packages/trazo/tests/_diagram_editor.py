@@ -28,3 +28,36 @@ class DiagramEditorTestCase(PreviewBrowserTestCase):
         x, y = self.point(selector, fx, fy)
         self.mouse("mousePressed", x, y)
         self.mouse("mouseReleased", x, y)
+
+    def prepare_second_diagram(self):
+        second_path = diagram.diagram_path("second")
+        self.keep_files(second_path, *diagram.export_paths("second"))
+        second = {
+            "schema_version": 1,
+            "canvas": {"width_mm": 120, "height_mm": 60, "grid": 1},
+            "panels": [],
+            "nodes": [{"id": "only_second", "kind": "box", "x": 80, "y": 35, "w": 30, "h": 15, "text": "Second"}],
+            "edges": [],
+            "raw": [],
+        }
+        second_path.write_text(json.dumps(second), encoding="utf-8")
+
+    def hold_fetch(self, needle: str, flag: str, release: str) -> None:
+        """Hold the next requests to `needle`; the page's `release` lets the last one go and returns its answer."""
+        self.evaluate(f"""(() => {{
+          const orig = window.fetch;
+          window[{json.dumps(flag)}] = false;
+          let go;
+          window[{json.dumps(release)}] = () => go?.();
+          window.fetch = (url, options) => {{
+            if (String(url).includes({json.dumps(needle)})) {{
+              window[{json.dumps(flag)}] = true;
+              return new Promise((resolve) => {{ go = () => {{
+                const answer = orig(url, options);
+                resolve(answer);
+                return answer;
+              }}; }});
+            }}
+            return orig(url, options);
+          }};
+        }})()""")

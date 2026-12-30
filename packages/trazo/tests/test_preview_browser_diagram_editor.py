@@ -4,7 +4,7 @@ import unittest
 
 from _diagram_editor import DiagramEditorTestCase
 
-from trazo import diagram, diagram_editor
+from trazo import diagram
 
 
 class DiagramEditorBrowserTests(DiagramEditorTestCase):
@@ -236,20 +236,6 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         self.assertEqual(disk_first["nodes"][0]["text"], "Input")
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
-    def prepare_second_diagram(self):
-        second_path = diagram.diagram_path("second")
-        self.keep_files(second_path, *diagram.export_paths("example"), *diagram.export_paths("second"))
-        self.addCleanup(diagram_editor.shutdown)
-        second = {
-            "schema_version": 1,
-            "canvas": {"width_mm": 120, "height_mm": 60, "grid": 1},
-            "panels": [],
-            "nodes": [{"id": "only_second", "kind": "box", "x": 80, "y": 35, "w": 30, "h": 15, "text": "Second"}],
-            "edges": [],
-            "raw": [],
-        }
-        second_path.write_text(json.dumps(second), encoding="utf-8")
-
     def node_client_point(self, node_id: str) -> tuple[float, float]:
         x, y = self.evaluate(f"""(() => {{
           const box = DiagramEditor.state.boxes[{json.dumps(node_id)}].box;
@@ -258,21 +244,6 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
           return [rect.left + v.x + (box[0] + box[2] / 2) * v.zoom, rect.top + v.y + (box[1] + box[3] / 2) * v.zoom];
         }})()""")
         return float(x), float(y)
-
-    def hold_fetch(self, needle: str, flag: str, release: str) -> None:
-        self.evaluate(f"""(() => {{
-          const orig = window.fetch;
-          window[{json.dumps(flag)}] = false;
-          let go;
-          window[{json.dumps(release)}] = () => {{ if (go) go(); }};
-          window.fetch = (url, options) => {{
-            if (String(url).includes({json.dumps(needle)})) {{
-              window[{json.dumps(flag)}] = true;
-              return new Promise((resolve) => {{ go = () => resolve(orig(url, options)); }});
-            }}
-            return orig(url, options);
-          }};
-        }})()""")
 
     def js_errors(self):
         return self.evaluate("window.__trazoTestErrors.filter((e) => !e.resource)")
