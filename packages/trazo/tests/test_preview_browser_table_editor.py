@@ -272,6 +272,18 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.assertEqual(json.loads(table.SHARED_PATH.read_text())["maps"]["method"]["logistic"],
                          "Logistic regression")
 
+    def test_the_rename_question_closes_when_another_table_opens(self):
+        from trazo import table
+        copy = table.spec_path("results2")
+        self.keep(table.spec_path("results"), copy)
+        shutil.copy(table.spec_path("results"), copy)
+        self.open_table()
+        self.rename("Logistic regression", "Logistic")
+        self.wait_for("document.querySelector('.te-pop')")
+        self.evaluate("location.hash = 'results2'")
+        self.wait_for("document.querySelector('#te-save').textContent.endsWith('results2.json') && document.querySelector('td')")
+        self.assertFalse(self.evaluate("!!document.querySelector('.te-pop')"))
+
     def test_a_mark_is_added_from_the_panel_and_a_number_stays_locked(self):
         from trazo import table
         self.keep(table.spec_path("results"))

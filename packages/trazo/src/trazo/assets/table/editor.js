@@ -756,6 +756,7 @@
     comments = { comments: [], undo: null };
     composeFor = null;
     M.close();
+    I.closePop();
     renderAll();
     $("#te-panel").replaceChildren();
     $("#te-page").replaceChildren(h("div", { class: "te-empty", text: message }));
@@ -766,7 +767,6 @@
     if (next === label && st) return;
     label = next;
     sel = { kind: "table" };
-    composeFor = null;
     Cm.reset();
     blocked = false;
     banner(null);

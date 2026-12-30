@@ -190,6 +190,6 @@
         h("button", { type: "button", class: "pv-btn sm", text: "Ask the agent for a column", onclick: () => ask("column") }),
         h("button", { type: "button", class: "pv-btn sm", text: "Ask for a row", onclick: () => ask("row") }));
     }
-    return { ask, markRow, alignCtl, alignTools, boldCtl, rename, startEdit, target, renderBar };
+    return { ask, markRow, alignCtl, alignTools, boldCtl, rename, closePop, startEdit, target, renderBar };
   };
 })();
