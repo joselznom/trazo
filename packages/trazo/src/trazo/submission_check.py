@@ -36,17 +36,24 @@ import re
 from pathlib import Path
 
 from . import counts, frontmatter
-from .build_inputs import expand_includes
-from .expand import Values, expand_file, fenced_lines, include_lines, includes, resolve_include, substitute
+from .expand import (
+    CODE_SPAN,
+    COMMENT,
+    Values,
+    blank,
+    expand_file,
+    fenced_lines,
+    include_lines,
+    includes,
+    resolve_include,
+    substitute,
+)
 from .project import PROJECT
 
 # A marker and its text up to the closing bracket, across lines; the text
 # may hold bracketed spans such as citations.
 PLACEHOLDER = re.compile(r"\[(?:PLACEHOLDER|TODO|TBD)\b(?:[^\[\]]|\[[^\[\]]*\])*\]")
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
-# An inline code span: a run of backticks up to the same run, within a paragraph.
-INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)")
-COMMENT = re.compile(r"<!--[\s\S]*?(?:-->|$)")
 TITLE_PAGE = {"manuscript": "In the manuscript", "separate": "Separate file"}
 DECLARATIONS = {"end": "At the end of the manuscript", "separate": "Separate file",
                 "form": "In the journal's form only"}
@@ -57,10 +64,10 @@ LIMIT_SETTING = "Limit set in trazo.toml [limits]"
 
 def prose(text):
     """`text` with fenced and inline code blanked, offsets and lines kept."""
-    blank = lambda value: re.sub(r"[^\n]", " ", value)  # noqa: E731
-    text = "".join(blank(line) if literal else line
+    hide = lambda value: re.sub(r"[^\n]", " ", value)  # noqa: E731
+    text = "".join(hide(line) if literal else line
                    for line, literal in fenced_lines(text.splitlines(keepends=True)))
-    return INLINE_CODE.sub(lambda match: blank(match[0]), text)
+    return CODE_SPAN.sub(lambda match: hide(match[0]), text)
 
 
 def sections(text):
@@ -150,17 +157,23 @@ def sources():
     return found
 
 
+def shown_includes(path, text, start=0, end=None):
+    """The files that part of the `text` of `path` includes outside comments."""
+    shown = blank(text, "comment")[start:end]
+    return [resolve_include(target, path) for _, target in include_lines(shown) if target is not None]
+
+
 def included_files(path, section, text):
     """The files whose text all goes into `section` of `path`, for sources
     that expand. An include that brings a heading of the section's level or
     higher ends the section."""
-    for _, target in include_lines(text[section["start"]:section["end"]]):
-        if target is None:
-            continue
-        child = resolve_include(target, path)
+    for child in shown_includes(path, text, section["start"], section["end"]):
         if any(inner["level"] <= section["level"] for inner in sections(expand_file(child))):
             return
-        yield from expand_includes([child])
+        pending = [child]
+        while pending:
+            yield (shown := pending.pop())
+            pending += shown_includes(shown, read(shown))
 
 
 def report(manuscript_counts=None, fields=False):

@@ -16,6 +16,7 @@ written.
 import json
 import re
 import sys
+from bisect import bisect_left
 from pathlib import Path
 
 from .dependencies import file_digest
@@ -28,7 +29,15 @@ VALUES_HINT = PROJECT.command_hint("values")
 # Groups: the key and the optional format name ("" without one).
 PLACEHOLDER = re.compile(r"\{\{v:([A-Za-z0-9_.\-]+)(?:\|([A-Za-z0-9_.\-]+))?\}\}")
 INLINE_CODE = re.compile(r"(?P<ticks>`+)(?:(?!(?P=ticks)).)+?(?P=ticks)")
-FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
+# An inline code span: a run of backticks up to the same run, within a paragraph.
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)")
+COMMENT = re.compile(r"<!--[\s\S]*?(?:-->|$)")
+CODE_OR_COMMENT = re.compile(f"{CODE_SPAN.pattern}|{COMMENT.pattern}")
+# After three backticks only a quoted attribute may hold another one: any other makes them inline code.
+OPENING_FENCE = re.compile(r"""^\s*(`{3,}(?=[^`]*(?:\{(?:"[^"]*"|'[^']*'|[^{}"'`])*\}\s*)?$)|~{3,})""")
+CLOSING_FENCE = re.compile(r"^\s*(`{3,}|~{3,})\s*$")
+INDENTED = re.compile(r"^( {4}|\t)")
+CONTAINER = re.compile(r"^\s*(?:[-*+:~]|\(?(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+|#|@[\w-]*)[.)]|\[\^[^\]]+\]:)\s")
 
 
 class ValuesError(RuntimeError):
@@ -92,8 +101,8 @@ class Values(dict):
 # link targets, inline HTML and attribute blocks (not the "{{v:key}}" itself).
 UNMARKABLE = re.compile(r"\$[^$\n]+\$|\]\([^)]*\)|<[^>]+>|(?<!\{)\{(?!\{)(?:[^{}]|\{\{v:[^{}]*\}\})*\}")
 TABLE_ROW = re.compile(r"^\s*(\||\+[-=:+])")
-LINK_DEFINITION = re.compile(r"^\s{0,3}\[(?:[^\]@]|\b@)+\]:")
-INDENTED = re.compile(r"^( {4}|\t)")
+# As Pandoc reads it: with a citation in the brackets the line is text.
+LINK_DEFINITION = re.compile(r"^\s{0,3}\[(?![^\]]*(?<![\w\\])@(?:[\w*]|\{[^\s{}]+\}))[^\]]+\]:")
 # Column rule of a simple or multiline table: dashes with a gap ("---- ----").
 TABLE_RULE = re.compile(r"^\s*-{3,}(\s+-+)+\s*$")
 
@@ -166,21 +175,83 @@ def _markable_line(line, state):
                 or LINK_DEFINITION.match(line) or INDENTED.match(line))
 
 
+def in_container(lines, at):
+    """Whether line `at` can belong to a list item, a definition or a footnote, whose text is indented."""
+    for i in range(at - 1, -1, -1):
+        if CONTAINER.match(lines[i]):
+            return True
+        if lines[i].strip() and not lines[i][0].isspace() and (i == 0 or not lines[i - 1].strip()):
+            return False
+    return False
+
+
+def closing_fence(lines, at):
+    """The line that closes the code block line `at` opens, or None when it opens none.
+    As Pandoc reads it: a fence nothing closes is text, and one indented like code is code."""
+    opening = OPENING_FENCE.match(lines[at])
+    if not opening or (INDENTED.match(lines[at]) and not in_container(lines, at)):
+        return None
+    paragraph, indented = True, None
+    for i in range(at + 1, len(lines)):
+        paragraph = paragraph and bool(lines[i].strip())
+        closing = CLOSING_FENCE.match(lines[i])
+        if closing and closing[1].startswith(opening[1]):
+            if not INDENTED.match(lines[i]) or in_container(lines, at):
+                return i
+            if paragraph and indented is None:
+                indented = i  # inline code over several lines, unless a real fence follows
+    return indented
+
+
+def fenced_blocks(lines, start=0):
+    """The first and last line of each fenced code block from line `start` on."""
+    at = start
+    while at < len(lines):
+        last = closing_fence(lines, at)
+        if last is not None:
+            yield at, last
+            at = last
+        at += 1
+
+
 def fenced_lines(lines):
-    """Yield lines with their code-block state, respecting the opening fence length."""
-    fence = None
+    """Yield lines with their code-block state."""
+    at = 0
+    for first, last in fenced_blocks(lines):
+        yield from ((line, False) for line in lines[at:first])
+        yield from ((line, True) for line in lines[first:last + 1])
+        at = last + 1
+    yield from ((line, False) for line in lines[at:])
+
+
+def blank(text, *kinds):
+    """`text` with its fenced code ("fence") or comments ("comment") blanked, offsets and lines kept.
+    Code that names a comment mark starts no comment, and a comment starts no code."""
+    lines = text.splitlines(keepends=True)
+    starts = [0]
     for line in lines:
-        marker = FENCE.match(line)
-        if fence is not None:
-            yield line, True
-            if (marker and marker.group(1)[0] == fence[0]
-                    and len(marker.group(1)) >= len(fence) and not marker.group(2).strip()):
-                fence = None
-        elif marker:
-            fence = marker.group(1)
-            yield line, True
-        else:
-            yield line, False
+        starts.append(starts[-1] + len(line))
+    pieces, at, line = [], 0, 0
+
+    def take(end, kind=None):
+        nonlocal at
+        piece, at = text[at:end], max(at, end)
+        pieces.append(re.sub(r"[^\n]", " ", piece) if kind in kinds else piece)
+
+    while True:
+        first, last = next(fenced_blocks(lines, line), (len(lines), len(lines) - 1))
+        while span := CODE_OR_COMMENT.search(text, at, starts[first]):
+            comment = COMMENT.match(text, span.start())  # one may run past the fence, which then is no code
+            take(span.start())
+            take((comment or span).end(), "comment" if comment else None)
+        if at > starts[first]:
+            line = bisect_left(starts, at)
+            continue
+        take(starts[first])
+        take(starts[last + 1], "fence")
+        line = last + 1
+        if line >= len(lines):
+            return "".join(pieces)
 
 
 def markable_lines(lines):

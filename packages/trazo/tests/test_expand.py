@@ -47,6 +47,21 @@ class SubstitutionTests(unittest.TestCase):
         self.assertEqual(expand.substitute("```x``` is {{v:a.n}}.\n\n{{v:b.rate}}", self.values),
                          "```x``` is 1,000.\n\n0.77%")
 
+    def test_code_blocks_are_the_ones_pandoc_reads(self):
+        for code in ('```{.python foo="a`b"}\n{{v:nope}}\n```', "- item\n\n    ```\n{{v:nope}}\n    ```",
+                     "- item\n\n    ```\n    {{v:nope}}\n```", "```\n{{v:nope}}\n    ```"):
+            with self.subTest(code=code):
+                self.assertEqual(expand.substitute(code + "\n\n{{v:a.n}}", self.values), code + "\n\n1,000")
+        for text in ("```open\nclose``` and after.", "```python\nnever closed", "~~~", "    ```\n\n```\ncode\n```"):
+            with self.subTest(text=text):
+                self.assertEqual(expand.substitute(text + "\n\n{{v:a.n}}", self.values), text + "\n\n1,000")
+
+    def test_a_link_definition_takes_no_marks_and_a_line_that_opens_with_a_citation_does(self):
+        for line, marked in (("[link @ work]: https://e.com/{{v:a.n}}", False), ("[a@b.c]: {{v:a.n}}", False),
+                             ("[@smith2020]: {{v:a.n}}", True), ("[see @smith2020]: {{v:a.n}}", True)):
+            with self.subTest(line=line):
+                self.assertEqual("pv-val" in expand.substitute("\n" + line, self.values, mark=True), marked)
+
     def test_marked_values_get_spans_outside_tables(self):
         text = "n = {{v:a.n}}\n\n| x |\n|---|\n| {{v:a.n}} |"
         out = expand.substitute(text, self.values, mark=True)

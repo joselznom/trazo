@@ -27,7 +27,7 @@ class SourceEdits(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def test_caption_changes_original_image_and_conflicts_and_undoes(self):
-        original = ("# Caption edit\n\n```x``` is a flag.\n\n<!-- ![Commented](x.png){#fig:edit} -->\n"
+        original = ("# Caption edit\n\n```x``` is a flag.\n\n    ```\n\n<!-- ![Commented](x.png){#fig:edit} -->\n"
             "`![Code](x.png){#fig:edit}`\n\n````markdown\n```\n![Example](x.png){#fig:edit}\n````\n\n"
             "![Original **title** and [link](https://example.org).](figures/output/diagrams/a.png \"Image title\"){#fig:edit width=80%}\n")
         self.path.write_text(original, newline="\n")

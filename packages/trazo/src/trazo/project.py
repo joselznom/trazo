@@ -112,7 +112,6 @@ import copy
 import os
 import re
 import shlex
-import shutil
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -532,7 +531,7 @@ class Project:
         from . import machine  # it imports this module
         env = os.environ.get("TRAZO_CHROME")
         if configured := env or self.config["browser"]["chrome"] or self.config["diagrams"]["chrome"]:
-            return shutil.which(configured) or configured, "TRAZO_CHROME" if env else "project setting"
+            return machine.command_path(configured, self.root), "TRAZO_CHROME" if env else "project setting"
         return machine.find_chrome()
 
 

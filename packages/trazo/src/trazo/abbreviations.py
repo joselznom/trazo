@@ -14,14 +14,11 @@ from bisect import bisect_right
 from html import escape
 from html.parser import HTMLParser
 
-from .expand import INLINE_CODE, include_lines, resolve_include, table_lines
+from .expand import blank, include_lines, resolve_include, table_lines
 from .project import PROJECT
-from .submission_check import COMMENT, prose, relative, section_place, sections
+from .submission_check import prose, relative, section_place, sections
 
 TOKEN = r"[A-Za-z][A-Za-z0-9]*(?:-\d+)*"
-FENCE = (r"(?m:^)[^\S\n]*(?P<run>(?P<mark>[`~])(?P=mark){2,})(?:(?<=~)|(?![^\n]*`)).*"
-         r"(?:\n(?:.*\n)*?[^\S\n]*(?P=run)(?P=mark)*[^\S\n]*(?=\n|\Z)|[\s\S]*)")
-CODE_OR_COMMENT = re.compile(rf"(?P<fence>{FENCE})|{INLINE_CODE.pattern}|(?P<comment>{COMMENT.pattern})")
 
 
 def tokens(text, terms=()):
@@ -49,13 +46,6 @@ def is_section(section):
 
 def lists(text):
     return [section for section in sections(mask(text)) if is_section(section)]
-
-
-def blank(text, *kinds):
-    """`text` with its fenced code ("fence") or comments ("comment") blanked, offsets and lines kept.
-    Code that names a comment mark starts no comment, and a comment starts no code."""
-    return CODE_OR_COMMENT.sub(lambda match: re.sub(r"[^\n]", " ", match[0])
-                               if any(match[kind] for kind in kinds) else match[0], text)
 
 
 def mask(text):

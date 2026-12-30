@@ -134,7 +134,8 @@ A paper now carries much shorter agent instructions.
 - The Word file no longer loses the rest of the manuscript after a list of
   abbreviations followed by a line that starts with code in triple backticks.
   After such a line, values and includes are filled in, and paragraphs and
-  captions can be edited in the preview (#87).
+  captions can be edited in the preview. trazo now takes as code blocks the
+  ones Pandoc does, so a fence that nothing closes is text (#87).
 - A list of abbreviations is found when the text before it shows `<!--` as
   code, and one with another abbreviations heading inside it no longer cuts
   into the next section (#87).
@@ -149,6 +150,8 @@ A paper now carries much shorter agent instructions.
 - With `linkReferences: true`, a reference to a figure or table of another
   document is plain text in Word, not a link to a page readers do not have
   (#87).
+- `[browser] chrome` can be a path inside the paper, also for the Claude and
+  ChatGPT apps (#87).
 - The submission check notices a changed image with a space in its path, counts
   a placeholder once when a declaration includes its file, and shows the error
   in the Abbreviations field when a value is unknown (#87).

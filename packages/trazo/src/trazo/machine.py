@@ -134,6 +134,13 @@ def executable(name: str) -> str:
     return f"{name}.exe" if os.name == "nt" else name
 
 
+def command_path(command: str, root: Path) -> str:
+    """The executable `command` names: a name on PATH, or a path, from the paper's folder first
+    because the desktop apps start elsewhere. `command` itself when there is none."""
+    names = [str(root / command), command] if os.path.dirname(command) else [command]
+    return next(filter(None, map(shutil.which, names)), command)
+
+
 def find_chrome() -> tuple[str, str]:
     """(path, where) of Chrome, Edge or Chromium at a known location or on PATH,
     else of the headless Chrome `trazo setup` unpacked into the data folder."""
