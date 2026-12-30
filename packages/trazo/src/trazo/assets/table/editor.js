@@ -208,12 +208,11 @@
     opts = opts || {};
     queue = queue.then(async () => {
       if (blocked) return;
+      const list = typeof ops === "function" ? ops() : ops;
+      const { sha256 } = opts.shared ? st.shared : st;
+      const body = { label, base_sha256: sha256, ops: list, hidden: showHidden };
       busy += 1;
       setSave("Saving…");
-      const list = typeof ops === "function" ? ops() : ops;
-      const body = opts.shared
-        ? { label, base_sha256: st.shared.sha256, ops: list, hidden: showHidden }
-        : { label, base_sha256: st.sha256, ops: list, hidden: showHidden };
       let r;
       try {
         r = await api(opts.shared ? "/__table/shared" : "/__table", body);
@@ -227,6 +226,7 @@
         setSave(`Saved · ${opts.shared ? st.shared.file : st.file}`);
         warned(r.data);
         loadList();
+        return true;
       } else if (r.status === 409) {
         blocked = true;
         setSave("Not saved: changed elsewhere", true);
@@ -730,7 +730,7 @@
     get composeFor() { return composeFor; }, set composeFor(v) { composeFor = v; },
     get advanced() { return advanced && !E.hand; }, get editing() { return editing; }, set editing(v) { editing = v; },
     get hand() { return !!spec && "body" in spec; },
-    save, setPending, flush, flash, select, renderTable, renderTabs, renderPanel, loadList, loadComments,
+    save, setPending, flush, flash, banner, failed, select, renderTable, renderTabs, renderPanel, loadList, loadComments,
     leafPath, colAt, isLeaf, leafIds, formats, isLocal, uniqueId, targetOf, targetText, selectedCell,
     fieldNames, fieldType, defaultTemplate, tableName, labelOthers,
     startComment: (text) => Cm.startComment(text), ask: (kind) => I.ask(kind), rename: (...a) => I.rename(...a),

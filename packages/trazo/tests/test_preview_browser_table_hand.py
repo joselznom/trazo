@@ -76,19 +76,37 @@ class HandTableTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelectorAll('thead th').length === 3")
         self.assertEqual(len(self.saved(path)["columns"]), 3)
 
+    PASTE = """(() => {
+      const data = new DataTransfer();
+      data.setData('text/plain', '86\\tRCT\\r\\n40\\tCohort\\r\\n');
+      document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
+    })()"""
+
     def test_a_range_is_pasted_from_the_selected_cell(self):
         path = self.open_hand()
         self.evaluate("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').click()")
-        self.evaluate("""(() => {
-          const data = new DataTransfer();
-          data.setData('text/plain', '86\\tRCT\\r\\n40\\tCohort\\r\\n');
-          document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
-        })()""")
+        self.evaluate(self.PASTE)
+        self.wait_for("document.querySelector('.te-flash')?.textContent.startsWith('Pasted 2 rows')")
         self.wait_for("document.querySelectorAll('tbody td[data-id=\"patients\"]').length === 3")
         rows = [item["cells"] for item in self.saved(path)["body"] if "cells" in item]
         self.assertEqual(rows[1]["patients"], "86")
         self.assertEqual(rows[2]["patients"], "40")
         self.assertIn("Cohort", rows[2].values())
+
+    def test_a_refused_paste_does_not_say_it_was_pasted(self):
+        path = self.open_hand()
+        self.evaluate("""(() => {
+          const real = window.fetch;
+          window.fetch = (url, options) => (String(url).startsWith('/__table?') ? new Promise(() => {}) : real(url, options));
+          document.querySelector('td[data-id="patients"][data-row="1"]').click();
+        })()""")
+        changed = json.dumps({**SPEC, "title": "Changed by an agent."})
+        path.write_text(changed, encoding="utf-8")
+        self.evaluate(self.PASTE)
+        self.wait_for("document.querySelector('#te-save').textContent === 'Not saved: changed elsewhere'")
+        self.evaluate("new Promise(resolve => setTimeout(resolve, 100))")
+        self.assertFalse(self.evaluate("!!document.querySelector('.te-flash')"))
+        self.assertEqual(path.read_text(encoding="utf-8"), changed)
 
     def test_a_quoted_spreadsheet_cell_stays_one_cell(self):
         path = self.open_hand()
@@ -138,6 +156,24 @@ class HandTableTests(PreviewBrowserTestCase):
                 self.press("Bold")
                 self.wait_for("document.querySelector('.te-flash').textContent.includes('other formatting')")
                 self.assertEqual(self.saved(path)["body"][1]["cells"]["study"], text)
+
+    def open_new_table(self):
+        self.open_hand()
+        self.evaluate("document.querySelector('#te-new').click()")
+        self.wait_for("document.querySelector('.te-dialog select[aria-label=Section]')")
+
+    def test_a_refused_new_table_leaves_the_next_notice_its_whole_time(self):
+        self.open_new_table()
+        self.double_click(".te-dialog button", "Create table")
+        self.wait_for("document.querySelector('.te-flash')?.textContent.includes('title')")
+        self.evaluate(f"""(async () => {{
+          const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+          await wait(1400);
+          {self.PASTE};
+          await wait(1700);
+        }})()""")
+        self.assertEqual(self.evaluate("document.querySelector('.te-flash')?.textContent"),
+                         "Select the cell where the range starts")
 
     def test_new_table_is_made_and_placed_in_a_section(self):
         from trazo import table

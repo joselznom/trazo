@@ -9,7 +9,6 @@
   const FORMATS = [["B", "Bold", "**"], ["I", "Italic", "*"], ["x²", "Superscript", "^"], ["x₂", "Subscript", "~"]];
   T.hand = function (E, K) {
     const { h, $ } = E;
-    const notes = T.messages(h);  // the banner, and what a reply says about other programs' writes
     const { row, ctx, icon } = K;
     const shortId = (id) => id.split(".").pop();
     const body = () => E.spec.body;
@@ -106,12 +105,12 @@
       } catch (e) { return; }
       const undo = async () => {
         const r = await E.api("/__table/convert", { op: "undo", ...made });
-        if (!r.ok) { notes.failed(r.data, "Not undone"); return; }
+        if (!r.ok) { E.failed(r.data, "Not undone"); return; }
         // The table is gone: acknowledge any warning, then go back to the text.
         if (r.data.warning) alert(`Undone: the Markdown is back in the text. ${r.data.warning}`);
         location.href = E.App.returnUrl || `/${made.doc}.html`;
       };
-      notes.banner(`This table is now editable here. Its Markdown left the text.${made.warning ? ` ${made.warning}` : ""}`, null,
+      E.banner(`This table is now editable here. Its Markdown left the text.${made.warning ? ` ${made.warning}` : ""}`, null,
         [h("button", { type: "button", class: "pv-btn sm", text: "Undo", onclick: undo })]);
     }
 
@@ -184,8 +183,8 @@
       if (!at) { E.flash("Select the cell where the range starts"); return; }
       e.preventDefault();
       if (inCell) e.target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-      await E.save([{ op: "paste", row: at.item.key.row, column: shortId(at.cell.id), rows }]);
-      E.flash(`Pasted ${rows.length} row${rows.length === 1 ? "" : "s"} · ⌘Z undoes`);
+      const saved = await E.save([{ op: "paste", row: at.item.key.row, column: shortId(at.cell.id), rows }]);
+      if (saved) E.flash(`Pasted ${rows.length} row${rows.length === 1 ? "" : "s"} · ⌘Z undoes`);
     });
 
     // ------------------------------------------------------------ New table
@@ -211,7 +210,7 @@
         const found = docs.find((d) => d.doc === doc.value).sections[Number(section.value)];
         const rows = mode === "paste" && area.value.trim() ? range(area.value) : null;
         const made = await E.api("/__table/new", { title: title.value, file: found.file, line: found.line, ...(rows ? { rows } : {}) });
-        if (!made.ok) { notes.failed(made.data, "The table was not created"); return; }
+        if (!made.ok) { E.failed(made.data, "The table was not created"); return; }
         close();
         await E.loadList();
         location.hash = made.data.label;
