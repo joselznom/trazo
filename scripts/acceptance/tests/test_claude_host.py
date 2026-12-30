@@ -1,4 +1,4 @@
-"""The claude host: event parsing on trimmed real lines, the environment and the keychain lookup."""
+"""The claude host: event parsing on trimmed real lines, the keychain lookup and what a session leaves."""
 
 import hashlib
 import json
@@ -58,7 +58,7 @@ class ParsingTests(unittest.TestCase):
 
     def test_tool_calls_have_host_neutral_names(self):
         self.assertEqual([c.name for c in self.session.trace.tool_calls],
-                         ["skill:setup", "trazo.setup_status", "Bash"])
+                         ["Skill", "trazo.setup_status", "Bash"])
         self.assertTrue(self.session.trace.called("trazo.setup_status"))
         self.assertEqual(self.session.trace.tool_calls[0].input, {"skill": "trazo:setup"})
 
@@ -85,28 +85,11 @@ class ParsingTests(unittest.TestCase):
         self.assertIsNone(claude_events.hook_note(""))
         self.assertIsNone(claude_events.hook_note('{"other": 1}'))
 
-    def test_other_skills_keep_their_names(self):
-        self.assertEqual(claude_events.neutral_name("Skill", {"skill": "scientific-writing-style"}),
-                         "skill:scientific-writing-style")
-        self.assertEqual(claude_events.neutral_name("Edit", {}), "Edit")
-
     def test_connection_time_comes_from_the_trazo_server_line(self):
         log = ('2026-10-29T09:10:13.334Z [DEBUG] MCP server "plugin:trazo:trazo": Successfully connected '
                '(transport: stdio) in 40ms\n[DEBUG] MCP server "other": Successfully connected (transport: stdio) in 9ms\n')
         self.assertEqual(claude_events.connect_ms(log), 40)
         self.assertIsNone(claude_events.connect_ms("nothing here"))
-
-
-class EnvironmentTests(unittest.TestCase):
-    def test_child_env_drops_inherited_variables_and_adds_the_token(self):
-        sb = Sandbox("unit-claude-env", Evidence())
-        self.addCleanup(sb.cleanup)
-        env = claude.child_env(sb, "tok", {"CLAUDE_CODE_SESSION": "1", "AI_AGENT": "x", "CLAUDECODE": "1", "KEEP": "y"})
-        self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "tok")
-        self.assertEqual(env["CLAUDE_CONFIG_DIR"], str(sb.claude_config))
-        self.assertEqual(env["KEEP"], "y")
-        self.assertEqual([n for n in env if n.startswith(("CLAUDE", "AI_AGENT"))],
-                         ["CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN"])
 
 
 class KeychainTests(unittest.TestCase):
@@ -171,7 +154,7 @@ class HostCase(unittest.TestCase):
         self.addCleanup(self.sb.cleanup)
         self.host = claude.Claude.__new__(claude.Claude)
         self.host.sb, self.host.binary, self.host.token = self.sb, "/usr/bin/claude", TOKEN
-        self.host.env = claude.child_env(self.sb, TOKEN)
+        self.host.env = self.sb.env({"CLAUDE_CODE_OAUTH_TOKEN": TOKEN})
 
     def fake_run(self, stdout, code=0):
         def run(argv, *_):

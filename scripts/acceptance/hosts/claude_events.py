@@ -70,12 +70,10 @@ def parse_lines(text: str) -> list[dict]:
     return events
 
 
-def neutral_name(name: str, tool_input: dict) -> str:
-    """mcp__plugin_trazo_trazo__X -> trazo.X; Skill{skill: trazo:S} -> skill:S; others unchanged."""
+def neutral_name(name: str) -> str:
+    """mcp__plugin_trazo_trazo__X -> trazo.X; others unchanged."""
     if name.startswith(MCP_PREFIX):
         return "trazo." + name[len(MCP_PREFIX):]
-    if name == "Skill":
-        return "skill:" + str(tool_input.get("skill", "")).removeprefix("trazo:")
     return name
 
 
@@ -103,7 +101,6 @@ def connect_ms(debug_log: str, server: str = "plugin:trazo:trazo") -> int | None
 def build_session(events: Iterable[dict], raw_path: Path, duration_s: float) -> Session:
     calls: list[ToolCall] = []
     started: dict[str, tuple[str, dict]] = {}   # tool_use_id -> (neutral name, input)
-    outputs: list[ToolOutput] = []
     notes: list[str] = []
     session = Session(Trace(calls, notes, None, None, duration_s, raw_path))
     for event in events:
@@ -125,7 +122,7 @@ def build_session(events: Iterable[dict], raw_path: Path, duration_s: float) -> 
             for block in event.get("message", {}).get("content", []):
                 if block.get("type") == "tool_use":
                     tool_input = block.get("input") or {}
-                    name = neutral_name(block.get("name", ""), tool_input)
+                    name = neutral_name(block.get("name", ""))
                     calls.append(ToolCall(name, tool_input))
                     started[block.get("id", "")] = (name, tool_input)
         elif kind == "user":
@@ -133,9 +130,9 @@ def build_session(events: Iterable[dict], raw_path: Path, duration_s: float) -> 
             for block in content if isinstance(content, list) else []:
                 if block.get("type") == "tool_result" and block.get("tool_use_id") in started:
                     name, tool_input = started[block["tool_use_id"]]
-                    outputs.append(ToolOutput(name, tool_input, _text(block.get("content")), bool(block.get("is_error"))))
+                    session.outputs.append(ToolOutput(name, tool_input, _text(block.get("content")),
+                                                      bool(block.get("is_error"))))
         elif kind == "result":
             session.result = event
             session.trace.cost_usd = event.get("total_cost_usd")
-    session.outputs = outputs
     return session

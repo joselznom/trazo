@@ -2,7 +2,7 @@
 marketplace, and run headless sessions that return a Session, which holds a Trace.
 
     claude = Claude(sb)                        # Skip when claude or its login is missing
-    claude.marketplace_add(sb.plugin(folder))  # claude.install(), claude.plugins()
+    claude.install_from(sb.plugin(folder))     # claude.installed()
     run = claude.run_session("Say ok.", model="haiku")   # run.trace, run.init, run.hook_responses...
 
 Credentials: a temporary CLAUDE_CONFIG_DIR has no login, so the OAuth access
@@ -32,8 +32,7 @@ from .trace import SessionFailed
 
 BUILTIN_MARKETPLACE = "anthropic-plugin-directory"
 PLUGIN = "trazo@trazo"
-INHERITED = ("CLAUDE", "AI_AGENT")   # variables of an agent's own session, which would leak into the child
-TOKEN_MARGIN_S = 600                  # a token that expires sooner may lapse mid-run; it cannot be refreshed here
+TOKEN_MARGIN_S = 600  # a token that expires sooner may lapse mid-run; it cannot be refreshed here
 
 
 def real_config_dir(environ: Mapping[str, str] | None = None) -> Path:
@@ -81,14 +80,6 @@ def read_token(environ: Mapping[str, str] | None = None) -> str:
     raise Skip("no Claude login in the keychain (item 'Claude Code-credentials-...'): run `claude` and log in once")
 
 
-def child_env(sb: Sandbox, token: str, extra: Mapping[str, str | None] | None = None) -> dict[str, str]:
-    """The sandbox environment plus the token; nothing else of CLAUDE* or AI_AGENT* gets through."""
-    env = {name: value for name, value in sb.env(extra).items()
-           if name == "CLAUDE_CONFIG_DIR" or not name.startswith(INHERITED)}
-    env["CLAUDE_CODE_OAUTH_TOKEN"] = token
-    return env
-
-
 class Claude:
     """The claude CLI over one sandbox. Construction checks that the CLI is there, that a login can be
     used, and that the sandbox's config knows only the built-in marketplace."""
@@ -99,7 +90,7 @@ class Claude:
         if self.binary is None:
             raise Skip("the claude CLI is not on PATH")
         self.token = read_token()
-        self.env = child_env(sb, self.token)
+        self.env = sb.env({"CLAUDE_CODE_OAUTH_TOKEN": self.token})
         names = self.marketplaces()
         if names != [BUILTIN_MARKETPLACE]:
             raise AssertionError(f"the sandbox's claude is not isolated: marketplaces {names}, "
@@ -122,23 +113,15 @@ class Claude:
         out = self.run(["plugin", "marketplace", "list"]).stdout
         return [line.split("❯", 1)[1].strip() for line in out.splitlines() if "❯" in line]
 
-    def marketplace_add(self, folder: Path) -> None:
-        self.run(["plugin", "marketplace", "add", folder])
-
-    def install(self) -> None:
-        self.run(["plugin", "install", PLUGIN])
-
     def install_from(self, folder: Path) -> dict:
         """Add `folder` as the marketplace and install trazo from it; the plugin list entry."""
-        self.marketplace_add(folder)
-        self.install()
+        self.run(["plugin", "marketplace", "add", folder])
+        self.run(["plugin", "install", PLUGIN])
         return self.installed() or {}
 
-    def plugins(self) -> list[dict]:
-        return json.loads(self.run(["plugin", "list", "--json"]).stdout)
-
     def installed(self) -> dict | None:
-        return next((p for p in self.plugins() if p.get("id") == PLUGIN), None)
+        plugins = json.loads(self.run(["plugin", "list", "--json"]).stdout)
+        return next((p for p in plugins if p.get("id") == PLUGIN), None)
 
     # --- sessions -----------------------------------------------------------------
 
