@@ -252,6 +252,9 @@ class SessionOutcomeTests(unittest.TestCase):
             self.session(error)
         cause = raised.exception.__cause__  # the exception that travels on: sb.run raises a redacted copy
         self.assertIsInstance(cause, subprocess.TimeoutExpired)
+        (log,) = self.sessions.iterdir()
+        self.assertIn(str(log), str(raised.exception))
+        self.assertIn("[secret]", log.read_text())
         self.assert_clean(str(raised.exception), cause, cause.cmd, cause.stdout, cause.stderr)
 
     def write_rollout(self):
