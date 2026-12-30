@@ -16,8 +16,8 @@ from .citations import BIB_RE, BIBLIOGRAPHY, bibliography_keys
 from .local_server import RequestError
 
 NEW_CHIP_FIRST, NEW_CHIP_LAST = 0xE800, 0xEFFF
-FIELD = re.compile(r"[^}]*?([\w-]+)\s*=\s*")
-BARE_VALUE = re.compile(r"[^\s,}]*")
+FIELD = re.compile(r"(?:%[^\n]*+|[^}%])*?([\w-]+)\s*=\s*")
+BARE_VALUE = re.compile(r"[^\s,}%]*")
 
 
 def _value(entry: str, start: int) -> tuple[str, int]:

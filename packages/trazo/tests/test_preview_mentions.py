@@ -27,6 +27,7 @@ class ReferenceTests(unittest.TestCase):
             "@article{line, title={Foo}, year={2020}}": "Foo 2020",
             '@article{quoted, title = "El {\\"o}rgano {A} = B", booktitle = {Other}, YEAR = "2019"}': 'El \\"organo A = B 2019',
             "@misc{abstract, abstract = {In {2001}, year = 1999}, title = {Señal}}\n% year = {1980}": "Señal",
+            "@article{commented, % the title } is\n  % title = {Old},\n  title = {50% new},\n  year = 2020% year = {1999}\n}": "50% new 2020",
         }
         with tempfile.TemporaryDirectory() as folder:
             bibliography = Path(folder) / "references.bib"
