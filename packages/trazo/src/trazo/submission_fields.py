@@ -8,7 +8,6 @@ highlights some journals ask for: Pandoc renders the expanded Markdown
 
 import json
 import re
-import subprocess
 import tempfile
 from functools import lru_cache
 from pathlib import Path
@@ -34,12 +33,9 @@ def _plain(text, command, flags, numbers, stamps):
             path = Path(folder) / "numbering.json"
             path.write_text(numbers, encoding="utf-8")
             flags = (*flags, f"--metadata-file={path}")
-        try:
-            result = pandoc_run.run(["-f", "markdown", "-t", "plain", "--wrap=none", *flags],
-                                    input=text, text=True, command=list(command), cwd=PROJECT.root,
-                                    timeout=FIELD_TIMEOUT)
-        except subprocess.TimeoutExpired as exc:
-            raise ValueError(str(exc)) from None
+        result = pandoc_run.run(["-f", "markdown", "-t", "plain", "--wrap=none", *flags],
+                                input=text, text=True, command=list(command), cwd=PROJECT.root,
+                                timeout=FIELD_TIMEOUT)
     if result.returncode:
         raise ValueError(result.stderr.strip() or f"Pandoc exited with {result.returncode}")
     return result.stdout

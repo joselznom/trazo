@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -99,7 +98,7 @@ def read(source: str, command: list[str], root: Path) -> dict[str, Any] | None:
             return None
         crossref.check_version(doc)
         numbered = crossref.number(doc, crossref.Options(doc.get("meta", {})))
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError:
         return None
     except (ValueError, KeyError, TypeError):
         return {"labels": {}, "cites": []}  # a duplicate label too: the document's build says so

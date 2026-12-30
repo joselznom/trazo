@@ -167,7 +167,7 @@ def _has_tracked(node: Any) -> bool:
 def _run_pandoc(argv: list[str], *, text_input: str | None = None, label: str) -> str:
     try:
         result = processes.run(argv, input=text_input, text=True, timeout=PANDOC_TIMEOUT)
-    except (OSError, processes.Timeout) as exc:
+    except OSError as exc:
         raise WordError(f"pandoc failed on {label}: {exc}") from exc
     if result.returncode:
         detail = (result.stderr or result.stdout).strip()

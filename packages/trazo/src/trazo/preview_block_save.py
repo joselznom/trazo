@@ -26,7 +26,6 @@ for an undo of just that save (change_source).
 from __future__ import annotations
 
 import re
-import subprocess
 from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from typing import Any
@@ -113,7 +112,7 @@ def check(before: str, after: str, source: str, patched: str, definitions: str, 
     try:
         text, kinds = _alone(source, definitions, heading)
         built = [_alone(part, definitions, heading) for part in patched.split(BREAK)]
-    except (OSError, subprocess.SubprocessError) as exc:
+    except OSError as exc:
         return f"could not check the result: {exc}"
     if text != _comparable(before):
         return "this paragraph has more on the page than its Markdown shows"
@@ -155,7 +154,7 @@ def _rewritten(request: dict[str, Any], text: str, source: str, spans: list[tupl
             return None, "this paragraph holds a comment the page does not show"
         try:
             same = _alone(source, _definitions(text), heading)[0] == _comparable(before)
-        except (OSError, subprocess.SubprocessError) as exc:
+        except OSError as exc:
             return None, f"could not check the result: {exc}"
         return ("", "") if same else (None, "this paragraph has more on the page than its Markdown shows")
     references = {m[1].lower() for m in DEFINITION.finditer(text)}
@@ -216,7 +215,7 @@ def _kept_mine(request: dict[str, Any], text: str, sha256: str) -> tuple[Block, 
         now, kinds = _alone(current, definitions, heading)
         wanted = merge(_alone(source, definitions, heading)[0], now, _comparable(_squashed(request, "after").replace(BREAK, " ")))
         built = [_alone(part, definitions, heading) for part in merged.split(BREAK)]
-    except (OSError, subprocess.SubprocessError) as exc:
+    except OSError as exc:
         return block, None, f"could not check the result: {exc}"
     if " ".join(part for part, _ in built) != wanted or any(part_kinds != kinds for _, part_kinds in built):
         return block, None, "your text and the file's cannot be combined here"
