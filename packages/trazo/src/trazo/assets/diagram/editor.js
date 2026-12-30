@@ -231,7 +231,6 @@
     return [x0, y0, x1 - x0, y1 - y0];
   }
 
-  /* Locked on the item, or inherited from a parent group or panel. */
   function isLocked(id, d = S.diagram) {
     const seen = new Set();
     const walk = (cur) => {
@@ -1059,7 +1058,6 @@
     edge.waypoints.splice(index, creating ? 0 : 1, point);
   }
 
-  /* How many waypoints the drawn line passes before the segment nearest to p. */
   function newWaypointIndex({ id, waypoints = [] }, p) {
     const { points } = S.boxes[id];
     const dists = points.slice(1).map((end, i) => segDist(p, points[i], end));
@@ -3314,7 +3312,6 @@
     }
   }
 
-  /* Adopt a version from disk. */
   function applyDiskVersion(diagram, sha) {
     finishTextEdit(false);
     S.disk = { sha, json: JSON.stringify(diagram) };
@@ -3505,7 +3502,6 @@
     await route().finally(() => App.watch(pollStatus));
   }
 
-  /* For comments.js and the tests. */
   window.DiagramEditor = { state: S, svg: s, run, commit, select, save, startTextEdit, finishTextEdit, toast, showTab, setTabBadge };
 
   boot();

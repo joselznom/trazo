@@ -45,8 +45,7 @@
         else if (res.status === 409) {
           toast(`${name} already exists; pick another name`, "warning");
           nameInput.focus();
-        }
-        else toast((res.data && res.data.error) || `HTTP ${res.status}`, "error");
+        } else toast((res.data && res.data.error) || `HTTP ${res.status}`, "error");
       } },
       h("div", { class: "new-head" }, Icons.node("plus", 18), "New diagram"),
       h("div", {}, h("span", { class: "lab" }, "Name"), nameInput),

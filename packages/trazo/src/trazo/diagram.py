@@ -128,7 +128,7 @@ RUN_KEYS = {"t", "bold", "italic", "sub", "sup", "color"}
 COLLECTIONS = ("panels", "nodes", "edges", "raw")
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml"}
 
-DiagramError = BrowserError  # one class, so `except DiagramError` also catches a failure of Chrome
+DiagramError = BrowserError
 
 
 def diagram_path(name: str, allow_path: bool = True) -> Path:
