@@ -89,7 +89,10 @@
 }
 @media (max-width: 1100px) { .pv-bs-label { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms; animation-iteration-count: 1; transition-duration: 0.01ms; scroll-behavior: auto; }
+  *:not(.pv-flash), *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
 }
 .pv-exports { display: inline-flex; gap: 5px; flex-wrap: wrap; align-items: center; font: 12px var(--pv-sans); margin: 6px; }
 .pk-abbreviations table, .pk-abbreviations th, .pk-abbreviations td {
