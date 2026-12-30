@@ -10,8 +10,8 @@
      * a button (Undo after a comment change). Hovering keeps it open. */
     function toast(text, icon = "check", action = null) {
       const t = $("#toast");
-      t.replaceChildren(Icons.node(icon, 15), h("span", {}, text), action ? h("button", { type: "button",
-        onclick: () => { clearTimeout(toastTimer); t.hidden = true; action.run(); } }, action.label) : null);
+      t.replaceChildren(Icons.node(icon, 15), h("span", {}, text), ...(action ? [h("button", { type: "button",
+        onclick: () => { clearTimeout(toastTimer); t.hidden = true; action.run(); } }, action.label)] : []));
       t.hidden = false;
       t.style.animation = "none";
       void t.offsetWidth;

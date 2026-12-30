@@ -154,7 +154,8 @@ class DiagramCommandsTests(DiagramEditorTestCase):
                               edges=[{"id": "ab", "from": "outer.right", "to": "b.left", "locked": True}])
         self.select("a")
         self.evaluate("DiagramEditor.run('delete')")
-        self.assertIn("A locked edge is attached", self.evaluate("document.querySelector('#toast').textContent"))
+        self.assertEqual(self.evaluate("document.querySelector('#toast').textContent"),
+                         "A locked edge is attached; nothing was deleted")
         self.assertEqual(self.items("nodes"), {node["id"]: node for node in spec["nodes"]})
         self.evaluate("DiagramEditor.commit('unlock', d => { delete d.edges[0].locked; }); DiagramEditor.run('delete')")
         self.assertEqual((list(self.items("nodes")), self.items("edges")), (["b"], {}))
