@@ -461,7 +461,6 @@ class Table(Checked):
         self.leaves: list[Leaf] = []  # visible
         self.all_leaves: list[Leaf] = []  # visible and hidden, in column order
         self.hidden_cells: dict[str, list[tuple[str, Any]]] = {}  # leaf id -> (text, raw) per row
-        self.all_ids: list[str] = []
         self.keys: list[str] = []
         self.rows: list[dict[str, Any]] = []  # {"key": {field: value}, "records": [...]}
         self.cells: list[list[str]] = []
@@ -505,15 +504,16 @@ class Table(Checked):
         self.maps = {f: {**shared.get("maps", {}).get(f, {}), **spec.get("maps", {}).get(f, {})}
                      for f in {*shared.get("maps", {}), *spec.get("maps", {})}}
         try:
-            self.data, source = read_json(data_path(spec["data"]), "table data")
+            data, source = read_json(data_path(spec["data"]), "table data")
             self.data_sha256 = hashlib.sha256(source).hexdigest()
         except TableError as exc:
             self.error("data", f"{exc}; run {TABLES_HINT}", "data")
             return False
-        problems = Checker().data(self.data, spec["data"])
+        problems = Checker().data(data, spec["data"])
         if problems:
             self.issues += problems
             return False
+        self.data = data
         for name, digest in self.data.get("inputs", {}).items():
             source = Path(name) if Path(name).is_absolute() else ROOT / name
             if not source.is_file() or file_digest(source) != digest:
@@ -565,7 +565,6 @@ class Table(Checked):
     # ------------------------------------------------ columns
 
     def add_leaf(self, leaf: Leaf) -> None:
-        self.all_ids.append(leaf.id)
         self.all_leaves.append(leaf)
         if not leaf.hidden:
             self.leaves.append(leaf)
@@ -606,7 +605,8 @@ class Table(Checked):
                                        (col["id"], col["header"])))
             else:
                 self.add_leaf(Leaf(col, col["id"], col["header"]))
-        for name in sorted({i for i in self.all_ids if self.all_ids.count(i) > 1}):
+        ids = [leaf.id for leaf in self.all_leaves]
+        for name in sorted({i for i in ids if ids.count(i) > 1}):
             self.error(name, f"duplicate leaf id {name!r}")
         for leaf in self.leaves:
             self.known(leaf.field, f"column {leaf.id}")
@@ -723,7 +723,7 @@ class Table(Checked):
         for i, leaf in enumerate(self.leaves):
             if leaf.id == column:
                 return i
-        hidden = " (it is hidden)" if column in self.all_ids else ""
+        hidden = " (it is hidden)" if column in (leaf.id for leaf in self.all_leaves) else ""
         self.error(where, f"{where}: no visible column {column!r}{hidden} "
                           f"(leaf ids: {', '.join(leaf.id for leaf in self.leaves)})")
         return None

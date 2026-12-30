@@ -1,6 +1,7 @@
-"""Values from a data file, as Pandoc publishes them."""
+"""Values from a data file: the ones refused, and the others as Pandoc publishes them."""
 
 import html
+import json
 import re
 import subprocess
 import unittest
@@ -8,15 +9,31 @@ import unittest
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 from test_table import Restore, write_data
 
-from trazo import table
+from trazo import table, table_editor
+
+
+def build(records, **extra):
+    write_data("texts", records, **extra)
+    return table.build("texts", {
+        "schema_version": 1, "data": "texts", "title": "Texts.", "rows": {"keys": ["text"]},
+        "columns": [{"id": name, "field": name, "header": name} for name in ("text", "n")]})
+
+
+class MissingNumberTests(Restore):
+    def test_nan_and_infinity_are_refused_and_named(self):
+        nan = float("nan")
+        result = build([{"text": "a", "n": nan}, {"text": "b", "n": {"est": 1, "low": -float("inf")}}],
+                       values={"n": 2, "auc": nan})
+        self.assertEqual([issue["message"] for issue in result.errors], [
+            f"data texts: {problem}; write null for a missing value" for problem in (
+                "value 'auc' is NaN", "record 0 field 'n' is NaN",
+                """record 1 field 'n' is {"est": 1, "low": -Infinity}""")])
+        json.dumps(table_editor.data_payload(result), allow_nan=False)  # what the browser reads
 
 
 class PublishedTextTests(Restore):
     def assert_published_as_written(self, texts):
-        write_data("texts", [{"text": text, "n": 1} for text in texts])
-        result = table.build("texts", {
-            "schema_version": 1, "data": "texts", "title": "Texts.", "rows": {"keys": ["text"]},
-            "columns": [{"id": name, "field": name, "header": name} for name in ("text", "n")]})
+        result = build([{"text": text, "n": 1} for text in texts])
         self.assertEqual(result.errors, [])
         page = subprocess.run(["pandoc", "-t", "html"], input=result.markdown, capture_output=True,
                               encoding="utf-8", check=True).stdout
