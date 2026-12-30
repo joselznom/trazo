@@ -102,11 +102,7 @@ class WriteUndoTests(UndoCase):
         self.build(TEXT)
         self.write_in("sentence")
         self.caret_after("One sentence.")
-        self.evaluate("""(() => {
-          const data = new DataTransfer();
-          data.setData('text/plain', ' First piece.\\n\\nSecond piece.');
-          document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
-        })()""")
+        self.paste(" First piece.\n\nSecond piece.")
         self.saved_now()
         self.assertIn("Second piece. Two sentences here.", self.paragraphs())
         for _ in range(3):

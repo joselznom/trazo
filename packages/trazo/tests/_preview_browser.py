@@ -342,6 +342,14 @@ class PreviewBrowserTestCase(unittest.TestCase):
           input.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}));
         }})()""")
 
+    def paste(self, text, html="", target="document.activeElement"):
+        self.evaluate(f"""(() => {{
+          const data = new DataTransfer();
+          data.setData('text/plain', {json.dumps(text)});
+          data.setData('text/html', {json.dumps(html)});
+          {target}.dispatchEvent(new ClipboardEvent('paste', {{clipboardData: data, bubbles: true, cancelable: true}}));
+        }})()""")
+
     def key(self, key, code, **event):
         for kind in ("keyDown", "keyUp"):
             self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": key,

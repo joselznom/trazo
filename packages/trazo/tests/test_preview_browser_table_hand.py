@@ -91,16 +91,10 @@ class HandTableTests(PreviewBrowserTestCase):
                 self.wait_for(f"document.querySelectorAll('{drawn}').length === {len(before) + 2}")
                 self.assertEqual([item["id"] for item in self.saved(path)[items]], before + added)
 
-    PASTE = """(() => {
-      const data = new DataTransfer();
-      data.setData('text/plain', '86\\tRCT\\r\\n40\\tCohort\\r\\n');
-      document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
-    })()"""
-
     def test_a_range_is_pasted_from_the_selected_cell(self):
         path = self.open_hand()
         self.evaluate("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').click()")
-        self.evaluate(self.PASTE)
+        self.paste("86\tRCT\r\n40\tCohort\r\n", target="document.body")
         self.wait_for("document.querySelector('.pk-toast')?.textContent.startsWith('Pasted 2 rows')")
         self.wait_for("document.querySelectorAll('tbody td[data-id=\"patients\"]').length === 3")
         rows = [item["cells"] for item in self.saved(path)["body"] if "cells" in item]
@@ -117,7 +111,7 @@ class HandTableTests(PreviewBrowserTestCase):
         })()""")
         changed = json.dumps({**SPEC, "title": "Changed by an agent."})
         path.write_text(changed, encoding="utf-8")
-        self.evaluate(self.PASTE)
+        self.paste("86\tRCT\r\n40\tCohort\r\n", target="document.body")
         self.wait_for("document.querySelector('#te-save').textContent === 'Not saved: changed elsewhere'")
         self.evaluate("new Promise(resolve => setTimeout(resolve, 100))")
         self.assertFalse(self.evaluate("!!document.querySelector('.pk-toast')"))
@@ -126,11 +120,7 @@ class HandTableTests(PreviewBrowserTestCase):
     def test_a_quoted_spreadsheet_cell_stays_one_cell(self):
         path = self.open_hand()
         self.evaluate("document.querySelector('td[data-id=\"patients\"][data-row=\"0\"]').click()")
-        self.evaluate(r"""(() => {
-          const data = new DataTransfer();
-          data.setData('text/plain', '"First ""a""\nSecond"\t"plain"\r\n');
-          document.body.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
-        })()""")
+        self.paste('"First ""a""\nSecond"\t"plain"\r\n', target="document.body")
         self.wait_for("document.querySelectorAll('thead th').length === 3")
         cells = [item["cells"] for item in self.saved(path)["body"] if "cells" in item]
         self.assertEqual(len(cells), 2)
@@ -196,12 +186,9 @@ class HandTableTests(PreviewBrowserTestCase):
         self.open_new_table()
         self.double_click(".te-dialog button", "Create table")
         self.wait_for("document.querySelector('.pk-toast')?.textContent.includes('title')")
-        self.evaluate(f"""(async () => {{
-          const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-          await wait(1400);
-          {self.PASTE};
-          await wait(1700);
-        }})()""")
+        self.evaluate("new Promise(resolve => setTimeout(resolve, 1400))")
+        self.paste("86\tRCT\r\n40\tCohort\r\n", target="document.body")
+        self.evaluate("new Promise(resolve => setTimeout(resolve, 1700))")
         self.assertEqual(self.evaluate("document.querySelector('.pk-toast')?.textContent"),
                          "Select the cell where the range starts")
 

@@ -65,6 +65,10 @@ class WritingCase(PreviewBrowserTestCase):
     def source(self):
         return self.chapter.read_text(encoding="utf-8")
 
+    def saved(self, text):
+        self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
+        self.assertEqual(self.source(), text)
+
     def word_at(self, word):
         """Where a word of the page's text is on the screen."""
         return self.evaluate(f"""(() => {{

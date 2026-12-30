@@ -6,10 +6,6 @@ from _preview_writing import WritingCase
 
 
 class HeadingTests(WritingCase):
-    def saved(self, text):
-        self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
-        self.assertEqual(self.source(), text)
-
     def write_at_end_of_heading(self, words):
         self.write_in(words)
         self.evaluate("""(() => {

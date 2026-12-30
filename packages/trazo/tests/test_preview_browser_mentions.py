@@ -9,10 +9,6 @@ from trazo import preview
 
 
 class MentionTests(WritingCase):
-    def saved(self, text):
-        self.wait_for("document.querySelector('.pv-save-state').textContent === 'Saved' && !saves")
-        self.assertEqual(self.source(), text)
-
     def at_the_end_of(self, text):
         self.build(text)
         self.write_in("words")
@@ -160,8 +156,7 @@ class MentionTests(WritingCase):
         self.evaluate("getSelection().collapse(document.querySelector('.pv-writing'), document.querySelector('.pv-writing').childNodes.length)")
         self.key("Enter", 13)  # a break saves the chip and leaves the numbers to the server's
         self.wait_for("!saves")
-        self.assertIn("{{v:cohort.n}}", self.source())
-        self.assertIn("[@smith2020]", self.source())
+        self.assertEqual(self.source(), "Plain words {{v:cohort.n}} and [@smith2020] end.\n")
 
 
 if __name__ == "__main__":
