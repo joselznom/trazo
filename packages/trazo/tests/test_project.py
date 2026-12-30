@@ -47,6 +47,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(found.command("docx"), [])  # built in
         self.assertEqual(found.command_hint("values"), ".trazo/trazo build --prepare=inputs")
         self.assertEqual(found.config["build"], {"env": {}, "steps": [], "timeout": 3600})
+        self.assertEqual(found.config["crossref"], {"engine": "trazo"})
 
     def test_root_is_found_from_a_subfolder(self):
         folder = Path(tempfile.mkdtemp(dir=FOLDERS.name))
