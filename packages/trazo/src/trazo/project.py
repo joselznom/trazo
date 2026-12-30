@@ -536,13 +536,13 @@ class Project:
     def relative(self, key: str) -> str:
         return self.config["paths"][key]
 
-    def chrome(self) -> str:
-        """The Chrome (or Chromium) executable: the configured one, an
-        installed one, else the one `trazo setup` downloaded; "" if none."""
-        configured = (os.environ.get("TRAZO_CHROME") or self.config["browser"]["chrome"]
-                      or self.config["diagrams"]["chrome"])
-        from . import machine  # imports this module, so only now
-        return shutil.which(configured) or configured or machine.find_chrome()[0]
+    def chrome(self) -> tuple[str, str]:
+        """The path of Chrome (or Chromium) and where it was found ("" if none)."""
+        from . import machine  # it imports this module
+        env = os.environ.get("TRAZO_CHROME")
+        if configured := env or self.config["browser"]["chrome"] or self.config["diagrams"]["chrome"]:
+            return shutil.which(configured) or configured, "TRAZO_CHROME" if env else "project setting"
+        return machine.find_chrome()
 
 
 # Loaded once on import; the CLI reports LOAD_ERROR before running a command.

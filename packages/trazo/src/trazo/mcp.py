@@ -53,12 +53,7 @@ def setup_status(args):
     uv, uv_where = machine.resolve_tool("uv")
     pandoc_command, pandoc_where = machine.resolve_pandoc(project.config["commands"]["pandoc"])
     pandoc = shutil.which(pandoc_command[0]) or ""
-    if os.environ.get("TRAZO_CHROME"):
-        chrome, chrome_where = project.chrome(), "TRAZO_CHROME"
-    elif project.config["browser"]["chrome"] or project.config["diagrams"]["chrome"]:
-        chrome, chrome_where = project.chrome(), "project setting"
-    else:
-        chrome, chrome_where = machine.find_chrome()
+    chrome, chrome_where = project.chrome()
     data = machine.read()
     have, ship = machine.release_key(installed), machine.release_key(plugin)
     latest = updates.latest_release(root) if ship else ""  # unordered against an unknown version

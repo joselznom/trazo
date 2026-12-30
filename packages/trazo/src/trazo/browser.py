@@ -26,7 +26,7 @@ else:
     import fcntl
     import select
 
-CHROME = PROJECT.chrome()
+CHROME, _ = PROJECT.chrome()
 CHROME_TIMEOUT = 60.0
 _STDERR_LIMIT = 8192
 _CLOSE_TIMEOUT = 2.0

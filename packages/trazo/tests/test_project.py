@@ -171,7 +171,7 @@ class ProjectTests(unittest.TestCase):
 
     def test_chrome_override(self):
         with patch.dict(os.environ, {"TRAZO_CHROME": "/opt/chrome"}):
-            self.assertEqual(load().chrome(), "/opt/chrome")
+            self.assertEqual(load().chrome(), ("/opt/chrome", "TRAZO_CHROME"))
 
     @unittest.skipIf(os.name == "nt", "a program needs an extension there")
     def test_chrome_given_as_a_command_name_is_its_path(self):
@@ -180,7 +180,7 @@ class ProjectTests(unittest.TestCase):
             command.write_text("#!/bin/sh\n")
             command.chmod(0o755)
             with patch.dict(os.environ, {"PATH": folder, "TRAZO_CHROME": ""}):
-                self.assertEqual(load('[browser]\nchrome = "my-chrome"\n').chrome(), str(command))
+                self.assertEqual(load('[browser]\nchrome = "my-chrome"\n').chrome(), (str(command), "project setting"))
 
 
 if __name__ == "__main__":

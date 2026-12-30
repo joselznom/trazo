@@ -137,12 +137,12 @@ class MachineFileTests(ToolFolderCase):
             self.assertEqual(machine.write()["tools"]["chrome"],
                              {"path": str(downloaded), "version": "Google Chrome for Testing 156.0.0.0",
                               "found": "data folder"})
-            self.assertEqual(Project(self.folder, merge(DEFAULTS, {}), True).chrome(), str(downloaded))
+            self.assertEqual(Project(self.folder, merge(DEFAULTS, {}), True).chrome(), (str(downloaded), "data folder"))
             installed = fake_tool(self.bin, "chromium", "Chromium 140.0")
             self.assertEqual(machine.find_chrome(), (str(installed), "PATH"))
-            self.assertEqual(Project(self.folder, merge(DEFAULTS, {}), True).chrome(), str(installed))
+            self.assertEqual(Project(self.folder, merge(DEFAULTS, {}), True).chrome(), (str(installed), "PATH"))
             configured = merge(DEFAULTS, {"browser": {"chrome": "/opt/chrome"}})
-            self.assertEqual(Project(self.folder, configured, True).chrome(), "/opt/chrome")
+            self.assertEqual(Project(self.folder, configured, True).chrome(), ("/opt/chrome", "project setting"))
 
     def test_unreadable_or_stale_machine_file(self):
         self.assertEqual(machine.read(), {})
