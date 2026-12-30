@@ -32,10 +32,10 @@ def t975(df: int) -> float:
     return T975[df - 1] if df <= len(T975) else 1.96
 
 
-def read_rows(path: str) -> list[dict[str, str]]:
+{% endraw %}{% endif %}{% raw %}def read_rows(path: str) -> list[dict[str, str]]:
     with (ROOT / path).open(newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
-
+{% endraw %}{% if example %}{% raw %}
 
 def summary() -> None:
     """Score by site, group and visit (Table summary): mean, SD and 95% CI."""
@@ -54,10 +54,7 @@ def summary() -> None:
 
 
 DATA = {"summary": summary}
-{% endraw %}{% else %}{% raw %}def read_rows(path: str) -> list[dict[str, str]]:
-    with (ROOT / path).open(newline="", encoding="utf-8") as handle:
-        return list(csv.DictReader(handle))
-
+{% endraw %}{% else %}{% raw %}
 
 # One function per data file, written with write_data, for example:
 #
