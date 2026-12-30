@@ -135,9 +135,7 @@ def locate_table(text, identifier):
         return None
     plain = markdown_context(text)
     found = blocks(plain)
-    at = next((i for i, (start, end) in enumerate(found) if start <= spans[0][0] < end), None)
-    if at is None:
-        return None
+    at = next(i for i, (start, end) in enumerate(found) if start <= spans[0][0] < end)
     # The caption follows its table when the block before it is a table, or in
     # the same block, right under the last row.
     joined = bool(plain[found[at][0]:spans[0][0]].strip(" \t:Table").strip())

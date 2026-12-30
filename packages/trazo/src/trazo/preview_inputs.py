@@ -22,9 +22,8 @@ preview's /__status reports `synced` (trazo.preview.WATCHER) after the
 preparation ended, with a note naming each page whose build then failed
 (the page keeps its last good version); after SETTLE_WAIT seconds it
 returns with a note instead (the page reloads itself once the render
-lands). A preview whose status has no `synced` (an older trazo) is not
-waited for. preview_status reads that status (also trazo.mcp's check of
-a preview to reuse).
+lands). preview_status reads that status (also trazo.mcp's check of a
+preview to reuse).
 """
 
 from __future__ import annotations
@@ -37,6 +36,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .build_lock import BUSY, WAIT_ENV
+from .mcp_calls import ToolError
 from .project import Project
 
 LOCK_WAIT = 20.0  # seconds
@@ -70,7 +70,6 @@ def start(project: Project, run: Callable[..., subprocess.CompletedProcess[str]]
 def prepare(project: Project, run: Callable[..., subprocess.CompletedProcess[str]]) -> float:
     """Run `trazo build --prepare=inputs` through `run` (the call's
     cancellable trazo.mcp.Calls.run); the time.time() it ended."""
-    from .mcp import ToolError  # mcp imports this module
     result = run(project, "build", "--prepare=inputs", env={WAIT_ENV: str(LOCK_WAIT)})
     if result.returncode == BUSY:
         raise ToolError(f"another build of this project is running (the build tool, .trazo/trazo, the "
@@ -94,10 +93,8 @@ def settle(project: Project, info: dict[str, Any], prepared: float) -> dict[str,
     deadline = time.monotonic() + SETTLE_WAIT
     while time.monotonic() < deadline:
         status = preview_status(int(info["port"]))
-        if status is not None:
-            synced = status.get("synced")
-            if not isinstance(synced, (int, float)) or synced >= prepared:
-                return with_failures(project, info, status)
+        if status is not None and status.get("synced", 0) >= prepared:
+            return with_failures(project, info, status)
         time.sleep(POLL)
     return {**info, "note": f"the preview had not yet shown the regenerated values, tables and figures after "
                             f"{SETTLE_WAIT:.0f} s; its page reloads itself once it does"}

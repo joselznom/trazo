@@ -225,14 +225,12 @@ def change_source(request):
             # What this save wrote, not a re-read: the browser keeps this sha256 as
             # its base, so a write landing after the rename must make its next save a 409.
             return {**source_state(file, path, new, text), **reply}
-        data, text = read_source(path)
-        return source_state(file, path, data, text)
 
 
 def mark_written():
-    """A manuscript file was just written: pages hold their reload until the
-    watcher's `synced` is later (both in /__workspace). The watcher is woken
-    to build it at once."""
+    """A manuscript file was just written: pages hold their reload while
+    `building` (in /__workspace) is true. The watcher is woken to build it
+    at once."""
     from . import preview
     with preview.LOCK:
         preview.WATCHER["written"] = time.time()

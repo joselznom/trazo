@@ -226,7 +226,7 @@ def build_and_watch(stop_event):
     preview.watch(stop_event=stop_event, previous=before, numbers=numbers, failure=failure)
 
 
-def watch(interval=0.5, stop_event=None, previous=None, numbers=None, failure=""):
+def watch(interval=0.5, *, stop_event, previous=None, numbers=None, failure=""):
     """Rebuild the pages on every change since `previous` (default: now),
     at once for one already made by the time it starts.
     `numbers`: what numbered() gave in the block that built them (default:
@@ -282,8 +282,6 @@ def watch(interval=0.5, stop_event=None, previous=None, numbers=None, failure=""
     while True:
         if at_once:
             at_once = False
-        elif stop_event is None:
-            time.sleep(0 if recheck else interval)
         elif stop_event.wait(0 if recheck else interval):
             return
         recheck = False

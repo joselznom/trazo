@@ -272,7 +272,7 @@ def undo_accept(request: dict[str, Any]) -> dict[str, Any]:
         undone = 0
         for name, (before, after) in last["files"].items():
             now = store["files"].get(name, "")
-            store["files"][name] = _unaccepted(now, before, after)
+            store["files"][name] = merge(after, before, now)
             undone += len(edit_diff.edits(store["files"][name], now))
             if name in last.get("seen", {}):
                 store["seen"][name] = {**last["seen"][name], **store["seen"].get(name, {})}
@@ -280,10 +280,6 @@ def undo_accept(request: dict[str, Any]) -> dict[str, Any]:
         save(store)
     _rebuild_pages(set(last["files"]))
     return {"undone": undone}
-
-
-def _unaccepted(now: str, before: str, after: str) -> str:
-    return before if now == after else merge(after, before, now)
 
 
 def absorb(name: str, before: str, after: str) -> None:
