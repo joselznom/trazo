@@ -36,7 +36,9 @@ class Repo(unittest.TestCase):
         self.root = Path(tmp.name).resolve()
         self.repo, self.cache = self.root / "repo", self.root / "cache"
         for name, text in {"plugin/a.txt": "a", "docs/b.md": "b", "scripts/acceptance/harness.py": "h",
-                           "scripts/acceptance/tests/test_x.py": "t", "scripts/acceptance/README.md": "r", ".gitignore": "ignored/\n"}.items():
+                           "scripts/acceptance/tests/test_x.py": "t", ".gitignore": "ignored/\n",
+                           "plugin/scripts/setup.sh": "UV_VERSION=0.1.0\n",
+                           "packages/trazo/src/trazo/tool_setup.py": 'PANDOC_VERSION = "3.1"\n'}.items():
             self.write(name, text)
         git(self.repo, "init", "-q")
         git(self.repo, "add", "-A")
@@ -83,10 +85,9 @@ class FingerprintTests(Repo):
         self.write("plugin/secret.txt", "x")
         self.assertEqual(self.fingerprint(), first)
 
-    def test_the_harness_code_changes_it_but_its_tests_and_docs_do_not(self):
+    def test_the_harness_code_changes_it_but_its_tests_do_not(self):
         first = self.fingerprint()
         self.write("scripts/acceptance/tests/test_x.py", "t2")
-        self.write("scripts/acceptance/README.md", "r2")
         self.assertEqual(self.fingerprint(), first)
         self.write("scripts/acceptance/harness.py", "h2")
         self.assertNotEqual(self.fingerprint(), first)
@@ -108,8 +109,7 @@ class FingerprintTests(Repo):
         entry = Entry("n1-runs", "n1", "t", ("plugin/**",), uses_checkout=True)
         read = ("packages/trazo/src/trazo/skills/x/SKILL.md", "template/AGENTS.md.jinja", "packages/trazo/src/trazo/mcp.py",
                 "packages/trazo/README.md", "packages/trazo/src/trazo/assets/template/AGENTS.md")
-        for name in ("docs/x.md", "docs/deep/y.md", "README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md",
-                     "scripts/acceptance/README.md"):
+        for name in ("docs/x.md", "docs/deep/y.md", "README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md"):
             first = self.fingerprint(entry)
             self.write(name, "edited")
             self.assertEqual(self.fingerprint(entry), first, name)
@@ -139,8 +139,6 @@ class FingerprintTests(Repo):
 
     def test_the_seed_pins_change_it_even_when_the_areas_leave_them_out(self):
         entry = Entry("n1-fake", "n1", "t", ("docs/**",))
-        self.write("plugin/scripts/setup.sh", "UV_VERSION=0.1.0\n")
-        self.write("packages/trazo/src/trazo/tool_setup.py", 'PANDOC_VERSION = "3.1"\n')
         first = self.fingerprint(entry)
         self.write("packages/trazo/src/trazo/tool_setup.py", 'PANDOC_VERSION = "3.2"\n')
         self.assertNotEqual(self.fingerprint(entry), first)

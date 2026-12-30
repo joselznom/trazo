@@ -182,15 +182,17 @@ def checkout_files(repo: Path = REPO) -> list[str]:
     return sorted(n for n in names if (repo / n).is_file() or (repo / n).is_symlink())
 
 
+def content_hash(path: Path) -> bytes:
+    """What a file adds to a fingerprint: its content and executable bit, or a link's target."""
+    if path.is_symlink():
+        return b"link " + os.readlink(path).encode()
+    return (b"x " if os.access(path, os.X_OK) else b"- ") + hashlib.sha256(path.read_bytes()).digest()
+
+
 def content_key(repo: Path, names: list[str], n: int) -> str:
     digest = hashlib.sha256(f"{STAMP_FORMAT} {n}\0".encode())
     for name in names:
-        path = repo / name
-        if path.is_symlink():
-            body = b"link " + os.readlink(path).encode()
-        else:
-            body = (b"x " if os.access(path, os.X_OK) else b"- ") + hashlib.sha256(path.read_bytes()).digest()
-        digest.update(name.encode() + b"\0" + body)
+        digest.update(name.encode() + b"\0" + content_hash(repo / name))
     return digest.hexdigest()
 
 

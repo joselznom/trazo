@@ -6,8 +6,8 @@ uncommitted and untracked, never what .gitignore ignores), the harness's own cod
 release tag (the "last release" the scenarios install from) and the data seed's key. A scenario
 that runs the checkout's plugin (`uses_checkout`) also hashes the whole checkout, which is the content of the plugin
 folder versions.checkout_plugin builds, so a plugin input the catalog forgot still misses the cache;
-only files nothing reads at run time (CHECKOUT_SKIP: `docs/`, the top-level Markdown files and the
-acceptance harness's Markdown files) are left out of that hash.
+only files nothing reads at run time (CHECKOUT_SKIP: `docs/` and the top-level Markdown files) are left
+out of that hash.
 Only passes are stored: a failure or a skip is never cached, so a flaky or blocked scenario is tried
 again. The CLIs' versions are not in the fingerprint; `--no-cache` forces a run after updating one.
 
@@ -31,15 +31,13 @@ from . import seed as seeds
 
 FORMAT = 4  # bumped when the fingerprint's inputs change, so older passes are not trusted
 KEEP_PER_SCENARIO = 10   # alternating branches leave several fingerprints; older ones are dropped
-# The harness code except what cannot change a verdict: its tests and docs.
+# The harness code except what cannot change a verdict: its tests.
 HARNESS = "scripts/acceptance/"
-HARNESS_SKIP = re.compile(r"scripts/acceptance/(tests/.*|.*\.md)")
+HARNESS_TESTS = f"{HARNESS}tests/"
 # Files no n1 or n2 scenario executes or reads, so a docs-only change does not rerun them (n2 spends the
 # owner's real CLI logins). Only these: skills, template/, the package's assets and its README (the
 # package build reads it) stay in the checkout hash, and so does any file we are unsure about.
-CHECKOUT_SKIP = re.compile(
-    r"docs/.*|(README|CHANGELOG|AGENTS|CLAUDE|CONTRIBUTING)\.md"
-    r"|scripts/acceptance/.*\.md")
+CHECKOUT_SKIP = re.compile(r"docs/.*|(README|CHANGELOG|AGENTS|CLAUDE|CONTRIBUTING)\.md")
 
 
 class FileHashes:
@@ -52,12 +50,7 @@ class FileHashes:
 
     def of(self, name: str) -> bytes:
         if name not in self._hashes:
-            path = self.repo / name
-            if path.is_symlink():
-                body = b"link " + os.readlink(path).encode()
-            else:
-                body = (b"x " if os.access(path, os.X_OK) else b"- ") + hashlib.sha256(path.read_bytes()).digest()
-            self._hashes[name] = body
+            self._hashes[name] = versions.content_hash(self.repo / name)
         return self._hashes[name]
 
     def digest(self, names: Iterable[str], head: str) -> str:
@@ -67,15 +60,7 @@ class FileHashes:
         return digest.hexdigest()
 
     def harness(self) -> list[str]:
-        return [n for n in self.names if n.startswith(HARNESS) and not HARNESS_SKIP.fullmatch(n)]
-
-
-def seed_key(repo: Path) -> str:
-    """What the data seed is keyed by (the versions setup downloads), or "" when this tree has no setup."""
-    try:
-        return seeds.key(seeds.pins(repo))
-    except (OSError, versions.VersionError):
-        return ""
+        return [n for n in self.names if n.startswith(HARNESS) and not n.startswith(HARNESS_TESTS)]
 
 
 def latest_tag_commit(repo: Path) -> str:
@@ -90,7 +75,7 @@ class Fingerprints:
     def __init__(self, repo: Path) -> None:
         self.files = FileHashes(repo)
         self.tag = latest_tag_commit(repo)
-        self.seed = seed_key(repo)
+        self.seed = seeds.key(seeds.pins(repo))
 
     def of(self, entry: registry.Entry) -> str:
         patterns = [registry.glob_regex(area) for area in entry.areas]
