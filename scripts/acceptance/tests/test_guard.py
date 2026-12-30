@@ -55,7 +55,7 @@ class GuardTests(unittest.TestCase):
             guard.check_path(link, "x", self.home)
 
     def test_variables_outside_the_sandbox_are_refused(self):
-        self.refused(TMPDIR="/tmp")
+        self.refused(TMPDIR=str(self.root.parent / "elsewhere"))
         self.refused(TRAZO_DATA_DIR="relative/path")
 
     def test_a_missing_home_is_refused(self):
