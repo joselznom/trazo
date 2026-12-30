@@ -258,6 +258,11 @@ class AbbreviationCheckTests(unittest.TestCase):
         self.assertEqual((warning["value"], warning["file"], warning["line"], warning["block"]),
                          ("AUC", "manuscript/metadata.yaml", 3, "front"))
 
+    def test_unreadable_metadata_is_an_error_and_not_an_unused_abbreviation(self):
+        self.project.path("metadata").write_text("title: [Paper\nabstract: AUC rose and CI too.\n")
+        with self.assertRaises(frontmatter.MetadataError):
+            self.findings("# Methods\n\nPlain prose.\n\n" + LIST)
+
     def test_included_text_keeps_parent_sections_and_exact_source_lines(self):
         (self.source.parent / "parts").mkdir()
         (self.source.parent / "parts/abstract.md").write_text("AUC rose.\n")

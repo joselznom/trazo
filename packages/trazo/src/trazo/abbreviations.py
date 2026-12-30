@@ -314,11 +314,7 @@ def check(project, name):
             region = "main"
         regions[region].append((match[0], first_use, match.start(), place))
     if name == next(iter(project.documents)) and not regions["abstract"]:
-        try:
-            metadata = frontmatter.read_metadata()
-        except frontmatter.MetadataError:
-            metadata = {}
-        abstract = clean(str(metadata.get("abstract", "")))
+        abstract = clean(str(frontmatter.read_metadata().get("abstract", "")))
         metadata_path = project.path("metadata")
         raw_metadata = metadata_path.read_text(encoding="utf-8") if metadata_path.is_file() else ""
         abstract_key = re.search(r"(?m)^abstract\s*:", raw_metadata)
