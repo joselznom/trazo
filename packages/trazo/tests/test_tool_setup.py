@@ -131,7 +131,7 @@ class SetupTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def files(self):
-        return sorted(str(p.relative_to(self.data)) for p in self.data.rglob("*")) if self.data.exists() else []
+        return sorted(str(p.relative_to(self.data)) for p in self.data.rglob("*") if p.name != ".lock")
 
     def test_plan_prints_url_size_and_destination_and_changes_nothing(self):
         code, out, _ = run(["--plan"])
@@ -208,6 +208,44 @@ class SetupTests(unittest.TestCase):
         self.assertEqual([f for f in self.files() if "pandoc-x" not in f],
                          ["machine.json", "pandoc", f"pandoc/{tool_setup.PANDOC_VERSION}"])
         self.assertFalse((partial / "half").exists())
+
+    def test_a_second_setup_waits_for_the_download_of_the_first(self):
+        started, finish, downloads = threading.Event(), threading.Event(), []
+
+        def serve(url, timeout):
+            downloads.append(url)
+            if len(downloads) == 1:
+                started.set()
+                finish.wait(60)
+            return io.BytesIO(PANDOC_ZIP)
+
+        messages, results = [], []
+
+        def log(text):
+            messages.append(text)
+            if "Waiting" in text:
+                finish.set()
+
+        def install():
+            try:
+                results.append(tool_setup.install_pandoc(asset, log))
+            except tool_setup.SetupError as exc:
+                results.append(exc)
+            finally:
+                finish.set()
+
+        asset = asset_for(PANDOC_ZIP)
+        with patch("urllib.request.urlopen", serve):
+            first, second = threading.Thread(target=install), threading.Thread(target=install)
+            first.start()
+            started.wait(60)
+            second.start()
+            for thread in (first, second):
+                thread.join(60)
+        binary = tool_setup.pandoc_binary(asset)
+        self.assertEqual(results, [binary, binary])
+        self.assertTrue(binary.is_file())
+        self.assertEqual(len(downloads), 1, messages)
 
     def test_ctrl_c_during_the_download_exits_130_and_leaves_nothing(self):
         class Interrupted(io.BytesIO):
@@ -339,8 +377,8 @@ class SetupTests(unittest.TestCase):
         (self.data / "chrome" / "notes").mkdir()  # not a version: left alone
         code, out, err = run([])
         self.assertEqual(code, 0, out + err)
-        self.assertEqual(sorted(p.name for p in (self.data / "pandoc").iterdir()), [tool_setup.PANDOC_VERSION])
-        self.assertEqual(sorted(p.name for p in (self.data / "chrome").iterdir()), [tool_setup.CHROME_VERSION, "notes"])
+        self.assertEqual(sorted(p.name for p in (self.data / "pandoc").iterdir()), [".lock", tool_setup.PANDOC_VERSION])
+        self.assertEqual(sorted(p.name for p in (self.data / "chrome").iterdir()), [".lock", tool_setup.CHROME_VERSION, "notes"])
         self.assertIn(f"Removed {self.data / 'pandoc' / '0.0.1'}", out)
 
     def test_older_versions_stay_when_the_download_fails(self):

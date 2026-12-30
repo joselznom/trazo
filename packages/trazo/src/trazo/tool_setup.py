@@ -41,7 +41,7 @@ from functools import partial
 from pathlib import Path
 from typing import IO, NamedTuple, cast
 
-from . import machine, processes
+from . import machine, portable, processes
 from .paper_template import paper_notice
 
 
@@ -256,8 +256,19 @@ def quarantine(path: Path) -> str | None:
 
 
 def install(asset: Asset, url: str, folder: Path, log=log) -> Path:
-    """Download, check and unpack an archive into folder; the binary's path."""
+    """Download, check and unpack an archive into folder; the binary's path.
+    A second setup waits for one still running and uses what it installed."""
     folder.parent.mkdir(parents=True, exist_ok=True)
+    with open(folder.parent / ".lock", "wb") as held:  # allow raw-write: an empty lock file
+        if not portable.try_lock(held):
+            log("Waiting for another trazo setup to finish")
+            portable.lock(held)
+        if not (folder / asset.binary).is_file():
+            replace_folder(asset, url, folder, log)
+    return folder / asset.binary
+
+
+def replace_folder(asset: Asset, url: str, folder: Path, log) -> None:
     for leftover in folder.parent.glob(".setup-*"):  # from a run that was killed
         shutil.rmtree(leftover, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix=".setup-", dir=folder.parent) as temporary:
@@ -277,7 +288,6 @@ def install(asset: Asset, url: str, folder: Path, log=log) -> Path:
         if old.is_dir() and old != folder and machine.release_key(old.name):
             shutil.rmtree(old, ignore_errors=True)
             log(f"Removed {old}")
-    return folder / asset.binary
 
 
 def install_pandoc(asset: Asset, log=log) -> Path:
