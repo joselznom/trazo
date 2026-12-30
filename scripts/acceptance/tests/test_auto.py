@@ -64,7 +64,7 @@ class BaseTests(GitCase):
         git(self.repo, "mv", "plugin/session-start.sh", "docs/disabled.sh")
         self.assertEqual(registry.changed_files(base, self.repo), ["docs/disabled.sh", "plugin/session-start.sh"])
         entry = Entry("n1-a", "n1", "t", ("plugin/**",))
-        self.assertEqual(auto.choose([entry], registry.changed_files(base, self.repo)), [entry])
+        self.assertEqual(registry.select([entry], changed=registry.changed_files(base, self.repo)), [entry])
 
     def test_origin_develop_wins_over_a_develop_that_moved_on(self):
         clone = self.root / "clone"
@@ -133,20 +133,6 @@ class TagTests(GitCase):
             auto.changes("tag", self.repo)
 
 
-class SelectionTests(unittest.TestCase):
-    entries = [Entry("n1-a", "n1", "t", ("plugin/**",)), Entry("n2-b", "n2", "t", ("plugin/**",))]
-
-    def ids(self, changed, patterns=()):
-        return [e.id for e in auto.choose(self.entries, changed, patterns)]
-
-    def test_the_changed_files_choose_the_scenarios(self):
-        self.assertEqual(self.ids(["plugin/x"]), ["n1-a", "n2-b"])
-        self.assertEqual(self.ids(["docs/x.md"]), [])
-
-    def test_a_scenario_glob_narrows_the_choice(self):
-        self.assertEqual(self.ids(["plugin/x"], ["n1-*"]), ["n1-a"])
-
-
 class AdviceTests(unittest.TestCase):
     def result(self, status, reason):
         return report.Result("x-id", "n1", "t", status, reason)
@@ -166,7 +152,7 @@ class AdviceTests(unittest.TestCase):
         self.assertEqual(auto.unproven([skipped], "tag"), [])  # there it is a blocker instead
 
     def test_each_skip_says_how_to_go_on(self):
-        advice = {"usage limit reached (...)": "limit to reset", "needs the network: run with --online": "add `--online`",
+        advice = {"usage limit reached (...)": "limit to reset",
                   "no Claude login in the keychain": "never logs in", "the codex CLI is not installed (not on PATH)": "install that CLI",
                   "something odd": "read the reason"}
         for reason, words in advice.items():
@@ -208,7 +194,7 @@ class SeedBuildTests(unittest.TestCase):
               mock.patch.object(run.versions, "checkout_plugin", return_value=mock.Mock(path=Path("/plugin"))),
               contextlib.redirect_stderr(io.StringIO()) as err):
             try:
-                return run.make_seed(args, Shared(Path("/cache"), online), wanted, mock.Mock()), build, err.getvalue(), None
+                return run.make_seed(args, Shared(Path("/cache")), wanted, mock.Mock()), build, err.getvalue(), None
             except run.versions.VersionError as error:
                 return None, build, err.getvalue(), str(error)
 
@@ -246,7 +232,7 @@ class SeedBuildTests(unittest.TestCase):
             chosen = [e for e in entries if e.id == "n1-sandbox-chain"]
             meta = {"commit": "abc", "command": "run.py", "dirty": False, "started": "now"}
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
-                code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache", False), meta, Path(tmp) / "report")
+                code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache"), meta, Path(tmp) / "report")
         self.assertEqual(code, 2)
         self.assertIn("no network", err.getvalue())
 
@@ -263,7 +249,7 @@ class SkipJudgementTests(unittest.TestCase):
             args = Namespace(auto=mode, no_cache=True, keep=False, online=False)
             meta = {"commit": "abc", "command": "run.py", "dirty": False, "started": "now"}
             with contextlib.redirect_stdout(io.StringIO()) as out:
-                code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache", False), meta, Path(tmp) / "report")
+                code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache"), meta, Path(tmp) / "report")
         return code, out.getvalue()
 
     def test_a_push_goes_on_with_the_skip_listed(self):

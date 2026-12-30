@@ -22,16 +22,14 @@ from pathlib import Path
 from . import registry, report, versions
 
 MODES = ("push", "tag")
-MAKES_SEED = ("push", "tag")   # modes that download the data seed themselves when a selected scenario needs it
 
 
-def configure(mode: str, environ: dict[str, str] | None = None, tag: str | None = None) -> None:
+def configure(mode: str, tag: str | None = None) -> None:
     """The setting an automatic run implies, set before the fingerprints read it: for a tag run, the
     release being pushed, so that the last release is the one before it (versions.latest_tag)."""
-    environ = os.environ if environ is None else environ
-    environ.pop(versions.RELEASING, None)
+    os.environ.pop(versions.RELEASING, None)
     if mode == "tag" and tag:
-        environ[versions.RELEASING] = tag
+        os.environ[versions.RELEASING] = tag
 
 
 def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
@@ -55,15 +53,12 @@ def base_ref(repo: Path) -> str:
 
 def previous_tag(tag: str, repo: Path) -> str | None:
     """The highest vX.Y.Z release tag below `tag` (which need not exist yet), or None for the first release."""
-    def number(name: str):
-        found = versions.TAG_PATTERN.fullmatch(name)
-        return tuple(map(int, found.groups())) if found else None
-    wanted = number(tag)
-    if wanted is None:
+    if not versions.TAG_PATTERN.fullmatch(tag):
         raise registry.CatalogError(f"{tag} is not a release tag (vX.Y.Z)")
-    below = sorted((n, name) for name in _git(repo, "tag", "--list", "v*").stdout.split()
-                   if (n := number(name)) is not None and n < wanted)
-    return below[-1][1] if below else None
+    try:
+        return versions.latest_tag(repo, below=tag)
+    except versions.FirstRelease:
+        return None
 
 
 def tag_changes(tag: str, repo: Path) -> list[str]:
@@ -84,10 +79,6 @@ def changes(mode: str, repo: Path, tag: str | None = None, changed_from: str | N
     return registry.changed_files(changed_from or base_ref(repo), repo)
 
 
-def choose(entries: list[registry.Entry], changed: list[str], patterns=()) -> list[registry.Entry]:
-    return registry.select(entries, patterns=patterns, changed=changed)
-
-
 def blocking(result: report.Result, mode: str) -> bool:
     """A result that stops the run: a failure always; a skip (nothing was proven) only for a release tag."""
     return result.status == report.FAILED or (result.status == report.SKIPPED and mode == "tag")
@@ -97,8 +88,6 @@ def how_to_proceed(result: report.Result) -> str:
     reason = result.reason.lower()
     if "usage limit" in reason:
         return "wait for the provider's limit to reset, then run it again"
-    if "needs the network" in reason:
-        return "run it with network access: add `--online` (`make acceptance ACCEPTANCE_ARGS=--online`)"
     if any(word in reason for word in ("login", "keychain", "auth.json")):
         return "renew the login outside the harness, in a normal terminal (an agent never logs in), then run again"
     if "not on path" in reason or "not installed" in reason:

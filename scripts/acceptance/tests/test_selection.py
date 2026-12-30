@@ -93,6 +93,7 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.ids(levels=["n1"]), ["n1-a", "n1-b"])
         self.assertEqual(self.ids(patterns=["n?-[ac]", "n2-d*"]), ["n1-a", "n2-c", "n2-d"])
         self.assertEqual(self.ids(levels=["n2"], changed=["plugin/mcp.sh"]), ["n2-c"])
+        self.assertEqual(self.ids(patterns=["n1-*"], changed=["plugin/mcp.sh"]), ["n1-a"])
 
     def test_changed_files_select_by_area(self):
         self.assertEqual(self.ids(changed=["plugin/mcp.sh"]), ["n1-a", "n2-c"])

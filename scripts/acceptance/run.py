@@ -54,7 +54,7 @@ def parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--level", action="append", choices=registry.LEVELS, default=[], help="only this level (repeatable)")
     parser.add_argument("--scenario", action="append", default=[], metavar="GLOB", help="only ids matching this glob (repeatable)")
     parser.add_argument("--changed-from", metavar="REF", help="only scenarios whose areas match files changed since REF, uncommitted and untracked included")
-    parser.add_argument("--online", action="store_true", help="allow downloads: make the data seed if missing; run scenarios that need the network")
+    parser.add_argument("--online", action="store_true", help="allow downloads: make the data seed if missing")
     parser.add_argument("--keep", action="store_true", help="keep each scenario's sandbox and print where it is")
     parser.add_argument("--no-cache", action="store_true", help="run every selected scenario even if it passed before and nothing it depends on changed")
     parser.add_argument("--auto", choices=auto.MODES, help="choose by the files changed since develop and judge for a gate: "
@@ -76,12 +76,10 @@ def listing(entries: list[registry.Entry]) -> str:
                              "By hand, by the owner, before a release:", *(f"- {c}" for c in registry.owner_checks())])
 
 
-def blocked(needs: tuple[str, ...], args: argparse.Namespace, seed: seeds.Seed | None) -> str:
+def blocked(needs: tuple[str, ...], seed: seeds.Seed | None) -> str:
     """Why a scenario cannot run here, or ""."""
     if "darwin" in needs and platform.system() != "Darwin":
         return f"needs macOS (this is {platform.system()})"
-    if "online" in needs and not args.online:
-        return "needs the network: run with --online"
     if "seed" in needs and seed is None:
         return "needs the data seed (uv, Python and the install): run with --online once to make it"
     return ""
@@ -91,7 +89,7 @@ def make_seed(args: argparse.Namespace, shared: Shared, wanted: bool, log: Evide
     """The cached seed; made first when a selected scenario needs it and the run may download:
     --online, or an automatic push or tag run (nobody is there to run --online by hand)."""
     found = seeds.find(shared.cache)
-    if found or not (wanted and (args.online or args.auto in auto.MAKES_SEED)):
+    if found or not (wanted and (args.online or args.auto)):
         return found
     print("Making the data seed with the real setup.sh (downloads about 100 MB; once per pinned versions)...",
           file=sys.stderr, flush=True)
@@ -112,7 +110,7 @@ def execute(entry: registry.Entry, args: argparse.Namespace, shared: Shared, see
     implementation = registry.IMPLEMENTATIONS.get(entry.id)
     if implementation is None:
         return result
-    if reason := blocked(implementation.needs, args, seed):
+    if reason := blocked(implementation.needs, seed):
         result.status, result.reason = report.SKIPPED, reason
         return result
     evidence = Evidence()
@@ -216,12 +214,11 @@ def main(argv: list[str]) -> int:
     args = parse(argv)
     if args.auto:
         auto.configure(args.auto, tag=args.tag)
-        args.online = args.online or args.auto in ("push", "tag")   # pre-push may download the seed it lacks
     try:
         entries = registry.load_catalog()
         if args.auto:
             changed = auto.changes(args.auto, versions.REPO, args.tag, args.changed_from)
-            chosen = auto.choose(entries, changed, args.scenario)
+            chosen = registry.select(entries, patterns=args.scenario, changed=changed)
         else:
             changed = registry.changed_files(args.changed_from, versions.REPO) if args.changed_from else None
             chosen = registry.select(entries, args.level, args.scenario, changed)
@@ -244,7 +241,7 @@ def main(argv: list[str]) -> int:
             "changed_from": args.changed_from, "changed_files": changed, "auto": args.auto}
     folder = BUILD / started.strftime("%Y%m%dT%H%M%SZ")
     try:
-        shared = Shared(versions.cache_dir(), args.online)
+        shared = Shared(versions.cache_dir())
     except guard.GuardError as error:
         print(f"run.py: {error}", file=sys.stderr)
         return 2

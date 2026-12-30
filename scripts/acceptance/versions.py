@@ -126,10 +126,11 @@ def git(*args: str, repo: Path = REPO, **options) -> subprocess.CompletedProcess
 RELEASING = "ACCEPTANCE_RELEASING"
 
 
-def latest_tag(repo: Path = REPO) -> str:
+def latest_tag(repo: Path = REPO, below: str | None = None) -> str:
+    """The highest release tag, or the highest one below `below` (by default the release a tag run pushes)."""
     tags = git("tag", "--list", "v*", repo=repo, text=True).stdout.split()
     found = sorted((tuple(map(int, m.groups())), tag) for tag in tags if (m := TAG_PATTERN.fullmatch(tag)))
-    if (releasing := TAG_PATTERN.fullmatch(os.environ.get(RELEASING, ""))) is not None:
+    if (releasing := TAG_PATTERN.fullmatch(below or os.environ.get(RELEASING, ""))) is not None:
         found = [(n, tag) for n, tag in found if n < tuple(map(int, releasing.groups()))]
         if not found:
             raise FirstRelease(f"{releasing.group(0)} is the first release: there is no earlier one to update from")

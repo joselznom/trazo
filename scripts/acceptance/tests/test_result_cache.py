@@ -180,7 +180,7 @@ class Scenarios(Repo):
     def setUp(self):
         super().setUp()
         self.calls, self.outcome = {}, {}
-        self.shared = Shared(self.cache, False, repo=self.repo)
+        self.shared = Shared(self.cache, repo=self.repo)
 
     def entry_for(self, id_, level="n1"):
         entry = Entry(id_, level, "A fake", ("plugin/**",))

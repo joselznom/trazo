@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 CATALOG = HERE / "catalog.toml"
 LEVELS = ("n1", "n2")
 # What a scenario may declare it needs; the runner skips it, with a reason, when it is missing.
-NEEDS = ("darwin", "seed", "online")
+NEEDS = ("darwin", "seed")
 
 
 class Skip(Exception):
