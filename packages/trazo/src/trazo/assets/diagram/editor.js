@@ -265,14 +265,6 @@
     return false;
   }
 
-  function panelAt(mm) {
-    for (const p of (S.geo && S.geo.panels) || []) {
-      const c = p.content;
-      if (mm[0] >= c[0] && mm[0] <= c[0] + c[2] && mm[1] >= c[1] && mm[1] <= c[1] + c[3]) return p;
-    }
-    return null;
-  }
-
   /* ---------- commands ---------- */
 
   function commit(label, mutate, opts = {}) {
@@ -2163,13 +2155,12 @@
   }
 
   function addPanel(mm, size) {
-    const g = gridStep();
-    const snap = (v) => round2(Math.round(v / g) * g);
+    const [x, y] = size ? mm : snapPoint(mm);
     const id = uniqueId("panel", usedIds());
     commit("add panel", (d) => {
       d.panels = d.panels || [];
       d.panels.push({
-        id, x: snap(mm[0]), y: snap(mm[1]),
+        id, x, y,
         w: round2(size ? size[2] : Math.min(40, d.canvas.width_mm)),
         h: round2(size ? size[3] : Math.min(30, d.canvas.height_mm)),
       });
@@ -2178,12 +2169,11 @@
   }
 
   function addNode(kind, mm, size, editAfter) {
-    const g = gridStep();
-    const snap = (v) => round2(Math.round(v / g) * g);
+    const [x, y] = size ? mm : snapPoint(mm);
     let id = null;
     commit(`add ${kind}`, (d) => {
       id = uniqueId(kind, usedIds(d));
-      const at = { id, kind, x: snap(mm[0]), y: snap(mm[1]) };
+      const at = { id, kind, x, y };
       let node;
       if (kind === "box") {
         node = Object.assign(at, { w: 30, h: 15, fill: "field", text: [{ style: "node-title", t: "Box" }] });
@@ -2196,7 +2186,7 @@
         node.w = round2(size[2]);
         if (kind !== "text") node.h = round2(size[3]);
       }
-      const panel = panelAt(mm);
+      const panel = S.geo?.panels.find((p) => !p.hidden && inBox(p.content, mm, 0));
       if (panel) {
         node.panel = panel.id;
         node.x = round2(node.x - panel.box[0]);
