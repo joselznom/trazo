@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support
 from test_mcp import Session, free_port, make_project, wait_until
 
 from trazo import preview, preview_watch
@@ -125,14 +125,7 @@ class WatcherBackoffTests(unittest.TestCase):
             spec.parent.mkdir(parents=True)
             output.parent.mkdir(parents=True)
             spec.write_text("original")
-            runs, polls = [], 0
-
-            def tick(_):  # the watcher's wait between passes; True stops it
-                nonlocal polls
-                polls += 1
-                if polls == 1:
-                    spec.write_text("edited")
-                return polls > 6
+            runs = []
 
             def regenerate():  # writes its outputs, then fails in a way it does not expect
                 runs.append(len(runs))
@@ -145,11 +138,11 @@ class WatcherBackoffTests(unittest.TestCase):
                     patch.dict(preview.WATCHER, {"synced": 0.0, "rebuild": set(), "outputs": []}), \
                     patch.object(preview_watch, "time", Mock(wraps=time, monotonic=Mock(return_value=1000.0))), \
                     contextlib.redirect_stdout(io.StringIO()):  # the clock stands still: no backoff ends
-                preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+                _support.watch(6, lambda: spec.write_text("edited"))
             self.assertEqual(len(runs), 1, "the outputs of the failed run were taken as a new change")
 
     def test_a_retry_rebuilds_only_the_page_whose_build_raised(self) -> None:
-        built, polls = [], 0
+        built = []
 
         def build(name):
             built.append(name)
@@ -157,17 +150,12 @@ class WatcherBackoffTests(unittest.TestCase):
                 raise PermissionError(13, "Permission denied")
             return True
 
-        def tick(_):
-            nonlocal polls
-            polls += 1
-            return polls > 4
-
         with patch.object(preview, "build", side_effect=build), \
                 patch.dict(preview.STATE, {name: {} for name in preview.DOCS}), \
                 patch.dict(preview.WATCHER, {"synced": 0.0, "rebuild": {"manuscript", "supplementary"}, "outputs": []}), \
                 patch.object(preview_watch, "time", Mock(wraps=time, monotonic=Mock(side_effect=itertools.count(1000, 100)))), \
                 contextlib.redirect_stdout(io.StringIO()):  # the clock jumps: every retry is due
-            preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+            _support.watch(4)
         self.assertEqual(built, ["manuscript", "supplementary"] + ["manuscript"] * 3,
                          "a retry rebuilt (and reloaded) a page that had built")
 

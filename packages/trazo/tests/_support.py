@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import Mock
 
 FIXTURE = Path(__file__).resolve().parent / "fixture"
 _TMP = Path(tempfile.mkdtemp(prefix="trazo-test-"))
@@ -31,6 +32,22 @@ def trazo(root, *args, timeout=180, **extra):
     """Run a trazo command in the project at `root`; `extra` goes to its environment."""
     return subprocess.run([sys.executable, "-m", "trazo", *args], cwd=root, env=env(root, **extra),
                           capture_output=True, text=True, timeout=timeout)
+
+
+def watch(passes, *edits):
+    """Run the preview's watcher for `passes` passes; the nth of `edits` is called in its wait before the nth pass."""
+    from trazo import preview
+    waits = 0
+
+    def wait(_):
+        nonlocal waits
+        waits += 1
+        if waits <= len(edits):
+            edits[waits - 1]()
+        return waits > passes
+
+    # Through stop_event, not a patched time.sleep: another thread's sleep would count as a pass.
+    preview.watch(stop_event=Mock(**{"wait.side_effect": wait}))
 
 
 def docx(project, *names):

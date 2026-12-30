@@ -140,27 +140,22 @@ class BetweenDocuments(unittest.TestCase):
         self.indexed: the documents the label index expanded for them."""
         for name in ("manuscript", "supplementary"):
             self.assertTrue(preview.build(name), preview.STATE[name]["error"])
-        built, polls, build, expand_files = [], 0, preview.build, expand.expand_files
+        built, build, expand_files = [], preview.build, expand.expand_files
         self.indexed = []
 
-        def tick(_):  # the watcher's wait between passes; True stops it after two passes
-            nonlocal polls
-            polls += 1
-            if polls == 1:
-                self.supplementary(edit)
-                if refresh:
-                    labels.index(PROJECT)
-                self.indexed.clear()
-            return polls > 2
+        def edited():
+            self.supplementary(edit)
+            if refresh:
+                labels.index(PROJECT)
+            self.indexed.clear()
 
         def indexing(*args, **kwargs):  # the pages expand theirs through preview_render's own name
             self.indexed.append(kwargs["document"])
             return expand_files(*args, **kwargs)
 
-        # Through stop_event, not a patched time.sleep: another thread's sleep would count as a pass.
         with mock.patch.object(expand, "expand_files", side_effect=indexing), \
              mock.patch.object(preview, "build", side_effect=lambda name: built.append(name) or build(name)):
-            preview.watch(stop_event=mock.Mock(**{"wait.side_effect": tick}))
+            _support.watch(2, edited)
         return built
 
     def test_the_watcher_rebuilds_pages_that_cite_new_numbers(self):

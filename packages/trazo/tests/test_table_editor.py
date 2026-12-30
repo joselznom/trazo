@@ -2,7 +2,7 @@
 
 import json
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 import _support
 from _paper_server import PaperServer
@@ -160,42 +160,31 @@ class EditorTests(Restore, PaperServer):
 
     def test_spec_change_renders_in_process(self):
         source = SPECS / "results.json"
-        polls = 0
 
-        def tick(_):
-            nonlocal polls
-            polls += 1
-            if polls == 1:
-                data = spec("results")
-                data["title"] = "Edited by hand."
-                source.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-            if polls > 2:
-                return True  # stop the watcher
+        def edit():
+            data = spec("results")
+            data["title"] = "Edited by hand."
+            source.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
         # The fixture's [commands] tables is the project's own stage, which a spec change would rerun.
         with patch.dict(preview.PROJECT.config["commands"], {"tables": []}), \
              patch.object(preview, "regenerate_tables", side_effect=AssertionError), \
+             patch.object(preview, "render_spec_tables", wraps=preview.render_spec_tables) as render, \
              patch.object(preview, "build") as build:
-            # Through stop_event, not a patched time.sleep: another thread\'s sleep would count as a pass.
-            preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+            _support.watch(2, edit)
+        render.assert_called_once()
         self.assertIn("Table: [Edited by hand.]{.caption-title}", table.output_path("results").read_text())
         self.assertTrue(build.called)
         self.assertTrue((DATA / "results.json").is_file())
 
     def test_data_written_during_render_is_not_swallowed(self):
-        polls = 0
         renders = 0
         render = preview.render_spec_tables
 
-        def tick(_):
-            nonlocal polls
-            polls += 1
-            if polls == 1:
-                draft = spec("results")
-                draft["title"] = "Changed spec."
-                (SPECS / "results.json").write_text(json.dumps(draft))
-            if polls > 2:
-                return True  # stop the watcher
+        def edit():
+            draft = spec("results")
+            draft["title"] = "Changed spec."
+            (SPECS / "results.json").write_text(json.dumps(draft))
 
         def render_then_generate():
             nonlocal renders
@@ -211,8 +200,7 @@ class EditorTests(Restore, PaperServer):
         with patch.dict(preview.PROJECT.config["commands"], {"tables": []}), \
              patch.object(preview, "render_spec_tables", side_effect=render_then_generate), \
              patch.object(preview, "build"):
-            # Through stop_event, not a patched time.sleep: another thread\'s sleep would count as a pass.
-            preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+            _support.watch(2, edit)
         self.assertIn("0.123", table.output_path("results").read_text())
 
 

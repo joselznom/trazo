@@ -19,7 +19,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 import _hang
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support
 from test_mcp import Session, free_port, gone, wait_until
 from test_preview_watch_failures import PreviewCase, get, status
 
@@ -164,16 +164,9 @@ class InProcessDeadlineTests(unittest.TestCase):
             spec = root / "tables/specs/results.json"
             spec.parent.mkdir(parents=True)
             spec.write_text("{}")
-            calls, polls = 0, 0
+            calls = 0
             failing = [sys.executable, "-c", "import sys; sys.exit('the tables command failed')"]
             real_regenerate = preview.regenerate_tables
-
-            def tick(_: float) -> bool:
-                nonlocal polls
-                polls += 1
-                if polls == 1:
-                    spec.write_text("{ }")
-                return polls > 6
 
             def regenerate() -> bool:
                 nonlocal calls
@@ -189,7 +182,7 @@ class InProcessDeadlineTests(unittest.TestCase):
                     patch.dict(preview.STATE, {name: {} for name in preview.DOCS}, clear=True), \
                     patch.dict(preview.WATCHER, {"synced": 0.0, "rebuild": set(), "outputs": []}), \
                     contextlib.redirect_stdout(io.StringIO()):
-                preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+                _support.watch(6, lambda: spec.write_text("{ }"))
                 self.assertIn("the tables command failed", preview.STATE["manuscript"]["error"])
             self.assertEqual(calls, 2, "the failing tables command ran again on later ticks")
 
@@ -199,12 +192,6 @@ class InProcessDeadlineTests(unittest.TestCase):
         self.addCleanup(_hang.end, pids)
         command = _hang.command(pids, shutil.which("pandoc"), "fail-page")
         out_dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        polls = 0
-
-        def tick(_: float) -> bool:
-            nonlocal polls
-            polls += 1
-            return polls > 5
 
         with patch.dict(preview.PROJECT.config["commands"], {"pandoc": command}), \
                 patch.object(preview, "OUT_DIR", out_dir), \
@@ -213,7 +200,7 @@ class InProcessDeadlineTests(unittest.TestCase):
                 patch.dict(preview.WATCHER, {"synced": 0.0, "rebuild": {"manuscript", "supplementary"}, "outputs": []}), \
                 patch.object(preview_watch, "time", Mock(wraps=time, monotonic=Mock(side_effect=itertools.count(1000, 100)))), \
                 contextlib.redirect_stdout(io.StringIO()):
-            preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+            _support.watch(5)
             self.assertIn("rejected", preview.STATE["manuscript"]["error"])
         self.assertEqual([call.args[0] for call in build.call_args_list], ["manuscript", "supplementary"],
                          "a text rejection was retried without a source change")

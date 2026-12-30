@@ -7,9 +7,9 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support
 from test_mcp import Session, free_port, make_project, wait_until
 
 from trazo import preview, preview_watch
@@ -23,27 +23,6 @@ class PreviewTableTests(unittest.TestCase):
             self.assertFalse(preview_watch.own_tables_stage(project))
             with patch.dict(project.config["build"], {"steps": [{"name": "tables"}]}):
                 self.assertTrue(preview_watch.own_tables_stage(project))
-            # Without one, a spec change re-renders the spec tables in-process.
-            with tempfile.TemporaryDirectory() as folder:
-                spec = Path(folder) / "tables/specs/example.json"
-                spec.parent.mkdir(parents=True)
-                spec.write_text("{}")
-                polls = 0
-
-                def tick(_):
-                    nonlocal polls
-                    polls += 1
-                    if polls == 1:
-                        spec.write_text('{"title": "Edited."}')
-                    elif polls > 2:
-                        return True  # stop the watcher
-
-                with patch.object(preview, "ROOT", Path(folder)), \
-                     patch.object(preview, "regenerate_tables", side_effect=AssertionError("ran the generator")), \
-                     patch.object(preview, "render_spec_tables") as render, patch.object(preview, "build"):
-                    # Through stop_event, not a patched time.sleep: another thread\'s sleep would count as a pass.
-                    preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
-                render.assert_called_once()
 
     def test_edit_during_table_regeneration_is_rebuilt_on_next_poll(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -54,15 +33,6 @@ class PreviewTableTests(unittest.TestCase):
             output.parent.mkdir(parents=True)
             source.write_text("original")
             generated = []
-            polls = 0
-
-            def tick(_):
-                nonlocal polls
-                polls += 1
-                if polls == 1:
-                    source.write_text("first edit")
-                if polls > 3:
-                    return True  # stop the watcher
 
             def regenerate():
                 text = source.read_text()
@@ -75,8 +45,7 @@ class PreviewTableTests(unittest.TestCase):
             with patch.object(preview, "ROOT", root), \
                  patch.object(preview, "regenerate_tables", side_effect=regenerate), \
                  patch.object(preview, "build"):
-                # Through stop_event, not a patched time.sleep: another thread\'s sleep would count as a pass.
-                preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+                _support.watch(3, lambda: source.write_text("first edit"))
             self.assertEqual(generated, ["first edit", "second edit"])
             self.assertEqual(output.read_text(), "second edit")
 
@@ -90,19 +59,10 @@ class PreviewTableTests(unittest.TestCase):
             spec.write_text("original")
             output.write_text("original")
             events = []
-            polls = 0
 
             def save_in_table_editor():
                 spec.write_text("edited")
                 output.write_text("edited")
-
-            def tick(_):
-                nonlocal polls
-                polls += 1
-                if polls == 1:
-                    save_in_table_editor()
-                if polls > 3:
-                    return True
 
             def build(name):
                 if events[-1:] != ["build"]:
@@ -115,7 +75,7 @@ class PreviewTableTests(unittest.TestCase):
             with patch.object(preview, "ROOT", root), \
                  patch.object(preview, "regenerate_tables", side_effect=regenerate), \
                  patch.object(preview, "build", side_effect=build):
-                preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+                _support.watch(3, save_in_table_editor)
             self.assertEqual(events, ["build", "generate", "build"])
 
     def test_failed_table_build_is_not_hidden_by_a_manuscript_edit(self):
@@ -127,23 +87,12 @@ class PreviewTableTests(unittest.TestCase):
             manuscript.parent.mkdir(parents=True)
             source.write_text("original")
             manuscript.write_text("original")
-            polls = 0
-
-            def tick(_):
-                nonlocal polls
-                polls += 1
-                if polls == 1:
-                    source.write_text("invalid table text")
-                elif polls == 2:
-                    manuscript.write_text("revised manuscript")
-                else:
-                    return True  # stop the watcher
 
             with patch.object(preview, "ROOT", root), \
                  patch.object(preview, "regenerate_tables", return_value=False), \
                  patch.object(preview, "build") as build:
-                # Through stop_event, not a patched time.sleep: another thread\'s sleep would count as a pass.
-                preview.watch(stop_event=Mock(**{"wait.side_effect": tick}))
+                _support.watch(2, lambda: source.write_text("invalid table text"),
+                               lambda: manuscript.write_text("revised manuscript"))
                 build.assert_not_called()
 
     def test_an_empty_tables_command_runs_the_built_in_stage(self):
