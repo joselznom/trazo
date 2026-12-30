@@ -212,10 +212,7 @@ class FigureTests(PreviewBrowserTestCase):
           field.value = 'Keep this unsaved draft';
           field.dispatchEvent(new Event('input', {bubbles: true}));
         })()""")
-        page = preview.OUT_DIR / "supplementary.html"
-        page.write_text(page.read_text().replace("Diagram caption.", "Updated caption."))
-        with preview.LOCK:
-            preview.STATE["supplementary"]["version"] += 1
+        self.new_build("Diagram caption.", "Updated caption.", "supplementary")
         self.wait_for("Array.from(document.querySelectorAll('.pv-fcap')).some(p => p.textContent === 'Updated caption.')")
         self.wait_for("document.querySelector('.pv-card .pv-where').textContent.includes('text changed')")
         self.assertEqual(self.evaluate("document.querySelector('.pv-card textarea').value"), "Keep this unsaved draft")
@@ -224,10 +221,7 @@ class FigureTests(PreviewBrowserTestCase):
         self.fail_fetches("/__workspace")
         self.open("?view=figures")
         self.wait_for("window.failed > 0 && document.querySelectorAll('.pv-fcard').length === 4")
-        page = preview.OUT_DIR / "supplementary.html"
-        page.write_text(page.read_text().replace("Diagram caption.", "Updated caption."))
-        with preview.LOCK:
-            preview.STATE["supplementary"]["version"] += 1
+        self.new_build("Diagram caption.", "Updated caption.", "supplementary")
         self.evaluate("window.serverUp = true")
         self.wait_for("Array.from(document.querySelectorAll('.pv-fcap')).some(p => p.textContent === 'Updated caption.')")
 

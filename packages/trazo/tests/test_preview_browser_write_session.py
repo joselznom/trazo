@@ -48,8 +48,7 @@ class WriteSessionTests(UndoCase):
             self.settled()
             self.leave()
             self.settled()
-            version = self.built_again(self.source())
-            self.wait_for(f"loaded?.manuscript === {version}")
+            self.shown_again(self.source())
         shown, saved = self.evaluate(SHOWN), self.source()
         for word in words:
             if word.startswith("start") or "undo" not in did:

@@ -43,6 +43,17 @@ class WritingCase(PreviewBrowserTestCase):
             preview.WATCHER["synced"] = time.time()
             return preview.STATE["manuscript"]["version"]
 
+    def shown_again(self, text):
+        """built_again(), once the page has taken that build in place."""
+        version = self.built_again(text)
+        self.wait_for(f"loaded?.manuscript === {version}")
+
+    def new_value(self, text):
+        """The paper's one value (cohort.n, shown in the first paragraph) now reads `text`."""
+        values = _support.ROOT / "data/values.json"
+        self.keep_files(values)
+        values.write_text(values.read_text().replace('"value": 120, "text": "120"', f'"value": {text}, "text": "{text}"'))
+
     def wait_for_banners(self):
         """Wait for the page's first status, which draws the banners above the page and moves its text."""
         self.wait_for("loaded !== null")

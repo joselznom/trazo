@@ -206,6 +206,14 @@ class PreviewBrowserTestCase(unittest.TestCase):
             }};
           }})();"""}, self.session)
 
+    def new_build(self, old, new, doc="manuscript"):
+        """Change the text of the page served for `doc` and raise its version, as a build does; returns the version."""
+        page = preview.OUT_DIR / f"{doc}.html"
+        page.write_text(page.read_text().replace(old, new))
+        with preview.LOCK:
+            preview.STATE[doc]["version"] += 1
+            return preview.STATE[doc]["version"]
+
     def select_second_paragraph(self):
         # A scroll the test just made fires its event on the next frame, and that hides the
         # selection button; let it fire first.

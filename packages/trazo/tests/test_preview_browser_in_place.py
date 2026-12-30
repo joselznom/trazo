@@ -58,20 +58,16 @@ class InPlaceTests(WritingCase):
         self.type("very ")
         self.leave()
         self.wait_for("saves === 0")
-        version = self.built_again(self.source())
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.shown_again(self.source())
         self.assertTrue(self.evaluate("window.samePage === true"))
         self.assertIn("very", self.evaluate("document.querySelector('.pv-page').textContent"))
         self.assert_same_as_a_fresh_load()
 
     def test_new_values_reach_the_page_and_its_value_tips(self):
-        values = _support.ROOT / "data/values.json"
-        self.keep_files(values)
         self.build()
         self.assertEqual(self.evaluate("loadValues().then((v) => v['cohort.n'].text)"), "120")
-        values.write_text(values.read_text().replace('"value": 120, "text": "120"', '"value": 121, "text": "121"'))
-        version = self.built_again(TEXT)
-        self.wait_for(f"loaded?.manuscript === {version}")
+        self.new_value("121")
+        self.shown_again(TEXT)
         self.assertIn("121 fields", self.evaluate("document.querySelector('.pv-page').textContent"))
         self.assertEqual(self.evaluate("loadValues().then((v) => v['cohort.n'].text)"), "121")
 
@@ -93,20 +89,14 @@ class InPlaceTests(WritingCase):
         # The new page comes after the other documents are read again for the same poll.
         self.evaluate("""(() => { const fetch = window.fetch; window.fetch = (url, options) => String(url).startsWith('/manuscript.html')
           ? new Promise((resolve) => setTimeout(resolve, 500)).then(() => fetch(url, options)) : fetch(url, options); })()""")
-        page = preview.OUT_DIR / "manuscript.html"
-        page.write_text(page.read_text().replace("Another paragraph.", "Another paragraph, rewritten."))
-        with preview.LOCK:
-            preview.STATE["manuscript"]["version"] += 1
+        self.new_build("Another paragraph.", "Another paragraph, rewritten.")
         self.wait_for("document.querySelector('[data-label=\"Introduction ¶2\"]')?.textContent.includes('rewritten')")
         self.assertEqual(self.evaluate(cites), 1)
 
     def test_go_to_text_finds_a_figure_whose_caption_changed_while_it_was_enlarged(self):
         self.open()
         self.evaluate("window.samePage = true; document.querySelector('[id=\"fig:external\"] img').click()")
-        page = preview.OUT_DIR / "manuscript.html"
-        page.write_text(page.read_text().replace("External image.", "External image, rewritten."))
-        with preview.LOCK:
-            preview.STATE["manuscript"]["version"] += 1
+        self.new_build("External image.", "External image, rewritten.")
         self.wait_for("document.getElementById('fig:external').textContent.includes('rewritten')")
         self.evaluate("document.querySelector('[data-lb=go]').click()")
         self.wait_for("document.getElementById('fig:external').classList.contains('pv-flash')")

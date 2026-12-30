@@ -180,9 +180,7 @@ class ShellTests(PreviewBrowserTestCase):
                       "area.value = 'Keep this new draft'; "
                       "area.dispatchEvent(new Event('input', {bubbles: true}))")
         # A new section: a build the page cannot take in place.
-        page.write_text(page.read_text().replace("</section>", '</section><section class="level1" id="more"><h1>More</h1></section>', 1))
-        with preview.LOCK:
-            preview.STATE["manuscript"]["version"] += 1
+        self.new_build("</section>", '</section><section class="level1" id="more"><h1>More</h1></section>')
         self.wait_for("!document.querySelector('.pv-hold').hidden")
         self.assertEqual(self.evaluate("performance.timeOrigin"), before["time"])
         self.assertEqual(self.evaluate("document.querySelector('.pv-editor textarea').value"), "Keep this new draft")
@@ -231,7 +229,6 @@ class ShellTests(PreviewBrowserTestCase):
             self.wait_for(f"performance.timeOrigin !== {origin} && document.readyState === 'complete'")
 
     def test_a_build_between_serving_the_page_and_its_first_status_still_reaches_it(self):
-        page = preview.OUT_DIR / "manuscript.html"
         # The page's status requests wait in the browser until released, so
         # the next build lands after it was served and before it polls.
         hold = self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
@@ -246,10 +243,7 @@ class ShellTests(PreviewBrowserTestCase):
         try:
             self.chrome.call("Page.navigate", {"url": self.url}, self.session)
             self.wait_for("document.readyState === 'complete' && document.body?.innerText.includes('Another paragraph.')")
-            page.write_text(page.read_text().replace("Another paragraph.", "Next build."))
-            with preview.LOCK:
-                preview.STATE["manuscript"]["version"] += 1
-                version = preview.STATE["manuscript"]["version"]
+            version = self.new_build("Another paragraph.", "Next build.")
             self.evaluate("window.released = true")
             self.wait_for(f"document.body?.innerText.includes('Next build.') && loaded?.manuscript === {version}")
         finally:
