@@ -66,6 +66,9 @@ A paper now carries much shorter agent instructions.
   figure is generated from the data (#81).
 - The Problems table in the paper's README quotes the message trazo prints
   when the preview's port is taken, and says how to use another port (#81).
+- When the trazo install on your computer is damaged, the plugin says that
+  trazo is not set up and asks the agent to run setup. Before, it said that
+  trazo was too old and asked for an update (#83).
 
 ### Removed
 
