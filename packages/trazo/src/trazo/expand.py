@@ -28,7 +28,7 @@ VALUES_HINT = PROJECT.command_hint("values")
 # Groups: the key and the optional format name ("" without one).
 KEY_PATTERN = r"\{\{v:([A-Za-z0-9_.\-]+)(?:\|([A-Za-z0-9_.\-]+))?\}\}"
 PLACEHOLDER = re.compile(KEY_PATTERN)
-INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)+?\1")
+INLINE_CODE = re.compile(r"(?P<ticks>`+)(?:(?!(?P=ticks)).)+?(?P=ticks)")
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 
 

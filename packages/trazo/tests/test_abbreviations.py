@@ -55,6 +55,15 @@ class AbbreviationTests(unittest.TestCase):
                 text = hidden + "\n\nThis prose must survive.\n\n# Results\n\nResults.\n"
                 self.assertEqual(abbreviations.render(text, DEFAULTS["abbreviations"]), text)
 
+    def test_code_that_names_a_comment_mark_hides_nothing(self):
+        for code in ("A page opens a comment with `<!--`.", "```html\n<!--\n```", "~~~\n\n<!--\n\n~~~"):
+            with self.subTest(code=code):
+                self.assertEqual([entry["term"] for entry in abbreviations.entries(code + "\n\n" + LIST)], ["AUC", "CI"])
+        for comment in ("<!-- one ` mark -->", "<!--\n```\n-->"):
+            with self.subTest(comment=comment):
+                self.assertEqual([entry["term"] for entry in abbreviations.entries(
+                    comment + "\n\n" + LIST + "\nThe ` mark.\n")], ["AUC", "CI"])
+
     def test_a_heading_inside_a_list_leaves_the_next_section_whole(self):
         text = "# Abbreviations\n## Abbreviations\n:   Nested\n:   Twice\n\n# Methods\n\nKeep me.\n"
         for style in ("table", "list", "inline"):
@@ -255,7 +264,7 @@ class AbbreviationCheckTests(unittest.TestCase):
         (self.source.parent / "parts/terms.md").write_text("CI\n:   Confidence interval\n\nAUC\n:   Area under the curve\n")
         found = self.findings("# Abstract {#abstract}\n\n!include parts/abstract.md\n\n"
                               "# Methods\n\nArea under the curve (AUC).\n\n"
-                              "# Abbreviations\n\n!include parts/terms.md\n")
+                              "# Abbreviations\n\n!include  parts/terms.md\n")
         self.assertEqual([(item["label"], item["value"], item["file"], item["line"]) for item in found],
                          [("Listed but unused", "CI", "manuscript/main/parts/terms.md", 1),
                           ("Define at first use", "AUC", "manuscript/main/parts/abstract.md", 1)])

@@ -14,9 +14,14 @@ from bisect import bisect_right
 from html import escape
 from html.parser import HTMLParser
 
+from .expand import INLINE_CODE, include_lines, resolve_include, table_lines
 from .project import PROJECT
+from .submission_check import COMMENT, prose, relative, section_place, sections
 
 TOKEN = r"[A-Za-z][A-Za-z0-9]*(?:-\d+)*"
+FENCE = (r"(?m:^)[^\S\n]*(?P<run>(?P<mark>[`~])(?P=mark){2,}).*"
+         r"(?:\n(?:.*\n)*?[^\S\n]*(?P=run)(?P=mark)*[^\S\n]*(?=\n|\Z)|[\s\S]*)")
+CODE_OR_COMMENT = re.compile(rf"(?P<fence>{FENCE})|{INLINE_CODE.pattern}|(?P<comment>{COMMENT.pattern})")
 
 
 def tokens(text, terms=()):
@@ -43,15 +48,18 @@ def is_section(section):
 
 
 def lists(text):
-    from .submission_check import sections
     return [section for section in sections(mask(text)) if is_section(section)]
 
 
+def blank(text, *kinds):
+    """`text` with its fenced code ("fence") or comments ("comment") blanked, offsets and lines kept.
+    Code that names a comment mark starts no comment, and a comment starts no code."""
+    return CODE_OR_COMMENT.sub(lambda match: re.sub(r"[^\n]", " ", match[0])
+                               if any(match[kind] for kind in kinds) else match[0], text)
+
+
 def mask(text):
-    from .expand import fenced_lines
-    text = re.sub(r"<!--[\s\S]*?(?:-->|$)", lambda match: re.sub(r"[^\n]", " ", match[0]), text)
-    return "".join(re.sub(r"[^\n]", " ", line) if literal else line
-                   for line, literal in fenced_lines(text.splitlines(keepends=True)))
+    return blank(text, "fence", "comment")
 
 
 def parsed_lists(text):
@@ -107,7 +115,7 @@ def parsed_lists(text):
             unreadable.append(section)
         else:
             if uncommented is None:
-                uncommented = re.sub(r"<!--[\s\S]*?(?:-->|$)", lambda match: re.sub(r"[^\n]", " ", match[0]), text)
+                uncommented = blank(text, "comment")
             # This list's text without its entries: copying the whole
             # document once per entry made a long list slow.
             base = section["body"]
@@ -166,7 +174,6 @@ def render(text, settings):
 
 
 def clean(text, objects=False):
-    from .submission_check import prose
     text = prose(text)
     patterns = [r"<!--[\s\S]*?-->", r"\[(?:PLACEHOLDER|TODO|TBD)\b[^\]]*\]",
                 r"\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]",
@@ -178,7 +185,6 @@ def clean(text, objects=False):
         patterns = [r"!\[(?:[^\[\]]|\[[^\]]*\])*\]\([^)]*\)(?:\{[^}]*\})?",
                     r"(?ms)^:{3,}\s*\{[^}]*\.table-note[^}]*\}.*?^:{3,}\s*$",
                     r"(?m)^\s*\|.*$", r"(?m)^\s*(?:Table:?|Figure:?|:)\s+.*$", *patterns]
-        from .expand import table_lines
         lines = text.splitlines(keepends=True)
         covered = table_lines(lines)
         text = "".join(re.sub(r"[^\n]", " ", line) if index in covered else line for index, line in enumerate(lines))
@@ -220,19 +226,20 @@ def canonical(token, known):
 
 
 def document_sources(project, name):
-    from .expand import resolve_include
     result = []
 
     def visit(path, stack=()):
         if path.resolve() in stack:
             raise ValueError(f"circular include: {path}")
         text = path.read_text(encoding="utf-8")
-        start = 0
-        from .submission_check import prose
-        for match in re.finditer(r"(?m)^!include (.+)$", prose(text)):
-            result.append((path, text[start:match.start()], text.count("\n", 0, start)))
-            visit(resolve_include(text[match.start(1):match.end(1)], path), (*stack, path.resolve()))
-            start = match.end()
+        start = line_start = 0
+        for line, target in include_lines(text):
+            line_end = line_start + len(line)
+            if target is not None:
+                result.append((path, text[start:line_start], text.count("\n", 0, start)))
+                visit(resolve_include(target, path), (*stack, path.resolve()))
+                start = line_end
+            line_start = line_end + 1
         result.append((path, text[start:], text.count("\n", 0, start)))
 
     for path in project.document_files(name):
@@ -246,7 +253,6 @@ def document_text(project, name):
 
 def check(project, name):
     from . import counts, frontmatter
-    from .submission_check import relative, section_place, sections
     sources = document_sources(project, name)
     text = "\n\n".join(chunk for _, chunk, _ in sources)
     spans, start = [], 0
