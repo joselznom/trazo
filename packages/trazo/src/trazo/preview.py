@@ -32,7 +32,7 @@ The Source tab is a plain text editor for the Markdown file behind the
 section in view (it follows the scroll while there are no unsaved edits; the
 file picker chooses another). Click a paragraph marker to open it at that
 paragraph. Saving (Cmd/Ctrl+S) writes
-only existing .md files under manuscript/main or manuscript/supplementary,
+only existing .md files in any of the documents' folders (SOURCE_ROOTS),
 refuses with 409 if the file changed on disk since it was loaded, and keeps
 the previous text in .trazo/review/file_history.json for "Undo save" (also
 refused if the file changed since). The page reloads after the rebuild, but
@@ -99,8 +99,7 @@ This module holds the preview's paths and state, the routes and the CLI; the
 work lives in preview_comments, preview_sources (the Source tab),
 preview_blocks and preview_block_save (writing on the page),
 preview_edit_review, preview_captions, preview_render, preview_watch and preview_full_build, which
-read that state from here when they run, and is imported back under its old
-names.
+read that state from here when they run.
 
     trazo preview serve [--port 8765]  build, watch, and serve on 127.0.0.1
     trazo preview build                build once into .trazo/build/preview/
@@ -113,8 +112,6 @@ names.
 import argparse
 import json
 import os
-import re
-import subprocess  # noqa: F401  (tests patch preview.subprocess.run)
 import sys
 import threading
 import time
@@ -128,19 +125,15 @@ from .local_server import RequestError as CommentError
 from .preview_block_format import change_format
 from .preview_block_save import change_block
 
-# Moved to their own modules; imported back because callers and tests use preview.<name>.
+# Callers and tests use the names below as preview.<name>.
 from .preview_captions import (  # noqa: F401
-    caption_source,
     change_figure_text,
     change_table_caption,
     get_figure_text,
     get_table_caption,
-    with_table_note,
 )
 from .preview_comments import (  # noqa: F401
     PreviewComments,
-    PreviewHistory,
-    anchor_field,
     change_comments,
     comments_payload,
     comments_stamp,
@@ -155,23 +148,15 @@ from .preview_full_build import (  # noqa: F401
 )
 from .preview_mentions import references
 from .preview_render import (  # noqa: F401
-    diagram_links,
     doc_files,
     render,
-    strip_html_comments,
-    table_spec_labels,
 )
 from .preview_sources import (  # noqa: F401
     change_source,
     get_source,
     latest_change,
     locate_source,
-    read_include_from,
-    read_source,
-    save_file_history,
-    sha256_of,
     source_path,
-    source_state,
 )
 from .preview_status import status
 from .preview_watch import (  # noqa: F401
@@ -185,7 +170,7 @@ from .preview_watch import (  # noqa: F401
 )
 from .project import ASSETS_DIR, PROJECT
 from .review_storage import REVIEW_DIR, StoreError
-from .server import Handler, serve, serve_from_terminal, served_counts  # noqa: F401  # compatibility: preview.Handler remains public
+from .server import Handler, serve_from_terminal, served_counts  # noqa: F401
 
 ROOT = PROJECT.root
 OUT_DIR = PROJECT.path("build") / "preview"
@@ -199,8 +184,6 @@ FILE_HISTORY_BYTES = 20_000_000
 DOCS = PROJECT.documents  # name -> folder of Markdown sections
 SOURCE_ROOTS = tuple(dict.fromkeys(str(folder.relative_to(ROOT)) for name in DOCS
                                   for folder in PROJECT.document_roots(name)))
-# Repository paths the page may load (figures only), and trazo's assets.
-SERVED_PREFIXES = ("figures/",)
 ASSET_URL = "__assets/preview/"
 PREVIEW_ASSETS = ASSETS_DIR / "preview"
 # The viewer: classic scripts in assets/preview, loaded in this order after
@@ -250,7 +233,6 @@ LOCK = threading.Lock()
 WATCHER = {"synced": 0.0, "written": 0.0, "rebuild": set(), "outputs": [], "wake": None}
 
 LOCATE_LOW = 0.45  # below this a match is not trusted
-DIAGRAM_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 # A spec or data change re-renders the spec tables in-process
 # (trazo.table.render_all); a spec change reruns the project's own tables
 # stage instead when it has one (preview_watch).

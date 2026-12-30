@@ -8,7 +8,7 @@ import json
 import os
 import re
 
-from . import pandoc_run, preview_edit_review, processes, table
+from . import pandoc_run, preview_edit_review, processes, table, workspace
 from .expand import FENCE, ValuesError, expand_files
 from .frontmatter import MetadataUnavailable
 from .numbering import metadata_file
@@ -62,16 +62,6 @@ def doc_files(name):
     return files
 
 
-def diagram_links():
-    from .workspace import diagram_links as links
-    return links()
-
-
-def table_spec_labels():
-    """Tables that "Edit table" opens in the table editor: tables/specs/<label>.json."""
-    return table.all_labels()
-
-
 def hand_table_labels():
     """The tables typed by hand, which the Figures & Tables cards name as such."""
     def typed(label):
@@ -121,8 +111,8 @@ def render(name, out_dir, *, for_counts=False):
             f'window.PREVIEW_TITLES = {json.dumps(preview.PROJECT.titles).replace("</", "<" + chr(92) + "/")};\n'
             f'window.PREVIEW_NUMBER_PREFIXES = {json.dumps(preview.PROJECT.number_prefixes).replace("</", "<" + chr(92) + "/")};\n'
             f'window.PREVIEW_TITLE_PREFIXES = {json.dumps(title_prefixes(preview.PROJECT)).replace("</", "<" + chr(92) + "/")};\n'
-            f'window.PREVIEW_DIAGRAMS = {json.dumps(diagram_links())};\n'
-            f'window.PREVIEW_TABLE_SPECS = {json.dumps(table_spec_labels())};\n'
+            f'window.PREVIEW_DIAGRAMS = {json.dumps(workspace.diagram_links())};\n'
+            f'window.PREVIEW_TABLE_SPECS = {json.dumps(table.all_labels())};\n'
             f'window.PREVIEW_TABLE_HAND = {json.dumps(hand_table_labels())};</script>\n'
             f'<script type="application/json" id="pv-edit-ids">{json.dumps(shown())}</script>\n'
             '<script src="/__assets/app/app.js"></script>\n'

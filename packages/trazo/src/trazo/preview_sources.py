@@ -26,8 +26,8 @@ from .review_storage import StoreError, keep_newest, quarantine, read_list, revi
 def source_path(file):
     """Resolve a repo-relative manuscript .md path to (path, canonical name).
 
-    Accepts only existing regular files under a document folder
-    (manuscript/main or manuscript/supplementary): no absolute paths, `..`, trailing slash,
+    Accepts only existing regular files in any of the documents' folders
+    (SOURCE_ROOTS): no absolute paths, `..`, trailing slash,
     symlinks, or names that differ in case from the directory entry. The
     canonical name (posix path relative to the repo) keys history and replies.
     """
