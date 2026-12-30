@@ -73,7 +73,7 @@ def create(root: Path, load: bool) -> dict:
             figure = f"figures/output/diagrams/bench{i:02d}.png"
             (root / figure).write_bytes(plot_png(i))
             text.append(f"\n![Synthetic sensitivity plot {i}.]({figure}){{#fig:bench{i:02d}}}\n")
-        (root / "manuscript/main/06_validation.md").write_text("\n".join(text), encoding="utf-8")
+        (root / "manuscript/main/60-validation.md").write_text("\n".join(text), encoding="utf-8")
     command(root, "build")
     markdown = "\n".join(p.read_text() for p in sorted((root / "manuscript").rglob("*.md")))
     spec_files = [p for p in (root / "tables/specs").glob("*.json") if not p.name.startswith("_")]
