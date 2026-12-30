@@ -90,11 +90,11 @@ def build(template: str, answers: dict, files: dict[str, bytes], skip_if_exists:
 
 
 def version_key(tag: str) -> tuple[int, ...]:
-    """`vX.Y.Z` (or `vX.Y.Z-N-gHASH`, as `git describe` gives) as numbers."""
-    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:-(\d+)-g[0-9a-f]+)?", str(tag))
+    """`vX.Y.Z` as numbers."""
+    match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", str(tag))
     if not match:
         raise ValueError(f"cannot read the template version {tag!r} (expected vX.Y.Z)")
-    return tuple(int(part or 0) for part in match.groups())
+    return tuple(int(part) for part in match.groups())
 
 
 def read(folder: Path) -> dict:

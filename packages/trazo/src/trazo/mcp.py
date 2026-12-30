@@ -114,10 +114,7 @@ def build(args, run):
 
 def check(args, run):
     project = load(args)
-    result = run(project, "submission", "check", "--json")
-    if result.returncode:
-        raise ToolError(result.stderr.strip() or f"trazo submission check exited with {result.returncode}")
-    return json.loads(result.stdout)
+    return json_result(run(project, "submission", "check", "--json"), "submission check")
 
 
 def json_result(result: subprocess.CompletedProcess, command: str):

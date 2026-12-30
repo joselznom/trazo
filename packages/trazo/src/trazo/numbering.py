@@ -56,7 +56,6 @@ def metadata(document: str) -> dict:
 
 def metadata_file(document: str, folder: Path) -> Path:
     """Write atomically beside a build, preserving the mtime when unchanged."""
-    folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{document}-numbering.json"
     content = json.dumps(metadata(document), ensure_ascii=False, indent=2) + "\n"
     if path.is_file() and path.read_text(encoding="utf-8") == content:

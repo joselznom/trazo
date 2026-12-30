@@ -46,7 +46,6 @@ from .review_storage import read_object, write_json
 NAME = "trazo"
 DATA_ENV = "TRAZO_DATA_DIR"
 MACHINE_FILE = "machine.json"
-TOOLS = ("uv", "python", "pandoc", "chrome")
 DEFAULT_PANDOC = ["pandoc"]
 # Where Homebrew puts Pandoc; a GUI-launched app's PATH lacks these folders.
 PANDOC_LOCATIONS = ("/opt/homebrew/bin/pandoc", "/usr/local/bin/pandoc")

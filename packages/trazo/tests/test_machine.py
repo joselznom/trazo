@@ -107,7 +107,7 @@ class MachineFileTests(ToolFolderCase):
         self.assertEqual(on_disk, data)
         self.assertEqual(data["trazo"], machine.__version__)
         tools = data["tools"]
-        self.assertEqual(sorted(tools), sorted(machine.TOOLS))
+        self.assertEqual(sorted(tools), ["chrome", "pandoc", "python", "uv"])
         self.assertEqual(tools["uv"], {"path": str(uv), "version": "uv 0.13.5 (abc 2026-10-22)",
                                        "found": "data folder"})
         self.assertEqual(tools["pandoc"], {"path": str(self.bin / "pandoc"), "version": "pandoc 3.9.0.2",

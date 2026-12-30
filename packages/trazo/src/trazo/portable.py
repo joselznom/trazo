@@ -148,8 +148,6 @@ def _exchange_call() -> Any:
     """The native swap of two paths, or None where the C library has none."""
     import ctypes
     libc = _libc()
-    if libc is None:
-        return None
     if sys.platform == "darwin":
         renamex_np = libc.renamex_np
         renamex_np.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_uint]
