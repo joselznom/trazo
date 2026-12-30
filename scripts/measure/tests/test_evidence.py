@@ -134,7 +134,6 @@ class ProfileSummaryTests(unittest.TestCase):
             self.assertEqual([row["overlapping_span_seconds"] for row in summarize(folder)],
                              [{"cold-0": .5}, {"cold-1": .5}, {"warm-0": .5}, {"warm-0": .5}])
 
-
     def test_a_profiled_preview_records_its_programs_and_every_scan_of_the_watch_loop(self) -> None:
         with tempfile.TemporaryDirectory(prefix="trazo-measure-test-") as directory:
             paper, profile = Path(directory, "paper"), Path(directory, "profile")

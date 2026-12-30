@@ -269,7 +269,6 @@ def check(project: Path) -> None:
         run([".trazo/trazo", "build"])
         exported_inputs(17)
 
-        # The build must also order image generation before diagram export.
         figure_script.write_bytes(original_script)
         build("build", "--doc", "manuscript")
         exported_inputs(17)
@@ -281,7 +280,6 @@ def check(project: Path) -> None:
         build("build", "--doc", "manuscript")
         assert (png.stat().st_mtime_ns, docx.stat().st_mtime_ns) == (previous_png, previous_docx)
         data.write_bytes(original_data)
-        figure_script.write_bytes(original_script)
         diagram.write_bytes(original_diagram)
         build("build", "--doc", "manuscript")
 
