@@ -6,10 +6,12 @@
   // Substituted values and in-text citations (hover or focus).
   let valuesPromise = null;
   pageRefreshes.push(() => { valuesPromise = null; });  // a new build may bring new values
-  // The paper's values, or null when they cannot be read; the next call then asks again.
-  const loadValues = () => (valuesPromise = valuesPromise
-    || App.api("/__values").then(({ ok, data }) => (ok ? data : null)).catch(() => null)
-      .then((values) => { if (!values) valuesPromise = null; return values; }));
+  async function askValues() {
+    const { ok, data } = await App.api("/__values").catch(() => ({ ok: false }));
+    if (!ok) valuesPromise = null;
+    return ok ? data : null;
+  }
+  const loadValues = () => (valuesPromise = valuesPromise || askValues());
   setUpBlocks((root) => within(root, ".pv-val").forEach((el) => { el.tabIndex = 0; }));
   const TIP_TARGET = ".pv-val, .citation a[href^='#ref-']";
   async function showTip(target) {
