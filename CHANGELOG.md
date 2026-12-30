@@ -24,6 +24,8 @@ A paper now carries much shorter agent instructions.
 
 - `trazo table new LABEL --data NAME` says which command writes the data when
   it does not exist yet.
+- The metadata of a new paper no longer has `numbersections`, a setting that
+  had no effect (#81).
 
 ### Fixed
 
@@ -53,6 +55,18 @@ A paper now carries much shorter agent instructions.
   Windows line endings.
 - On Windows, a save no longer loses what another program writes to the same
   file at that moment: the text is kept beside the paper's other conflict copies.
+- Git no longer skips research files without a message. The paper's
+  `.gitignore` hid folders named `lib`, `build`, `downloads`, `parts`, `var`,
+  `target` or `cover` and files such as `*.log` and `*.spec`, so a coauthor's
+  copy lacked them. It still hides credentials, caches, virtual environments
+  and `output/` (#81).
+- A paper created without the example no longer shows the values A and B of a
+  column named `group` as "Group A" and "Group B" in its tables (#81).
+- The example paper's declaration names the data file that exists,
+  `data/raw/example.csv`, and its cover letter no longer says that every
+  figure is generated from the data (#81).
+- The Problems table in the paper's README quotes the message trazo prints
+  when the preview's port is taken, and says how to use another port (#81).
 
 ### Removed
 
@@ -80,6 +94,14 @@ A paper now carries much shorter agent instructions.
   `trazo diagram check NAME --exports` and `trazo diagram export NAME --force`.
   The lists of diagrams and embedded charts and the reply to a diagram save no
   longer include the fields no page read (#80).
+- `trazo update` replaces the paper's `.gitignore` if you never edited it, so
+  files that git hid until now, such as logs, databases or large downloads, may
+  show up. Run `git status` before your next `git add -A`, and add a line to
+  `.gitignore` for each file you do not want to save. If you had edited the
+  file, the new version arrives as `.gitignore.new` (#81).
+- A paper created without the example keeps its old table labels. If its tables
+  show "Group A" and "Group B" where your data says A and B, delete the `group`
+  entry under `maps` in `tables/specs/_shared.json` (#81).
 
 ## v1.3.0 (2026-12-04)
 
