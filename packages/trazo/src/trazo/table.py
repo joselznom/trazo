@@ -19,7 +19,7 @@ folders are [paths] table_specs, table_data and table_output in trazo.toml.
     trazo table describe LABEL              fields, values, columns, rows, the table
     trazo table patch LABEL OPS.json        (OPS.json may be "-" for stdin)
     trazo table patch --shared OPS.json     set formats.* / maps.* in _shared.json
-    trazo table undo [LABEL]                the last change (of LABEL's spec only)
+    trazo table undo [LABEL]                the last change (or LABEL's last one)
     trazo table list [--json]               label, data, status (ok/stale/error)
     trazo table comments [LABEL] [--all]    open table comments (--all: every state)
     trazo table resolve ID "reply"          answer a comment; it moves to review

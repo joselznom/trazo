@@ -297,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--shared", action="store_true",
                    help="set formats.* and maps.* in _shared.json, then render every table")
     p = sub.add_parser("undo", help="revert the last table spec, shared or comment change")
-    p.add_argument("label", nargs="?", help="only this table's last spec change")
+    p.add_argument("label", nargs="?", help="only this table: its spec, or a shared edit made from its editor")
     p = sub.add_parser("comments", help="list open table comments")
     p.add_argument("label", nargs="?", help="only this table")
     p.add_argument("--all", action="store_true", help="every state, with threads")
