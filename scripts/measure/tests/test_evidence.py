@@ -46,6 +46,15 @@ class CrashBoundaryTests(unittest.TestCase):
                     self.assertTrue(killed["injection_hit"])
                     self.assertEqual((paper / file).read_bytes(), new if stage == "after_replace" else old)
 
+    def test_a_preview_that_cannot_be_built_is_not_a_successful_run(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="trazo-measure-test-") as directory:
+            paper = Path(directory, "paper")
+            create(paper, False)
+            self.assertEqual(launch(paper, "preview", Path(directory, "good.json"))["result"].get("status"), 0)
+            with (paper / USER_FILES["source"]).open("a", encoding="utf-8") as handle:
+                handle.write("\n\n{{v:does_not_exist}}\n")
+            self.assertEqual(launch(paper, "preview", Path(directory, "broken.json"))["result"].get("status"), 1)
+
 
 class AcceptedExceptionTests(unittest.TestCase):
     def test_a_warned_success_needs_the_new_text_published_and_the_old_text_in_history(self) -> None:

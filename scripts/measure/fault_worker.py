@@ -23,8 +23,7 @@ def run(root: Path, operation: str, output: Path, fault: str, site: str) -> None
         elif operation == "export":
             result = {"status": diagram.main(["export", "--all"])}
         else:
-            preview.build("manuscript")
-            result = {"state": preview.STATE["manuscript"]}
+            result = {"status": 0 if preview.build("manuscript") else 1, "state": preview.STATE["manuscript"]}
         dump(output, result)
         return
     source = "manuscript/main/10-introduction.md"
