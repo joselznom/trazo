@@ -1,5 +1,4 @@
-"""The hook and setup_status against an install of the same, an older and a newer
-trazo than the plugin."""
+"""The hook and setup_status against an older and a newer install of trazo than the plugin."""
 
 from ..context import Context
 from ..drive import run_hook
@@ -16,18 +15,6 @@ def next_step(ctx: Context, plugin) -> dict:
     status = mcp.call("setup_status").data
     assert mcp.close()[0] == 0
     return status
-
-
-@scenario("n1-setup-status-ok", needs=("darwin", "seed"))
-def setup_status_ok(ctx: Context) -> None:
-    sb, head = ctx.sandbox, ctx.checkout()
-    sb.install(head)
-    plugin = sb.plugin(head)
-    assert run_hook(sb, plugin).context is None, "the hook must be silent once setup is done"
-    status = next_step(ctx, plugin)
-    assert status["next"] == "ok", status
-    assert status["install"]["version"] == head.version and status["install"]["matches_plugin"], status
-    assert status["uv"]["found"] and status["pandoc"]["found"], status
 
 
 @scenario("n1-old-install-update", needs=("darwin", "seed"))

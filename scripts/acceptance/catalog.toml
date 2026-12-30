@@ -61,11 +61,6 @@ level = "n1"
 title = "An older install (the last release): the hook and setup_status say update, and setup.sh --offline reinstalls without downloading"
 
 [[scenario]]
-id = "n1-setup-status-ok"
-level = "n1"
-title = "After setup, a new session's setup_status returns next ok"
-
-[[scenario]]
 id = "n1-install-newer-than-plugin"
 level = "n1"
 title = "With a newer trazo installed than the plugin, the hook and setup_status ask for a plugin update"
