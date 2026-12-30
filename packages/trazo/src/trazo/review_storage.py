@@ -25,7 +25,6 @@ from .portable import lock, replace, sync, sync_folder, try_lock, unlock
 from .project import PROJECT
 
 ROOT = PROJECT.root
-# PREVIEW_REVIEW_DIR overrides the project review folder.
 REVIEW_DIR = Path(os.environ.get("PREVIEW_REVIEW_DIR") or PROJECT.path("review"))
 LOCK_PATH = REVIEW_DIR / ".lock"
 _THREAD_LOCK = threading.Lock()

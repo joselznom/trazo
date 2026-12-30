@@ -1,8 +1,9 @@
-"""Review comments on diagrams and tables, shared by their editors and CLIs.
+"""Review comments on documents, diagrams and tables, shared by the preview,
+the editors and their CLIs.
 
-One JSON list per tool (.trazo/review/diagram_comments.json,
+One JSON list per tool (.trazo/review/comments.json, diagram_comments.json,
 table_comments.json). A comment is {id, <scope>: name, target?, comment,
-status, replies, created}, where <scope> is "diagram" or "table". States
+status, replies, created}, where <scope> is "doc", "diagram" or "table". States
 follow the preview: open (the author wrote it), review (the agent replied
 with `resolve`), done (only the author marks it; `resolved` holds the time).
 purge deletes comments for good: they leave the store and every history
@@ -30,6 +31,7 @@ comment change of that scope; 409 when the comment changed since, or when
 
 from __future__ import annotations
 
+import copy
 import json
 import time
 import uuid
@@ -55,10 +57,6 @@ def thread_of(comment: dict[str, Any]) -> list[dict[str, Any]]:
         replies.insert(0, {"by": "agent", "text": comment["reply"],
                            "time": comment.get("created", "")})
     return replies
-
-
-def copy(value: Any) -> Any:
-    return json.loads(json.dumps(value))
 
 
 def upgraded(comment: Comment) -> Comment:
@@ -222,14 +220,15 @@ class CommentStore:
             if op == "add":
                 item = self.new_comment(request)
                 comments.append(item)
-                changes, label = [(item, None)], "add comment"
+                changes: list[tuple[Comment, Comment | None]] = [(item, None)]
+                label = "add comment"
             else:
                 changes = []
                 for comment_id in ids_field(request):
                     found = [i for i, c in enumerate(comments) if c.get("id") == comment_id]
                     if not found:
                         raise NotFound(f"no comment with id {comment_id}")
-                    before = copy(comments[found[0]])
+                    before = copy.deepcopy(comments[found[0]])
                     item = comments[found[0]] = upgraded(comments[found[0]])
                     label = self.apply(item, op, request)
                     changes.append((item, before))
@@ -259,7 +258,7 @@ class CommentStore:
         return {"id": uuid.uuid4().hex[:12], "time": now(), "at": time.time_ns(), "kind": "comments",
                 self.scope: names.pop() if len(names) == 1 else None,
                 "label": self.label(changes, label),
-                "changes": [{"id": item["id"], "before": before, "after": copy(item)}
+                "changes": [{"id": item["id"], "before": before, "after": copy.deepcopy(item)}
                             for item, before in changes]}
 
     def label(self, changes: list[tuple[Comment, Comment | None]], label: str) -> str:
@@ -297,8 +296,7 @@ class CommentStore:
         elif by == "agent":
             new_status = "review"
         else:
-            new_status = "open" if item.get("status") in ("review", "done") \
-                else item.get("status", "open")
+            new_status = "open"
         item["replies"].append({"by": by, "text": text.strip(),
                                 "time": time.strftime("%Y-%m-%d %H:%M")})
         set_status(item, new_status)
