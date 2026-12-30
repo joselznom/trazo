@@ -13,6 +13,7 @@ from unittest import mock
 import _path  # noqa: F401
 from acceptance import auto, limits, registry, report
 from acceptance.context import Shared
+from acceptance.evidence import Evidence
 from acceptance.registry import Entry
 
 spec = importlib.util.spec_from_file_location("acceptance_run_auto", Path(__file__).resolve().parents[1] / "run.py")
@@ -226,6 +227,17 @@ class SeedBuildTests(unittest.TestCase):
             self.assertIn(str(failure).splitlines()[0], message)
             self.assertLessEqual(len(message.splitlines()), 6)
             self.assertTrue(message.splitlines()[-1].endswith("make acceptance-auto AUTO=push"))
+
+    def test_the_report_says_how_long_the_setup_took(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            script = Path(tmp).resolve() / "plugin/plugin/scripts/setup.sh"
+            script.parent.mkdir(parents=True)
+            script.write_text("sleep 0.3\n")
+            log = Evidence()
+            with (mock.patch.object(run.versions, "checkout_plugin", return_value=mock.Mock(path=script.parents[2])),
+                  contextlib.redirect_stderr(io.StringIO())):
+                run.make_seed(Namespace(auto=None, online=True), Shared(Path(tmp).resolve() / "cache"), True, log)
+        self.assertGreaterEqual(log.items[0]["seconds"], 0.3)
 
     def test_a_build_that_fails_in_a_push_ends_the_run_as_a_stop(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "make_seed", side_effect=run.versions.VersionError("no network")):

@@ -215,7 +215,7 @@ class SeedBuildTests(unittest.TestCase):
             f'sleep 1\necho second > "$TRAZO_DATA_DIR/b"\n')
 
     def build(self, cache, **options):
-        return seed.build(cache, self.plugin, minimal_env, lambda argv, done: None, **options)
+        return seed.build(cache, self.plugin, minimal_env, lambda *_: None, **options)
 
     def test_two_builders_make_one_seed_and_neither_deletes_the_others_files(self):
         cache = self.tmp / "cache"
@@ -261,7 +261,7 @@ class SeedBuildTests(unittest.TestCase):
                     lambda h, d: {"PATH": "/usr/bin:/bin", "HOME": str(home), "TRAZO_DATA_DIR": str(d)},
                     lambda h, d: {"PATH": "/usr/bin:/bin", "TRAZO_DATA_DIR": str(d)}):  # no HOME: the real one
             with self.assertRaises(guard.GuardError):
-                seed.build(self.tmp / "cache", self.plugin, env, lambda argv, done: None, home=home)
+                seed.build(self.tmp / "cache", self.plugin, env, lambda *_: None, home=home)
         self.assertFalse(self.runs.exists())
         self.assertFalse((self.tmp / "cache").exists(), "a refused build still made the cache")
 

@@ -95,8 +95,8 @@ def make_seed(args: argparse.Namespace, shared: Shared, wanted: bool, log: Evide
           file=sys.stderr, flush=True)
     try:
         plugin = versions.checkout_plugin(shared.cache, 1)
-        return seeds.build(shared.cache, plugin.path, minimal_env, lambda argv, done: log.command(
-            argv, done.returncode, done.stdout + done.stderr, 0))
+        return seeds.build(shared.cache, plugin.path, minimal_env, lambda argv, done, seconds: log.command(
+            argv, done.returncode, done.stdout + done.stderr, seconds))
     except (versions.VersionError, guard.GuardError, subprocess.TimeoutExpired) as error:
         # A block must carry the real reason (the head and the tail of setup's output) and the command to try again.
         lines = (str(error) or type(error).__name__).splitlines()

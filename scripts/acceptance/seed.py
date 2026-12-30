@@ -19,6 +19,7 @@ import platform
 import re
 import shutil
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -67,7 +68,7 @@ def find(cache: Path, repo: Path = versions.REPO) -> Seed | None:
 def build(cache: Path, plugin_root: Path, minimal_env, log, repo: Path = versions.REPO,
           home: Path | None = None) -> Seed:
     """Run the real setup.sh once into cache/seed-<key>/data (needs the network).
-    `minimal_env(home, data)` is the sandbox's env builder; `log(argv, result)` records the run.
+    `minimal_env(home, data)` is the sandbox's env builder; `log(argv, result, seconds)` records the run.
     The cache and the environment setup.sh gets must pass the guard, as a scenario's do, before
     anything is deleted or started."""
     wanted = pins(repo)
@@ -83,8 +84,9 @@ def build(cache: Path, plugin_root: Path, minimal_env, log, repo: Path = version
         # Built where it stays: uv's Python and the venv record absolute paths.
         (root / "home").mkdir(parents=True)
         argv = ["/bin/sh", str(plugin_root / "plugin/scripts/setup.sh"), str(plugin_root)]
+        started = time.monotonic()
         result = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=1800)
-        log(argv, result)
+        log(argv, result, time.monotonic() - started)
         if result.returncode:
             shutil.rmtree(root, ignore_errors=True)
             raise versions.VersionError(f"setup.sh failed ({result.returncode}) while making the seed:\n"
