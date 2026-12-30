@@ -103,9 +103,6 @@ class Busy(RequestError):
     status = 503
 
 
-# ---------------------------------------------------------------- diagrams
-
-
 def diagram_paths() -> list[Path]:
     return [p for p in dg.all_diagrams() if dg.NAME_RE.match(p.stem) and not p.is_symlink()]
 
@@ -200,9 +197,6 @@ def diagram_state(path):
     return state
 
 
-# ---------------------------------------------------------------- check (shared Chrome)
-
-
 class SharedChrome:
     """One headless Chrome reused by checks; restarted after a failure, closed when idle."""
 
@@ -262,9 +256,6 @@ class SharedChrome:
 CHECKER = SharedChrome()
 
 
-# ---------------------------------------------------------------- export
-
-
 EXPORT_JOB = CommandJob("export", "messages", 200, name=None)
 
 
@@ -278,9 +269,6 @@ def start_export(name: str, request: dict[str, Any]) -> dict[str, Any]:
     if not EXPORT_JOB.start(command, ROOT, EXPORT_TIMEOUT, name=name):
         raise Conflict(f"an export is already running ({export_status()['name']})")
     return export_status()
-
-
-# ---------------------------------------------------------------- comments
 
 
 def comment_targets(request: dict[str, Any]) -> dict[str, Any]:
@@ -303,9 +291,6 @@ def comment_targets(request: dict[str, Any]) -> dict[str, Any]:
 
 
 COMMENTS = CommentStore(dg.COMMENTS_PATH, "diagram", dg.HISTORY, comment_targets)
-
-
-# ---------------------------------------------------------------- HTTP
 
 
 Route = Callable[[], Any]

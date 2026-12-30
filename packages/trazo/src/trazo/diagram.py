@@ -2,7 +2,7 @@
 
 The JSON source (schema_version 1, millimetres at print size, style tokens
 from .trazo/style/tokens.json) is rendered by trazo's assets/diagram/
-renderer.js in headless Chrome (TRAZO_CHROME or [diagrams] chrome in
+renderer.js in headless Chrome (TRAZO_CHROME or [browser] chrome in
 trazo.toml override where Chrome is found). One Chrome run renders, measures the text
 for lint and writes the exports; lint never estimates text widths in Python.
 
