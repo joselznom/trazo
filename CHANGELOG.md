@@ -74,7 +74,10 @@ A paper now carries much shorter agent instructions.
   preview's text and to **Edits** above the page (#84).
 - In the Source tab, **Overwrite** writes your text even when you had undone
   your edit. Before, the file kept the other program's text while the tab said
-  "saved" (#85).
+  "saved". A build no longer replaces your text while you decide which version
+  to keep (#85).
+- Text typed in the **Edit Markdown** box while it is being saved is no longer
+  lost: the box takes no text until the save ends (#85).
 - Pasting several paragraphs into a list item that has a nested list no longer
   joins the last word of one to the first of the next, and pasting a single
   space puts it in (#85).

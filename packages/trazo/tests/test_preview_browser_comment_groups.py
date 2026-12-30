@@ -186,6 +186,21 @@ class CommentGroupTests(PreviewBrowserTestCase):
         self.wait_for(f"{text}.includes('Still here')")
         self.assertNotIn("malformed", self.evaluate(text))
 
+    def test_comments_that_answer_slower_than_the_page_asks_are_shown(self):
+        self.add("Methods words here.", "Still here")
+        saved = preview.COMMENTS_PATH.read_text()
+        preview.COMMENTS_PATH.write_text("[")
+        self.open()
+        text = "document.querySelector('[data-pane=comments] .pv-pane-scroll').textContent"
+        self.wait_for(f"{text}.includes('comments.json is malformed')")
+        self.evaluate("""(() => {
+          const fetch = window.fetch;
+          window.fetch = (url, options) => (String(url).startsWith("/__review")
+            ? new Promise(resolve => setTimeout(resolve, 1500)).then(() => fetch(url, options)) : fetch(url, options));
+        })()""")
+        preview.COMMENTS_PATH.write_text(saved)
+        self.wait_for(f"{text}.includes('Still here')")
+
     def test_a_refused_deletion_closes_its_question_while_comments_cannot_be_read(self):
         self.add("Methods words here.", "Still here")
         self.open_comments()

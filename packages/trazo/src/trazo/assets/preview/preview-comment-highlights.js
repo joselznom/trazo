@@ -201,7 +201,7 @@
     }
     return payload;
   }
-  let commentsError = "";
+  let commentsError = "", commentLoads = 0;
   let redrawPending = false;
   panel.addEventListener("focusout", () => {
     // Run a redraw that was skipped while a textarea had focus.
@@ -221,6 +221,7 @@
   }
   async function loadComments() {
     const scope = commentScope(), seq = ++commentLoadSeq;
+    commentLoads++;
     try {
       // The payload holds the comments of every document (`doc` only scopes Undo).
       const result = await App.review.load("document", scope);
@@ -234,7 +235,7 @@
     } catch (e) {
       if (seq !== commentLoadSeq || e.message === commentsError) return;
       commentsError = e.message;
-    }
+    } finally { commentLoads--; }
     redrawComments();
   }
 

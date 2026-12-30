@@ -108,6 +108,8 @@
   let sourceViewSeq = 0;
   let cur = null, restore = sgetJson("preview-src:" + location.pathname);
   const isDirty = (b) => b.text !== b.base;
+  // Also with the text as loaded: the author still has to pick a version.
+  const isUnsettled = (b) => isDirty(b) || b.conflict !== null;
   const setMsg = (t) => { srcMsg.textContent = t || ""; };
   const toDisk = (b) => (b.eol === "\r\n" ? b.text.replace(/\n/g, "\r\n") : b.text);
   const fromState = (st) => {
@@ -115,7 +117,7 @@
     return { text, base: text, eol: st.text.includes("\r\n") ? "\r\n" : "\n",
       sha: st.sha256, canUndo: st.can_undo, conflict: null, sel: [0, 0], scroll: 0 };
   };
-  unsavedChecks.push(() => sourceBusy.size > 0 || [...buffers.values()].some(isDirty));
+  unsavedChecks.push(() => sourceBusy.size > 0 || [...buffers.values()].some(isUnsettled));
   const fileMsg = (file, text) => { if (cur === file) setMsg(text); };
   // What the server says about other programs' writes (trazo.source_publish):
   // the copies it kept of a file, and whether this disk can lose a write made
@@ -228,11 +230,11 @@
   // After an in-place update the files may be newer than their copies here:
   // those without unsaved edits are read again, the one shown in its place.
   async function refreshCleanSources() {
-    for (const [file, b] of [...buffers]) if (file !== cur && !isDirty(b) && !sourceBusy.has(file)) buffers.delete(file);
+    for (const [file, b] of [...buffers]) if (file !== cur && !isUnsettled(b) && !sourceBusy.has(file)) buffers.delete(file);
     const file = cur, b = file && buffers.get(file);
-    if (!b || isDirty(b) || sourceBusy.has(file)) return;
+    if (!b || isUnsettled(b) || sourceBusy.has(file)) return;
     const state = await fetchSource(file).catch(() => null);
-    if (!state || cur !== file || buffers.get(file) !== b || isDirty(b) || state.sha256 === b.sha) return;
+    if (!state || cur !== file || buffers.get(file) !== b || isUnsettled(b) || state.sha256 === b.sha) return;
     const fresh = fromState(state);
     fresh.sel = srcSelection();
     fresh.scroll = srcText.scrollTop;

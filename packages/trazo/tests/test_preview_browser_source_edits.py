@@ -262,8 +262,9 @@ class SourceEditTests(PreviewBrowserTestCase):
                                                "  ", "  Last.", "+ Added.", "  "])
         self.assertEqual(self.evaluate("Array.from(document.querySelectorAll('.pv-src-diff mark'), mark => mark.textContent)"),
                          ["their", "my"])
-        self.evaluate(f"{type_text}({json.dumps(original)}); window.confirm = () => true; "
-                      "document.querySelector('.pv-src-conflict [data-op=overwrite]').click()")
+        self.evaluate(f"{type_text}({json.dumps(original)})")
+        self.assertTrue(self.evaluate("refreshCleanSources().then(hasUnsaved)"))
+        self.evaluate("window.confirm = () => true; document.querySelector('.pv-src-conflict [data-op=overwrite]').click()")
         self.wait_for("document.querySelector('.pv-src-conflict').hidden")
         self.assertEqual(source.read_text(), original)
 

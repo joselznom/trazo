@@ -78,6 +78,22 @@ class MentionTests(WritingCase):
         self.type("t")
         self.assertEqual(self.menu(), ["smith2020"])
 
+    def test_an_answer_cut_off_on_its_way_is_asked_for_again(self):
+        self.at_the_end_of("Plain words.\n")
+        self.evaluate("""(() => {
+          const fetch = window.fetch;
+          window.fetch = (url, options) => {
+            if (!String(url).startsWith("/__references")) return fetch(url, options);
+            window.fetch = fetch;
+            window.cutOff = true;
+            return Promise.resolve(new Response('{"references": ['));
+          };
+        })()""")
+        self.type(" @smi")
+        self.wait_for("window.cutOff")
+        self.type("t")
+        self.assertEqual(self.menu(), ["smith2020"])
+
     def test_the_menu_opens_on_the_next_at_sign_after_esc(self):
         self.at_the_end_of("Plain words.\n")
         self.type(" @")

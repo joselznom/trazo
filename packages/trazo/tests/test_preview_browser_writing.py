@@ -157,6 +157,34 @@ class WritingTests(WritingCase):
         self.click_text(".pv-write-box .pv-actions button")
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-box')"))
 
+    def test_the_markdown_box_takes_no_text_while_it_is_being_saved(self):
+        self.build("Plain words here.\n")
+        with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):
+            self.write_in("words")
+            self.type("my ")
+            self.leave()
+            self.wait_for("document.querySelector('.pv-write-bar')")
+        self.click_text(".pv-write-bar button")
+        self.wait_for("document.activeElement.classList.contains('pv-write-md')")
+        self.evaluate("""(() => {
+          const fetch = window.fetch;
+          window.fetch = (url, options) => (String(url).startsWith("/__block")
+            ? new Promise(resolve => { window.refuse = () => resolve(new Response('{"error": "no"}', {status: 422})); })
+            : fetch(url, options));
+        })()""")
+        box = "document.querySelector('.pv-write-md').value"
+        before = self.evaluate(box)
+        self.click_text(".pv-write-box .pv-actions button:last-child")
+        self.wait_for("window.refuse")
+        self.click_text(".pv-write-bar button")
+        self.type("lost ")
+        self.assertEqual(self.evaluate(box), before)
+        self.evaluate("window.refuse()")
+        self.wait_for("saves === 0")
+        self.click_text(".pv-write-bar button")
+        self.type("kept ")
+        self.assertIn("kept ", self.evaluate(box))
+
     def test_a_refused_save_stays_flagged_if_the_author_comes_and_goes(self):
         self.build("Plain words here.\n")
         with patch("trazo.preview_block_save.check", lambda *args: "it does not read the same"):

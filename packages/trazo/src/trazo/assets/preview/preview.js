@@ -194,7 +194,7 @@
       docxFinished = finished;
       checkSubmissionNow();
       renderDocx(all.docx);
-      if (commentStamp !== null && (commentsError || all.comments !== commentStamp)) loadComments();
+      if (commentStamp !== null && (all.comments !== commentStamp || (commentsError && !commentLoads))) loadComments();
       commentStamp = all.comments;
       const state = !status.ok ? "error" : status.warnings.length ? "warn" : "ok";
       const text = status.ok ? status.warnings.join("\n") : status.error;

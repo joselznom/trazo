@@ -188,6 +188,7 @@
   function sendBlock(ed, body, { path = "/__block", group = [ed], block = group[0], refused = showFailure, done = null, when = null, step = null } = {}) {
     saves++;
     showSaveState("Saving…");
+    if (ed.area) ed.area.readOnly = true;  // the box closes once this is saved
     saveQueue = saveQueue.then(async () => {
       // A paragraph a refused break folded back has nothing left to save.
       if (!ed.el.isConnected || (when && !when())) { saves--; if (step) dropStep(step); return; }
@@ -309,6 +310,7 @@
   function showFailure(ed, status, payload) {
     showSaveState("Not saved", true);
     ed.queued = undefined;  // what it tried is not saved: leaving the text tries again
+    if (ed.area) ed.area.readOnly = false;
     failed.set(ed.el, ed);
     ed.el.classList.add("pv-write-failed");
     if (ed.bar) ed.bar.remove();
