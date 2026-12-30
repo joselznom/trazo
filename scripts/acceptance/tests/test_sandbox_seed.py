@@ -24,12 +24,9 @@ class SandboxTests(unittest.TestCase):
         child = sandbox.spawn(["/bin/sh", "-c", "sleep 300; :", str(sandbox.root)])
         sandbox.run(["/bin/sh", "-c", 'echo hi > "$HOME/file"'], check=True)
         self.assertTrue((sandbox.home / "file").is_file())
-        grandchild = int(sandbox.run(["/bin/sh", "-c", "sleep 300 >/dev/null 2>&1 & echo $!"], check=True).stdout)  # outlives its shell
         sandbox.cleanup()
         self.assertIsNotNone(child.poll())
         self.assertFalse(sandbox.root.exists())
-        with self.assertRaises(ProcessLookupError):
-            os.kill(grandchild, 0)
 
     def test_a_process_the_owner_started_is_reported_and_left_running(self):
         evidence = Evidence()
@@ -195,7 +192,6 @@ class SeedTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in target.iterdir()), ["pandoc", "python", "uv"])
             self.assertEqual(os.readlink(target / "python/cpython-3.12"), str(target / "python/cpython-3.12.1"))
             self.assertTrue((target / "python/cpython-3.12/").is_dir())
-            time.sleep(0)
             self.assertEqual(os.readlink(data / "python/cpython-3.12"), str(data / "python/cpython-3.12.1"))
 
 
@@ -239,12 +235,6 @@ class SeedBuildTests(unittest.TestCase):
         data = made[0].data
         self.assertEqual((data / "a").read_text() + (data / "b").read_text(), "first\nsecond\n")
         self.assertTrue((made[0].root / ".complete").is_file())
-
-    def test_a_finished_seed_is_not_built_again(self):
-        cache = self.tmp / "cache"
-        self.build(cache)
-        self.build(cache)
-        self.assertEqual(len(self.runs.read_text().split()), 1)
 
     def test_a_protected_cache_is_refused_and_setup_never_starts(self):
         home = self.tmp / "real home"

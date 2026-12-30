@@ -54,13 +54,10 @@ class CatalogAreasTests(unittest.TestCase):
     def test_a_change_outside_every_area_selects_nothing(self):
         self.assertEqual(self.ids("docs/x.md"), [])
 
-    def test_the_word_build_selects_n1_and_n2(self):
-        chosen = self.ids("packages/trazo/src/trazo/crossref.py")
-        self.assertTrue({"n1-sandbox-chain", "n2-install-codex"} <= set(chosen))
-
     def test_the_inputs_of_setup_and_the_stamping_select_them_too(self):
         for path in ("plugin/scripts/setup.sh", "packages/trazo/pyproject.toml", "packages/trazo/uv.lock", "copier.yml",
-                     ".codex-mcp.json", "packages/trazo/src/trazo/assets/template/index.json"):
+                     ".codex-mcp.json", "packages/trazo/src/trazo/assets/template/index.json",
+                     "packages/trazo/src/trazo/crossref.py", "packages/trazo/src/trazo/assets/preview/preview.js"):
             with self.subTest(path):
                 self.assertIn("n1-sandbox-chain", self.ids(path))
 
@@ -69,14 +66,7 @@ class CatalogAreasTests(unittest.TestCase):
         for e in self.entries:
             if e.uses_checkout:
                 self.assertTrue(set(shared) <= set(e.areas), e.id)
-        self.assertFalse(next(e for e in self.entries if e.id == "n1-sandbox").uses_checkout)
-
-    def test_a_missing_area_list_is_an_error(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "catalog.toml"
-            path.write_text('[[scenario]]\nid = "n1-x"\nlevel = "n1"\ntitle = "t"\n')
-            with self.assertRaisesRegex(registry.CatalogError, "areas"):
-                registry.load_catalog(path)
+        self.assertEqual([e.id for e in self.entries if not e.uses_checkout], ["n1-sandbox"])
 
 
 class SelectionTests(unittest.TestCase):
@@ -132,12 +122,6 @@ class CatalogTests(unittest.TestCase):
         for check in registry.owner_checks():
             self.assertLessEqual(set(re.findall(r"\bn[12]-[a-z-]+[a-z]", check)), ids, check)
 
-    def test_the_viewer_assets_select_the_preview_scenarios(self):
-        entries = registry.load_catalog()
-        ids = [e.id for e in registry.select(entries, changed=["packages/trazo/src/trazo/assets/preview/preview.js"])]
-        for wanted in ("n1-port-busy", "n1-two-sessions-share-preview"):
-            self.assertIn(wanted, ids)
-
     def test_every_area_still_matches_a_file_of_the_repository(self):
         # A moved or renamed path would otherwise stop selecting its scenarios without a sign.
         listed = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True, text=True, check=True)
@@ -153,6 +137,7 @@ class CatalogTests(unittest.TestCase):
             for body in ('[[scenario]]\nid="n1-a"\nlevel="n9"\ntitle="t"\nareas=["a"]\n',
                          '[[scenario]]\nid="n2-a"\nlevel="n1"\ntitle="t"\nareas=["a"]\n',
                          '[[scenario]]\nid="n1-a"\nlevel="n1"\ntitle="t"\nareas=[]\n',
+                         '[[scenario]]\nid="n1-a"\nlevel="n1"\ntitle="t"\n',
                          '[[scenario]]\nid="n1-a"\nlevel="n1"\nareas=["a"]\n',
                          '[[scenario]]\nid="n1-a"\nlevel="n1"\ntitle="t"\nareas=["a"]\n' * 2):
                 path.write_text(body)

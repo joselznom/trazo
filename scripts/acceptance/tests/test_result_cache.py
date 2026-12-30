@@ -251,8 +251,10 @@ class RunTests(Scenarios):
     def test_the_seed_is_not_needed_when_everything_is_cached(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
-        with mock.patch.dict(registry.IMPLEMENTATIONS, {"n1-a": registry.Implementation(lambda ctx: None, ("seed",))}):
+        with mock.patch.dict(registry.IMPLEMENTATIONS, {"n1-a": registry.Implementation(lambda ctx: None, ("seed",))}), \
+                mock.patch.object(run, "make_seed", return_value=None) as make_seed:
             code, results = self.go([entry])
+        self.assertIs(make_seed.call_args.args[2], False)
         self.assertEqual((code, results[0]["status"]), (0, "passed"))
 
 
