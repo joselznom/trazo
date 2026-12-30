@@ -103,11 +103,10 @@ def busy_port(port: int, evidence: Evidence | None = None) -> Iterator[None]:
 
 
 class Sandbox:
-    def __init__(self, name: str, evidence: Evidence, keep: bool = False,
-                 seed: seeds.Seed | None = None, parent: Path | None = None) -> None:
+    def __init__(self, name: str, evidence: Evidence, keep: bool = False, seed: seeds.Seed | None = None) -> None:
         self.evidence, self.keep, self.seed = evidence, keep, seed
         safe = "".join(c if c.isalnum() else "-" for c in name)[:40]
-        self.root = Path(tempfile.mkdtemp(prefix=f"trazo-acc-{safe}-", dir=parent)).resolve()
+        self.root = Path(tempfile.mkdtemp(prefix=f"trazo-acc-{safe}-")).resolve()
         self.home = self.root / "home"
         self.data = self.home / "Library" / "Application Support" / "trazo"
         self.claude_config, self.codex_home = self.root / "claude-config", self.root / "codex-home"
@@ -213,12 +212,12 @@ class Sandbox:
             self.seeded = True
             self.evidence.note(f"data folder seeded from {self.seed.root.name}")
 
-    def install(self, folder: PluginFolder, timeout: float = 600) -> subprocess.CompletedProcess:
+    def install(self, folder: PluginFolder) -> subprocess.CompletedProcess:
         """Install `folder`'s trazo into the data folder the way setup does, offline:
         the seed's downloads plus `setup.sh --offline` (so it also fails if setup would download)."""
         self.seed_data()
         root = self.plugin(folder)
-        return self.run(["/bin/sh", root / "plugin/scripts/setup.sh", "--offline", root], timeout=timeout, check=True)
+        return self.run(["/bin/sh", root / "plugin/scripts/setup.sh", "--offline", root], timeout=600, check=True)
 
     # --- cleanup -------------------------------------------------------------
 

@@ -58,20 +58,19 @@ def key(wanted: dict) -> str:
     return hashlib.sha256(json.dumps(wanted, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def find(cache: Path, repo: Path = versions.REPO) -> Seed | None:
+def find(cache: Path) -> Seed | None:
     """The finished seed for this checkout's pins, if any."""
-    wanted = pins(repo)
+    wanted = pins()
     root = cache / f"seed-{key(wanted)}"
     return Seed(root, wanted) if (root / ".complete").is_file() else None
 
 
-def build(cache: Path, plugin_root: Path, minimal_env, log, repo: Path = versions.REPO,
-          home: Path | None = None) -> Seed:
+def build(cache: Path, plugin_root: Path, minimal_env, log, home: Path | None = None) -> Seed:
     """Run the real setup.sh once into cache/seed-<key>/data (needs the network).
     `minimal_env(home, data)` is the sandbox's env builder; `log(argv, result, seconds)` records the run.
     The cache and the environment setup.sh gets must pass the guard, as a scenario's do, before
     anything is deleted or started."""
-    wanted = pins(repo)
+    wanted = pins()
     root = versions.check_cache(cache, home) / f"seed-{key(wanted)}"
     env = minimal_env(root / "home", root / "data")
     guard.check_env(env, root, home)
