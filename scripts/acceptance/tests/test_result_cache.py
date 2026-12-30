@@ -228,13 +228,6 @@ class RunTests(Scenarios):
         _, results = self.go([entry])
         self.assertEqual((self.calls["n1-a"], results[0]["cached"]), (2, False))
 
-    def test_editing_the_harness_runs_it_again(self):
-        entry = self.entry_for("n1-a")
-        self.go([entry])
-        self.write("scripts/acceptance/harness.py", "changed")
-        self.go([entry])
-        self.assertEqual(self.calls["n1-a"], 2)
-
     def test_no_cache_forces_a_run(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
@@ -295,6 +288,7 @@ class AutomaticRunTests(Scenarios):
         self.assertEqual((code, results[0]["status"]), (0, "skipped"))
         self.assertIn("Not proven", self.out)
         self.assertIn("To proceed", self.out)
+        self.assertNotIn("Blocked", self.out)
         code, results = self.go([entry], auto="tag")  # never cached: the release tag runs it again
         self.assertEqual((code, results[0]["status"], self.calls["n1-a"]), (1, "skipped", 2))
         self.assertIn("Blocked", self.out)

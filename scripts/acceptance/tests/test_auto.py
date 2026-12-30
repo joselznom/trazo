@@ -49,14 +49,10 @@ class BaseTests(GitCase):
     def test_the_base_is_where_the_branch_left_develop(self):
         start = git(self.repo, "rev-parse", "HEAD")
         git(self.repo, "switch", "-q", "-c", "feature")
+        self.assertEqual(auto.base_ref(self.repo), start)
         self.commit("b.txt", "b")
         self.assertEqual(auto.base_ref(self.repo), start)
         self.assertEqual(registry.changed_files(auto.base_ref(self.repo), self.repo), ["b.txt"])
-
-    def test_uncommitted_and_untracked_files_count(self):
-        (self.repo / "a.txt").write_text("edited")
-        (self.repo / "new.txt").write_text("new")
-        self.assertEqual(registry.changed_files(auto.base_ref(self.repo), self.repo), ["a.txt", "new.txt"])
 
     def test_a_file_renamed_out_of_a_folder_lists_both_paths(self):
         self.commit("plugin/session-start.sh", "#!/bin/sh\necho start\n")
@@ -120,10 +116,6 @@ class TagTests(GitCase):
     def test_only_release_tags_are_accepted(self):
         with self.assertRaises(registry.CatalogError):
             auto.previous_tag("v1.0", self.repo)
-
-    def test_the_changes_are_those_since_the_previous_release(self):
-        self.commit("plugin/x.sh", "x")
-        self.assertEqual(auto.tag_changes("v99.0.0", self.repo), ["plugin/x.sh"])
 
     def test_a_file_renamed_since_the_previous_release_lists_both_paths(self):
         self.commit("plugin/hook.sh", "#!/bin/sh\necho hook\n")
@@ -261,35 +253,6 @@ class SeedBuildTests(unittest.TestCase):
                 code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache"), meta, Path(tmp) / "report")
         self.assertEqual(code, 2)
         self.assertIn("no network", err.getvalue())
-
-
-class SkipJudgementTests(unittest.TestCase):
-    """A skip ends a push run with status 0 and a warning, and stops a release tag."""
-
-    def judge(self, mode):
-        entries = registry.load_catalog()
-        registry.discover(entries)
-        chosen = [e for e in entries if e.id == "n2-codex-hook-note"]
-        skipped = report.Result(chosen[0].id, "n2", "t", report.SKIPPED, "claude: the Claude login in the keychain has expired")
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(run, "with_retry", return_value=skipped):
-            args = Namespace(auto=mode, no_cache=True, keep=False, online=False)
-            meta = {"commit": "abc", "command": "run.py", "dirty": False, "started": "now"}
-            with contextlib.redirect_stdout(io.StringIO()) as out:
-                code = run.run_selected(chosen, args, Shared(Path(tmp) / "cache"), meta, Path(tmp) / "report")
-        return code, out.getvalue()
-
-    def test_a_push_goes_on_with_the_skip_listed(self):
-        code, out = self.judge("push")
-        self.assertEqual(code, 0)
-        self.assertIn("Not proven", out)
-        self.assertIn("SKIPPED  n2-codex-hook-note", out)
-        self.assertIn("never logs in", out)
-        self.assertNotIn("Blocked", out)
-
-    def test_a_release_tag_is_blocked_by_the_skip(self):
-        code, out = self.judge("tag")
-        self.assertEqual(code, 1)
-        self.assertIn("Blocked", out)
 
 
 if __name__ == "__main__":

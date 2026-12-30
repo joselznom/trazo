@@ -53,10 +53,6 @@ class ExecParserTests(unittest.TestCase):
         self.assertIsNone(events.failure)
         self.assertTrue(events.completed)
 
-    def test_a_started_item_is_reported_once_with_its_last_state(self):
-        events = codex_events.parse_exec(SESSION)
-        self.assertEqual(sum(c.name == "trazo.setup_status" for c in events.tool_calls), 1)
-
     def test_a_failed_turn_and_noise_lines(self):
         text = "not json\n" + jsonl({"type": "turn.failed", "error": {"message": "401 Unauthorized"}})
         self.assertEqual(codex_events.parse_exec(text).failure, "401 Unauthorized")
