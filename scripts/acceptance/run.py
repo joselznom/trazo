@@ -160,8 +160,10 @@ def with_retry(entry: registry.Entry, args: argparse.Namespace, shared: Shared, 
 
 def cached_result(entry: registry.Entry, hit: dict) -> report.Result:
     result = report.Result(entry.id, entry.level, entry.title, report.PASSED, f"cached pass from {hit.get('passed_at', '?')}", cached=True)
+    path = hit.get("report", "")
+    where = f"report {path}" if Path(path).is_file() else "its report was deleted"
     result.evidence = [{"kind": "note", "text": f"Nothing this scenario depends on changed since it passed at commit {hit.get('commit', '?')} "
-                                                 f"(report {hit.get('report', '?')}, {hit.get('seconds', '?')}s). --no-cache runs it again."}]
+                                                 f"({where}, {hit.get('seconds', '?')}s). --no-cache runs it again."}]
     return result
 
 

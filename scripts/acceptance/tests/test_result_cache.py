@@ -213,6 +213,14 @@ class RunTests(Scenarios):
         code, results = self.go([entry])
         self.assertEqual((self.calls["n1-a"], code, results[0]["status"], results[0]["cached"]), (1, 0, "passed", True))
 
+    def test_a_cached_pass_names_its_report_only_while_the_file_exists(self):
+        entry = self.entry_for("n1-a")
+        self.go([entry])
+        first = self.root / "report-0/report.md"
+        self.assertIn(str(first), self.go([entry])[1][0]["evidence"][0]["text"])
+        first.unlink()  # pre-push removes the checkout it ran in, reports included
+        self.assertNotIn(str(first), self.go([entry])[1][0]["evidence"][0]["text"])
+
     def test_editing_a_file_in_its_areas_runs_it_again(self):
         entry = self.entry_for("n1-a")
         self.go([entry])
