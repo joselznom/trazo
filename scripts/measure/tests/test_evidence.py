@@ -96,8 +96,8 @@ class AcceptedExceptionTests(unittest.TestCase):
 
 
 class FaultReportTests(unittest.TestCase):
-    def campaign(self, after_fault: dict | None, *options: str) -> int:
-        """Exit code of faults.py for a paper whose save reaches one site and answers `after_fault` there."""
+    def campaign(self, after_fault: dict | None, *options: str, operation: str = "source") -> int:
+        """Exit code of faults.py for a paper whose `operation` reaches one site and answers `after_fault` there."""
         def launched(root: Path, operation: str, output: Path, fault: str = "none", site: str = "") -> dict:
             output.with_suffix(".sites.jsonl").write_text(json.dumps({"site": "open | a.py:1:save", "path": "a.md"}) + "\n")
             return {"returncode": 0, "supervisor_timeout": False, "injection_hit": fault != "none",
@@ -106,7 +106,7 @@ class FaultReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             seed = Path(directory, "seed")
             seed.mkdir()
-            argv = ["faults.py", str(seed), str(Path(directory, "out")), "--operation", "source", "--fault", "full", *options]
+            argv = ["faults.py", str(seed), str(Path(directory, "out")), "--operation", operation, "--fault", "full", *options]
             with (mock.patch.object(faults, "launch", launched), mock.patch.object(sys, "argv", argv),
                   contextlib.redirect_stdout(io.StringIO())):
                 return faults.main()
@@ -114,7 +114,10 @@ class FaultReportTests(unittest.TestCase):
     def test_a_server_that_stops_answering_after_the_fault_is_a_failure(self) -> None:
         self.assertEqual(self.campaign({"status": 500, "alive": True}), 0)
         self.assertEqual(self.campaign({"status": 500, "alive": False}), 1)
-        self.assertEqual(self.campaign(None), 1)
+
+    def test_an_operation_that_ends_without_a_result_is_a_failure(self) -> None:
+        self.assertEqual(self.campaign({"status": 500, "alive": True}, operation="preview"), 0)
+        self.assertEqual(self.campaign(None, operation="preview"), 1)
 
     def test_a_damaged_file_in_the_build_folder_is_a_violation(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

@@ -67,15 +67,18 @@ def _is(node: ast.expr | None, value: object) -> bool:
 
 def _unbounded(call: ast.Call) -> bool:
     name, given = _name(call.func), {k.arg: k.value for k in call.keywords}
+    waits = name in TIMEOUT_POSITION and isinstance(call.func, ast.Attribute)
+    if not (waits or name == "urlopen" or (name in RUNNERS and _in_subprocess(call.func))):
+        return False
     if "timeout" in given:
         return _is(given["timeout"], None)
     if None in given:
         return False
-    if name in TIMEOUT_POSITION:
+    if waits:
         polls = name == "acquire" and any(_is(blocking, False) for blocking in (*call.args[:1], given.get("blocking")))
         timeout = call.args[TIMEOUT_POSITION[name]:]
-        return isinstance(call.func, ast.Attribute) and not polls and (not timeout or _is(timeout[0], None))
-    return name == "urlopen" or (name in RUNNERS and _in_subprocess(call.func))
+        return not polls and (not timeout or _is(timeout[0], None))
+    return True
 
 
 def _writes(call: ast.Call) -> bool:
