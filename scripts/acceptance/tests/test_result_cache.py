@@ -207,7 +207,7 @@ class RunTests(Scenarios):
         self.go([entry])
         first = self.folder / "report.md"
         self.assertIn(str(first), self.go([entry])[1][0]["evidence"][0]["text"])
-        first.unlink()  # pre-push removes the checkout it ran in, reports included
+        first.unlink()
         self.assertNotIn(str(first), self.go([entry])[1][0]["evidence"][0]["text"])
 
     def test_editing_a_file_in_its_areas_runs_it_again(self):

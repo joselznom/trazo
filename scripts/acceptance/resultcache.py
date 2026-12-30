@@ -31,7 +31,6 @@ from . import seed as seeds
 
 FORMAT = 4  # bumped when the fingerprint's inputs change, so older passes are not trusted
 KEEP_PER_SCENARIO = 10   # alternating branches leave several fingerprints; older ones are dropped
-# The harness code except what cannot change a verdict: its tests.
 HARNESS = "scripts/acceptance/"
 HARNESS_TESTS = f"{HARNESS}tests/"
 # Files no n1 or n2 scenario executes or reads, so a docs-only change does not rerun them (n2 spends the
