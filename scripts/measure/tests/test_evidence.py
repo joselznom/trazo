@@ -96,7 +96,7 @@ class AcceptedExceptionTests(unittest.TestCase):
 
 
 class FaultReportTests(unittest.TestCase):
-    def campaign(self, after_fault: dict, *options: str) -> int:
+    def campaign(self, after_fault: dict | None, *options: str) -> int:
         """Exit code of faults.py for a paper whose save reaches one site and answers `after_fault` there."""
         def launched(root: Path, operation: str, output: Path, fault: str = "none", site: str = "") -> dict:
             output.with_suffix(".sites.jsonl").write_text(json.dumps({"site": "open | a.py:1:save", "path": "a.md"}) + "\n")
@@ -114,6 +114,7 @@ class FaultReportTests(unittest.TestCase):
     def test_a_server_that_stops_answering_after_the_fault_is_a_failure(self) -> None:
         self.assertEqual(self.campaign({"status": 500, "alive": True}), 0)
         self.assertEqual(self.campaign({"status": 500, "alive": False}), 1)
+        self.assertEqual(self.campaign(None), 1)
 
     def test_a_damaged_file_in_the_build_folder_is_a_violation(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

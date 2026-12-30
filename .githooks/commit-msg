@@ -46,12 +46,12 @@ name_word="(ai|assistant|bot|sdk|code|cli|app|agent|opus|sonnet|haiku|fable|pro|
 agent_name="\[[^]]*($agents)[^]]*\](\([^)]*\))?|($vendor )?$agent_word([ -]$name_word){0,2}|(an? )?ai agent"
 credit="^[^[:alnum:]]*(generated|written|authored|created|assisted|produced) (by|with|using) ($agent_name)[[:space:].!]*$"
 
-tool_trailer="^[[:space:]]*(assisted-by|generated-by):(.*[^[:alpha:]])?($agents)"
+tool_trailer="^[[:space:]]*generated-by:(.*[^[:alpha:]])?($agents)"
 not_a_person_name="codex|chatgpt|gpt-[0-9]|copilot|cursor|ai agent"
 starts_as_agent="[^[:alnum:]]*(($agent_name)[[:space:]]*([<(:,]|$)|($vendor )?${agent_word}[ -]$name_word([^[:alnum:]]|$))"
 names_product="([^<]*[^[:alpha:]<])?($not_a_person_name)"
 agent_address=".*(($agents)[^<]*\\[bot]|noreply@(anthropic|openai|aider)\\.|[+]copilot@users\\.noreply\\.github\\.com)"
-author_trailer="^[[:space:]]*(co-authored-by|signed-off-by):($starts_as_agent|$names_product|$agent_address)"
+author_trailer="^[[:space:]]*(co-authored-by|signed-off-by|assisted-by):($starts_as_agent|$names_product|$agent_address)"
 
 offending=$(printf '%s\n' "$message" | grep -Ei -e "$tool_trailer" -e "$author_trailer" -e "$credit")
 if [ -n "$offending" ]; then

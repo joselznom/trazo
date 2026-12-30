@@ -155,7 +155,7 @@ class MCP:
 
 
 def output(argv: list[str]) -> str:
-    return subprocess.run(argv, capture_output=True, text=True, timeout=15).stdout.strip()
+    return subprocess.run(argv, capture_output=True, text=True, timeout=15, check=True).stdout.strip()
 
 
 def hardware() -> dict[str, str]:

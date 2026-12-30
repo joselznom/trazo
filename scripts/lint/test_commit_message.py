@@ -14,6 +14,7 @@ PEOPLE = ("Co-authored-by: Ana Raider <ana@x.org>",
           "Co-authored-by: Aider Agirre <aider@ehu.eus>",
           "Signed-off-by: Jean-Claude Roy",
           "Assisted-by: Ana Raider",
+          "Assisted-by: Claude Dupont",
           "Co-authored-by: dependabot[bot] <support@github.com>")
 AGENTS = ("Co-Authored-By: Claude <noreply@anthropic.com>",
           "Co-Authored-By: Claude Opus 4.5 (1M context) <noreply@anthropic.com>",

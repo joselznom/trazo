@@ -29,7 +29,7 @@ from trazo.browser import BrowserError, Chrome
 MODIFIERS = {"alt": 1, "ctrl": 2, "meta": 4, "shift": 8}
 KEYS = {"Enter": 13, "Escape": 27, "Tab": 9, "Backspace": 8, "Delete": 46, "ArrowDown": 40, "ArrowUp": 38,
         "ArrowLeft": 37, "ArrowRight": 39}
-PUNCTUATION = {" ": ("Space", 32), "=": ("Equal", 187), "-": ("Minus", 189), "[": ("BracketLeft", 219),
+PUNCTUATION = {" ": ("Space", 32), "=": ("Equal", 187), "+": ("Equal", 187), "-": ("Minus", 189), "[": ("BracketLeft", 219),
                "]": ("BracketRight", 221), "'": ("Quote", 222), ";": ("Semicolon", 186), ",": ("Comma", 188),
                ".": ("Period", 190)}
 

@@ -67,7 +67,9 @@ def _is(node: ast.expr | None, value: object) -> bool:
 
 def _unbounded(call: ast.Call) -> bool:
     name, given = _name(call.func), {k.arg: k.value for k in call.keywords}
-    if given.keys() & {"timeout", None}:
+    if "timeout" in given:
+        return _is(given["timeout"], None)
+    if None in given:
         return False
     if name in TIMEOUT_POSITION:
         polls = name == "acquire" and any(_is(blocking, False) for blocking in (*call.args[:1], given.get("blocking")))

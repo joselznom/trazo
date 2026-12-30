@@ -13,6 +13,7 @@ CASES = [
     ("unbounded-wait", SOURCE, "urllib.request.urlopen(url)", "urllib.request.urlopen(url, timeout=5)"),
     ("unbounded-wait", ".agents/x.py", "thread.join()", "', '.join(names)"),
     ("unbounded-wait", SOURCE, "event.wait(None)", "event.wait(5)"),
+    ("unbounded-wait", SOURCE, "event.wait(timeout=None)", "event.wait(timeout=limit)"),
     ("unbounded-wait", SOURCE, "process.communicate(data)", "process.communicate(data, 5)"),
     ("unbounded-wait", SOURCE, "lock.acquire(True)", "lock.acquire(False)"),
     ("unbounded-wait", SOURCE, "lock.acquire(blocking=True)", "lock.acquire(blocking=False)"),

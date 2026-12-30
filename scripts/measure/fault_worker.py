@@ -11,7 +11,7 @@ from fault_io import Injector
 
 
 def run(root: Path, operation: str, output: Path, fault: str, site: str) -> None:
-    from trazo import builds, diagram, diagram_editor, preview, table_editor
+    from trazo import builds, diagram, diagram_editor, preview, preview_watch, table_editor
     from trazo.local_server import LocalServer
     from trazo.server import Handler
 
@@ -23,7 +23,9 @@ def run(root: Path, operation: str, output: Path, fault: str, site: str) -> None
         elif operation == "export":
             result = {"status": diagram.main(["export", "--all"])}
         else:
-            result = {"status": 0 if preview.build("manuscript") else 1, "state": preview.STATE["manuscript"]}
+            preview_watch.build_all(["manuscript"])
+            state = preview.STATE["manuscript"]
+            result = {"status": 0 if state["ok"] else 1, "state": state}
         dump(output, result)
         return
     source = "manuscript/main/10-introduction.md"

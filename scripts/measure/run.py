@@ -11,6 +11,7 @@ disk. `--smoke` and `--profile` runs are diagnostic, never a baseline."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import math
 import shutil
@@ -28,7 +29,8 @@ READY = "document.querySelector('[data-label]') && document.querySelector('.pv-b
 def cold_outputs(root: Path) -> None:
     if not (root / "benchmark-fixture.json").is_file():
         raise ValueError("Only generated benchmark papers may have their build cache removed")
-    shutil.rmtree(root / ".trazo/build", ignore_errors=True)
+    with contextlib.suppress(FileNotFoundError):
+        shutil.rmtree(root / ".trazo/build")
 
 
 class Session:

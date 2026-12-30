@@ -176,7 +176,9 @@ def main() -> int:
                     problems.append("injection did not reach its target")
                 if result["supervisor_timeout"]:
                     problems.append("operation exceeded supervisor deadline")
-                if operation in USER_FILES and fault != "kill" and not response.get("alive"):
+                if fault != "kill" and result["result"] is None:
+                    problems.append("the operation ended without a result")
+                elif operation in USER_FILES and fault != "kill" and not response.get("alive"):
                     problems.append("the server stopped answering after the fault")
                 exception = ""
                 if fault != "kill" and response.get("status") in (0, 200) and operation != "preview":
