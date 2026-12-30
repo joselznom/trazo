@@ -190,6 +190,10 @@ class NewTests(Restore):
         self.assertEqual(code, 0)
         self.assertIn("typed by hand", out)
 
+    def test_describe_names_the_error_of_a_table_typed_by_hand(self):
+        label = write(emphasis=[{"row": {"row": "zz"}, "column": "study"}])
+        self.assertIn('error: reference [emphasis.0]: emphasis.0: row {"row": "zz"} matches 0 rows', run(["describe", label])[1])
+
 
 if __name__ == "__main__":
     unittest.main()

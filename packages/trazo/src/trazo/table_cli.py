@@ -49,6 +49,13 @@ from .table import (
 TABLE_DOC = _table.__doc__ or ""
 
 
+def print_issues(table: Table) -> None:
+    if table.issues:
+        print("issues:")
+        for item in table.issues:
+            print(format_issue(item))
+
+
 def labels_of(names: list[str]) -> list[str]:
     return names or all_labels()
 
@@ -161,6 +168,7 @@ def cmd_describe(label: str) -> int:
         print(f"typed by hand: {len(table.rows)} row(s), leaf ids "
               + ", ".join(leaf.spec["id"] for leaf in table.all_leaves)
               + "; row ids " + ", ".join(row["key"]["row"] for row in table.rows))
+        print_issues(table)
         print(table.markdown or "", end="")
         return 0
     if not table.fields:
@@ -228,10 +236,7 @@ def cmd_describe(label: str) -> int:
               f"{rule.get('within', 'table')}")
     for i, rule in enumerate(spec.get("emphasis", [])):
         print(f"emphasis.{i}: {rule['column']} in row {show(rule['row'])}")
-    if table.issues:
-        print("issues:")
-        for item in table.issues:
-            print(format_issue(item))
+    print_issues(table)
     if table.markdown:
         print("rendered:")
         print(table.markdown, end="")
