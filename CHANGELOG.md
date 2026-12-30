@@ -28,6 +28,9 @@ A paper now carries much shorter agent instructions.
   had no effect (#81).
 - A `trazo table patch` operation that names a list position that does not
   exist says that the index is out of range (#88).
+- A label in a table's `maps` also applies to a whole number in an ordinary
+  cell, for example visit 1 shown as "Baseline". Before, it applied only in
+  block rows and pivot headers (#89).
 
 ### Fixed
 
@@ -247,6 +250,53 @@ A paper now carries much shorter agent instructions.
   also empty ones (#88).
 - A tokens file without its sections shows the error in the diagram editor.
   Before, the page stayed at "Loading" (#88).
+- A table cell with an emoji such as ⚠️, or with an invisible character pasted
+  from another program, no longer merges the columns of its row in the page and
+  in Word (#89).
+- Table text such as "(1) OLS" or "a. Low" is published as you wrote it.
+  Before, it became a numbered list, and in Word the number was no longer part
+  of the text (#89).
+- NaN or Infinity in a table's data is an error that names the record and the
+  field. Before, the table printed "nan" and could show it in bold as the best
+  result (#89).
+- In the table editor, the question about where a renamed label applies closes
+  when you open another table. Before, answering it there saved the new label
+  in the wrong table (#89).
+- In the table editor, a label that you type back to its old text right after a
+  rename is saved (#89).
+- In the table editor, after you close the notice that a table changed
+  elsewhere, any further edit shows it again and says "Not saved". Before, the
+  edit looked accepted and was lost (#89).
+- In the table editor, a double click on **Create table** makes one table, and
+  sending a comment twice in a row sends it once. In a table typed by hand, two
+  quick clicks on **+ Row**, **+ Block**, **+ Column** or the decimals buttons
+  count as two (#89).
+- Undoing the creation of a table also deletes its rendered file, so a chapter
+  that includes it can no longer publish it, and the table editor opens another
+  table instead of showing an error (#89).
+- The table editor no longer reloads every second while a table's spec or data
+  file has an error, and shows the table again once it is repaired (#89).
+- The table editor opens by itself once the preview server answers again.
+  Before, it could stay on "Loading…" (#89).
+- When the comments of a table cannot be loaded, the **Comments** tab of the
+  table editor says so and tries again. A new comment no longer points at a
+  column or row that was just deleted (#89).
+- A table made with **New table** no longer takes the label of a table already
+  in your documents, which stopped the next page build with "Duplicate label"
+  (#89).
+- `trazo table patch` can rename a value that contains a dot, for example with
+  the path `maps.site.St. John`. It refuses a path that cuts the name of a
+  field with a dot, and says what to set instead (#89).
+- `trazo table check` warns when `rows.order` names a field that is not a row
+  key, because that order has no effect. Removing a row key in the table editor
+  also removes its order (#89).
+- `trazo table new --data` refuses a data file without records, and gives every
+  column a valid id of its own (#89).
+- `trazo table describe` prints the errors of a table typed by hand, not only
+  how many there are (#89).
+- In the table editor, the notice of a failed save closes when a later save
+  succeeds, a table's note is shown as plain text, not as a warning, and the
+  table's number is updated as soon as the document is built (#89).
 
 ### Removed
 
@@ -293,6 +343,12 @@ A paper now carries much shorter agent instructions.
 - The part that draws the diagrams changed, so every diagram export is out of
   date once. Run `trazo diagram export --all`, or build the paper. A diagram
   without an embedded plot keeps the same picture (#88).
+- If your analysis script writes missing results as NaN in
+  `tables/output/data`, write `null` instead: the table check and the build now
+  stop with an error (#89).
+- If a table has `maps` entries for whole numbers and shows that field as an
+  ordinary column, its cells change from the number to the label at the next
+  build. Remove the entry to keep the number (#89).
 
 ## v1.3.0 (2026-12-04)
 
