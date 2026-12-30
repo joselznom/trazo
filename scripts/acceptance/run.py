@@ -64,9 +64,8 @@ def parse(argv: list[str]) -> argparse.Namespace:
 
 
 def git_state() -> tuple[str, bool]:
-    def git(*args: str) -> str:
-        return subprocess.run(["git", *args], cwd=versions.REPO, capture_output=True, text=True).stdout.strip()
-    return git("rev-parse", "--short=12", "HEAD"), bool(git("status", "--porcelain"))
+    commit = versions.git("rev-parse", "--short=12", "HEAD", text=True).stdout.strip()
+    return commit, bool(versions.git("status", "--porcelain").stdout)
 
 
 def listing(entries: list[registry.Entry]) -> str:
