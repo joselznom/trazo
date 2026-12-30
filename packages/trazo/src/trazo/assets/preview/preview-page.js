@@ -121,10 +121,15 @@
   };
   function paraMark(el) {
     const mark = h("button", { type: "button", class: "pv-para" });
-    mark.addEventListener("click", (e) => {
+    mark.addEventListener("click", async (e) => {
       if (!e.altKey) { openSourceAt(el); return; }
       const label = el.dataset.label;
-      try { navigator.clipboard.writeText(label); } catch (err) { /* ignore */ }
+      try {
+        await navigator.clipboard.writeText(label);
+      } catch (err) {
+        toast(`Could not copy the label “${label}”`);
+        return;
+      }
       mark.classList.add("copied");
       toast(`Copied label “${label}”`);
       setTimeout(() => mark.classList.remove("copied"), 900);
