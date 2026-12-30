@@ -8,24 +8,16 @@
     while (s < a.length && s < b.length && a[s] === b[s]) s++;
     let ea = a.length, eb = b.length;
     while (ea > s && eb > s && a[ea - 1] === b[eb - 1]) { ea--; eb--; }
-    const A = a.slice(s, ea), B = b.slice(s, eb), n = A.length, m = B.length;
-    const ops = a.slice(0, s).map((x) => ["=", x]);
-    if (n * m > 4e6) {
-      A.forEach((x) => ops.push(["-", x]));
-      B.forEach((x) => ops.push(["+", x]));
-    } else {
-      const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
-      for (let i = n - 1; i >= 0; i--)
-        for (let j = m - 1; j >= 0; j--)
-          dp[i][j] = A[i] === B[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-      let i = 0, j = 0;
-      while (i < n || j < m) {
-        if (i < n && j < m && A[i] === B[j]) { ops.push(["=", A[i]]); i++; j++; }
-        else if (j >= m || (i < n && dp[i + 1][j] >= dp[i][j + 1])) { ops.push(["-", A[i]]); i++; }
-        else { ops.push(["+", B[j]]); j++; }
-      }
+    const runs = (ea - s) * (eb - s) > 4e6 ? [[s, ea, s, eb]]
+      : unmatched(a.slice(s, ea), b.slice(s, eb), (x, y) => x === y, [s, s]);
+    const ops = [];
+    let i = 0;
+    for (const [aStart, aEnd, bStart, bEnd] of runs) {
+      while (i < aStart) ops.push(["=", a[i++]]);
+      while (i < aEnd) ops.push(["-", a[i++]]);
+      for (const x of b.slice(bStart, bEnd)) ops.push(["+", x]);
     }
-    for (let k = ea; k < a.length; k++) ops.push(["=", a[k]]);
+    while (i < a.length) ops.push(["=", a[i++]]);
     return ops;
   }
 
@@ -139,7 +131,6 @@
       m.replaceWith(document.createTextNode(tex ? ` ${tex.textContent} ` : " "));
     });
     const b = buffers.get(f.file);
-    if (!b) return;
     b.text = editor2.getValue();
     const seq = sourceViewSeq, sourceText = b.text;
     setMsg("Locating…");

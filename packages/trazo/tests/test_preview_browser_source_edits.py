@@ -235,6 +235,34 @@ class SourceEditTests(PreviewBrowserTestCase):
                 self.assertEqual(self.evaluate("[document.querySelector('.pv-src-text').selectionStart, document.querySelector('.pv-src-text').selectionEnd]"), [80, 85])
                 self.assertAlmostEqual(self.evaluate("document.querySelector('.pv-src-text').scrollTop"), before["sourceScroll"], delta=2)
 
+    def test_a_conflict_shows_what_differs_from_the_file_on_disk(self):
+        source = _support.ROOT / "manuscript/main/99_conflict.md"
+        self.addCleanup(source.unlink, missing_ok=True)
+        self.keep_files(preview.FILE_HISTORY_PATH)
+        original = "# Introduction\n\nOne.\n\nTwo.\n\nHello there.\n\nLast.\n"
+        source.write_text(original, newline="\n")
+        page = preview.OUT_DIR / "manuscript.html"
+        page.write_text(page.read_text().replace("window.PREVIEW_FILES = [];", "window.PREVIEW_FILES = " + json.dumps([
+            {"file": source.relative_to(_support.ROOT).as_posix(), "title": "Introduction"}]) + ";"))
+        self.open()
+        self.evaluate("document.querySelector('[data-tab=source]').click()")
+        self.wait_for("document.querySelector('.pv-src-text')?.value.includes('Hello there.')")
+        type_text = """(text => {
+          const area = document.querySelector('.pv-src-text');
+          area.value = text; area.dispatchEvent(new Event('input', {bubbles: true}));
+        })"""
+        self.evaluate(f"{type_text}({json.dumps(original.replace('Hello there.', 'Hello my friend.') + 'Added.\n')})")
+        source.write_text(original.replace("Hello there.", "Hello their friend.\nTheirs."), newline="\n")
+        self.evaluate("document.querySelector('.pv-src-bar [data-op=save]').click()")
+        self.wait_for("!document.querySelector('.pv-src-conflict').hidden")
+        self.evaluate("document.querySelector('.pv-src-conflict [data-op=diff]').click()")
+        self.wait_for("!document.querySelector('.pv-src-diff').hidden")
+        rows = "Array.from(document.querySelector('.pv-src-diff').children, row => row.textContent).slice(1)"
+        self.assertEqual(self.evaluate(rows), ["⋯", "  Two.", "  ", "− Hello their friend.", "+ Hello my friend.", "− Theirs.",
+                                               "  ", "  Last.", "+ Added.", "  "])
+        self.assertEqual(self.evaluate("Array.from(document.querySelectorAll('.pv-src-diff mark'), mark => mark.textContent)"),
+                         ["their", "my"])
+
 
 if __name__ == "__main__":
     unittest.main()
