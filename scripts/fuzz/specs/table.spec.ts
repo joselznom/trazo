@@ -3,14 +3,7 @@ import * as defaultActions from "@antithesishq/bombadil/browser/defaults/actions
 import { actions, extract, weighted } from "@antithesishq/bombadil/browser";
 import { clickAndDoubleClick, clickTarget, queryTargets } from "./shared.ts";
 
-export {
-  noHttpErrorCodes,
-  noUncaughtExceptions,
-  noUnhandledPromiseRejections,
-  noConsoleErrors,
-  pageNeverBlank,
-  shellOrEditorPresent,
-} from "./shared.ts";
+export * from "./properties.ts";
 
 const tableState = extract((state) => {
   const ready = state.document.readyState === "complete";
