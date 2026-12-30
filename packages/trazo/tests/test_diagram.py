@@ -1,4 +1,4 @@
-"""Diagram checks and exports."""
+"""Diagram checks, patches, drawings and exports."""
 
 import contextlib
 import io
@@ -8,7 +8,7 @@ from pathlib import Path
 
 import _support
 
-from trazo import diagram
+from trazo import diagram, table
 
 
 class ValidationTests(unittest.TestCase):
@@ -29,6 +29,29 @@ class ValidationTests(unittest.TestCase):
         data["nodes"][0]["fill"] = "no-such-colour"
         codes = [i["code"] for i in diagram.validate(data, diagram.load_tokens())]
         self.assertTrue(codes)
+
+    def test_a_line_break_at_the_end_of_a_name_or_reference_is_an_error(self):
+        data, _ = diagram.read_diagram(diagram.diagram_path("example"))
+        data["panels"] = [{"id": "p", "x": 0, "y": 0, "w": 5, "h": 5, "embed": f"{diagram.EMBED_DIR}/plot.svg\n"}]
+        data["nodes"] += [{"id": "c\n", "kind": "text", "x": 0, "y": 0},
+                          {"id": "d", "kind": "image", "x": 0, "y": 0, "w": 5, "h": 5, "src": "figures/photo.png\n"}]
+        data["edges"][0]["to"] += "\n"
+        messages = " | ".join(i["message"] for i in diagram.validate(data, diagram.load_tokens()))
+        for part in ("'embed' must be", "'id' must match", "'src' must be", "'to' must be"):
+            self.assertIn(part, messages)
+        with self.assertRaisesRegex(diagram.DiagramError, "invalid diagram name"):
+            diagram.diagram_path("example\n")
+
+
+class PatchTests(unittest.TestCase):
+    def test_operations_that_are_not_utf_8_are_refused_with_a_message(self):
+        ops = _support.ROOT / "ops.json"
+        self.addCleanup(ops.unlink)
+        ops.write_text('{"op": "remove", "id": "a"}', encoding="utf-16")
+        for command, name in ((diagram, "example"), (table, "results")):
+            with self.subTest(command=command.__name__), contextlib.redirect_stderr(io.StringIO()) as printed:
+                self.assertEqual(command.main(["patch", name, str(ops)]), 1)
+                self.assertIn("operations are not valid JSON", printed.getvalue())
 
 
 @unittest.skipUnless(diagram.CHROME and Path(diagram.CHROME).exists(), "needs Chrome")

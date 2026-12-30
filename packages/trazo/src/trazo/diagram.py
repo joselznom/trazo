@@ -101,13 +101,13 @@ DPI = 600
 RENDER_DPI = 300
 TOLERANCE_MM = 0.05
 
-NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
-ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*\Z")
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*\Z")
 ANCHOR_RE = re.compile(
-    r"^([A-Za-z0-9][A-Za-z0-9_-]*)\.(left|right|top|bottom|center)(?:@([0-9]*\.?[0-9]+))?$")
+    r"^([A-Za-z0-9][A-Za-z0-9_-]*)\.(left|right|top|bottom|center)(?:@([0-9]*\.?[0-9]+))?\Z")
 EMBED_DIR = PROJECT.relative("figure_embeds").rstrip("/")
-EMBED_RE = re.compile(r"^" + re.escape(EMBED_DIR) + r"/[A-Za-z0-9_.-]+\.svg$")
-IMAGE_RE = re.compile(r"^" + re.escape(PROJECT.relative("figures").rstrip("/")) + r"/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg)$")
+EMBED_RE = re.compile(r"^" + re.escape(EMBED_DIR) + r"/[A-Za-z0-9_.-]+\.svg\Z")
+IMAGE_RE = re.compile(r"^" + re.escape(PROJECT.relative("figures").rstrip("/")) + r"/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:png|jpe?g|svg)\Z")
 
 TOP_KEYS = {"schema_version", "canvas", "panels", "nodes", "edges", "raw", "meta"}
 CANVAS_KEYS = {"width_mm", "height_mm", "grid"}
@@ -1268,9 +1268,8 @@ def cmd_describe(name: str) -> int:
 
 def cmd_patch(name: str, ops_file: str) -> int:
     path = diagram_path(name)
-    text = sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8")
     try:
-        ops = json.loads(text)
+        ops = json.loads(sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8"))
     except ValueError as exc:
         raise DiagramError(f"operations are not valid JSON: {exc}") from exc
     if isinstance(ops, dict):

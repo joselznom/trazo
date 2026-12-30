@@ -230,9 +230,8 @@ def cmd_describe(label: str) -> int:
 
 
 def cmd_patch(label: str | None, ops_file: str, shared: bool) -> int:
-    text = sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8")
     try:
-        ops = json.loads(text)
+        ops = json.loads(sys.stdin.read() if ops_file == "-" else Path(ops_file).read_text(encoding="utf-8"))
     except ValueError as exc:
         raise TableError(f"operations are not valid JSON: {exc}") from exc
     try:
