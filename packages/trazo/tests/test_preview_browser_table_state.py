@@ -162,7 +162,7 @@ class TableStateTests(PreviewBrowserTestCase):
         self.wait_for("!!window.releaseUndo")
         self.evaluate("location.hash = '#results'; new Promise((resolve) => setTimeout(resolve, 300))")
         self.evaluate("releaseUndo()")
-        self.wait_for("document.querySelector('.te-flash')?.textContent === 'Undone: new fresh'")
+        self.wait_for("document.querySelector('.pk-toast')?.textContent === 'Undone: new fresh'")
         self.wait_for("document.querySelector('.te-cap')?.textContent.includes('Discrimination')")
         self.assertEqual(self.evaluate("location.hash"), "#results")
         listed = self.evaluate("document.querySelector('#te-list').textContent")

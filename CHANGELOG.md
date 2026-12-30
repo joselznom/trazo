@@ -31,6 +31,10 @@ A paper now carries much shorter agent instructions.
 - A label in a table's `maps` also applies to a whole number in an ordinary
   cell, for example visit 1 shown as "Baseline". Before, it applied only in
   block rows and pivot headers (#89).
+- The short notices of the preview and of the table and diagram editors look
+  the same and stay for the same time: 2.4 seconds, or 6 with a button (#90).
+- A resolved comment is one line with the same look in the preview and in both
+  editors (#90).
 
 ### Fixed
 
@@ -308,6 +312,11 @@ A paper now carries much shorter agent instructions.
   keeps the page and tells you. Before, the edit was lost (#89).
 - `trazo table patch` refuses a path such as `maps.site.name.A` when two fields
   fit it. The shared file also takes the whole `maps` (#89).
+- With the Auto theme, the selection outline of the diagram editor follows the
+  system when it switches between light and dark (#90).
+- The button that confirms **Make editable** has the accent colour, like the
+  main button of the other questions, and keeps a readable label under the
+  pointer (#90).
 
 ### Removed
 

@@ -144,7 +144,11 @@ class ShellTests(PreviewBrowserTestCase):
                 document.querySelector('.pv-theme').click();""")
             for session in peers:
                 self.wait_for(themed, session)
-            accents = [self.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--pv-accent').trim()", session)
+            accents = [self.evaluate("""(() => {
+                         const sample = document.body.appendChild(document.createElement('i'));
+                         sample.style.color = 'var(--pv-accent)';
+                         return getComputedStyle(sample).color;
+                       })()""", session)
                        for session in (self.session, *peers)]
             self.assertEqual(len(set(accents)), 1)
             for session in (self.session, *peers):

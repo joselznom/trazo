@@ -125,7 +125,7 @@
   // end of a text selection inside it: one that may fold the card.
   function plainClick(e) {
     const sel = getSelection();
-    return !e.target.closest("a, button, input, textarea") && (sel.isCollapsed || !e.currentTarget.contains(sel.anchorNode));
+    return !e.target.closest("a, button, input, textarea") && (!sel || sel.isCollapsed || !e.currentTarget.contains(sel.anchorNode));
   }
   Object.assign(Trazo, { commentStates, commentDeletion, commentActions, plainClick });
 })();
