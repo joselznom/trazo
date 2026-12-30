@@ -40,7 +40,6 @@ def install(ctx: Context) -> None:
     run = claude.run_session(SAY_OK, tag="install")
     assert run.mcp_status() == "connected", f"trazo MCP server: {run.mcp_status()} ({run.init.get('mcp_servers')})"
     assert run.plugin_version() == head.version, run.plugin_version()
-    assert not run.result.get("is_error"), run.result
     ctx.evidence.note(f"session: trazo {run.plugin_version()} connected, tools {run.trace.mcp_tools}, "
                       f"${run.trace.cost_usd}, {run.trace.duration_s:.1f}s")
 

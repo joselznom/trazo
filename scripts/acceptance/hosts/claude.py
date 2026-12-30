@@ -28,6 +28,7 @@ from ..registry import Skip
 from ..sandbox import Sandbox
 from . import claude_events
 from .claude_events import Session
+from .trace import SessionFailed
 
 BUILTIN_MARKETPLACE = "anthropic-plugin-directory"
 PLUGIN = "trazo@trazo"
@@ -145,7 +146,8 @@ class Claude:
                     max_turns: int = 4, allowed_tools: Sequence[str] = (), timeout: float = 240,
                     resume: str | None = None, tag: str = "session") -> Session:
         """One `claude -p` run with what the config has installed. Without `allowed_tools` every tool call
-        is denied in -p mode. A run that outlives `timeout` raises subprocess.TimeoutExpired."""
+        is denied in -p mode. A run that outlives `timeout` raises subprocess.TimeoutExpired,
+        and one whose result is an error raises SessionFailed."""
         logs = self.sb.root / "logs"
         logs.mkdir(exist_ok=True)
         stamp = f"{tag}-{len(list(logs.iterdir()))}"
@@ -168,4 +170,7 @@ class Claude:
         raw.write_text(stdout, encoding="utf-8")
         session = claude_events.build_session(claude_events.parse_lines(stdout), raw, seconds)
         session.connect_ms = claude_events.connect_ms(log)
+        if session.result.get("is_error"):
+            reason = session.result.get("result") or session.result.get("subtype")
+            raise SessionFailed(f"claude session failed: {reason}\nlog: {raw}", session.trace)
         return session

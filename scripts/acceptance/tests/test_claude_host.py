@@ -9,8 +9,10 @@ from pathlib import Path
 from unittest import mock
 
 import _path  # noqa: F401
+from acceptance import limits
 from acceptance.evidence import Evidence
 from acceptance.hosts import claude, claude_events
+from acceptance.hosts.trace import SessionFailed
 from acceptance.registry import Skip
 from acceptance.sandbox import Sandbox
 
@@ -160,8 +162,8 @@ def success_result(**fields):
     return {"type": "result", "subtype": "success", "is_error": False, "result": "ok", "total_cost_usd": 0.01, **fields}
 
 
-class RedactionTests(unittest.TestCase):
-    """The OAuth token the host put in the child's environment must not reach any output."""
+class HostCase(unittest.TestCase):
+    """A Claude host whose CLI is replaced by fake_run."""
 
     def setUp(self):
         self.evidence = Evidence()
@@ -170,6 +172,27 @@ class RedactionTests(unittest.TestCase):
         self.host = claude.Claude.__new__(claude.Claude)
         self.host.sb, self.host.binary, self.host.token = self.sb, "/usr/bin/claude", TOKEN
         self.host.env = claude.child_env(self.sb, TOKEN)
+
+    def fake_run(self, stdout, code=0):
+        def run(argv, *_):
+            if "--debug-file" in argv:
+                Path(argv[argv.index("--debug-file") + 1]).write_text(f"[DEBUG] env CLAUDE_CODE_OAUTH_TOKEN={TOKEN}\n", encoding="utf-8")
+            return subprocess.CompletedProcess(argv, code, stdout, f"stderr {TOKEN}")
+        return run
+
+
+class FailedSessionTests(HostCase):
+    def test_a_session_refused_for_a_limit_fails_with_the_providers_words(self):
+        # The runner turns a failure with these words into a skip, which does not block a push.
+        stdout = "\n".join(map(json.dumps, [INIT, success_result(is_error=True, result="You've hit your session limit · resets 3pm")]))
+        with mock.patch.object(self.sb, "_run_in_own_group", side_effect=self.fake_run(stdout, code=1)):
+            with self.assertRaises(SessionFailed) as raised:
+                self.host.run_session("p")
+        self.assertIn("hit your session limit", limits.usage_limit(str(raised.exception)))
+
+
+class RedactionTests(HostCase):
+    """The OAuth token the host put in the child's environment must not reach any output."""
 
     def everything(self, session):
         trace = session.trace
@@ -181,13 +204,6 @@ class RedactionTests(unittest.TestCase):
         events = [INIT, assistant({"type": "text", "text": f"the token is {TOKEN}"}, tool_use("c", "Bash", command=f"echo {TOKEN}")),
                   tool_result("c", f"echoed {TOKEN}"), success_result(result=f"done {TOKEN}")]
         return "\n".join(json.dumps(e) for e in events)
-
-    def fake_run(self, stdout, code=0):
-        def run(argv, *_):
-            if "--debug-file" in argv:
-                Path(argv[argv.index("--debug-file") + 1]).write_text(f"[DEBUG] env CLAUDE_CODE_OAUTH_TOKEN={TOKEN}\n", encoding="utf-8")
-            return subprocess.CompletedProcess(argv, code, stdout, f"stderr {TOKEN}")
-        return run
 
     def test_a_finished_session_is_clean_at_every_boundary(self):
         with mock.patch.object(self.sb, "_run_in_own_group", side_effect=self.fake_run(self.stdout())):

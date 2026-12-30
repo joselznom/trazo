@@ -175,6 +175,7 @@ class AdviceTests(unittest.TestCase):
 class UsageLimitTests(unittest.TestCase):
     def test_the_wordings_of_both_providers_are_recognised(self):
         for text in ("You've hit your usage limit. Upgrade to Pro or try again at 3:14 PM.", "You've hit your limit · resets 3pm",
+                     "You've hit your session limit · resets 3pm", "You've hit your monthly spend limit",
                      "Claude AI usage limit reached|1760000000", "Error: 429 Too Many Requests", "HTTP 429",
                      "insufficient_quota", "Your credit balance is too low to access the Anthropic API"):
             self.assertTrue(limits.usage_limit(f"line before\n{text}\nafter"), text)
