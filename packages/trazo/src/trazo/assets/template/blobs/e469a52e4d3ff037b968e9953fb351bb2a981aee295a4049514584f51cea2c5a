@@ -60,11 +60,6 @@ Then open the live preview:
 and go to <http://127.0.0.1:8765>. Leave it running while you work; it
 updates when a file changes. Stop it with Ctrl+C in Terminal.
 
-This project starts with an example paper that uses every feature: read it
-in the preview and in `manuscript/main/` to see how each one is written.
-For your real paper, create a new project and answer No to "Example paper",
-so it starts with empty sections and no example files.
-
 ## How you work
 
 1. Write in `manuscript/main/` (one file per section) and
@@ -294,7 +289,7 @@ the changes with `git diff`.
 | Message | Fix |
 |---|---|
 | `trazo is not set up on this computer` | Ask the agent to set up trazo (the plugin's setup) |
-| `Address already in use` (preview) | A preview is already running: use it, or stop it with Ctrl+C in its Terminal |
+| `port 8765 is already in use` (preview) | Another process uses the port, usually a preview you left running: use it, stop it with Ctrl+C in its Terminal, or add `--port N` to use another port |
 | `Chrome not found` | Ask the agent to set up trazo: it downloads a headless Chrome (or install Google Chrome from https://www.google.com/chrome/). Diagrams, the diagram editor, preview PNG/PDF exports and `.trazo/trazo verify` need one |
 | `values.json is stale` | `.trazo/trazo build --prepare=inputs` |
 | `Missing from bibliography/references.bib` | Add the reference, or fix the key in the text |

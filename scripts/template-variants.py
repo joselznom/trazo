@@ -39,9 +39,6 @@ SRC_PATH = "https://github.com/joselznom/trazo"
 
 
 def render(source: Path, ref: str, kind: str, example: bool, target: Path) -> None:
-    # project_name comes from the folder name, as for a user: passing it
-    # with -d would make copier.yml's new_project false (no example
-    # abbreviations). The placeholder is already in its derived form.
     assert variants.project_name_for(target) == variants.PLACEHOLDERS["project_name"]
     command = ["uvx", "--from", COPIER, "copier", "copy", "--defaults", "--quiet", f"--vcs-ref={ref}",
                "-d", f"kind={kind}", "-d", f"example={str(example).lower()}",

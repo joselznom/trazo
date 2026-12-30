@@ -4,13 +4,22 @@ short-title: "PKTITLEqz7Wx3Vb"
 
 author:
   - name: "Your Name"
+    email: "your.name@institution.org"
+    corresponding: true
+    affiliations: [{ref: organisation}]
+  - name: "Coauthor Name"
     affiliations: [{ref: organisation}]
 
 affiliations:
   - id: organisation
-    name: "Your Organisation"
+    department: "Your Department"
+    name: "Your Institution"
+    city: "Your City"
+    country: "Your Country"
 
-# date: YYYY-MM-DD
+keywords:
+  - "Your keyword"
+  - "Another keyword"
 
 lang: en-US
 link-citations: true
@@ -23,5 +32,4 @@ tblPrefix: "Table"
 secPrefix: "Section"
 figureTemplate: "**$$figureTitle$$ $$i$$.** $$t$$"
 tableTemplate: "**$$tableTitle$$ $$i$$.** $$t$$"
-numbersections: false
 ---
