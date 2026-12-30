@@ -2,7 +2,7 @@
 """`trazo new` makes what `copier copy` makes: same files, bytes, modes and
 empty folders, for the four variants,
 titles that need escaping or wrapping, and umask 022 and 027. Run by `make test-template` with
-trazo's Python (needs `uvx copier`); nothing here runs git.
+trazo's Python (needs git and `uvx copier`).
 
     python scripts/check-paper-create.py
 """
