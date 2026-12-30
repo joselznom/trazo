@@ -13,7 +13,8 @@ with the same dot.
 
 The plugin manifests use the ink icon: `.claude-plugin/plugin.json`
 (`icon`, for Anthropic's directory) and `.codex-plugin/plugin.json`
-(`interface.logo` and `interface.composerIcon`).
+(`interface.logo` and `interface.composerIcon`). Codex's
+`interface.logoDark` uses the paper icon.
 
 ## Colours
 
