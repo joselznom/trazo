@@ -161,36 +161,24 @@
         // Text typed while the request was pending belongs to the next edit.
         if (drafts === cdrafts && (drafts[key] ?? raw) === raw && cedit && cedit.id === c.id && cedit.mode === mode) close();
       };
-      const acts = h("div", { class: "te-cacts" });
-      const btn = (text, onclick, cls, title) => acts.append(h("button", { type: "button", class: `pv-btn sm${cls ? " " + cls : ""}`, text, title, onclick }));
-      const spacer = () => acts.append(h("span", { class: "te-grow" }));
-      const del = () => acts.append(deletion.trash(c.id, "te-icon te-del", TRASH));
-      const resolve = () => commentOp({ op: "update", id: c.id, status: "done" }, "Comment resolved");
+      const button = (text, onclick, cls, title) => h("button", { type: "button", class: `pv-btn sm ${cls}`, text, title, onclick });
+      const spacer = h("span", { class: "te-grow" });
+      const acts = mode ? [spacer, button("Cancel", close, "ghost"), button(mode === "edit" ? "Save" : "Send", submit, "primary")]
+        : App.commentActions(c.status, {
+          button, spacer,
+          trash: deletion.trash(c.id, "te-icon te-del", TRASH),
+          edit: () => open("edit"),
+          reply: () => open("reply"),
+          change: (status, message) => {
+            if (status === "open") openDone = null;
+            return commentOp({ op: "update", id: c.id, status }, message);
+          },
+        });
       let text = h("p", { text: c.comment }), reply = null;
       if (mode === "edit") {
         text = draftField(key, c.comment, "⌘↵ to save, Esc to cancel", "Edit comment", submit, close);
       } else if (mode === "reply") {
         reply = draftField(key, "", "Reply to the agent; sending reopens the comment (⌘↵ to send, Esc to cancel)", "Reply", submit, close);
-      }
-      if (mode) {
-        spacer();
-        btn("Cancel", close, "ghost");
-        btn(mode === "edit" ? "Save" : "Send", submit, "primary");
-      } else if (c.status === "open") {
-        btn("Edit", () => open("edit"), "ghost");
-        spacer();
-        btn("✓ Resolve", resolve, "", "You handled it; it leaves the agent's list");
-        del();
-      } else if (c.status === "review") {
-        btn("Reply", () => open("reply"), "ghost", "Ask the agent for more; reopens the comment");
-        spacer();
-        btn("✓ Resolve", resolve, "primary", "The agent's change is fine");
-        del();
-      } else {
-        btn("Reopen", () => { openDone = null; commentOp({ op: "update", id: c.id, status: "open" }, "Comment reopened for the agent"); },
-          "ghost", "Send it back to the agent");
-        spacer();
-        del();
       }
       const done = c.status === "done";
       // A second click on a resolved card folds it back to one line.
@@ -203,7 +191,7 @@
         text,
         (c.replies || []).map((r) => h("div", { class: `te-reply ${r.by === "agent" ? "" : "author"}` },
           h("span", { class: "te-muted te-small", text: r.by === "agent" ? "Agent" : "You" }), h("br"), r.text)),
-        reply, acts, mode ? null : deletion.box(c.id));
+        reply, h("div", { class: "te-cacts" }, acts), mode ? null : deletion.box(c.id));
     }
     function selectTarget(t) {
       if (!t) { E.select({ kind: "table" }); return; }

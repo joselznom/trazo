@@ -100,11 +100,27 @@
       },
     };
   }
+  // The buttons of a comment card in an editor, one action per intent: Edit while
+  // open, Reply once the agent answered, Resolve for both, Reopen when resolved.
+  // The editor makes each `button(label, onclick, class, title)`, the `spacer`
+  // and the `trash` in its own look; `change(status, message)` saves a new state.
+  function commentActions(status, { button, spacer, trash, edit, reply, change }) {
+    const resolve = (cls, title) => button("✓ Resolve", () => change("done", "Comment resolved"), cls, title);
+    if (status === "open") {
+      return [button("Edit", edit, "ghost"), spacer, resolve("", "You handled it; it leaves the agent's list"), trash];
+    }
+    if (status === "review") {
+      return [button("Reply", reply, "ghost", "Ask the agent for more; reopens the comment"), spacer,
+        resolve("primary", "The agent's change is fine"), trash];
+    }
+    return [button("Reopen", () => change("open", "Comment reopened for the agent"), "ghost", "Send it back to the agent"),
+      spacer, trash];
+  }
   // A click on a comment card itself, not on one of its controls and not the
   // end of a text selection inside it: one that may fold the card.
   function plainClick(e) {
     const sel = getSelection();
     return !e.target.closest("a, button, input, textarea") && (sel.isCollapsed || !e.currentTarget.contains(sel.anchorNode));
   }
-  Object.assign(Trazo, { commentDeletion, plainClick });
+  Object.assign(Trazo, { commentDeletion, commentActions, plainClick });
 })();

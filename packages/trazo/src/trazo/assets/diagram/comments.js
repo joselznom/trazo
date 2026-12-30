@@ -223,7 +223,6 @@
   const STATE_LABEL = { open: "Open", review: "To check", done: "Resolved" };
 
   function card(item) {
-    const trash = () => deletion.trash(item.id, "icon-btn small del", ic("trash", 15));
     if (item.status === "done" && focusId !== item.id && editing !== item.id) {
       /* A resolved comment is one line; a click shows the thread. */
       const line = el("div", { class: `ccard done compact pk-row${deletion.ticked(item.id) ? " selected" : ""}`,
@@ -292,30 +291,15 @@
         el("button", { type: "button", class: "btn small ghost", onclick: () => { replying = null; replyDraft = ""; draw(); } }, "Cancel"),
         el("button", { type: "button", class: "btn small primary", onclick: submit }, "Send"))));
     }
-    /* One action per intent: Edit while open, Reply once the agent answered,
-     * ✓ Resolve for both, Reopen when resolved; delete is an icon. */
     if (editing !== item.id && replying !== item.id) {
-      const actions = el("div", { class: "actions" });
-      const btn = (label, fn, cls, title) => actions.append(el("button", { type: "button", class: `btn small ${cls}`, title, onclick: fn }, label));
-      const spacer = () => actions.append(el("span", { class: "sp" }));
-      const resolve = () => send({ op: "update", id: item.id, status: "done" }, "Comment resolved");
-      if (item.status === "open") {
-        btn("Edit", () => { editing = item.id; draw(); }, "ghost");
-        spacer();
-        btn("✓ Resolve", resolve, "", "You handled it; it leaves the agent's list");
-        actions.append(trash());
-      } else if (item.status === "review") {
-        btn("Reply", () => { replying = item.id; replyDraft = ""; draw(); $("#comments .reply-box textarea").focus(); }, "ghost", "Ask the agent for more; reopens the comment");
-        spacer();
-        btn("✓ Resolve", resolve, "primary", "The agent's change is fine");
-        actions.append(trash());
-      } else {
-        btn("Reopen", () => send({ op: "update", id: item.id, status: "open" }, "Comment reopened for the agent"), "ghost",
-          "Send it back to the agent");
-        spacer();
-        actions.append(trash());
-      }
-      node.append(actions, deletion.box(item.id) || "");
+      node.append(el("div", { class: "actions" }, Trazo.commentActions(item.status, {
+        button: (label, fn, cls, title) => el("button", { type: "button", class: `btn small ${cls}`, title, onclick: fn }, label),
+        spacer: el("span", { class: "sp" }),
+        trash: deletion.trash(item.id, "icon-btn small del", ic("trash", 15)),
+        edit: () => { editing = item.id; draw(); },
+        reply: () => { replying = item.id; replyDraft = ""; draw(); $("#comments .reply-box textarea").focus(); },
+        change: (status, message) => send({ op: "update", id: item.id, status }, message),
+      })), deletion.box(item.id) || "");
     }
     node.addEventListener("click", (e) => {
       if (!Trazo.plainClick(e)) return;
