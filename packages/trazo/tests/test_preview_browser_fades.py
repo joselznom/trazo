@@ -33,11 +33,11 @@ class FadeTests(PreviewBrowserTestCase):
             with self.subTest(motion=motion):
                 self.chrome.call("Emulation.setEmulatedMedia", {"features": [
                     {"name": "prefers-reduced-motion", "value": motion}]}, self.session)
-                self.assertEqual(self.evaluate("""(async () => {
+                self.assertEqual(self.evaluate("""(() => {
                   const els = ['pv-dot building', 'pv-toast', 'pv-flash'].map((name) => h('div', { class: name }));
                   document.body.append(...els);
-                  await new Promise((resolve) => setTimeout(resolve, 40));
-                  const running = els.filter((el) => el.getAnimations().length).map((el) => el.classList[0]);
+                  const running = els.filter((el) => el.getAnimations().some(
+                    (animation) => animation.effect.getComputedTiming().endTime > 100)).map((el) => el.classList[0]);
                   for (const el of els) el.remove();
                   return running;
                 })()"""), running)
