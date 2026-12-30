@@ -167,39 +167,58 @@ class WritingTests(WritingCase):
         self.click_text(".pv-write-bar button")
         self.wait_for("document.activeElement.classList.contains('pv-write-md')")
 
-    def hold_saves(self, answer):
+    def hold_saves(self):
         self.evaluate("""(() => {
           const fetch = window.fetch;
           window.fetch = (url, options) => (String(url).startsWith("/__block")
-            ? new Promise(resolve => { window.answer = () => resolve(""" + answer + """); })
+            ? new Promise(resolve => { window.release = () => { window.fetch = fetch; resolve(fetch(url, options)); }; })
             : fetch(url, options));
         })()""")
 
-    def test_the_markdown_box_takes_no_text_while_it_is_being_saved(self):
-        self.open_refused_markdown()
-        self.hold_saves("""new Response('{"error": "no"}', {status: 422})""")
-        box = "document.querySelector('.pv-write-md').value"
-        before = self.evaluate(box)
-        self.click_text(".pv-write-box .pv-actions button:last-child")
-        self.wait_for("window.answer")
-        self.click_text(".pv-write-bar button")
-        self.type("lost ")
-        self.assertEqual(self.evaluate(box), before)
-        self.evaluate("window.answer()")
-        self.wait_for("saves === 0")
-        self.click_text(".pv-write-bar button")
-        self.type("kept ")
-        self.assertIn("kept ", self.evaluate(box))
+    def press(self, text):
+        self.evaluate(f"[...document.querySelectorAll('.pv-write-box button')].find(b => b.textContent === {json.dumps(text)}).click()")
 
-    def test_no_markdown_box_opens_while_a_save_would_close_it(self):
+    def assert_text_typed_during_the_save_is_kept(self):
+        box = "document.querySelector('.pv-write-md')"
+        self.evaluate(f"{box}.focus()")
+        self.type("LATE ")
+        self.evaluate("window.release()")
+        self.wait_for("saves === 0")
+        self.assertIn("LATE ", self.evaluate(f"{box}?.value || ''"))
+        self.assertTrue(self.evaluate("hasUnsaved()"))
+        self.assertIn("you kept typing", self.evaluate("document.querySelector('.pv-write-bar').textContent"))
+        self.assertNotIn("LATE", self.source())
+        self.press("Save")
+        self.wait_for(f"saves === 0 && !{box}")
+        self.assertIn("LATE ", self.source())
+
+    def test_text_typed_in_the_markdown_box_while_it_is_being_saved_stays_in_it(self):
         self.open_refused_markdown()
-        self.hold_saves("fetch(url, options)")
-        self.click_text(".pv-write-box .pv-actions button:last-child")
-        self.wait_for("window.answer")
-        self.click_text(".pv-write-box .pv-actions button")
+        self.hold_saves()
+        self.press("Save")
+        self.wait_for("window.release")
+        self.assert_text_typed_during_the_save_is_kept()
+
+    def test_text_typed_after_keep_mine_during_a_save_stays_in_the_box(self):
+        self.open_refused_markdown()
+        self.chapter.write_text("Plain words here tomorrow.\n", encoding="utf-8")
+        self.press("Save")
+        self.wait_for("document.querySelector('.pv-write-bar').textContent.includes('changed on disk')")
+        self.hold_saves()
+        self.press("Save")
+        self.wait_for("window.release")
+        self.press("Keep mine")
+        self.assert_text_typed_during_the_save_is_kept()
+
+    def test_no_markdown_box_opens_while_a_save_may_change_the_text(self):
+        self.open_refused_markdown()
+        self.hold_saves()
+        self.press("Save")
+        self.wait_for("window.release")
+        self.press("Cancel")
         self.click_text(".pv-write-bar button")
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-md')"))
-        self.evaluate("window.answer()")
+        self.evaluate("window.release()")
         self.wait_for("saves === 0")
         self.assertFalse(self.evaluate("!!document.querySelector('.pv-write-bar')"))
 
