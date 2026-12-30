@@ -43,10 +43,9 @@ def main() -> int:
         new.paper_create(project, kind="article", example=True, title="A paper without git")
         probe = subprocess.run(["git", "-C", str(project), "rev-parse"], capture_output=True)
         assert probe.returncode != 0, f"{project} is inside a git repository"
-        env = {**os.environ, "GIT_CEILING_DIRECTORIES": folder}
 
         def run(*command: str) -> None:
-            result = subprocess.run(command, cwd=project, env=env, capture_output=True, text=True)
+            result = subprocess.run(command, cwd=project, capture_output=True, text=True)
             assert result.returncode == 0, f"{' '.join(command)}:\n{result.stdout}\n{result.stderr}"
 
         run("uv", "sync", "--quiet")
@@ -56,7 +55,7 @@ def main() -> int:
 
         port = free_port()
         server = subprocess.Popen([".trazo/trazo", "preview", "serve", "--port", str(port)],
-                                  cwd=project, env=env, stdout=subprocess.DEVNULL,
+                                  cwd=project, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL)
         try:
             base = f"http://127.0.0.1:{port}"
