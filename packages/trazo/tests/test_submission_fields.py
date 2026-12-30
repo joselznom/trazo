@@ -45,6 +45,15 @@ class SubmissionFieldsTests(SubmissionProject, unittest.TestCase):
         self.assertEqual(abstract["text"], "")
         self.assertIn("values file not found", abstract["error"])
 
+    def test_an_unknown_value_key_leaves_the_abbreviations_field_empty_with_its_error(self):
+        self.write("manuscript/main/00_abbreviations.md",
+                   "# Abbreviations {#abbreviations}\n\nMRI\n:   Imaging of {{v:gone}} cases\n")
+        self.bind(self.project())
+        fields = submission_check.report(lambda: dict(COUNTS), fields=True)["fields"]
+        found = next(field for field in fields if field["label"] == "Abbreviations")
+        self.assertEqual(found["text"], "")
+        self.assertIn("gone", found["error"])
+
     def test_key_points_follow_the_abstract(self):
         self.write("manuscript/main/00_abstract.md",
                    "# Abstract\n\n## Objectives\n\nWe tested {{v:n}} cases [@first].\n\n"

@@ -191,6 +191,7 @@ def form_fields(metadata=None):
         found = sections(text)
         abstract, keys = None, []
         if name == first:
+            first_text, first_error = text, error
             abstract = next((section for section in found
                              if counts.excluded_heading(section["heading"], ["abstract"])), None)
             keys = [section for section in found if counts.excluded_heading(section["heading"], KEY_POINTS)]
@@ -233,20 +234,18 @@ def form_fields(metadata=None):
             fields[[entry["label"] for entry in fields].index("Abstract")] = field(
                 "Abstract", "\n\n".join(value for value in summary if value), error)
     from .abbreviations import entries, inline
-    try:
-        abbreviation_text = expanded(first)
-    except (OSError, ValueError, RuntimeError):
-        abbreviation_text = source_text(first)
-    found = entries(abbreviation_text, PROJECT.config["abbreviations"]["sort"])
+    found = entries(first_text, PROJECT.config["abbreviations"]["sort"])
     if found:
         from .abbreviations import lists
         spans = [(section["body"], section["end"],
                   lambda body, section=section: inline([entry for entry in found if entry["section"] == section]))
-                 for section in lists(abbreviation_text)]
-        try:
-            rendered = plain_sections(first, abbreviation_text, spans)
-            fields.append(field("Abbreviations", "\n\n".join(rendered)))
-        except (OSError, ValueError) as exc:
-            fields.append(field("Abbreviations", "", str(exc)))
+                 for section in lists(first_text)]
+        rendered, error = [], first_error
+        if not error:
+            try:
+                rendered = plain_sections(first, first_text, spans)
+            except (OSError, ValueError) as exc:
+                error = str(exc)
+        fields.append(field("Abbreviations", "\n\n".join(rendered), error))
     after = [entry["label"] for entry in fields].index("Abstract") + 1
     return fields[:after] + points + fields[after:] + declarations
