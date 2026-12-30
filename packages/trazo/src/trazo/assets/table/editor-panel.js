@@ -49,7 +49,7 @@
       out.push(h("div", { class: "te-sec" }, h("h4", { text: "Caption" }),
         ...K.captionRows(spec),
         values.length ? row("Values", h("div", { class: "te-chips" }, values.map(([k, v]) =>
-          h("span", { class: "te-chip", title: `Write {${k}} in the title, legend or note`, text: `{${k}} = ${typeof v === "object" ? E.show(v) : v}` })))) : null));
+          h("span", { class: "te-chip", title: `Write {${k}} in the title, legend or note`, text: `{${k}} = ${typeof v === "object" ? JSON.stringify(v) : v}` })))) : null));
       const rowsSec = h("div", { class: "te-sec" }, h("h4", { text: "Rows" }),
         h("p", { class: "te-muted te-small", text: `One row per ${keys.join(", ")}.` }),
         row("Group rows by", selectCtl([["", "nothing"], ...keys.map((k) => [k, k])], rowsSpec.block || "",

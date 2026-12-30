@@ -175,7 +175,6 @@
     }
     function renderBar() {
       const bar = $("#te-bar");
-      if (!bar) return;
       if (!E.st || !E.spec) { bar.replaceChildren(); return; }
       if (E.hand) { E.handUI.renderBar(bar); return; }
       const sel = E.sel, at = E.selectedCell();

@@ -28,7 +28,6 @@
     return el;
   }
   const clone = (v) => JSON.parse(JSON.stringify(v));
-  const show = (v) => JSON.stringify(v);
   const stable = (o) => JSON.stringify(Object.keys(o || {}).sort().map((k) => [k, o[k]]));
   const plain = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d.textContent; };
 
@@ -724,7 +723,7 @@
   // ---------------------------------------------------------------- modules
   // The other editor-*.js files read and change this editor's state through E.
   const E = {
-    h, $, $$, clone, show, stable, plain, api, App,
+    h, $, $$, clone, stable, plain, api, App,
     get st() { return st; }, get spec() { return spec; }, get label() { return label; }, get numbers() { return numbers; },
     get sel() { return sel; }, set sel(v) { sel = v; }, get tab() { return tab; }, set tab(v) { tab = v; },
     get comments() { return comments; }, set comments(v) { comments = v; },

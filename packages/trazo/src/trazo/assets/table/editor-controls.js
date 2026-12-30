@@ -15,7 +15,6 @@
     // A text field saved 600 ms after typing stops (or on blur); `path` is a
     // set op path ("shared:" for _shared.json); empty text sends `empty`.
     function textField(value, path, opts) {
-      opts = opts || {};
       const el = h(opts.multiline ? "textarea" : "input", { class: "te-in" + (opts.mono ? " te-mono" : ""),
         "aria-label": opts.label, placeholder: opts.placeholder || null, dataset: { ids: (opts.ids || []).join(" ") }, spellcheck: opts.mono ? "false" : null });
       el.value = value || "";

@@ -28,7 +28,6 @@
           { label: "Format template", mono: true, ids: [E.sel.id] })));
         sampleEl = h("div", { class: "te-sample", "aria-live": "polite" });
         sec.append(sampleEl);
-        updateSample();
         if (shared) sec.append(h("p", { class: "te-muted te-small" }, "Shared format (", h("code", { text: E.st.shared.file }),
           formatOthers(name).length ? `): the template also changes ${formatOthers(name).join(", ")}.` : ")."));
       }
@@ -39,7 +38,7 @@
       if (!sampleEl || !sampleEl.isConnected || !E.st.model || sel.kind !== "column") return;
       const item = E.st.model.body.find((b) => b.cells && b.cells.some((x) => x.id === sel.id));
       const cell = item && item.cells.find((x) => x.id === sel.id);
-      sampleEl.replaceChildren(h("code", { text: cell ? E.show(cell.raw) : "(no cell)" }), h("span", { text: cell ? `→ ${E.plain(cell.text_html)}` : "" }));
+      sampleEl.replaceChildren(h("code", { text: cell ? JSON.stringify(cell.raw) : "(no cell)" }), h("span", { text: cell ? `→ ${E.plain(cell.text_html)}` : "" }));
     }
 
     // ------------------------------------------------------------ column and group
