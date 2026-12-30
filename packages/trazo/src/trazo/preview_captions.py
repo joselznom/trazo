@@ -128,7 +128,6 @@ def change_table_caption(request):
     if not undo and (not isinstance(changes, dict) or not changes or
                     set(changes) - {field["key"] for field in state["fields"]}):
         raise CommentError("changes must contain only this table's caption fields")
-    saved = {}
     if state["kind"] == "spec":
         if undo:
             saved = table_editor.undo_table({"label": label})

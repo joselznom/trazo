@@ -172,8 +172,6 @@ def _join_spans(spans: list[_Span], sb: list[str], so: list[str], st: list[str],
 
 
 def _pick_word_sep(seps: list[str], after_text: bool, joins_left: bool) -> str:
-    if len(seps) == 1:
-        return seps[0]
     newlines = [s for s in seps if "\n" in s]
     if newlines:
         return max(newlines, key=_rank)

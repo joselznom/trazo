@@ -48,26 +48,9 @@ def trim_three(a: list[str], b: list[str], c: list[str]) -> tuple[int, int]:
     return max(0, pre - 1), max(0, suf - 1)
 
 
-def _wrap(
-    nb: int,
-    no: int,
-    nt: int,
-    pre: int,
-    suf: int,
-    mid_bo: Pairs,
-    mid_bt: Pairs,
-) -> tuple[Pairs, Pairs]:
-    bo = (
-        [(x, x) for x in range(pre)]
-        + [(pre + x, pre + y) for x, y in mid_bo]
-        + [(nb - suf + x, no - suf + x) for x in range(suf)]
-    )
-    bt = (
-        [(x, x) for x in range(pre)]
-        + [(pre + x, pre + z) for x, z in mid_bt]
-        + [(nb - suf + x, nt - suf + x) for x in range(suf)]
-    )
-    return bo, bt
+def _wrap(n: int, m: int, pre: int, suf: int, mid: Pairs) -> Pairs:
+    """`mid`, the pairs between two texts' same ends, with the pairs of those ends."""
+    return [(x, x) for x in range(pre)] + _shifted(mid, pre, pre) + [(n - suf + x, m - suf + x) for x in range(suf)]
 
 
 def dp_2d(scores: list[list[int]]) -> Pairs:
@@ -261,7 +244,7 @@ def _align_3d_words(
     mt, mst = wt[pre : nt - suf], st[pre : nt - suf + 1]
     tb_row = [_TRIPLE_UNIT if is_word(w) else 2 for w in mb]
     mid_bo, mid_bt = dp_3d(_word_scores(mb, msb, mo, mso), _word_scores(mb, msb, mt, mst), tb_row)
-    return _wrap(nb, no, nt, pre, suf, mid_bo, mid_bt)
+    return _wrap(nb, no, pre, suf, mid_bo), _wrap(nb, nt, pre, suf, mid_bt)
 
 
 def _regions(b: list[str], o: list[str], t: list[str]) -> Iterator[tuple[slice, slice, slice]]:

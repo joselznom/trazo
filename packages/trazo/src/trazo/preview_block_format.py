@@ -21,7 +21,7 @@ from typing import Any
 from .local_server import RequestError
 from .preview_block_patch import Offsets, masked
 from .preview_block_save import DEFINITION, _comparable, _definitions, _find, _spans, _squashed, alone_html
-from .preview_blocks import PROTECTED, atoms, editable
+from .preview_blocks import PROTECTED, atoms, editable, escaped
 from .preview_sources import change_source, get_source, source_path
 
 MARKER = {"strong": "**", "em": "*"}
@@ -80,11 +80,6 @@ def _pairs(masked: str) -> list[tuple[re.Match[str], re.Match[str]]]:
     return pairs
 
 
-def _unescaped(text: str, i: int) -> bool:
-    slashes = len(text[:i]) - len(text[:i].rstrip("\\"))
-    return slashes % 2 == 0
-
-
 def _brackets(source: str) -> str:
     """`source` masked, with the `]` of a link's `](url)` or `][ref]` back:
     the mask hides it, and its `[` is still there."""
@@ -100,11 +95,11 @@ def _underlines(source: str) -> list[tuple[int, int, int]]:
     its `]{.underline}` starts and ends."""
     plain, out = _brackets(source), []
     for close in UNDERLINE_END.finditer(source):
-        if plain[close.start()] != "]" or not _unescaped(source, close.start()):
+        if plain[close.start()] != "]" or escaped(source, close.start()):
             continue  # in code or math, or an escaped bracket
         depth, i = 0, close.start() - 1
         while i >= 0:
-            if plain[i] in "[]" and _unescaped(source, i):
+            if plain[i] in "[]" and not escaped(source, i):
                 if plain[i] == "]":
                     depth += 1
                 elif not depth:
