@@ -10,11 +10,7 @@ from trazo import diagram
 class DiagramEditorBrowserTests(DiagramEditorTestCase):
     def test_pointer_move_before_geometry_loads_does_not_throw(self):
         self.hold_fetch("/__diagrams/payload/", "payloadHeld", "releasePayload", at_load=True)
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
+        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/diagrams#example")}, self.session)
         self.wait_for("document.readyState === 'complete' && window.payloadHeld === true")
         x, y = self.point("#viewport")
         self.mouse("mouseMoved", x, y)
@@ -227,22 +223,17 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         }})()""")
         return float(x), float(y)
 
-    def js_errors(self):
-        return self.evaluate("window.__trazoTestErrors.filter((e) => !e.resource)")
-
     def assert_stale_hits_blocked_while_loading_second(self, old_point: tuple[float, float], first_node: str) -> None:
         self.wait_for("window.payloadHeld && DiagramEditor.state.name === 'second' && !!DiagramEditor.state.diagram")
         self.assertIsNone(self.evaluate("DiagramEditor.state.geo"))
         self.assertEqual(self.evaluate("DiagramEditor.state.boxes"), {})
         self.mouse("mouseMoved", *old_point)
         self.click_at(*old_point)
-        self.assertEqual(self.js_errors(), [])
         self.assertIsNone(self.evaluate("DiagramEditor.state.hover"))
         self.assertEqual(self.evaluate("DiagramEditor.state.sel"), [])
         self.evaluate("window.releasePayload()")
         self.wait_for("!!DiagramEditor.state.geo && !!DiagramEditor.state.boxes.only_second")
         self.assertNotIn(first_node, self.evaluate("Object.keys(DiagramEditor.state.boxes)"))
-        self.assertEqual(self.js_errors(), [])
 
     def test_returning_to_landing_clears_geo_and_boxes_and_blocks_stale_hits_on_next_open(self):
         self.prepare_second_diagram()
@@ -281,7 +272,6 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         self.mouse("mousePressed", *old_point)
         self.mouse("mouseMoved", old_point[0] + 25, old_point[1] + 15)
         self.mouse("mouseReleased", old_point[0] + 25, old_point[1] + 15)
-        self.assertEqual(self.js_errors(), [])
         self.assertIsNone(self.evaluate("DiagramEditor.state.hover"))
         self.assertEqual(self.evaluate("DiagramEditor.state.sel"), [])
         self.assertEqual(diagram.diagram_path("example").read_text(encoding="utf-8"), before_first)

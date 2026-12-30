@@ -16,14 +16,9 @@ class ShellTests(PreviewBrowserTestCase):
     def test_viewer_scripts_load_without_errors(self):
         # The parts share their globals: one that uses a later part's name
         # while loading throws here.
-        self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
-          window.scriptErrors = [];
-          addEventListener('error', e => scriptErrors.push(`${e.message} (${e.filename}:${e.lineno})`));
-          addEventListener('unhandledrejection', e => scriptErrors.push(String(e.reason)));"""}, self.session)
         for query in ("", "?view=figures"):
             with self.subTest(query=query):
-                self.open(query)
-                self.assertEqual(self.evaluate("scriptErrors"), [])
+                self.open(query)  # tearDown fails on a page error
 
     def test_a_resize_while_the_scripts_load_raises_nothing(self):
         self.chrome.call("Page.addScriptToEvaluateOnNewDocument", {"source": """
@@ -32,7 +27,7 @@ class ShellTests(PreviewBrowserTestCase):
         self.open()  # tearDown fails on a page error
 
     def test_without_the_model_script_only_the_reload_note_shows(self):
-        self.expected_page_error = ""
+        self.expected_page_error = "preview-model.js did not load"
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace('<script src="/__assets/preview/preview-model.js"></script>', ""))
         self.chrome.call("Page.navigate", {"url": self.url}, self.session)
