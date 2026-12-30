@@ -11,7 +11,8 @@ import html
 import re
 from collections import Counter
 
-FENCE = re.compile(r"^\s*(```|~~~)")
+from .expand import INCLUDE_PREFIX, fenced_lines
+
 HEADING = re.compile(r"^\s{0,3}#{1,6}(\s|$)")
 LIST_ITEM = re.compile(r"^\s*([-*+]|\d+[.)])\s")
 PLACEHOLDER = re.compile(r"\{\{v:([A-Za-z0-9_.\-]+)(\|[A-Za-z0-9_.\-]+)?\}\}")
@@ -31,19 +32,12 @@ def lookup(values, name):
         return " "
 
 
-def normalize_source(text, values=None):
+def normalize_source(text, values):
     """Tokens of a source block; TeX math is kept as TeX words (the page
     side contributes the same text from the MathML annotation)."""
-    values = values or {}
     text = PLACEHOLDER.sub(lambda m: lookup(values, m.group(1) + (m.group(2) or "")), text)
-    count = Counter()
-    pieces, last = [], 0
-    for m in MATH.finditer(text):
-        pieces.append(text[last:m.start()])
-        count += tokens(m.group(0).replace("$", " "))
-        last = m.end()
-    pieces.append(text[last:])
-    return count + tokens(strip_markup(" ".join(pieces)))
+    math = " ".join(MATH.findall(text)).replace("$", " ")
+    return tokens(math) + tokens(strip_markup(MATH.sub(" ", text)))
 
 
 def strip_markup(text):
@@ -65,26 +59,23 @@ def tokens(text):
     return Counter(TOKEN.findall(text.lower()))
 
 
+def numbered_lines(source):
+    """Each line's 1-based number, its text and whether it is in a fenced code block."""
+    lines = fenced_lines(source.replace("\r\n", "\n").split("\n"))
+    return ((number, line, literal) for number, (line, literal) in enumerate(lines, 1))
+
+
 def blocks(source):
     """Candidate paragraphs as (start_line, end_line, text), 1-based."""
-    result, current, fence = [], [], None
+    result, current = [], []
 
     def flush():
         if current:
             result.append((current[0][0], current[-1][0], " ".join(t for _, t in current)))
             current.clear()
 
-    for number, line in enumerate(source.replace("\r\n", "\n").split("\n"), 1):
-        marker = FENCE.match(line)
-        if fence is not None:
-            if marker and marker.group(1) == fence:
-                fence = None
-            continue
-        if marker:
-            flush()
-            fence = marker.group(1)
-            continue
-        if not line.strip() or HEADING.match(line) or line.lstrip().startswith("!include"):
+    for number, line, literal in numbered_lines(source):
+        if literal or not line.strip() or HEADING.match(line) or line.lstrip().startswith("!include"):
             flush()
             continue
         if LIST_ITEM.match(line):
@@ -101,7 +92,7 @@ def dice(a, b):
     return 2 * sum((a & b).values()) / total
 
 
-def locate(source, text, values=None, read_include=None):
+def locate(source, text, values, read_include=None):
     """Best block for the rendered `text`: {start_line, end_line, score}.
 
     `read_include(path_text)` may return the text of an `!include`d file (or
@@ -115,10 +106,10 @@ def locate(source, text, values=None, read_include=None):
         if score > best[0]:
             best = (score, start, end, None)
     if read_include:
-        for number, line in enumerate(source.replace("\r\n", "\n").split("\n"), 1):
-            if not line.startswith("!include "):
+        for number, line, literal in numbered_lines(source):
+            path_text = line.removeprefix(INCLUDE_PREFIX).strip()
+            if literal or not path_text or not line.startswith(INCLUDE_PREFIX):
                 continue
-            path_text = line.split(None, 1)[1].strip()
             included = read_include(path_text)
             if not included:
                 continue
