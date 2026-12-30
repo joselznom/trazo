@@ -78,7 +78,7 @@ def setup_status(args):
         "uv": {"found": bool(uv), "path": uv or None, "where": uv_where or None},
         "pandoc": {"found": bool(pandoc), "path": pandoc or None, "command": pandoc_command,
                    "where": (pandoc_where or "PATH") if pandoc else None},
-        "chrome": {"found": bool(chrome), "path": chrome or None, "where": chrome_where if chrome else None},
+        "chrome": {"found": bool(shutil.which(chrome)), "path": chrome or None, "where": chrome_where if chrome else None},
         "machine": {"written": data.get("written"), "trazo": data.get("trazo")} if data else None,
         "paper": paper,
         "next": next_step,
