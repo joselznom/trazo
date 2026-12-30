@@ -131,8 +131,7 @@
   // Source tab when it has one. Another document's page does it on load.
   function goToItem(item) {
     if (item.doc !== doc) {
-      const { file, line, end_line, edit, hash, section, block } = item;
-      sset(`preview-open-source:/${item.doc}.html`, JSON.stringify({ file, line, end_line, edit, hash, section, block }));
+      sset(`preview-open-source:/${item.doc}.html`, JSON.stringify(item));
       location.assign(`/${encodeURIComponent(item.doc)}.html`);
       return;
     }

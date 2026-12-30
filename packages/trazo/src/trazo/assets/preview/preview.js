@@ -122,7 +122,7 @@
   loadComments();
   loadEdits();
   if (view !== "submission") loadSubmission();  // applyView() opened the view
-  if (handoff && handoff.edit && handoff.file) openSourceLine({ ...handoff, doc }, handoffEl);
+  if (handoff && handoff.edit && handoff.file) openSourceLine(handoff, handoffEl);
   window.addEventListener("focus", () => loadSubmission());  // e.g. after `trazo build --submission`
   if (view === "figures") {
     const want = pos.figures;  // the cards appear after the documents are fetched
@@ -140,11 +140,8 @@
     sset(scrollKey("doc"), String(pos.doc));
     sset(scrollKey("figures"), String(pos.figures));
     sset(scrollKey("submission"), String(pos.submission));
-    if (cur && tab === "source") {
-      const b = buffers.get(cur);
-      sset("preview-src:" + location.pathname, JSON.stringify({
-        file: cur, sel: editor2.getSelection(), scroll: editor2.getScroll(), dirty: !!b && isDirty(b) }));
-    }
+    if (cur && tab === "source")
+      sset("preview-src:" + location.pathname, JSON.stringify({ file: cur, sel: editor2.getSelection(), scroll: editor2.getScroll() }));
   });
 
   // ---------------------------------------------------------------- live reload
