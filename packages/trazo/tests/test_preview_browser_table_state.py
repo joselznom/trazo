@@ -104,6 +104,24 @@ class TableStateTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelectorAll('thead th.te-hidden').length === 1")
         self.assertEqual(json.loads(self.spec.read_text())["title"], "Typed title")
 
+    def test_a_table_with_an_error_is_loaded_once_until_it_is_repaired(self):
+        data = table.data_path("results")
+        self.keep_files(data)
+        requests = "performance.getEntriesByType('resource').filter(e => e.name.includes('{}')).length"
+        broken = {"spec": (self.spec, json.dumps({**json.loads(self.spec.read_text()), "color": "red"})),
+                  "data": (data, "[{")}
+        for case, (path, text) in broken.items():
+            with self.subTest(case=case):
+                good = path.read_bytes()
+                path.write_text(text)
+                self.chrome.call("Page.navigate", {"url": "about:blank"}, self.session)
+                self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/tables#results")}, self.session)
+                self.wait_for("document.querySelector('#te-page .te-empty')?.textContent.includes('cannot be drawn')")
+                self.wait_for(requests.format("/__workspace") + " >= 4")
+                self.assertEqual(self.evaluate(requests.format("/__table?")), 1)
+                path.write_bytes(good)
+                self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")
+
 
 if __name__ == "__main__":
     unittest.main()

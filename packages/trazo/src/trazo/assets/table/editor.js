@@ -693,14 +693,11 @@
     }
     const tablesChanged = prev && Object.keys(now.tables).join() !== Object.keys(prev.tables).join();
     if (tablesChanged || !listLoaded) loadList().catch(() => null);
+    const dataHash = (status) => status.data[spec.data] || null;
     const changed = now.tables[label] !== st.sha256 || now.shared !== st.shared.sha256
-      || (now.data[spec.data] || null) !== st.data.sha256;
+      || dataHash(now) !== (st.data.sha256 || dataHash(prev || now));
     if (changed && !busy && !pending.size && !blocked) {
-      const applied = await loadTable(true);
-      if (applied) {
-        flash("Updated by another change");
-        if (st) setSave(`Saved · ${st.file}`);
-      }
+      if (await loadTable()) flash("Updated by another change");
       loadList();
     }
     if (prev && now.comments !== prev.comments) { Cm.load(); loadList(); }
