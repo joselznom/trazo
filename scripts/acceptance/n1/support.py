@@ -24,14 +24,6 @@ def wait_until(condition: Callable[[], object], timeout: float = 15, interval: f
     return bool(condition())
 
 
-def alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
-
-
 def http_get(url: str, timeout: float = 5) -> tuple[int, str]:
     """(status, body) of a GET to a 127.0.0.1 URL, never through a proxy; (0, "") when nothing answers."""
     host, _, port = url.removeprefix("http://").partition(":")

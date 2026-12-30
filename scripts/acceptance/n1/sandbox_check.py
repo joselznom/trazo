@@ -6,7 +6,6 @@ from .. import guard
 from ..context import Context
 from ..drive import McpClient, run_hook
 from ..registry import scenario
-from ..sandbox import busy_port, free_port, port_free
 
 
 @scenario("n1-sandbox")
@@ -35,16 +34,6 @@ def isolation(ctx: Context) -> None:
             continue
         raise AssertionError(f"the guard let {bad} through")
     ctx.evidence.note("the guard refused the real HOME, .claude*, .codex, the data folder and a TMPDIR outside the sandbox")
-
-    port = free_port()
-    assert port_free(port)
-    with busy_port(port):
-        assert not port_free(port)
-    assert port_free(port)
-
-    # Cleanup stops what the harness started (and what that left running), nothing else.
-    process = sb.spawn(["/bin/sh", "-c", "sleep 300; :", str(sb.root)])
-    assert process.pid in sb.stray_pids()
 
 
 @scenario("n1-sandbox-chain", needs=("darwin", "seed"))

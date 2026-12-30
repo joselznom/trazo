@@ -33,9 +33,7 @@ def old_install_update(ctx: Context) -> None:
 
     before = {name: fingerprint(sb.data / name) for name in DOWNLOADS if (sb.data / name).exists()}
     assert {"uv", "python"} <= set(before), f"the seed gave no uv or Python: {sorted(before)}"
-    done = sb.run(["/bin/sh", plugin / "plugin/scripts/setup.sh", "--offline", plugin], timeout=600)
-    # Exit 3 is "something must be downloaded"; 0 with the same folders is no download at all.
-    assert done.returncode == 0, f"offline setup exited {done.returncode}:\n{(done.stdout + done.stderr)[-800:]}"
+    done = sb.install(head)
     assert "Downloading" not in done.stdout + done.stderr, done.stdout + done.stderr
     for name, was in before.items():
         assert fingerprint(sb.data / name) == was, f"setup changed {name}/ although it downloads nothing offline"

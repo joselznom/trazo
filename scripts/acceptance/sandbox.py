@@ -260,10 +260,10 @@ class Sandbox:
         for pid in pids:
             _signal(pid, signal.SIGTERM)
         deadline = time.monotonic() + 5
-        while time.monotonic() < deadline and any(self._alive(pid) for pid in pids):
+        while time.monotonic() < deadline and any(self.alive(pid) for pid in pids):
             time.sleep(0.1)
         for pid in pids:
-            if self._alive(pid):
+            if self.alive(pid):
                 _signal(pid, signal.SIGKILL)
         for process in self.processes:
             try:
@@ -275,7 +275,7 @@ class Sandbox:
         else:
             shutil.rmtree(self.root, onexc=_make_writable)
 
-    def _alive(self, pid: int) -> bool:
+    def alive(self, pid: int) -> bool:
         for process in self.processes:  # our children stay zombies until polled
             if process.pid == pid:
                 return process.poll() is None

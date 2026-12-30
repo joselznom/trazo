@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ..context import Context
 from ..registry import scenario
-from .support import alive, answers, mcp_session, new_paper, serving, wait_until
+from .support import answers, mcp_session, new_paper, serving, wait_until
 
 HOST = Path(__file__).with_name("app_host.py")
 # commands.docx of the paper: records its pid, then outlasts the scenario unless something stops it.
@@ -42,9 +42,9 @@ def force_quit_build(ctx: Context) -> None:
     app.kill()
     app.wait(10)
 
-    assert wait_until(lambda: not alive(server), 30), f"the server (pid {server}) outlived the app"
-    assert wait_until(lambda: not alive(building), 30), f"commands.docx (pid {building}) kept running after the app died"
-    assert wait_until(lambda: not alive(preview["pid"]) and not answers(preview["port"]), 30), \
+    assert wait_until(lambda: not sb.alive(server), 30), f"the server (pid {server}) outlived the app"
+    assert wait_until(lambda: not sb.alive(building), 30), f"commands.docx (pid {building}) kept running after the app died"
+    assert wait_until(lambda: not sb.alive(preview["pid"]) and not answers(preview["port"]), 30), \
         f"the preview (pid {preview['pid']}) outlived the app"
     assert wait_until(lambda: not (paper / ".trazo" / "build" / "preview.json").exists(), 10), "preview.json is still there"
     assert docx.read_bytes() == b"last good build", "the previous Word file was changed"
