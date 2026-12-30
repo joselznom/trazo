@@ -774,7 +774,8 @@ def stamp_pdf(pdf: bytes, stamp: str, title: str, revision: str) -> bytes:
     number = int(size.group(1))
     body = pdf if pdf.endswith(b"\n") else pdf + b"\n"
     keywords = f"{STAMP_KEY}:{stamp} {RENDER_STAMP_KEY}:{revision}"
-    obj = (f"{number} 0 obj\n<< /Title ({title}) /Creator (trazo diagram) "
+    title_hex = ("\ufeff" + title).encode("utf-16-be").hex()
+    obj = (f"{number} 0 obj\n<< /Title <{title_hex}> /Creator (trazo diagram) "
            f"/Keywords ({keywords}) >>\nendobj\n").encode("ascii")
     xref_at = len(body) + len(obj)
     tail = (f"xref\n{number} 1\n{len(body):010d} 00000 n \ntrailer\n"
@@ -1051,11 +1052,6 @@ def cmd_export(names: list[str], force: bool, stale: bool = False) -> int:
             report(result.name, result)
             if is_draft(result.diagram) and not force:
                 print(f"{result.name}: draft, not exported (manuscript figure unchanged)")
-                continue
-            if not NAME_RE.match(result.name):
-                print(f"{result.name}: not exported (invalid name; rename the file with "
-                      "lowercase letters, digits, - and _)")
-                failed = True
                 continue
             if "svgText" not in result.output or (result.errors and not force):
                 print(f"{result.name}: not exported (fix the errors or use --force)")
