@@ -22,40 +22,22 @@
   }
 
   function wordSpans(line, other, cls) {
-    const row = document.createElement("div");
-    row.className = "pv-diff-" + cls;
-    row.append(cls === "del" ? "− " : "+ ");
+    const row = h("div", { class: "pv-diff-" + cls }, cls === "del" ? "− " : "+ ");
     const tok = (t) => t.split(/(\s+)/);
     const ops = cls === "del" ? lcsDiff(tok(line), tok(other)) : lcsDiff(tok(other), tok(line));
     for (const [op, t] of ops) {
       if (op === "=") row.append(t);
-      else if ((op === "-") === (cls === "del")) {
-        const mark = document.createElement("mark");
-        mark.textContent = t;
-        row.append(mark);
-      }
+      else if ((op === "-") === (cls === "del")) row.append(h("mark", { text: t }));
     }
     return row;
   }
 
   function renderDiff(disk, local) {
     const ops = lcsDiff(disk.split("\n"), local.split("\n"));
-    diffEl.textContent = "";
-    const head = document.createElement("div");
-    head.className = "pv-diff-head";
-    head.append("On disk (−) vs your edits (+). ");
-    const back = document.createElement("button");
-    back.type = "button";
-    back.textContent = "Back to editor";
+    const back = h("button", { type: "button", text: "Back to editor" });
     back.addEventListener("click", () => { diffEl.hidden = true; editor2.show(true); });
-    head.append(back);
-    diffEl.append(head);
-    const line = (cls, mark, t) => {
-      const d = document.createElement("div");
-      d.className = "pv-diff-" + cls;
-      d.textContent = mark + t;
-      return d;
-    };
+    diffEl.replaceChildren(h("div", { class: "pv-diff-head" }, "On disk (−) vs your edits (+). ", back));
+    const line = (cls, mark, t) => h("div", { class: "pv-diff-" + cls, text: mark + t });
     const context = (t) => diffEl.append(line("eq", "  ", t));
     const pending = [];
     let k = 0;

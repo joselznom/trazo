@@ -122,15 +122,10 @@
   const saveBtn = $('[data-op="save"]', srcBox);
   const undoBtn = $('[data-op="undo-save"]', srcBox);
   const editor2 = createTextEditor(srcBody);
-  const diffEl = document.createElement("div");
-  diffEl.className = "pv-src-diff";
-  diffEl.hidden = true;
+  const diffEl = h("div", { class: "pv-src-diff", hidden: true });
   srcBody.append(diffEl);
   for (const f of FILES) {
-    const o = document.createElement("option");
-    o.value = f.file;
-    o.textContent = f.file.split("/").pop() + (f.title ? " · " + f.title : "");
-    srcSelect.append(o);
+    srcSelect.append(h("option", { value: f.file, text: f.file.split("/").pop() + (f.title ? " · " + f.title : "") }));
   }
 
   // One buffer per file, so edits survive switching sections.
