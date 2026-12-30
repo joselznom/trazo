@@ -94,7 +94,7 @@ class Values(dict):
 # link targets, inline HTML and attribute blocks (not the "{{v:key}}" itself).
 UNMARKABLE = re.compile(r"\$[^$\n]+\$|\]\([^)]*\)|<[^>]+>|(?<!\{)\{(?!\{)(?:[^{}]|\{\{v:[^{}]*\}\})*\}")
 TABLE_ROW = re.compile(r"^\s*(\||\+[-=:+])")
-LINK_DEFINITION = re.compile(r"^\s{0,3}\[[^\]]+\]:")
+LINK_DEFINITION = re.compile(r"^\s{0,3}\[(?:[^\]@]|\b@)+\]:")
 INDENTED = re.compile(r"^( {4}|\t)")
 # Column rule of a simple or multiline table: dashes with a gap ("---- ----").
 TABLE_RULE = re.compile(r"^\s*-{3,}(\s+-+)+\s*$")

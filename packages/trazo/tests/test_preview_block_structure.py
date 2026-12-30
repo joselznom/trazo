@@ -119,7 +119,8 @@ class StructureTests(SaveCase):
 
     def test_a_citation_and_a_colon_are_no_link_definition(self):
         key, rendered = self.block("[@smith2020] said words.\n\nNext words.\n", "said")
-        self.assertTrue(self.save(key, rendered, rendered.replace(" said", ": said"))["saved"])
+        answer = self.save(key, rendered, rendered.replace(" said", ": said"))
+        self.assertEqual((answer["saved"], len(answer["parts"])), (True, 1))
         key, rendered = self.block(self.chapter.read_text(encoding="utf-8"), "Next")
         self.assertTrue(self.save(key, rendered, rendered.replace("Next", "Last"))["saved"])
 
