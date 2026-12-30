@@ -891,9 +891,10 @@
   async function pollStatus(workspace, offline) {
     if (offline || !workspace?.diagrams) return;
     if (!S.name || S.saving || S.drag || S.editing || S.gone === S.name) return;
-    const data = workspace.diagrams;
-    const res = { status: data.diagrams[S.name] ? 200 : 404, ok: true, data };
-    if (res.status === 404) {
+    const { name, disk } = S;
+    const moved = () => S.name !== name || S.disk !== disk;
+    const state = workspace.diagrams.diagrams[name];
+    if (!state) {
       /* The file was deleted or renamed on disk: say so once and stop polling it. */
       S.gone = S.name;
       S.blocked = "error";
@@ -905,13 +906,11 @@
         ]);
       return;
     }
-    if (!res.ok || !res.data || !res.data.diagrams) return;
-    if (S.onStatus) S.onStatus(res.data);
-    const state = res.data.diagrams[S.name];
-    if (!state) return;
+    if (S.onStatus) S.onStatus(workspace.diagrams);
     S.exportState = state.export_state;
     if (S.revision !== state.revision || S.inputs !== workspace.inputs) {
       if (await refreshInputs()) S.inputs = workspace.inputs;
+      if (moved()) return;
     }
     updateStatus();
     const sha = state.sha256;
@@ -923,11 +922,10 @@
       }
       return;
     }
-    const dirty = JSON.stringify(S.diagram) !== S.disk.json;
     const got = await api("GET", fileUrl());
-    if (!got.ok || !got.data || !got.data.diagram || S.saving || S.drag || S.editing) return;
-    if (got.data.sha256 === S.disk.sha) return;
-    if (!dirty) {
+    if (moved() || S.saving || S.drag || S.editing) return;
+    if (!got.ok || !got.data.diagram || got.data.sha256 === disk.sha) return;
+    if (JSON.stringify(S.diagram) === disk.json) {
       const changed = changedIds(S.diagram, got.data.diagram);
       await applyDiskVersion(got.data.diagram, got.data.sha256, { resetHistory: false });
       flashIds(changed);
