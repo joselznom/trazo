@@ -63,6 +63,12 @@ class ServedPathTests(unittest.TestCase):
         self.assertIn("source-serif-4-latin-wght-italic.woff2", preloads)
         self.assertIn("ibm-plex-sans-latin-400-italic.woff2", preloads)
 
+    def test_the_server_adds_only_the_script_that_the_first_versions_add(self):
+        # A server that runs through an update adds its own scripts to pages that use the new ones.
+        from trazo import server
+        page = server.decorate_page("<html><head></head><body></body></html>").decode()
+        self.assertEqual(re.findall(r'<script src="([^"]+)"', page), ["/__assets/app/app.js"])
+
     def test_pages_name_the_trazo_favicon(self):
         from trazo import server
         page = server.decorate_page("<html><head></head><body></body></html>").decode()

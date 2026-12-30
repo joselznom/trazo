@@ -155,7 +155,6 @@ def decorate_page(page, counts=None, stamp=False, version=None):
               + "".join(f'<link rel="preload" href="/__assets/preview/{name}.woff2" as="font" '
                         'type="font/woff2" crossorigin>' for name in FIRST_FONTS) +
               '<script src="/__assets/app/app.js"></script>'
-              '<script src="/__assets/app/comments.js"></script>'
               '<link rel="stylesheet" href="/__assets/app/theme.css">'
               '<link rel="stylesheet" href="/__assets/app/app.css">'
               '<link rel="icon" href="/__assets/app/favicon.svg" type="image/svg+xml">')

@@ -4,7 +4,7 @@
   if (!window.PreviewModel) throw new Error("preview-model.js did not load");  // see preview-page.js
   // The next undo of this view: its label and history entry id.
   let undoLabel = null, undoId = null;
-  // Ticks on resolved comments and the warning before a deletion (see app/comments.js).
+  // Ticks on resolved comments and the warning before a deletion (see app/app.js).
   const deletion = App.commentDeletion(() => renderComments(), (body, message) => send(body, message));
   // The gallery edits every document, so Undo must use the same scope.
   const commentScope = () => view === "figures" ? null : doc;

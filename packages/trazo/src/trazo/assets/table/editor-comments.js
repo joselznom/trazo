@@ -1,6 +1,6 @@
 // Table editor: the Comments tab. Same states and panel as the preview:
 // Active (open and to check) and Resolved (one line each, the last resolved
-// first); one action per intent; each change but a deletion (see app/comments.js)
+// first); one action per intent; each change but a deletion (see app/app.js)
 // shows a notice with Undo.
 // editor.js calls TableEditor.comments(E) with its shared state and helpers.
 (function () {
