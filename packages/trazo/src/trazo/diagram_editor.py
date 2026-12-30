@@ -79,7 +79,7 @@ from .background import CommandJob
 from .dependencies import render_revision
 from .diagram_save import diagram_file, file_state, save_diagram
 from .expand import ValuesError, load_values
-from .local_server import Conflict, NotFound, RequestError
+from .local_server import Busy, Conflict, NotFound, RequestError
 from .project import ASSETS_DIR, PROJECT
 from .review_comments import CommentStore
 from .review_storage import review_lock
@@ -95,12 +95,6 @@ EMBED_DIR = PROJECT.path("figure_embeds")
 PREFIX = "/__diagrams/"
 DIAGRAM_ASSETS = ASSETS_DIR / "diagram"
 EDITOR_PAGE = DIAGRAM_ASSETS / "editor.html"
-
-
-class Busy(RequestError):
-    """The shared Chrome is in use for too long (HTTP 503)."""
-
-    status = 503
 
 
 def diagram_paths() -> list[Path]:
@@ -238,13 +232,9 @@ class SharedChrome:
             self.last_used = time.monotonic()
             self.lock.release()
 
-    def reap(self, stop_event=None) -> None:
-        """Close Chrome after CHROME_IDLE seconds without a check (runs forever)."""
-        while True:
-            if stop_event is None:
-                time.sleep(15)
-            elif stop_event.wait(15):
-                return
+    def reap(self, stop_event: threading.Event) -> None:
+        """Close Chrome after CHROME_IDLE seconds without a check, until `stop_event` is set."""
+        while not stop_event.wait(15):
             if self.lock.acquire(blocking=False):
                 try:
                     if self.chrome is not None and time.monotonic() - self.last_used > CHROME_IDLE:
