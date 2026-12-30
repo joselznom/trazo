@@ -130,7 +130,6 @@ class SourceEdits(unittest.TestCase):
         path = _support.ROOT / state["file"]
         original = path.read_bytes()
         self.addCleanup(path.write_bytes, original)
-        # A spec has a note below the table.
         self.assertEqual({f["key"] for f in state["fields"]}, {"title", "legend", "note"})
         legend = next(f for f in state["fields"] if f["key"] == "legend")
         self.assertIn("160", [s.get("shown") for s in legend["segments"]])

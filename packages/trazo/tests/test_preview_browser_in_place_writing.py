@@ -162,7 +162,7 @@ class WritingInPlaceTests(UndoCase):
         self.evaluate("window.released = true")
         self.evaluate("new Promise((resolve) => setTimeout(resolve, 2500))")  # two polls
         self.assertIn("quick very brown", self.evaluate(PAGE_TEXT))
-        self.shown_again(self.source())  # the build of that save
+        self.shown_again(self.source())
         self.assertIn("quick very brown", self.evaluate(PAGE_TEXT))
         self.assertIn("121 fields", self.evaluate(PAGE_TEXT))
 
