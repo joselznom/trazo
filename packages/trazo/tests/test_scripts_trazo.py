@@ -13,7 +13,7 @@ import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 REPO = Path(__file__).resolve().parents[3]
 SCRIPT = REPO / "template/.trazo/trazo"
 # What the script runs besides uv: a PATH of only these has no uv.
-TOOLS = ("sh", "dirname", "uname", "sed", "head", "tr", "cat", "mkdir", "env")
+TOOLS = ("dirname", "uname", "sed", "head")
 
 
 def executable(path: Path, text: str) -> None:

@@ -17,8 +17,6 @@ from trazo.project import DEFAULTS, Project, merge
 
 @unittest.skipIf(os.name == "nt", "fake tools are shell scripts")
 class SetupStatusTests(ToolFolderCase):
-    """setup_status against fake data folders and a fake plugin root."""
-
     def setUp(self):
         super().setUp()
         self.plugin = self.folder / "plugin root"
@@ -106,7 +104,7 @@ class SetupStatusTests(ToolFolderCase):
         machine.write({})
         status = mcp.setup_status({})
         self.assertEqual((status["install"]["matches_plugin"], status["next"]), (False, "plugin"))
-        # A version it cannot order is offered setup, as before.
+        # A pre-release, which has no order, is offered an update.
         self.install("0.5.0rc1")
         self.assertEqual(mcp.setup_status({})["next"], "update")
 
