@@ -75,6 +75,17 @@ class StampTests(unittest.TestCase):
         self.assertFalse((self.folder.path / ".build").exists())
         self.assertFalse((self.folder.path / "packages/trazo/.venv").exists())
 
+    def test_a_checkout_that_cannot_be_stamped_leaves_nothing_in_the_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, cache = Path(tmp) / "repo", Path(tmp) / "cache"
+            for name, version in ((".claude-plugin", "1.2.3"), (".codex-plugin", "1.2.2")):
+                (repo / name).mkdir(parents=True)
+                (repo / name / "plugin.json").write_text(f'{{\n  "version": "{version}"\n}}\n')
+            git(repo, "init", "-q")
+            with self.assertRaisesRegex(versions.VersionError, "expected one version 1.2.3"):
+                versions.checkout_plugin(cache, repo=repo)
+            self.assertEqual([p.name for p in cache.iterdir()], [".plugins.lock"])
+
 
 class CacheDirTests(unittest.TestCase):
     def test_the_default_is_the_clones_main_checkout_and_the_variable_moves_it(self):

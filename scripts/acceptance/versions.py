@@ -138,8 +138,16 @@ def latest_tag(repo: Path = REPO, below: str | None = None) -> str:
     return found[-1][1]
 
 
-def _scratch(cache: Path, name: str) -> Path:
-    return Path(tempfile.mkdtemp(prefix=f".{name}-", dir=cache))
+@contextmanager
+def _building(final: Path) -> Iterator[Path]:
+    """An empty folder that becomes `final` when the block ends, and is deleted when the block fails."""
+    build = Path(tempfile.mkdtemp(prefix=f".{final.name}-", dir=final.parent))
+    try:
+        yield build
+        build.rename(final)
+    except BaseException:
+        shutil.rmtree(build, ignore_errors=True)
+        raise
 
 
 def manifest_version(folder: Path) -> str:
@@ -152,13 +160,12 @@ def tag_plugin(cache: Path, repo: Path = REPO) -> PluginFolder:
     final = cache / f"plugin-{commit[:16]}"
     with plugins_locked(cache):
         if not final.is_dir():  # not made by a run that held the lock before us
-            build = _scratch(cache, "tag")
-            archive = subprocess.Popen(["git", "archive", commit], cwd=repo, stdout=subprocess.PIPE)
-            subprocess.run(["tar", "-x", "-C", str(build)], stdin=archive.stdout, check=True)
-            archive.stdout.close()
-            if archive.wait():
-                raise VersionError(f"git archive {commit} failed")
-            build.rename(final)
+            with _building(final) as build:
+                archive = subprocess.Popen(["git", "archive", commit], cwd=repo, stdout=subprocess.PIPE)
+                subprocess.run(["tar", "-x", "-C", str(build)], stdin=archive.stdout, check=True)
+                archive.stdout.close()
+                if archive.wait():
+                    raise VersionError(f"git archive {commit} failed")
     return PluginFolder(final, manifest_version(final), commit)
 
 
@@ -194,16 +201,15 @@ def checkout_plugin(cache: Path, n: int = 1, repo: Path = REPO) -> PluginFolder:
     version = f"99.0.{n}"
     with plugins_locked(cache):
         if not final.is_dir():  # not made by a run that held the lock before us
-            build = _scratch(cache, "checkout")
-            for name in names:
-                source, target = repo / name, build / name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if source.is_symlink():
-                    target.symlink_to(os.readlink(source))
-                else:
-                    shutil.copy2(source, target)
-            stamp(build, version)
-            build.rename(final)
+            with _building(final) as build:
+                for name in names:
+                    source, target = repo / name, build / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    if source.is_symlink():
+                        target.symlink_to(os.readlink(source))
+                    else:
+                        shutil.copy2(source, target)
+                stamp(build, version)
         os.utime(final)
     prune(cache, final)
     return PluginFolder(final, version, key)
