@@ -65,10 +65,13 @@ class AbbreviationTests(unittest.TestCase):
                     comment + "\n\n" + LIST + "\nThe ` mark.\n")], ["AUC", "CI"])
 
     def test_backticks_that_open_no_code_block_leave_the_rest_of_the_paper(self):
-        for line in ("```open\nclose``` and after.", "    ```", "```", "```open <!--\nclose``` and after."):
+        rest = "\n# Methods\n\nMethods text.\n"
+        for line, after in (("```open\nclose``` and after.", ""), ("    ```", ""), ("```", ""),
+                            ("```open <!--\nclose``` and after.", ""),
+                            ("```open span\nclose``` and after.", "\n```python\ncode\n```\n")):
             with self.subTest(line=line):
-                text = f"{LIST}\n{line}\n\n# Methods\n\nMethods text.\n"
-                self.assertIn("\n# Methods\n\nMethods text.\n", abbreviations.render(text, DEFAULTS["abbreviations"]))
+                rendered = abbreviations.render(f"{LIST}\n{line}\n{rest}{after}", DEFAULTS["abbreviations"])
+                self.assertTrue(rendered.endswith(rest + after), rendered)
 
     def test_a_heading_inside_a_list_leaves_the_next_section_whole(self):
         text = "# Abbreviations\n## Abbreviations\n:   Nested\n:   Twice\n\n# Methods\n\nKeep me.\n"

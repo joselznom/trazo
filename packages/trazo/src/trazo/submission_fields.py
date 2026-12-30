@@ -13,7 +13,8 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import counts, frontmatter, numbering, pandoc_run
-from .expand import Values, expand_file, fenced_lines, substitute
+from .expand import Values, expand_file, substitute
+from .markdown_code import code_lines
 from .project import PROJECT
 from .submission_check import HEADING, read, sections
 
@@ -110,7 +111,7 @@ def plain_sections(name, text, spans):
 def run_in(text):
     """Sub-headings as the start of their first paragraph ("Objectives: …")."""
     lines, lead = [], None
-    for line, literal in fenced_lines(text.split("\n")):
+    for line, literal in code_lines(text.split("\n")):
         heading = None if literal else HEADING.fullmatch(line)
         if heading:
             title = re.sub(r"\s*\{[^{}]*\}$", "", heading[2]).strip()

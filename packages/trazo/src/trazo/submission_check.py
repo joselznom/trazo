@@ -36,18 +36,8 @@ import re
 from pathlib import Path
 
 from . import counts, frontmatter
-from .expand import (
-    CODE_SPAN,
-    COMMENT,
-    Values,
-    blank,
-    expand_file,
-    fenced_lines,
-    include_lines,
-    includes,
-    resolve_include,
-    substitute,
-)
+from .expand import Values, expand_file, include_lines, includes, resolve_include, substitute
+from .markdown_code import CODE_SPAN, COMMENT, blank, fenced_lines
 from .project import PROJECT
 
 # A marker and its text up to the closing bracket, across lines; the text

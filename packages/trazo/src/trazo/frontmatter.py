@@ -137,7 +137,7 @@ def separate_title_page(project):
 def render(text, document=None, with_authors=False):
     """`with_authors` keeps the authors under the title even with a separate
     title page (a copy for coauthors; the title page still has them)."""
-    from .expand import fenced_lines
+    from .markdown_code import code_lines
 
     metadata = read_metadata()
     separate = separate_title_page(PROJECT)
@@ -160,7 +160,7 @@ def render(text, document=None, with_authors=False):
     if keywords and (document is None or document == next(iter(PROJECT.documents))):
         lines = text.splitlines(keepends=True)
         abstract, end = False, None
-        for index, (line, literal) in enumerate(fenced_lines(lines)):
+        for index, (line, literal) in enumerate(code_lines(lines)):
             if literal:
                 continue
             heading = re.match(r"^ {0,3}#\s+(.+?)\s*$", line)

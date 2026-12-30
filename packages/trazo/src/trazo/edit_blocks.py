@@ -15,7 +15,8 @@ import re
 from difflib import SequenceMatcher
 from typing import Literal, NamedTuple
 
-from .expand import TABLE_ROW, TABLE_RULE, fenced_lines
+from .expand import TABLE_RULE
+from .markdown_code import TABLE_ROW, fenced_lines
 from .preview_edits import CAPTION_MARK, RULE, closing, markdown_context
 
 BLANK_RUN = re.compile(r"\n(?:[ \t\r]*\n)+")

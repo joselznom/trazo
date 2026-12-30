@@ -7,7 +7,8 @@ import argparse
 import re
 import sys
 
-from .expand import INLINE_CODE, ValuesError, expand_files, fenced_lines
+from .expand import ValuesError, expand_files
+from .markdown_code import blank
 from .project import PROJECT
 
 # Pandoc's key syntax: a Unicode letter, digit or "_" first and last,
@@ -22,11 +23,9 @@ def manuscript_keys():
     keys = set()
     text = "\n".join(expand_files(PROJECT.document_files(name), document=name, mark=True)
                      for name in PROJECT.documents)
-    for line, literal in fenced_lines(text.splitlines()):
-        if not literal:
-            prose = INLINE_CODE.sub("", line)
-            prose = re.sub(r"<[^<>\s]+@[^<>\s]+>|\]\(mailto:[^)]*\)", "", prose)
-            keys.update(k for k in CITE_RE.findall(prose) if not k.startswith(XREF_PREFIXES))
+    for line in blank(text, "fence", "code").splitlines():
+        prose = re.sub(r"<[^<>\s]+@[^<>\s]+>|\]\(mailto:[^)]*\)", "", line)
+        keys.update(k for k in CITE_RE.findall(prose) if not k.startswith(XREF_PREFIXES))
     return keys
 
 

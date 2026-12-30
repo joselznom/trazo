@@ -8,8 +8,9 @@ import json
 import re
 
 from . import pandoc_run, preview_edit_review, processes, table, workspace
-from .expand import ValuesError, blank, expand_files
+from .expand import ValuesError, expand_files
 from .frontmatter import MetadataUnavailable
+from .markdown_code import blank
 from .numbering import metadata_file
 from .pandoc_options import mathml_flag
 from .portable import replace

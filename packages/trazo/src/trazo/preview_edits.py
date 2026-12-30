@@ -2,7 +2,7 @@
 
 import re
 
-from .expand import fenced_lines
+from .markdown_code import fenced_lines
 
 
 def closing(text, start, left, right):

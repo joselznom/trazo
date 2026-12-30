@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 
-from trazo import build_inputs, dependencies, expand
+from trazo import build_inputs, dependencies, expand, markdown_code
 
 
 def write_values(path, values):
@@ -48,16 +48,20 @@ class SubstitutionTests(unittest.TestCase):
                          "```x``` is 1,000.\n\n0.77%")
 
     def test_code_blocks_are_the_ones_pandoc_reads(self):
-        for code in ('```{.python foo="a`b"}\n{{v:nope}}\n```', "- item\n\n    ```\n{{v:nope}}\n    ```",
+        for code in ('```{.python foo="a`b"}\n{{v:nope}}\n```', '```{.python foo="a\\"`b"}\n{{v:nope}}\n```',
+                     "[^1]:\n\n    ```\n    {{v:nope}}\n    ```", "Text\n```open\n# {{v:nope}}\nclose```",
+                     "Text ` a\n```\n{{v:nope}} ` b", "<!--\n```\n{{v:nope}}\n```\n-->", "- item\n\n    ```\n{{v:nope}}\n    ```",
                      "- item\n\n    ```\n    {{v:nope}}\n```", "```\n{{v:nope}}\n    ```"):
             with self.subTest(code=code):
                 self.assertEqual(expand.substitute(code + "\n\n{{v:a.n}}", self.values), code + "\n\n1,000")
-        for text in ("```open\nclose``` and after.", "```python\nnever closed", "~~~", "    ```\n\n```\ncode\n```"):
+        for text in ("```open\nclose``` and after.", "```python\nnever closed", "~~~", "    ```\n\n```\ncode\n```",
+                     "```open span\n\nclose``` and after.", "- a ` b\n- c ` d", "| ` |\n|---|\n| ` |"):
             with self.subTest(text=text):
                 self.assertEqual(expand.substitute(text + "\n\n{{v:a.n}}", self.values), text + "\n\n1,000")
 
     def test_a_link_definition_takes_no_marks_and_a_line_that_opens_with_a_citation_does(self):
         for line, marked in (("[link @ work]: https://e.com/{{v:a.n}}", False), ("[a@b.c]: {{v:a.n}}", False),
+                             ("[**@user**]: https://e.com/{{v:a.n}}", False), ("[@a; @b]: {{v:a.n}}", True),
                              ("[@smith2020]: {{v:a.n}}", True), ("[see @smith2020]: {{v:a.n}}", True)):
             with self.subTest(line=line):
                 self.assertEqual("pv-val" in expand.substitute("\n" + line, self.values, mark=True), marked)
@@ -173,6 +177,21 @@ class SubstitutionTests(unittest.TestCase):
         self.assertTrue(out.startswith("Included part.\n") and out.endswith(fenced), out)
         self.assertEqual(build_inputs.expand_includes([doc]), [doc, part])
         self.assertEqual(list(expand.includes(doc)), [part])
+
+    def test_code_over_several_lines_keeps_its_includes_and_form_only_headings(self):
+        text = "```open\n!include does/not/exist.md\n# Example {.form-only}\nclose``` and {{v:a.n}}.\n\nNext paragraph.\n"
+        doc = self.tmp / "doc.md"
+        doc.write_text(text, encoding="utf-8")
+        self.assertEqual(expand.expand_files([doc], values_path=self.values_path).strip(),
+                         text.replace("{{v:a.n}}", "1,000").strip())
+
+    def test_many_indented_examples_are_read_in_linear_time(self):
+        def seconds(count):
+            lines = ("- item\n\n    ```\n    x\n    ```\n\ntext\n\n    ```\n\n" * count).split("\n")
+            started = time.perf_counter()
+            markdown_code.code_by_line(lines)
+            return time.perf_counter() - started
+        self.assertLess(min(seconds(2000) for _ in range(3)), 25 * min(seconds(200) for _ in range(3)))
 
     def test_circular_include_fails(self):
         doc = self.tmp / "doc.md"

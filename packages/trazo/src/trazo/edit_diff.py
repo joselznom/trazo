@@ -28,7 +28,8 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from itertools import accumulate
 
-from .expand import INCLUDE_PREFIX, INLINE_CODE, PLACEHOLDER, UNMARKABLE, fenced_lines, markable_lines
+from .expand import INCLUDE_PREFIX, INLINE_CODE, PLACEHOLDER, UNMARKABLE, markable_lines
+from .markdown_code import fenced_lines
 from .preview_edits import markdown_context
 from .preview_locate import HEADING
 from .raw_markdown import CITATION, MARKER, NO_BLOCK_MARK, RULE, SETEXT, beside_figure, raw_spans

@@ -14,7 +14,8 @@ from bisect import bisect_right
 from html import escape
 from html.parser import HTMLParser
 
-from .expand import blank, include_lines, resolve_include, table_lines
+from .expand import include_lines, resolve_include, table_lines
+from .markdown_code import blank
 from .project import PROJECT
 from .submission_check import prose, relative, section_place, sections
 
