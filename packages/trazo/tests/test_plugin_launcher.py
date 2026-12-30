@@ -137,7 +137,7 @@ class LauncherTests(unittest.TestCase):
         (old.parents[1] / "lib" / "python3.12" / "site-packages" / "trazo" / "mcp.py").write_text("")
         self.assertEqual(self.started(data), f"{old} mcp\n")
 
-    @unittest.skipIf(WINDOWS, "fakes trazo with a shell script")
+    @unittest.skipIf(WINDOWS, "fakes trazo with a shell script; CI checks mcp.cmd --no-views")
     def test_no_views_turns_the_view_off(self):
         # An installed trazo of 1.3.0 or older reads the variable.
         checkout = self.root / "packages" / "trazo" / ".venv" / "bin" / "trazo"

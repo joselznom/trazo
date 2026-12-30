@@ -146,7 +146,7 @@ jobs:
           paper = Path(os.environ["RUNNER_TEMP"]) / "mi artículo"
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
               print(f"PAPER={paper}", file=env)  # cmd reads its script in the OEM code page
-          server = subprocess.Popen([str(Path("plugin/mcp.cmd").resolve())], stdin=subprocess.PIPE,
+          server = subprocess.Popen([str(Path("plugin/mcp.cmd").resolve()), "--no-views"], stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, encoding="utf-8")
           def rpc(id_, method, params=None):
               server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": id_, "method": method, "params": params or {}}) + "\n")
@@ -190,6 +190,21 @@ jobs:
           assert not (paper / ".build" / "preview.json").exists()
           server.stdin.close()
           assert server.wait(timeout=60) == 0
+          EOF
+      - name: mcp.cmd --no-views sets the variable that an installed trazo of 1.3.0 or older reads
+        run: |
+          python - <<'EOF'
+          import os, subprocess
+          from pathlib import Path
+          fake = Path(os.environ["RUNNER_TEMP"]) / "fake-trazo"
+          (fake / "trazo").mkdir(parents=True)
+          (fake / "trazo" / "__init__.py").touch()
+          (fake / "trazo" / "__main__.py").write_text("import os; print(os.environ.get('TRAZO_MCP_VIEWS'))")
+          def views(*args):
+              return subprocess.run([str(Path("plugin/mcp.cmd").resolve()), *args], check=True, timeout=60,
+                                    env={**os.environ, "PYTHONPATH": str(fake)}, stdout=subprocess.PIPE, text=True).stdout
+          assert views("--no-views") == "0\n"
+          assert views() == "None\n"
           EOF
       - name: .trazo\trazo.cmd builds, verifies and exports the diagram
         shell: cmd
