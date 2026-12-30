@@ -1406,9 +1406,8 @@
       return;
     }
     if (role === "edge-end") {
-      const edge = findItem(e.target.dataset.edge);
-      const pts = edge && S.boxes[edge.item.id] && S.boxes[edge.item.id].points;
-      const origin = pts && pts.length ? (e.target.dataset.end === "from" ? pts[0] : pts[pts.length - 1]) : p;
+      const { points } = S.boxes[e.target.dataset.edge];
+      const origin = e.target.dataset.end === "from" ? points[0] : points[points.length - 1];
       S.drag = { type: "reconnect", edgeId: e.target.dataset.edge, end: e.target.dataset.end,
         origin: { x: origin[0], y: origin[1] }, cursor: p, anchor: null, base: JSON.stringify(S.diagram) };
       viewport.setPointerCapture(e.pointerId);
@@ -1419,7 +1418,7 @@
       S.drag = { type: "waypoint", edgeId: e.target.dataset.edge,
         index: role === "waypoint" ? Number(e.target.dataset.index) : newWaypointIndex(findItem(e.target.dataset.edge).item, p),
         creating: role === "waypoint-add", base: JSON.stringify(S.diagram),
-        moved: false, x: p[0], y: p[1], sx: e.clientX, sy: e.clientY };
+        moved: false, sx: e.clientX, sy: e.clientY };
       viewport.setPointerCapture(e.pointerId);
       e.preventDefault();
       return;
@@ -1428,13 +1427,13 @@
     if (handle && resizable()) {
       const id = resizable();
       S.drag = { type: "resize", id, handle, start: p, box0: boxOf(id).slice(), base: JSON.stringify(S.diagram),
-        targets: snapTargets([id]), moved: false };
+        targets: snapTargets([id]) };
       viewport.setPointerCapture(e.pointerId);
       return;
     }
     const leaf = hitTest(p);
     if (!leaf) {
-      S.drag = { type: "marquee", start: p, additive: e.shiftKey, before: e.shiftKey ? S.sel.slice() : [] };
+      S.drag = { type: "marquee", start: p, before: e.shiftKey ? S.sel.slice() : [] };
       if (!e.shiftKey) select([]);
       viewport.setPointerCapture(e.pointerId);
       return;
@@ -1489,7 +1488,7 @@
         const b = boxOf(id);
         return b && b[0] >= r[0] && b[1] >= r[1] && b[0] + b[2] <= r[0] + r[2] && b[1] + b[3] <= r[1] + r[3];
       });
-      S.sel = drag.additive ? [...new Set([...drag.before, ...inside])] : inside;
+      S.sel = [...new Set([...drag.before, ...inside])];
       drawOverlay();
       updateSelInfo();
       return;
@@ -1529,14 +1528,11 @@
       if (!drag.moved && !drag.creating
           && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < DRAG_START_PX) return;
       drag.moved = true;
-      const pt = snapPoint(p, e.altKey);
-      drag.x = pt[0];
-      drag.y = pt[1];
-      draftRender((d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, pt, drag.creating));
+      drag.point = snapPoint(p, e.altKey);
+      draftRender((d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, drag.point, drag.creating));
       return;
     }
     if (drag.type === "resize") {
-      drag.moved = true;
       const [x0, y0, w0, h0] = drag.box0;
       let l = x0;
       let t = y0;
@@ -1587,15 +1583,13 @@
     }
     if (drag.type === "move") {
       if (drag.moved) {
-        S.diagram = JSON.parse(drag.base);
         const label = drag.ids.length > 1 ? `move ${drag.ids.length} items` : `move ${drag.ids[0]}`;
-        if (!commit(label, (d) => applyMove(d, drag.ids, drag.dx, drag.dy), { base: drag.base })) render();
+        commit(label, (d) => applyMove(d, drag.ids, drag.dx, drag.dy), { base: drag.base });
       } else if (drag.click.wasSelected && drag.click.at < drag.click.chain.length - 1) {
         select([drag.click.chain[drag.click.at + 1]]);
       }
-    } else if (drag.type === "resize" && drag.moved && drag.box) {
-      S.diagram = JSON.parse(drag.base);
-      if (!commit(`resize ${drag.id}`, (d) => applyBox(d, drag.id, drag.box), { base: drag.base })) render();
+    } else if (drag.type === "resize" && drag.box) {
+      commit(`resize ${drag.id}`, (d) => applyBox(d, drag.id, drag.box), { base: drag.base });
     } else if (drag.type === "marquee") {
       updateUi();
     } else if (drag.type === "create") {
@@ -1613,18 +1607,17 @@
         d.edges.push({ id: newId, from: from.spec, to: target.spec });
       }, { select: [newId] });
     } else if (drag.type === "reconnect") {
-      const spec = drag.anchor && drag.anchor.spec;
-      S.diagram = JSON.parse(drag.base);
-      if (spec) {
-        if (!commit(`reconnect ${drag.edgeId}`, (d) => { findItem(drag.edgeId, d).item[drag.end] = spec; },
-          { base: drag.base })) render();
-      } else render();
+      if (drag.anchor) {
+        commit(`reconnect ${drag.edgeId}`, (d) => { findItem(drag.edgeId, d).item[drag.end] = drag.anchor.spec; },
+          { base: drag.base });
+      } else {
+        S.diagram = JSON.parse(drag.base);
+        render();
+      }
     } else if (drag.type === "waypoint" && drag.moved) {
-      const point = [round2(drag.x), round2(drag.y)];
-      S.diagram = JSON.parse(drag.base);
-      if (!commit(drag.creating ? `add waypoint to ${drag.edgeId}` : `move waypoint of ${drag.edgeId}`,
-        (d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, point, drag.creating),
-        { base: drag.base })) render();
+      commit(drag.creating ? `add waypoint to ${drag.edgeId}` : `move waypoint of ${drag.edgeId}`,
+        (d) => putWaypoint(findItem(drag.edgeId, d).item, drag.index, drag.point, drag.creating),
+        { base: drag.base });
     }
     drawOverlay();
   }
