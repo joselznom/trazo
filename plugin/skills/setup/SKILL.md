@@ -17,10 +17,16 @@ installs tools; creating or editing a paper is a separate task.
    continue to step 2 with an empty `plugin.root`. Follow `next`:
    - `"plugin"` or `"paper"`: run `trazo:update` instead.
    - `"restart"`: tell the user to start a new chat and stop.
-   - `"ok"`: continue only if the user asked to repair, or `chrome.found`
-     is false and they asked to set up trazo or need diagrams/PNG/PDF
+   - `"ok"`: continue only if the user asked to repair, or `chrome.path`
+     is empty and they asked to set up trazo or need diagrams/PNG/PDF
      exports; otherwise reply in one line that trazo is ready and stop.
    - `"setup"` or `"update"`: continue.
+   If `chrome.found` is false but `chrome.path` is set, setup cannot fix it:
+   the setting in `chrome.where` (`TRAZO_CHROME`, or for `project setting`
+   `[browser] chrome` in `trazo.toml`) names a Chrome that is not there. In
+   your last reply, give the setting and its path, say that it must be
+   corrected or removed, and that diagrams and PNG/PDF exports stay off
+   until then.
 2. Tell the user in one sentence that you are getting trazo ready (about a
    minute).
 3. Run verbatim (no pipes such as `| tail`) using `plugin.root` from step 1
