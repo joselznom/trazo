@@ -1,6 +1,7 @@
 """Evidence must distinguish crash boundaries and must not hide changed Word content."""
 
 import contextlib
+import io
 import json
 import signal
 import subprocess
@@ -9,8 +10,10 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import faults  # noqa: E402
 from analyze_profiles import summarize  # noqa: E402
 from common import REPO, metadata  # noqa: E402
 from equivalence import normalized  # noqa: E402
@@ -65,6 +68,27 @@ class AcceptedExceptionTests(unittest.TestCase):
                 (root / f".trazo/review/{operation}_history.json").write_text(json.dumps([entry]))
                 found = housekeeping(root, operation, response, {file: b"old"}, {file: b"new"})
                 self.assertEqual(bool(found), accepted, found)
+
+
+class FaultReportTests(unittest.TestCase):
+    def campaign(self, after_fault: dict, *options: str) -> int:
+        """Exit code of faults.py for a paper whose save reaches one site and answers `after_fault` there."""
+        def launched(root: Path, operation: str, output: Path, fault: str = "none", site: str = "") -> dict:
+            output.with_suffix(".sites.jsonl").write_text(json.dumps({"site": "open | a.py:1:save", "path": "a.md"}) + "\n")
+            return {"returncode": 0, "supervisor_timeout": False, "injection_hit": fault != "none",
+                    "result": {"status": 200, "alive": True} if fault == "none" else after_fault}
+
+        with tempfile.TemporaryDirectory() as directory:
+            seed = Path(directory, "seed")
+            seed.mkdir()
+            argv = ["faults.py", str(seed), str(Path(directory, "out")), "--operation", "source", "--fault", "full", *options]
+            with (mock.patch.object(faults, "launch", launched), mock.patch.object(sys, "argv", argv),
+                  contextlib.redirect_stdout(io.StringIO())):
+                return faults.main()
+
+    def test_a_server_that_stops_answering_after_the_fault_is_a_failure(self) -> None:
+        self.assertEqual(self.campaign({"status": 500, "alive": True}), 0)
+        self.assertEqual(self.campaign({"status": 500, "alive": False}), 1)
 
 
 class ProfileSummaryTests(unittest.TestCase):
