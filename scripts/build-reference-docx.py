@@ -37,8 +37,7 @@ W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
 
-def run_props(size=None, bold=False, italic=False, color=None, font=None,
-              extra=""):
+def run_props(size=None, bold=False, italic=False, color=None, font=None):
     parts = []
     if font:
         parts.append(f'<w:rFonts w:ascii="{font}" w:hAnsi="{font}" '
@@ -49,7 +48,6 @@ def run_props(size=None, bold=False, italic=False, color=None, font=None,
         parts.append("<w:i/><w:iCs/>")
     if color:
         parts.append(f'<w:color w:val="{color}"/>')
-    parts.append(extra)
     if size:
         parts.append(f'<w:sz w:val="{size}"/><w:szCs w:val="{size}"/>')
     return "".join(parts)
@@ -129,7 +127,6 @@ def table_style():
 
 
 def styles_xml():
-    caption = spacing(120, 240, 240)
     styles = [
         style("paragraph", "Normal", "Normal", primary=True),
         style("paragraph", "BodyText", "Body Text", "Normal",
@@ -204,7 +201,7 @@ def styles_xml():
         style("paragraph", "Definition", "Definition", "Normal",
               spacing(0, AFTER), primary=True),
         style("paragraph", "Caption", "caption", "Normal",
-              caption + '<w:jc w:val="both"/>', run_props(SMALL),
+              spacing(120, 240, 240) + '<w:jc w:val="both"/>', run_props(SMALL),
               primary=True),
         style("paragraph", "TableCaption", "Table Caption", "Caption",
               "<w:keepNext/>" + spacing(240, 120, 240), primary=True),
@@ -258,8 +255,8 @@ def styles_xml():
         + "".join(styles) + table_normal + "</w:styles>")
 
 
-def para(sid, text, extra=""):
-    return (f'<w:p><w:pPr><w:pStyle w:val="{sid}"/></w:pPr>{extra}'
+def para(sid, text):
+    return (f'<w:p><w:pPr><w:pStyle w:val="{sid}"/></w:pPr>'
             f'<w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>')
 
 
