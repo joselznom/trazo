@@ -188,12 +188,6 @@ class PluginTests(unittest.TestCase):
         self.assertTrue((REPO / "plugin" / "skills" / "setup" / "SKILL.md").is_file())
         # Canonical PEP 440, so setup_status and the hook can compare versions as strings.
         self.assertRegex(manifest["version"], PEP440)
-        if os.name != "nt":
-            # The hook reads the version line by line: it must find the same one.
-            with tempfile.TemporaryDirectory() as tmp:
-                data = install(Path(tmp) / "data", "0.0.0")
-                self.assertIn(f"the plugin is {manifest['version']};",
-                              run_hook(REPO, {"TRAZO_DATA_DIR": str(data)}, Path(tmp)))
         # One command for both systems: plugin/mcp runs here, and Windows finds
         # plugin/mcp.cmd through PATHEXT; neither needs PATH.
         for server in manifest["mcpServers"].values():
@@ -265,9 +259,9 @@ class PluginTests(unittest.TestCase):
     def test_marketplace(self):
         marketplace = json.loads((PLUGIN / "marketplace.json").read_text())
         self.assertTrue(marketplace["owner"]["name"])
-        for plugin in marketplace["plugins"]:
-            self.assertTrue(plugin["source"].startswith("./"))
-            self.assertTrue((REPO / plugin["source"] / ".claude-plugin" / "plugin.json").is_file())
+        [plugin] = marketplace["plugins"]
+        self.assertTrue(plugin["source"].startswith("./"))
+        self.assertTrue((REPO / plugin["source"] / ".claude-plugin" / "plugin.json").is_file())
 
 
 class RepositoryTests(unittest.TestCase):

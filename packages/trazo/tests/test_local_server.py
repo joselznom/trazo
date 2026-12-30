@@ -48,7 +48,7 @@ class ShutdownTests(unittest.TestCase):
         # Windows stops a preview with server.shutdown(); during a restart that
         # can come before the new preview has registered its server.
         from trazo import server
-        self.addCleanup(lambda: getattr(server, "STOPPING", threading.Event()).clear())
+        self.addCleanup(server.STOPPING.clear)
         server.shutdown()
         late = threading.Timer(20, server.shutdown)  # a lost request: stop it anyway, and fail
         late.start()

@@ -228,7 +228,7 @@ class McpServerTests(unittest.TestCase):
         build = result["structuredContent"]
         self.assertEqual(build["command"], "trazo build")
         self.assertIn("docx", build["log"])
-        self.assertIsInstance(build["outputs"], list)
+        self.assertEqual(build["outputs"], [{"path": str(Path("output/supplementary.docx")), "updated": True}])
 
     def test_paper_create_and_update(self):
         folder = self.tmp / "papers" / "New paper"

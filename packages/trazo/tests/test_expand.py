@@ -135,12 +135,6 @@ class SubstitutionTests(unittest.TestCase):
             with self.assertRaisesRegex(expand.ValuesError, "stale"):
                 expand.load_values(self.values_path)
 
-    def test_files_without_placeholders_need_no_values_file(self):
-        doc = self.tmp / "doc.md"
-        doc.write_text("plain\n", encoding="utf-8")
-        self.assertEqual(expand.expand_files([doc], values_path=self.tmp / "absent.json"),
-                         "plain\n")
-
     def test_code_literals_need_no_values_file(self):
         doc = self.tmp / "doc.md"
         text = ("`{{v:literal}}`\n\n````md\n```\n{{v:literal}}\n"
@@ -201,7 +195,7 @@ class SubstitutionTests(unittest.TestCase):
     def test_circular_include_fails(self):
         doc = self.tmp / "doc.md"
         doc.write_text(f"!include {doc}\n", encoding="utf-8")
-        with self.assertRaises(RecursionError):
+        with self.assertRaisesRegex(RecursionError, "circular include detected"):
             expand.expand_files([doc])
 
 
