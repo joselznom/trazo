@@ -125,7 +125,6 @@ ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 SPEC_KEYS = {"schema_version", "data", "title", "legend", "note", "rows", "columns", "maps", "formats",
              "highlight", "emphasis", "marks", "missing"}
 SHARED_KEYS = {"schema_version", "formats", "maps"}
-DATA_KEYS = {"schema_version", "generator", "inputs", "values", "records"}
 ROWS_KEYS = {"keys", "order", "filter", "block"}
 LEAF_KEYS = {"id", "field", "header", "format", "align", "merge", "width", "hidden"}
 GROUP_KEYS = {"id", "header", "columns"}
@@ -415,30 +414,7 @@ class Checker:
                     self.error(where, f"{where}.row must be a non-empty object of row keys")
 
     def data(self, data: Any, name: str) -> list[Issue]:
-        where = f"data {name}"
-        if not self.keys(data, DATA_KEYS, where, ("schema_version", "records")):
-            return self.issues
-        self.version(data, where, True)
-        self.string(data, "generator", where)
-        inputs = data.get("inputs", {})
-        if not isinstance(inputs, dict) or not all(isinstance(v, str) for v in inputs.values()):
-            self.error(where, f"{where}: inputs must map paths to sha256 strings")
-        if not isinstance(data.get("values", {}), dict):
-            self.error(where, f"{where}: values must be an object")
-        records = data.get("records")
-        if not isinstance(records, list):
-            self.error(where, f"{where}: records must be a list of objects")
-            return self.issues
-        for i, record in enumerate(records):
-            if not isinstance(record, dict):
-                self.error(where, f"{where}: record {i} must be an object")
-                continue
-            for field, value in record.items():
-                if not (value is None or isinstance(value, str) or is_number(value)
-                        or is_composite(value)):
-                    self.error(where, f"{where}: record {i} field {field!r} is {show(value)}; "
-                                      "a value is a string, number, null or an object of numbers")
-        return self.issues
+        return table_data.check(self, data, name)
 
 
 # -------------------------------------------------- build
@@ -1361,8 +1337,8 @@ def status_of(table: Table) -> str:
     return "ok"
 
 
-# Importing here: both modules read this one's names. Callers keep table.render_model.
-from . import table_hand  # noqa: E402
+# Importing here: these modules read this one's names. Callers keep table.render_model.
+from . import table_data, table_hand  # noqa: E402
 from .table_model import md_inline, render_model  # noqa: E402, F401
 
 
