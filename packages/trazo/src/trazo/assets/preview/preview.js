@@ -38,22 +38,15 @@
 
   // ---------------------------------------------------------------- start
   // Land on a place asked for by the address: #<id> (a figure, table or
-  // section), ?at=<label> (a paragraph; links between documents) or the old
-  // ?s=<section id>.
+  // section) or ?at=<label> (a paragraph; links between documents).
   function landOn() {
     if (view !== "doc") return false;
     const at = params.get("at");
     const id = Model.decoded(location.hash.slice(1));
-    let target = null;
-    if (at) target = model.labelled.find((el) => el.dataset.label === at) || null;
-    else if (id) target = document.getElementById(id);
-    else if (params.get("s")) {
-      const section = document.getElementById(params.get("s"));
-      target = section && (section.querySelector("h1, h2") || section);
-    }
+    const target = at ? model.labelled.find((el) => el.dataset.label === at) : document.getElementById(id);
     if (!target || !page.contains(target)) return false;
     history.replaceState(null, "", location.pathname);
-    scrollToEl(target, !!(at || id));
+    scrollToEl(target, true);
     flash(target);
     return true;
   }
