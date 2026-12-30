@@ -25,6 +25,8 @@ class ReviewCase(unittest.TestCase):
         self.folder = Path(folder.name)
         for name, value in (("EDITS_PATH", self.folder / "edits.json"),
                             ("FILE_HISTORY_PATH", self.folder / "file_history.json"),
+                            ("COMMENTS_PATH", self.folder / "comments.json"),
+                            ("HISTORY_PATH", self.folder / "history.json"),
                             ("WATCHER", {"synced": 0.0, "rebuild": set(), "outputs": []})):
             patcher = patch.object(preview, name, value)
             patcher.start()

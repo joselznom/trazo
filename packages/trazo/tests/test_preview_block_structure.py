@@ -124,8 +124,8 @@ class StructureTests(SaveCase):
 
     def test_a_paragraph_before_a_fence_leaves_the_code(self):
         key, rendered = self.block("Gone here.\n```python\nkeep()\n```\n\nNext.\n", "Gone")
-        self.save(key, rendered, "")
-        self.assertIn("keep()", self.chapter.read_text(encoding="utf-8"))
+        self.assertTrue(self.save(key, rendered, "")["saved"])
+        self.assertEqual(self.chapter.read_text(encoding="utf-8"), "```python\nkeep()\n```\n\nNext.\n")
 
     def test_a_paragraph_with_code_over_two_lines_is_one_block(self):
         text = "Gone here\n```open\nclose``` and after.\n\nNext.\n"
@@ -169,26 +169,22 @@ class StructureTests(SaveCase):
 
     def test_cmd_z_takes_the_latest_of_a_save_and_a_comment_in_this_document(self):
         comment = {"op": "add", "quote": "Text", "para": "x", "section": "", "comment": "Look"}
-        with patch.object(preview, "COMMENTS_PATH", self.folder / "comments.json"), \
-                patch.object(preview, "HISTORY_PATH", self.folder / "history.json"):
-            self.assertEqual(preview.latest_change("manuscript")["kind"], "")
-            self.chapter.write_text("Text.\n", encoding="utf-8")
-            state = preview.get_source(CHAPTER)
-            preview.change_source({"file": CHAPTER, "text": "New.\n", "base_sha256": state["sha256"]})
-            self.assertEqual(preview.latest_change("manuscript"), {"kind": "file", "file": CHAPTER})
-            preview.change_comments({**comment, "doc": "supplementary"})
-            self.assertEqual(preview.latest_change("manuscript")["kind"], "file")
-            preview.change_comments({**comment, "doc": "manuscript"})  # as like as not in the second of the save
-            self.assertEqual(preview.latest_change("manuscript")["kind"], "comment")
+        self.assertEqual(preview.latest_change("manuscript")["kind"], "")
+        self.chapter.write_text("Text.\n", encoding="utf-8")
+        state = preview.get_source(CHAPTER)
+        preview.change_source({"file": CHAPTER, "text": "New.\n", "base_sha256": state["sha256"]})
+        self.assertEqual(preview.latest_change("manuscript"), {"kind": "file", "file": CHAPTER})
+        preview.change_comments({**comment, "doc": "supplementary"})
+        self.assertEqual(preview.latest_change("manuscript")["kind"], "file")
+        preview.change_comments({**comment, "doc": "manuscript"})  # as like as not in the second of the save
+        self.assertEqual(preview.latest_change("manuscript")["kind"], "comment")
 
     def test_successive_cmd_z_go_back_through_both_histories_in_order(self):
         comment = {"op": "add", "doc": "manuscript", "quote": "Text", "para": "x", "section": "", "comment": "Look"}
 
         def save(text):
             preview.change_source({"file": CHAPTER, "text": text, "base_sha256": preview.get_source(CHAPTER)["sha256"]})
-        with patch.object(preview, "COMMENTS_PATH", self.folder / "comments.json"), \
-                patch.object(preview, "HISTORY_PATH", self.folder / "history.json"), \
-                patch("time.strftime", return_value="2026-11-06 10:00:00"):
+        with patch("time.strftime", return_value="2026-11-06 10:00:00"):
             self.chapter.write_text("Text.\n", encoding="utf-8")
             save("One.\n")
             preview.change_comments(comment)
@@ -201,13 +197,11 @@ class StructureTests(SaveCase):
 
     def test_a_change_to_comments_of_other_documents_is_not_undone_here(self):
         comment = {"op": "add", "quote": "Text", "para": "x", "section": "", "comment": "Look", "kind": "highlight"}
-        with patch.object(preview, "COMMENTS_PATH", self.folder / "comments.json"), \
-                patch.object(preview, "HISTORY_PATH", self.folder / "history.json"):
-            first = preview.change_comments({**comment, "doc": "supplementary"})["comments"][0]["id"]
-            self.chapter.write_text("Text.\n", encoding="utf-8")
-            preview.change_source({"file": CHAPTER, "text": "New.\n", "base_sha256": preview.get_source(CHAPTER)["sha256"]})
-            preview.change_comments({"op": "delete", "ids": [first]})
-            self.assertEqual(preview.latest_change("manuscript"), {"kind": "file", "file": CHAPTER})
+        first = preview.change_comments({**comment, "doc": "supplementary"})["comments"][0]["id"]
+        self.chapter.write_text("Text.\n", encoding="utf-8")
+        preview.change_source({"file": CHAPTER, "text": "New.\n", "base_sha256": preview.get_source(CHAPTER)["sha256"]})
+        preview.change_comments({"op": "delete", "ids": [first]})
+        self.assertEqual(preview.latest_change("manuscript"), {"kind": "file", "file": CHAPTER})
 
     def test_an_empty_paragraph_leaves_the_file(self):
         for text, expected in (("One.\n\nGone.\n\nThree.\n", "One.\n\nThree.\n"), ("- One.\n- Gone.\n- Three.\n", "- One.\n- Three.\n"),

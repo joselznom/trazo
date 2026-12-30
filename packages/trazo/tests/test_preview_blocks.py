@@ -329,6 +329,7 @@ class SaveTests(SaveCase):
         text = "A plain sentence.\n"
         key, rendered = self.block(text, "plain")
         self.assertTrue(self.save(key, rendered, "A \"plain\" sentence -- isn't it...")["saved"])
+        self.assertEqual(self.chapter.read_text(encoding="utf-8"), "A \"plain\" sentence -- isn't it...\n")
 
     def test_every_edit_of_awkward_syntax_lands_exactly_or_is_refused(self):
         self.chapter.write_bytes(SYNTAX.read_bytes())
