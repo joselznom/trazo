@@ -119,14 +119,13 @@ def get_diagram(name: str) -> dict[str, Any]:
     with review_lock():
         dg.HISTORY.sweep(path)
     data = path.read_bytes()
-    state = file_state(path)
     text = data.decode("utf-8", "replace")
     try:
         parsed: Any | None = json.loads(text)
         error = None
     except ValueError as exc:
         parsed, error = None, str(exc)
-    return {**state, "text": text, "diagram": parsed, "parse_error": error}
+    return {**file_state(path), "sha256": dg.sha256_bytes(data), "text": text, "diagram": parsed, "parse_error": error}
 
 
 def get_payload(name: str) -> dict[str, Any]:

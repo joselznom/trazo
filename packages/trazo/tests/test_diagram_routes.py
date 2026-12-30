@@ -7,11 +7,13 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import _support  # sets TRAZO_ROOT first
 
 from trazo import diagram_editor, preview
-from trazo.local_server import LocalServer, NotFound
+from trazo.diagram_save import file_state
+from trazo.local_server import Conflict, LocalServer, NotFound
 from trazo.project import ASSETS_DIR
 
 GET_PATHS = ("tokens", "values", "list", "embeds", "export",
@@ -61,6 +63,22 @@ class RouteTests(unittest.TestCase):
         self.assertEqual([d["name"] for d in get("list")], ["example"])
         self.assertEqual(get("export")["state"], "idle")
         self.assertIsNotNone(get("payload/example")["payload"])
+
+    def test_a_file_written_while_the_editor_reads_it_conflicts_with_the_next_save(self):
+        path = diagram_editor.diagram_file("example")
+        original = path.read_bytes()
+        self.addCleanup(path.write_bytes, original)
+        written = original.replace(b"Input", b"Agent")
+
+        def write_then_state(file):
+            file.write_bytes(written)
+            return file_state(file)
+
+        with patch.object(diagram_editor, "file_state", write_then_state):
+            loaded = diagram_editor.get_diagram("example")
+        with self.assertRaises(Conflict):
+            diagram_editor.save_diagram("example", {"diagram": loaded["diagram"], "base_sha256": loaded["sha256"]})
+        self.assertEqual(path.read_bytes(), written)
 
 
 class ServedAssetTests(unittest.TestCase):
