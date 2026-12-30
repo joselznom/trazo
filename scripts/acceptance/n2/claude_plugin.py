@@ -9,7 +9,7 @@ from pathlib import Path
 from ..context import Context
 from ..hosts.claude import Claude
 from ..registry import scenario
-from ..sandbox import clone
+from ..seed import clone
 
 SAY_OK = "Reply with the single word: ok"
 UPDATE = "import json; from trazo import updates; print(json.dumps(updates.plugin_update({})))"

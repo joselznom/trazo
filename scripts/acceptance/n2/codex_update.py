@@ -7,7 +7,7 @@ from pathlib import Path
 from ..context import Context
 from ..hosts import codex
 from ..registry import scenario
-from ..sandbox import clone
+from ..seed import clone
 from ..versions import PluginFolder, manifest_version
 
 

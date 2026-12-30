@@ -194,7 +194,7 @@ class Sandbox:
         """This scenario's own copy of a cached plugin folder, as an app's cache holds one."""
         target = self.plugins / f"{folder.version}-{folder.key[:8]}"
         if not target.exists():
-            clone(folder.path, target)
+            seeds.clone(folder.path, target)
         return target
 
     def seed_data(self) -> None:
@@ -275,13 +275,6 @@ class Sandbox:
         except ProcessLookupError:
             return False
         return True
-
-
-def clone(source: Path, target: Path) -> None:
-    """Copy a folder, as a copy-on-write clone where the volume has them."""
-    if subprocess.run(["cp", "-c", "-R", str(source), str(target)], capture_output=True).returncode:
-        shutil.rmtree(target, ignore_errors=True)
-        shutil.copytree(source, target, symlinks=True)
 
 
 def _signal(pid: int, sig: int) -> None:

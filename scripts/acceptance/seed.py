@@ -93,17 +93,20 @@ def build(cache: Path, plugin_root: Path, minimal_env, log, home: Path | None = 
         return Seed(root, wanted)
 
 
+def clone(source: Path, target: Path) -> None:
+    """Copy a file or folder, as a copy-on-write clone where the volume has them."""
+    if subprocess.run(["cp", "-c", "-R", str(source), str(target)], capture_output=True).returncode:
+        shutil.rmtree(target, ignore_errors=True)
+        subprocess.run(["cp", "-R", str(source), str(target)], check=True)
+
+
 def clone_into(seed: Seed, data: Path) -> None:
     """Fill `data` (absent or empty) with a clone of the seed, minus NOT_CLONED."""
     data.mkdir(parents=True, exist_ok=True)
     for source in sorted(seed.data.iterdir()):
         if source.name in NOT_CLONED or source.name.startswith(".setup."):
             continue
-        target = data / source.name
-        # -c asks for a clone and fails on volumes without them: then copy normally.
-        if subprocess.run(["cp", "-c", "-R", str(source), str(target)], capture_output=True).returncode:
-            shutil.rmtree(target, ignore_errors=True)
-            subprocess.run(["cp", "-R", str(source), str(target)], check=True)
+        clone(source, data / source.name)
     retarget_links(data, seed.data)
 
 
