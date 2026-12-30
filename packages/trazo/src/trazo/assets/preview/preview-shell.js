@@ -172,11 +172,10 @@
   let comments = [];
   var sourceReady = false;  // set later; read by early callers
   // The last submission report (see the Submission view), kept for the tab.
-  let submission = null, submissionError = "", submissionSeq = 0;
+  let submission = sgetJson("preview-submission"), submissionError = "", submissionSeq = 0;
   // Fresh checks (see loadSubmission()): how many full ones are on their way
   // and when the last of any kind was asked for.
   let submissionChecking = 0, submissionAsked = Date.now();
-  try { submission = JSON.parse(sget("preview-submission")); } catch (e) { submission = null; }
   const tallyOf = (items) => ({ errors: items.filter((i) => i.status === "error").length,
     warnings: items.filter((i) => i.status === "warn").length });
   const todoText = (k) => (!k.errors && !k.warnings ? "Nothing to fix"

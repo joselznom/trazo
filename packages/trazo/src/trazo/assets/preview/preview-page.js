@@ -48,6 +48,7 @@
   }
   // Browser storage can be missing or refuse writes (private windows).
   const sget = (key) => { try { return sessionStorage.getItem(key); } catch (e) { return null; } };
+  const sgetJson = (key) => { try { return JSON.parse(sget(key)); } catch (e) { return null; } };
   const sset = (key, value) => { try { sessionStorage.setItem(key, value); } catch (e) { /* ignore */ } };
   const sdel = (key) => { try { sessionStorage.removeItem(key); } catch (e) { /* ignore */ } };
   const App = window.Trazo;

@@ -126,8 +126,7 @@
   // One buffer per file, so edits survive switching sections.
   const buffers = new Map(), loads = new Map(), sourceBusy = new Set();
   let sourceViewSeq = 0;
-  let cur = null, restore = null;
-  try { restore = JSON.parse(sget("preview-src:" + location.pathname)); } catch (e) { restore = null; }
+  let cur = null, restore = sgetJson("preview-src:" + location.pathname);
   const isDirty = (b) => b.text !== b.base;
   const setMsg = (t) => { srcMsg.textContent = t || ""; };
   const toDisk = (b) => (b.eol === "\r\n" ? b.text.replace(/\n/g, "\r\n") : b.text);

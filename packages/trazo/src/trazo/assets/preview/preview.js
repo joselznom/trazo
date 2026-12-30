@@ -65,16 +65,14 @@
   applyView();
   // A row of the Submission view on another document's page asked for its
   // place (and source line) here; see goToItem().
-  let handoff = null;
-  try { handoff = JSON.parse(sget("preview-open-source:" + location.pathname)); } catch (e) { handoff = null; }
+  const handoff = sgetJson("preview-open-source:" + location.pathname);
   sdel("preview-open-source:" + location.pathname);
   const handoffEl = handoff && view === "doc" ? landOnPlace(handoff) : null;
   // Restore the scroll position after a live reload (unless the address or
   // a Submission row asks for a place); the section in view then decides
   // which file the Source tab starts with.
   if (!landOn() && !handoffEl) {
-    let saved = null;
-    try { saved = JSON.parse(sget(readingKey)); } catch (e) { /* pixel fallback */ }
+    const saved = sgetJson(readingKey);
     const canRestore = view === "doc" && saved && Number.isFinite(saved.offset);
     let anchor = canRestore
       && ((saved.id && document.getElementById(saved.id))

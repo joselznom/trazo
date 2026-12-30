@@ -131,8 +131,7 @@
       requestAnimationFrame(restoreCaret);
       return;
     }
-    let kept = null;
-    try { kept = JSON.parse(sget(caretKey)); } catch (e) { kept = null; }
+    const kept = sgetJson(caretKey);
     sdel(caretKey);
     const found = kept && [...blockMark].find(([, mark]) => mark && mark.dataset.h === kept.h && mark.dataset.file === kept.file);
     const el = found && found[0];
