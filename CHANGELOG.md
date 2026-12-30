@@ -127,6 +127,42 @@ A paper now carries much shorter agent instructions.
 - `trazo review word` counts a passage moved with Track Changes once (#86).
 - On Windows, the preview tries again when the browser is reading the page
   that a build replaces, instead of showing a build error (#86).
+- `trazo agents` and `trazo update` no longer replace a skill you wrote in
+  `.claude/skills` or `.agents/skills` that has the name of one trazo copies
+  there. They stop and tell you to move yours to `.trazo/skills` or rename it.
+  They also accept a skill copy that is a link to another one (#87).
+- The Word file no longer loses the rest of the manuscript after a list of
+  abbreviations followed by a line that starts with code in triple backticks.
+  After such a line, values and includes are filled in, and paragraphs and
+  captions can be edited in the preview (#87).
+- A list of abbreviations is found when the text before it shows `<!--` as
+  code, and one with another abbreviations heading inside it no longer cuts
+  into the next section (#87).
+- A file in `tables/specs` whose name is no table label, such as
+  `cohorts copy.json`, no longer stops every build (#87).
+- An `!include` line with two spaces before the path works in the preview and
+  in `trazo abbreviations check` (#87).
+- A paragraph that opens with a citation and a colon, such as
+  `[@smith2020]: said`, stays on the preview page and can be edited (#87).
+- When the values file is damaged, for example after a merge conflict, trazo
+  names the file and the command that builds it again (#87).
+- With `linkReferences: true`, a reference to a figure or table of another
+  document is plain text in Word, not a link to a page readers do not have
+  (#87).
+- The submission check notices a changed image with a space in its path, counts
+  a placeholder once when a declaration includes its file, and shows the error
+  in the Abbreviations field when a value is unknown (#87).
+- `trazo abbreviations check` reports metadata it cannot read, instead of
+  calling an abbreviation of the abstract unused (#87).
+- On a separate title page, an ORCID pasted as `http://orcid.org/...` or
+  `orcid.org/...` links to the author's record (#87).
+- `TRAZO_CHROME` and `[browser] chrome` accept a command name such as
+  `google-chrome` for every export. When the Chrome they name does not exist,
+  setup says so instead of reporting that Chrome was found (#87).
+- Two setups started at the same time, for example from Claude and from
+  ChatGPT, no longer break each other's download of Pandoc or Chrome (#87).
+- Updating a paper with the old folder layout no longer stops halfway when its
+  `.gitignore` is not saved as UTF-8 (#87).
 
 ### Removed
 

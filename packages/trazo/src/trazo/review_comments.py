@@ -32,7 +32,6 @@ comment change of that scope; 409 when the comment changed since, or when
 from __future__ import annotations
 
 import copy
-import json
 import time
 import uuid
 from collections.abc import Callable

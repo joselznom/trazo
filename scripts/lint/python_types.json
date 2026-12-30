@@ -42,7 +42,7 @@
   "Argument 1 to \"template\" has incompatible type \"Sequence[str]\"; expected \"str\"  [arg-type]": 1,
   "Item \"None\" of \"Any | None\" has no attribute \"__iter__\" (not iterable)  [union-attr]": 1,
   "Need type annotation for \"captions\" (hint: \"captions: list[<type>] = ...\")  [var-annotated]": 1,
-  "Need type annotation for \"out\" (hint: \"out: list[<type>] = ...\")  [var-annotated]": 2,
+  "Need type annotation for \"out\" (hint: \"out: list[<type>] = ...\")  [var-annotated]": 1,
   "Unsupported operand types for + (\"str\" and \"int\")  [operator]": 1
  },
  "diagram.py": {
@@ -80,14 +80,10 @@
  },
  "mcp_preview.py": {
   "Argument 1 to \"info_path\" has incompatible type \"Project | None\"; expected \"Project\"  [arg-type]": 4,
-  "Argument 1 to \"read_info\" has incompatible type \"Path | None\"; expected \"Path\"  [arg-type]": 2,
   "Argument 1 to \"running\" of \"Previews\" has incompatible type \"Project | None\"; expected \"Project\"  [arg-type]": 3,
   "Argument 1 to \"start\" has incompatible type \"Project | None\"; expected \"Project\"  [arg-type]": 1,
   "Item \"None\" of \"IO[Any] | None\" has no attribute \"close\"  [union-attr]": 1,
-  "Item \"None\" of \"Path | None\" has no attribute \"unlink\"  [union-attr]": 1,
-  "Item \"None\" of \"Project | None\" has no attribute \"root\"  [union-attr]": 2,
-  "Item \"None\" of \"dict[str, Any] | None\" has no attribute \"get\"  [union-attr]": 1,
-  "Value of type \"dict[str, Any] | None\" is not indexable  [index]": 2
+  "Item \"None\" of \"Project | None\" has no attribute \"root\"  [union-attr]": 2
  },
  "pandoc_run.py": {
   "Argument 1 to \"append\" of \"list\" has incompatible type \"tuple[str, list[str]]\"; expected \"tuple[None, list[str]]\"  [arg-type]": 1,
