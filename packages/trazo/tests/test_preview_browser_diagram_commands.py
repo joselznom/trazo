@@ -30,6 +30,10 @@ class DiagramCommandsTests(DiagramEditorTestCase):
     def press(self, selector: str) -> None:
         self.evaluate(f"document.querySelector({json.dumps(selector)}).click()")
 
+    def press_undo(self) -> None:
+        self.chrome.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "z", "code": "KeyZ", "modifiers": 2,
+                                                    "windowsVirtualKeyCode": 90}, self.session)
+
     def type_position(self, value: str) -> None:
         self.evaluate("document.querySelector('#inspector [data-field=x]').focus()")
         self.chrome.call("Input.insertText", {"text": value}, self.session)
@@ -73,7 +77,7 @@ class DiagramCommandsTests(DiagramEditorTestCase):
                 self.mouse("mouseReleased", x + 30, y)
                 self.wait_for("document.querySelector('#inspector [data-field=x]').value === '5'")
                 self.assertEqual(self.items("nodes")["a"]["x"], 5)
-                self.evaluate("DiagramEditor.run('undo')")
+                self.press_undo()
                 self.assertEqual(self.items("nodes")["a"]["x"], 4)
 
     def test_a_group_goes_to_the_position_typed_with_enter(self):

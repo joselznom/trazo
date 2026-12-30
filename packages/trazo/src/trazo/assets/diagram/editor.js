@@ -221,8 +221,7 @@
   }
 
   function boxOf(id) {
-    const b = S.boxes[id];
-    return b ? b.box : null;
+    return S.boxes[id]?.box || null;
   }
 
   function unionBox(boxes) {
@@ -2562,11 +2561,14 @@
     });
     const lab = h("span", { class: "lab", title: opts.title || label }, label);
     if (!opts.readonly && value !== undefined && value !== null) {
+      let scrubbed = false;
       lab.style.cursor = "ew-resize";
+      lab.addEventListener("click", (e) => { if (scrubbed) e.preventDefault(); });
       lab.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         lab.setPointerCapture(e.pointerId);
         holdRedraws();
+        scrubbed = false;
         const x0 = e.clientX;
         const v0 = Number(value);
         const scrub = step * (e.shiftKey ? 10 : 1);
@@ -2575,6 +2577,7 @@
           const v = round2(v0 + Math.round((ev.clientX - x0) / 3) * scrub);
           if (v === last || !accept(v)) return;
           last = v;
+          scrubbed = true;
           input.value = String(v);
           onCommit(v);
         };
@@ -3024,6 +3027,10 @@
     if (issues) box.append(issues);
   }
 
+  function positionFields(item) {
+    return ["x", "y"].map((key) => numberField(key.toUpperCase(), item[key], (v) => setProp(item.id, key, v), { field: key }));
+  }
+
   function inspectNode(box, item) {
     const id = item.id;
     const geo = boxOf(id) || [0, 0, 0, 0];
@@ -3040,11 +3047,10 @@
     const auto = item.kind === "text";
     box.append(section("Layout", item.panel ? `relative to ${item.panel}` : null,
       h("div", { class: "fields" },
-        numberField("X", item.x, (v) => setProp(id, "x", v), { field: "x" }),
-        numberField("Y", item.y, (v) => setProp(id, "y", v), { field: "y" }),
-        numberField("W", auto && item.w === undefined ? undefined : item.w, (v) => setProp(id, "w", v),
+        positionFields(item),
+        numberField("W", item.w, (v) => setProp(id, "w", v),
           { positive: true, field: "w", placeholder: auto ? `auto ${round2(geo[2])}` : "" }),
-        numberField("H", auto && item.h === undefined ? undefined : item.h, (v) => setProp(id, "h", v),
+        numberField("H", item.h, (v) => setProp(id, "h", v),
           { positive: true, field: "h", placeholder: auto ? `auto ${round2(geo[3])}` : "" })),
       item.kind === "box" ? h("div", { class: "fields", style: { marginTop: "6px" } },
         numberField("R", item.radius !== undefined ? item.radius : S.tokens.shapes.box.radius_mm,
@@ -3107,8 +3113,7 @@
   function inspectPanel(box, item) {
     const id = item.id;
     box.append(section("Layout", null, h("div", { class: "fields" },
-      numberField("X", item.x, (v) => setProp(id, "x", v), { field: "x" }),
-      numberField("Y", item.y, (v) => setProp(id, "y", v), { field: "y" }),
+      positionFields(item),
       numberField("W", item.w, (v) => setProp(id, "w", v), { positive: true, field: "w" }),
       numberField("H", item.h, (v) => setProp(id, "h", v), { positive: true, field: "h" }))));
     box.append(section("Heading", null,
