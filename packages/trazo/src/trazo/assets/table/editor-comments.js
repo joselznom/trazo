@@ -8,7 +8,6 @@
   const T = (window.TableEditor = window.TableEditor || {});
   T.comments = function (E) {
     const { h, $, App } = E;
-    const STATE_NAME = { open: "Open", review: "To check", done: "Resolved" };
     const deletion = App.commentDeletion(() => E.renderPanel(), (body, message) => commentOp(body, message));
     const TRASH = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" '
       + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></svg>';
@@ -139,11 +138,7 @@
     function commentCard(c) {
       const mode = cedit && cedit.id === c.id ? cedit.mode : null;
       if (c.status === "done" && openDone !== c.id && !mode) {
-        return h("div", { class: `te-card done compact pk-row${deletion.ticked(c.id) ? " selected" : ""}`,
-          ...deletion.row(c.id, `${c.resolved ? `Resolved ${c.resolved}. ` : ""}Click to show the thread`,
-            () => { openDone = c.id; E.renderPanel(); }) },
-        deletion.tick(c.id), h("span", { class: "te-cok", "aria-hidden": "true", text: "✓" }),
-        h("span", { class: "te-ctext", text: c.comment.split("\n")[0] }), h("span", { class: "te-cwhere", text: E.targetText(c.target) }));
+        return deletion.row(c, "te-card", E.targetText(c.target), () => { openDone = c.id; E.renderPanel(); });
       }
       const key = `${c.id}:${mode}`;
       const close = () => { delete cdrafts[key]; cedit = null; E.renderPanel(); };
@@ -184,7 +179,7 @@
       // A second click on a resolved card folds it back to one line.
       const fold = (e) => { if (App.plainClick(e)) { openDone = null; E.renderPanel(); } };
       return h("div", { class: `te-card pk-row ${c.status}${done && deletion.ticked(c.id) ? " selected" : ""}`, onclick: done && !mode ? fold : null },
-        h("div", { class: "te-meta" }, done ? deletion.tick(c.id) : null, h("span", { class: `te-state ${c.status}`, text: STATE_NAME[c.status] || c.status,
+        h("div", { class: "te-meta" }, done ? deletion.tick(c.id) : null, h("span", { class: `te-state ${c.status}`, text: App.commentStates[c.status] || c.status,
           title: c.status === "done" && c.resolved ? `Resolved ${c.resolved}` : null }),
         h("button", { type: "button", class: "te-target", text: E.targetText(c.target), title: "Select the target",
           onclick: () => selectTarget(c.target) }), h("span", { class: "te-grow" }), h("span", { text: c.created || "" })),

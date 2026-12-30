@@ -129,7 +129,7 @@ class ResolvedCommentTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelector('[data-filter=resolved]').click()")
         self.wait_for("document.querySelectorAll('.pv-card.done.compact').length === 5")
         where = lambda text: self.evaluate(
-            f"document.querySelector('.pv-card[data-id=\"{ids[text]}\"] .pv-cwhere').textContent")
+            f"document.querySelector('.pv-card[data-id=\"{ids[text]}\"] .pk-row-place').textContent")
         self.assertEqual(where("In a paragraph"), "Introduction ¶2")
         self.assertEqual(where("On a caption"), "Figure 1 caption")
         self.assertEqual(where("On a note"), "Introduction ¶3")

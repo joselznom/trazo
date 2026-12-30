@@ -27,7 +27,7 @@ class DiagramCommentsTests(PreviewBrowserTestCase):
         diagram_editor.COMMENTS.change({"op": "update", "id": comment, "status": "done"})
         self.open_comments()
         self.evaluate("document.querySelector('#comments [data-filter=resolved]').click()")
-        self.click_text("#comments .ccard.done .body")
+        self.click_text("#comments .ccard.done .pk-row-text")
         self.assertTrue(self.evaluate("!!document.querySelector('#comments .ccard.done .actions')"))
         self.assertEqual(self.evaluate("DiagramEditor.state.sel"), ["a"])
 

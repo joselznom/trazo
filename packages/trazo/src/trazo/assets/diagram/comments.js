@@ -220,24 +220,15 @@
     }
   }
 
-  const STATE_LABEL = { open: "Open", review: "To check", done: "Resolved" };
-
   function card(item) {
     if (item.status === "done" && focusId !== item.id && editing !== item.id) {
-      /* A resolved comment is one line; a click shows the thread. */
-      const line = el("div", { class: `ccard done compact pk-row${deletion.ticked(item.id) ? " selected" : ""}`,
-        ...deletion.row(item.id, `${item.resolved ? `Resolved ${item.resolved}. ` : ""}Click to show the thread`,
-          () => { focusId = item.id; showTarget(item); }) },
-      deletion.tick(item.id), el("span", { class: "ok", "aria-hidden": "true" }, "✓"),
-      el("span", { class: "body" }, item.comment.split("\n")[0]), el("span", { class: "where" }, where(item)));
-      line.dataset.id = item.id;
-      return line;
+      return deletion.row(item, "ccard", where(item), () => { focusId = item.id; showTarget(item); });
     }
     const done = item.status === "done";
     const node = el("div", { class: `ccard pk-row ${item.status}${focusId === item.id ? " on" : ""}${done && deletion.ticked(item.id) ? " selected" : ""}` });
     node.dataset.id = item.id;
     const state = el("span", { class: `state ${item.status}`, title: item.status === "done" && item.resolved ? `Resolved ${item.resolved}` : null },
-      STATE_LABEL[item.status] || item.status);
+      Trazo.commentStates[item.status] || item.status);
     node.append(el("div", { class: "meta" }, done ? deletion.tick(item.id) : null, ic(item.target ? "target" : item.point ? "dot" : "file", 13),
       el("span", { class: "where" }, where(item)), item.created ? el("span", {}, `· ${when(item.created)}`) : null, state));
     if (editing === item.id) {

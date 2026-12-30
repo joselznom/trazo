@@ -20,7 +20,6 @@
   // Active (open and to check) or Resolved comments; kept across reloads.
   let cfilter = prefs.cfilter === "resolved" ? "resolved" : "active";
   const WHO = { agent: "Claude", author: "You" };
-  const STATE_NAME = { open: "Open", review: "To check", done: "Resolved" };
   // Highlights are the author's reading marks: drawn in the text, never
   // listed or counted as comments, and left out of the agent's list.
   const isMark = (c) => c.kind === "highlight";
@@ -34,25 +33,16 @@
   let inText = [];
 
   function card(c, hit, entry) {
-    const el = document.createElement("div");
     const live = c.status === "open" || c.status === "review";
     const lost = c.quote && !hit && live;
     const isEditing = editing && editing.id === c.id;
     const prefix = entry && entry.c.doc !== doc ? `${DOCS[c.doc] || c.doc} · ` : "";
     const place = hit?.el.dataset.label || c.para;
-    el.dataset.id = c.id;
     if (c.status === "done" && openDone !== c.id && !isEditing) {
-      const row = deletion.row(c.id, `${c.resolved ? `Resolved ${c.resolved}. ` : ""}Click to show the thread`, () => {
-        openDone = navId = c.id;
-        renderComments();
-      });
-      el.className = `pv-card done compact pk-row${deletion.ticked(c.id) ? " selected" : ""}`;
-      el.title = row.title;
-      el.append(deletion.tick(c.id) || "", h("span", { class: "pv-ok", text: "✓", "aria-hidden": "true" }),
-        h("span", { class: "pv-ctext", text: c.comment.split("\n")[0] }), h("span", { class: "pv-cwhere", text: prefix + place }));
-      el.addEventListener("click", row.onclick);
-      return el;
+      return deletion.row(c, "pv-card", prefix + place, () => { openDone = navId = c.id; renderComments(); });
     }
+    const el = document.createElement("div");
+    el.dataset.id = c.id;
     const ticked = c.status === "done" && deletion.ticked(c.id);
     el.className = `pv-card pk-row ${c.status}${lost ? " lost" : ""}${navId === c.id ? " current" : ""}${ticked ? " selected" : ""}`;
     el.innerHTML =
@@ -64,7 +54,7 @@
     $(".pv-where", el).textContent = `${prefix}${place}${lost ? " · text changed" : ""}` +
       (live && hit && hit.changed ? " · target rewritten" : "") +
       (live && hit && hit.moved ? ` · moved from ${c.section}` : "");
-    $(".pv-state", el).textContent = STATE_NAME[c.status] || c.status;
+    $(".pv-state", el).textContent = App.commentStates[c.status] || c.status;
     if (c.resolved && c.status === "done") $(".pv-state", el).title = `Resolved ${c.resolved}`;
     if (c.quote) $("blockquote", el).textContent = c.quote;
     const thread = $(".pv-thread", el);

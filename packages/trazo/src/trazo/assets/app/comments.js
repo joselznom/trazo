@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   const { el } = Trazo;
+  const commentStates = { open: "Open", review: "To check", done: "Resolved" };
   // Deleting comments in the comment panels of the preview and both editors:
   // a trash button in a card shown in full, a selection mode for the Resolved
   // list (its bar and ticks), and a warning first, since a deletion has no
@@ -44,6 +45,9 @@
       return quiet(node);
     }
     const button = (text, onclick, cls, disabled) => el("button", { type: "button", class: `pv-btn sm ${cls}`, text, onclick, disabled });
+    // The comment's tick in selection mode, else null.
+    const tick = (id) => (picking ? quiet(el("input", { type: "checkbox", class: "pk-check", "aria-label": "Select for deletion",
+      checked: ticked.has(id), onchange: (e) => toggle(id, e.target.checked) })) : null);
     // The Resolved list's bar while that list is shown and not empty, else
     // null: a Select button beside the filter, or in selection mode the
     // whole bar, in place of the filter.
@@ -76,13 +80,16 @@
         if (asking && !asking.ids.every((id) => shown.includes(id))) asking = null;
       },
       ticked: (id) => ticked.has(id),
-      // The title and click of a resolved comment's one-line row: the click
-      // shows it in full (`show`), or ticks it in selection mode.
-      row: (id, title, show) => ({ title: picking ? "Click to select it" : title,
-        onclick: () => (picking ? toggle(id, !ticked.has(id)) : show()) }),
-      // The comment's tick in selection mode, else null.
-      tick: (id) => (picking ? quiet(el("input", { type: "checkbox", class: "pk-check", "aria-label": "Select for deletion",
-        checked: ticked.has(id), onchange: (e) => toggle(id, e.target.checked) })) : null),
+      // A resolved comment in one line, a card of class `cls`: its first line and
+      // its `place`. The click shows it in full (`show`), or ticks it in selection mode.
+      row(c, cls, place, show) {
+        return el("div", { class: `${cls} done compact pk-row${ticked.has(c.id) ? " selected" : ""}`, "data-id": c.id,
+          title: picking ? "Click to select it" : `${c.resolved ? `Resolved ${c.resolved}. ` : ""}Click to show the thread`,
+          onclick: () => (picking ? toggle(c.id, !ticked.has(c.id)) : show()) },
+        tick(c.id), el("span", { class: "pk-row-ok", "aria-hidden": "true", text: "✓" }),
+        el("span", { class: "pk-row-text", text: c.comment.split("\n")[0] }), el("span", { class: "pk-row-place", text: place }));
+      },
+      tick,
       // The comment's trash button, in the panel's class, with `icon` (markup or a node).
       trash(id, cls, icon) {
         const node = el("button", { type: "button", "data-op": "delete", class: `${cls} pk-del`, "aria-label": "Delete comment", title: "Delete",
@@ -122,5 +129,5 @@
     const sel = getSelection();
     return !e.target.closest("a, button, input, textarea") && (sel.isCollapsed || !e.currentTarget.contains(sel.anchorNode));
   }
-  Object.assign(Trazo, { commentDeletion, commentActions, plainClick });
+  Object.assign(Trazo, { commentStates, commentDeletion, commentActions, plainClick });
 })();
