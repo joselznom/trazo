@@ -155,9 +155,9 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
             self.mouse("mouseMoved", *target)
             self.mouse("mouseReleased", *target)
             self.assertEqual(self.evaluate(bends), [[42, 4], [50, 16]])
-        with self.subTest("a double click after both bends"):
-            self.mouse_double_click(*self.evaluate(f"{to_client}([50, 20])"))
-            self.assertEqual(self.evaluate(bends), [[42, 4], [50, 16], [50, 20]])
+        with self.subTest("a double click between two bends"):
+            self.mouse_double_click(*self.evaluate(f"{to_client}([46, 4])"))
+            self.assertEqual(self.evaluate(bends), [[42, 4], [46, 4], [50, 16]])
 
     def test_switching_diagrams_while_load_is_in_flight_does_not_leak_text_edit(self):
         second_path = diagram.diagram_path("example2")
