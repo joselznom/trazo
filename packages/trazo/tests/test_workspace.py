@@ -56,7 +56,7 @@ class WorkspaceTests(unittest.TestCase):
             source.write_text('# Figure\n\n![Configured figure.](art/published/example.svg){#fig:configured}\n')
             code = '''import json, threading
 from urllib.request import urlopen
-from trazo import cli, preview, server
+from trazo import cli, preview, server, workspace
 from trazo.local_server import LocalServer
 assert cli.main(['diagram', 'export', 'example', '--stale']) == 0
 assert preview.build('manuscript')
@@ -71,7 +71,8 @@ with LocalServer(('127.0.0.1', 0), server.Handler) as app:
         font = urlopen(base + payload['font_url'] + 'OFL.txt').read()
         page = urlopen(base + '/diagrams').read().decode()
         print(json.dumps({'font_url': payload['font_url'],
-            'diagram': catalog['links']['sources']['art/published/example.svg'],
+            'linked_diagram': catalog['links']['sources']['art/published/example.svg'],
+            'exported_diagram': workspace.diagram_for('art/published/example.svg'),
             'exported': b'<svg' in exported, 'font': b'Open Font License' in font,
             'configured_in_page': 'art/fonts' in page}))
     finally:
@@ -83,5 +84,6 @@ with LocalServer(('127.0.0.1', 0), server.Handler) as app:
                                     capture_output=True, text=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             state = json.loads(result.stdout.splitlines()[-1])
-            self.assertEqual(state, {"font_url": "/__fonts/", "diagram": "example", "exported": True,
+            self.assertEqual(state, {"font_url": "/__fonts/", "linked_diagram": "example",
+                                    "exported_diagram": "example", "exported": True,
                                     "font": True, "configured_in_page": True})
