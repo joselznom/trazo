@@ -17,7 +17,6 @@ class ToolCall:
 
 @dataclass
 class Trace:
-    host: str  # "claude" or "codex"
     tool_calls: list[ToolCall]
     # additionalContext notes the plugin's SessionStart hook gave the agent.
     hook_notes: list[str]

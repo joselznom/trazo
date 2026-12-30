@@ -26,8 +26,8 @@ def slash_commands(ctx: Context) -> None:
     sb.run([sb.data / "venv/bin/trazo", "new", sb.work / "paper", "--kind", "article", "--title", "Sleep and memory",
             "--json"], check=True)
 
-    plain = claude.run_session(None, SAY_OK, cwd=sb.work, tag="folder")
-    paper = claude.run_session(None, SAY_OK, cwd=sb.work / "paper", tag="paper")
+    plain = claude.run_session(SAY_OK, cwd=sb.work, tag="folder")
+    paper = claude.run_session(SAY_OK, cwd=sb.work / "paper", tag="paper")
     wanted = {"trazo:open", "trazo:close", "trazo:comments"}
     for label, run in (("empty folder", plain), ("paper", paper)):
         trazo = {c for c in run.slash_commands if c.startswith("trazo:")}
@@ -46,7 +46,7 @@ def connection_time(ctx: Context) -> None:
     sb.install(head)
     claude = Claude(sb)
     claude.install_from(sb.plugin(head))
-    run = claude.run_session(None, SAY_OK, tag="connect")
+    run = claude.run_session(SAY_OK, tag="connect")
     assert run.connect_ms is not None, f"no 'Successfully connected' line for plugin:trazo:trazo in {run.trace.raw_path.name}'s debug log"
     ctx.evidence.note(f"trazo MCP server connected in {run.connect_ms} ms (limit {MAX_CONNECT_MS} ms)")
     assert run.connect_ms <= MAX_CONNECT_MS, f"connected in {run.connect_ms} ms, over {MAX_CONNECT_MS} ms"
@@ -67,12 +67,12 @@ def resume(ctx: Context) -> None:
 
     claude = Claude(sb)
     claude.install_from(folder)
-    first = claude.run_session(None, SAY_OK, tag="first")
+    first = claude.run_session(SAY_OK, tag="first")
     assert first.trace.hook_notes and "not set up" in first.trace.hook_notes[0], first.trace.hook_notes
     assert first.hook_names == ["SessionStart:startup"], first.hook_names
     assert first.session_id
 
-    second = claude.run_session(None, SAY_OK, resume=first.session_id, tag="resumed")
+    second = claude.run_session(SAY_OK, resume=first.session_id, tag="resumed")
     ctx.evidence.data("hook events of the resumed session", second.hook_responses)
     assert second.session_id == first.session_id, "--resume started another session"
     assert second.hook_names == ["SessionStart:resume"], f"expected the resume probe to fire: {second.hook_names}"
@@ -85,7 +85,7 @@ def standin(ctx: Context) -> None:
     claude = Claude(sb)
     claude.install_from(sb.plugin(head))
 
-    before = claude.run_session(None, ASK_STATUS, allowed_tools=STATUS_TOOL, max_turns=5, tag="standin")
+    before = claude.run_session(ASK_STATUS, allowed_tools=STATUS_TOOL, max_turns=5, tag="standin")
     assert before.mcp_status() == "connected", before.init.get("mcp_servers")
     assert before.trace.mcp_tools == ["trazo.setup_status"], f"the stand-in has {before.trace.mcp_tools}"
     status = before.output_of("trazo.setup_status")
@@ -93,7 +93,7 @@ def standin(ctx: Context) -> None:
     assert status.json()["next"] == "setup", status.text[:300]
 
     sb.install(head)  # what the setup skill does
-    after = claude.run_session(None, ASK_STATUS, allowed_tools=STATUS_TOOL, max_turns=5, tag="installed")
+    after = claude.run_session(ASK_STATUS, allowed_tools=STATUS_TOOL, max_turns=5, tag="installed")
     assert after.mcp_status() == "connected", after.init.get("mcp_servers")
     assert set(after.trace.mcp_tools or []) == {f"trazo.{t}" for t in TOOLS}, after.trace.mcp_tools
     status = after.output_of("trazo.setup_status")

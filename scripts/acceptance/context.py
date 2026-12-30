@@ -26,13 +26,12 @@ class Context:
         ctx.last_release()  PluginFolder of the highest vX.Y.Z tag (N-1)
         ctx.checkout(n=1)   PluginFolder of this checkout, stamped 99.0.<n> (HEAD)
     """
-    id: str
     sandbox: Sandbox
     evidence: Evidence
     shared: Shared
 
-    def last_release(self, tag: str | None = None) -> versions.PluginFolder:
-        return versions.tag_plugin(self.shared.cache, tag, self.shared.repo)
+    def last_release(self) -> versions.PluginFolder:
+        return versions.tag_plugin(self.shared.cache, self.shared.repo)
 
     def checkout(self, n: int = 1) -> versions.PluginFolder:
         return versions.checkout_plugin(self.shared.cache, n, self.shared.repo)

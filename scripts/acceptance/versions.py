@@ -113,7 +113,6 @@ def plugins_locked(cache: Path) -> Iterator[None]:
 class PluginFolder:
     path: Path      # in the cache: read it, never run from it (Sandbox.plugin copies it)
     version: str    # what its manifests say, e.g. "0.8.1" or "99.0.1"
-    label: str      # for reports, e.g. "tag v0.8.1" or "checkout 99.0.1"
     key: str        # the cache key: a commit, or a hash of the checkout's content
 
 
@@ -158,13 +157,9 @@ def manifest_version(folder: Path) -> str:
     return json.loads((folder / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))["version"]
 
 
-def tag_plugin(cache: Path, tag: str | None = None, repo: Path = REPO) -> PluginFolder:
-    """The files of a tag (default: the highest vX.Y.Z), as released."""
-    tag = tag or latest_tag(repo)
-    try:
-        commit = git("rev-parse", f"{tag}^{{commit}}", repo=repo, text=True).stdout.strip()
-    except subprocess.CalledProcessError as exc:
-        raise VersionError(f"{tag} is not a tag or commit of this repository") from exc
+def tag_plugin(cache: Path, repo: Path = REPO) -> PluginFolder:
+    """The files of the last release (latest_tag), as released."""
+    commit = git("rev-parse", f"{latest_tag(repo)}^{{commit}}", repo=repo, text=True).stdout.strip()
     final = cache / f"plugin-{commit[:16]}"
     with plugins_locked(cache):
         if not final.is_dir():  # not made by a run that held the lock before us
@@ -175,7 +170,7 @@ def tag_plugin(cache: Path, tag: str | None = None, repo: Path = REPO) -> Plugin
             if archive.wait():
                 raise VersionError(f"git archive {commit} failed")
             _publish(build, final)
-    return PluginFolder(final, manifest_version(final), f"tag {tag}", commit)
+    return PluginFolder(final, manifest_version(final), commit)
 
 
 def checkout_files(repo: Path = REPO) -> list[str]:
@@ -220,7 +215,7 @@ def checkout_plugin(cache: Path, n: int = 1, repo: Path = REPO) -> PluginFolder:
             _publish(build, final)
         os.utime(final)
     prune(cache, final)
-    return PluginFolder(final, version, f"checkout {version}", key)
+    return PluginFolder(final, version, key)
 
 
 def prune(cache: Path, keep: Path) -> None:

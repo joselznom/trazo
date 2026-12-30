@@ -37,7 +37,7 @@ def install(ctx: Context) -> None:
     assert Path(found["readFromFolder"]).resolve() == folder.resolve(), found["readFromFolder"]
     assert claude.marketplaces() == ["anthropic-plugin-directory", "trazo"], claude.marketplaces()
 
-    run = claude.run_session(None, SAY_OK, tag="install")
+    run = claude.run_session(SAY_OK, tag="install")
     assert run.mcp_status() == "connected", f"trazo MCP server: {run.mcp_status()} ({run.init.get('mcp_servers')})"
     assert run.plugin_version() == head.version, run.plugin_version()
     assert not run.result.get("is_error"), run.result
@@ -74,5 +74,5 @@ def update(ctx: Context) -> None:
     assert (old_cache / ".orphaned_at").is_file(), f"no .orphaned_at in {old_cache}: {sorted(p.name for p in old_cache.iterdir())}"
     assert not (new_cache / ".orphaned_at").exists()
 
-    run = claude.run_session(None, SAY_OK, tag="updated")
+    run = claude.run_session(SAY_OK, tag="updated")
     assert run.plugin_version() == head.version and run.mcp_status() == "connected", (run.plugin_version(), run.mcp_status())

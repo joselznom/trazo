@@ -191,7 +191,7 @@ class RedactionTests(unittest.TestCase):
 
     def test_a_finished_session_is_clean_at_every_boundary(self):
         with mock.patch.object(claude.subprocess, "run", side_effect=self.fake_run(self.stdout())):
-            session = self.host.run_session(None, "p")
+            session = self.host.run_session("p")
         self.assertNotIn(TOKEN, self.everything(session))
         self.assertIn("[secret]", session.result["result"])
 
@@ -203,7 +203,7 @@ class RedactionTests(unittest.TestCase):
             raise error
         with mock.patch.object(claude.subprocess, "run", side_effect=timed_out):
             with self.assertRaises(subprocess.TimeoutExpired):
-                self.host.run_session(None, "p")
+                self.host.run_session("p")
         self.assertNotIn(TOKEN, json.dumps(self.evidence.items))
         for log in (self.host.sb.root / "logs").iterdir():
             self.assertNotIn(TOKEN, log.read_text(encoding="utf-8"))

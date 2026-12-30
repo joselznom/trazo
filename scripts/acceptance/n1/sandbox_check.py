@@ -17,7 +17,6 @@ def isolation(ctx: Context) -> None:
     for name in ("HOME", "TMPDIR", "CLAUDE_CONFIG_DIR", "CODEX_HOME", "TRAZO_DATA_DIR"):
         assert Path(env[name]).resolve().is_relative_to(sb.root), f"{name} = {env[name]} is outside {sb.root}"
     assert sb.home != guard.real_home()
-    assert "TRAZO_DATA_DIR" not in sb.env(data_dir=False)
 
     # A child sees exactly that environment, and a file it writes lands in the sandbox.
     seen = dict(line.split("=", 1) for line in sb.run(["/usr/bin/env"], check=True).stdout.splitlines())
@@ -56,7 +55,7 @@ def chain(ctx: Context) -> None:
     setup = sb.install(head)
     assert "Downloading" not in setup.stdout + setup.stderr, "an offline setup must download nothing"
     root = sb.plugin(head)
-    assert run_hook(sb, root).context is None, "the hook must be silent when setup is done"
+    assert run_hook(sb, root) is None, "the hook must be silent when setup is done"
 
     mcp = McpClient(sb, root)
     mcp.initialize()
@@ -66,5 +65,5 @@ def chain(ctx: Context) -> None:
     assert mcp.close()[0] == 0
 
     # The release before is an older plugin than the install now.
-    note = run_hook(sb, sb.plugin(last)).context
+    note = run_hook(sb, sb.plugin(last))
     assert note and "newer than this plugin" in note, note

@@ -128,10 +128,9 @@ class Sandbox:
 
     # --- the environment -------------------------------------------------
 
-    def env(self, extra: Mapping[str, str | None] | None = None, data_dir: bool = True) -> dict[str, str]:
-        """A child's environment. `extra` adds or replaces (None removes) variables;
-        data_dir=False leaves TRAZO_DATA_DIR unset, so trazo uses the default folder under HOME."""
-        env = minimal_env(self.home, self.data if data_dir else None, self.tmp)
+    def env(self, extra: Mapping[str, str | None] | None = None) -> dict[str, str]:
+        """A child's environment. `extra` adds or replaces (None removes) variables."""
+        env = minimal_env(self.home, self.data, self.tmp)
         env["CLAUDE_CONFIG_DIR"], env["CODEX_HOME"] = str(self.claude_config), str(self.codex_home)
         for name, value in (extra or {}).items():
             if value is None:

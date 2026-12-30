@@ -3,7 +3,7 @@ marketplace, and run headless sessions that return a Session, which holds a Trac
 
     claude = Claude(sb)                        # Skip when claude or its login is missing
     claude.marketplace_add(sb.plugin(folder))  # claude.install(), claude.plugins()
-    run = claude.run_session(None, "Say ok.", model="haiku")   # run.trace, run.init, run.hook_responses...
+    run = claude.run_session("Say ok.", model="haiku")   # run.trace, run.init, run.hook_responses...
 
 Credentials: a temporary CLAUDE_CONFIG_DIR has no login, so the OAuth access
 token of the real one is read from the macOS keychain into
@@ -30,6 +30,7 @@ from . import claude_events
 from .claude_events import Session
 
 BUILTIN_MARKETPLACE = "anthropic-plugin-directory"
+PLUGIN = "trazo@trazo"
 INHERITED = ("CLAUDE", "AI_AGENT")   # variables of an agent's own session, which would leak into the child
 TOKEN_MARGIN_S = 600                  # a token that expires sooner may lapse mid-run; it cannot be refreshed here
 
@@ -91,14 +92,14 @@ class Claude:
     """The claude CLI over one sandbox. Construction checks that the CLI is there, that a login can be
     used, and that the sandbox's config knows only the built-in marketplace."""
 
-    def __init__(self, sb: Sandbox, check_isolation: bool = True) -> None:
+    def __init__(self, sb: Sandbox) -> None:
         self.sb = sb
         self.binary = shutil.which("claude")
         if self.binary is None:
             raise Skip("the claude CLI is not on PATH")
         self.token = read_token()
         self.env = child_env(sb, self.token)
-        names = self.marketplaces() if check_isolation else [BUILTIN_MARKETPLACE]
+        names = self.marketplaces()
         if names != [BUILTIN_MARKETPLACE]:
             raise AssertionError(f"the sandbox's claude is not isolated: marketplaces {names}, "
                                  f"expected only {BUILTIN_MARKETPLACE}")
@@ -139,8 +140,8 @@ class Claude:
     def marketplace_add(self, folder: Path) -> None:
         self.run(["plugin", "marketplace", "add", folder])
 
-    def install(self, ref: str = "trazo@trazo") -> None:
-        self.run(["plugin", "install", ref])
+    def install(self) -> None:
+        self.run(["plugin", "install", PLUGIN])
 
     def install_from(self, folder: Path) -> dict:
         """Add `folder` as the marketplace and install trazo from it; the plugin list entry."""
@@ -151,25 +152,22 @@ class Claude:
     def plugins(self) -> list[dict]:
         return json.loads(self.run(["plugin", "list", "--json"]).stdout)
 
-    def installed(self, ref: str = "trazo@trazo") -> dict | None:
-        return next((p for p in self.plugins() if p.get("id") == ref), None)
+    def installed(self) -> dict | None:
+        return next((p for p in self.plugins() if p.get("id") == PLUGIN), None)
 
     # --- sessions -----------------------------------------------------------------
 
-    def run_session(self, plugin: Path | None, prompt: str, *, cwd: Path | None = None, model: str = "haiku",
+    def run_session(self, prompt: str, *, cwd: Path | None = None, model: str = "haiku",
                     max_turns: int = 4, allowed_tools: Sequence[str] = (), timeout: float = 240,
                     resume: str | None = None, tag: str = "session") -> Session:
-        """One `claude -p` run. `plugin` is loaded for this session only (--plugin-dir); None uses what the
-        config has installed. Without `allowed_tools` every tool call is denied in -p mode. A run that
-        outlives `timeout` raises subprocess.TimeoutExpired."""
+        """One `claude -p` run with what the config has installed. Without `allowed_tools` every tool call
+        is denied in -p mode. A run that outlives `timeout` raises subprocess.TimeoutExpired."""
         logs = self.sb.root / "logs"
         logs.mkdir(exist_ok=True)
         stamp = f"{tag}-{len(list(logs.iterdir()))}"
         raw, debug = logs / f"{stamp}.jsonl", logs / f"{stamp}.debug.log"
         argv = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--include-hook-events",
                 "--debug-file", debug, "--model", model, "--max-turns", str(max_turns)]
-        if plugin is not None:
-            argv += ["--plugin-dir", plugin]
         if resume:
             argv += ["--resume", resume]
         if allowed_tools:

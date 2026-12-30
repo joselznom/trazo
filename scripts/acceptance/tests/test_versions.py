@@ -258,7 +258,6 @@ class TagTests(unittest.TestCase):
             self.skipTest("this clone has no release tags")
         with tempfile.TemporaryDirectory() as tmp:
             folder = versions.tag_plugin(Path(tmp))
-            self.assertEqual(folder.label, f"tag {tag}")
             self.assertEqual(folder.version, tag.removeprefix("v"))
             self.assertEqual(versions.tag_plugin(Path(tmp)).path, folder.path)
 

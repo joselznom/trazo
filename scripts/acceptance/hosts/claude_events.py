@@ -100,12 +100,12 @@ def connect_ms(debug_log: str, server: str = "plugin:trazo:trazo") -> int | None
     return found[-1] if found else None
 
 
-def build_session(events: Iterable[dict], raw_path: Path, duration_s: float, host: str = "claude") -> Session:
+def build_session(events: Iterable[dict], raw_path: Path, duration_s: float) -> Session:
     calls: list[ToolCall] = []
     started: dict[str, tuple[str, dict]] = {}   # tool_use_id -> (neutral name, input)
     outputs: list[ToolOutput] = []
     notes: list[str] = []
-    session = Session(Trace(host, calls, notes, None, None, duration_s, raw_path))
+    session = Session(Trace(calls, notes, None, None, duration_s, raw_path))
     for event in events:
         kind, subtype = event.get("type"), event.get("subtype")
         session.session_id = session.session_id or event.get("session_id")

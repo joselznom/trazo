@@ -328,4 +328,4 @@ def session(sb: Sandbox, plugin: versions.PluginFolder | Path | None, prompt: st
 
 def _trace(events, notes: Sequence[str], tools: list[str] | None, duration: float, raw: Path) -> Trace:
     # Codex reports no cost (None).
-    return Trace("codex", events.tool_calls, list(notes), tools, None, duration, raw)
+    return Trace(events.tool_calls, list(notes), tools, None, duration, raw)

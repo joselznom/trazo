@@ -118,7 +118,7 @@ def execute(entry: registry.Entry, args: argparse.Namespace, shared: Shared, see
     sandbox = None
     try:
         sandbox = Sandbox(entry.id, evidence, keep=args.keep, seed=seed)
-        context = Context(entry.id, sandbox, evidence, shared)
+        context = Context(sandbox, evidence, shared)
         implementation.function(context)
         result.status = report.PASSED
     except registry.Skip as skip:

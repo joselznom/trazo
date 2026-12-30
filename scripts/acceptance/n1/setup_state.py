@@ -24,7 +24,7 @@ def old_install_update(ctx: Context) -> None:
     assert installed_version(sb) == last.version, installed_version(sb)
     plugin = sb.plugin(head)
 
-    note = run_hook(sb, plugin).context
+    note = run_hook(sb, plugin)
     assert note and f"trazo {last.version} is installed but the plugin is {head.version}" in note, note
     assert "setup" in note, note
     status = next_step(ctx, plugin)
@@ -42,7 +42,7 @@ def old_install_update(ctx: Context) -> None:
     ctx.evidence.note(f"offline setup left {', '.join(before)} as they were")
 
     assert installed_version(sb) == head.version, installed_version(sb)
-    assert run_hook(sb, plugin).context is None, "the hook must be silent after the reinstall"
+    assert run_hook(sb, plugin) is None, "the hook must be silent after the reinstall"
     assert next_step(ctx, plugin)["next"] == "ok"
 
 
@@ -52,7 +52,7 @@ def install_newer_than_plugin(ctx: Context) -> None:
     sb.install(newer)  # the other app's newer plugin installed trazo
     plugin = sb.plugin(older)
 
-    note = run_hook(sb, plugin).context
+    note = run_hook(sb, plugin)
     assert note and f"trazo {newer.version} is installed, newer than this plugin ({older.version})" in note, note
     assert "update the trazo plugin" in note and "Do not run the trazo:setup skill" in note, note
     status = next_step(ctx, plugin)
