@@ -277,7 +277,7 @@ class UpdateTest(unittest.TestCase):
 
     def test_a_project_without_manifest_is_refused(self):
         with self.assertRaisesRegex(ValueError, "not made by `trazo new`"):
-            update.paper_update(self.tmp)
+            update.update(self.tmp)
         with patch("sys.stderr"):
             self.assertEqual(cli.main(["update", str(self.tmp)]), 2)
 

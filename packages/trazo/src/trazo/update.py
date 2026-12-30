@@ -68,9 +68,6 @@ class UpdateReport:
     notes: list[str] = field(default_factory=list)
     up_to_date: bool = False
 
-    def as_dict(self) -> dict:
-        return asdict(self)
-
 
 def _set_version(path: Path, new_content: bytes) -> bool:
     """Give trazo.toml the new template's `version` line; True if changed."""
@@ -163,7 +160,10 @@ def _check_versions(folder: Path, old: dict, store: variants.Store) -> bool:
 
 
 def update(folder: str | Path, store: variants.Store | None = None) -> UpdateReport:
-    """paper_update, with the store replaceable (tests use an older one)."""
+    """Update the paper in `folder` to the template in `store` (default:
+    this trazo's). Raises ValueError with a readable message when the
+    folder has no usable manifest or that template is older than the
+    paper's."""
     store = store or variants.Store()
     folder = Path(folder).expanduser().resolve()
     old = manifest.read(folder)
@@ -248,16 +248,6 @@ def update(folder: str | Path, store: variants.Store | None = None) -> UpdateRep
     return report
 
 
-def paper_update(folder: str | Path) -> dict:
-    """Update the paper in `folder` to this trazo's template. Returns the
-    report as a dict: replaced, added, removed, needs_merge (a `<file>.new`
-    beside each, to merge into the file and then delete), skipped
-    ({path, reason}) and notes. Raises ValueError with a readable message
-    when the folder has no usable manifest or this trazo's template is
-    older than the project's."""
-    return update(folder).as_dict()
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="trazo update", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -274,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"trazo update: {exc}", file=sys.stderr)
         return 2
     if args.json:
-        print(json.dumps(report.as_dict(), indent=2, ensure_ascii=False))
+        print(json.dumps(asdict(report), indent=2, ensure_ascii=False))
         return 0
     if report.up_to_date:
         print(f"{report.folder}: {report.notes[0]}")
