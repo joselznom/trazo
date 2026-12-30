@@ -1777,7 +1777,7 @@
     const { blocks, form } = blocksOf(found.item);
     const ed = h("div", { class: "text-editor", contenteditable: "true", spellcheck: "false" });
     blocks.forEach((b, i) => {
-      const div = h("div", { dataset: { style: b.style, index: String(i), hasStyle: b.hasStyle ? "1" : "" } });
+      const div = h("div", { dataset: { style: b.style, index: String(i) } });
       div.append(...b.runs.flatMap(runNodes));
       if (!div.childNodes.length) div.append(h("br"));
       ed.append(div);
@@ -1785,7 +1785,8 @@
     stage.appendChild(ed);
     const bar = formatBar(ed);
     stage.appendChild(bar);
-    S.editing = { id, el: ed, bar, form, blocks, auto: found.item.kind === "text" && found.item.w === undefined };
+    S.editing = { id, el: ed, bar, form, blocks, auto: found.item.kind === "text" && found.item.w === undefined,
+      untouched: JSON.stringify(editorText(ed, { form, blocks })) };
     positionEditor();
     hideEditedText();
     drawOverlay();
@@ -1932,7 +1933,7 @@
     const walk = (node, f, top) => {
       for (const child of node.childNodes) {
         if (child.nodeType === Node.TEXT_NODE) {
-          push(child.nodeValue.replace(/\u00a0/g, " "), f);
+          push(child.nodeValue, f);
           continue;
         }
         if (child.nodeType !== Node.ELEMENT_NODE) continue;
@@ -1978,11 +1979,10 @@
     const blocks = readEditor(ed).map((b) => {
       const ds = b.el ? b.el.dataset : {};
       const style = ds.style || (editing.blocks[0] && editing.blocks[0].style) || "node-body";
-      const index = ds.index !== undefined && ds.index !== "" ? Number(ds.index) : -1;
-      const original = editing.blocks[index];
+      const original = editing.blocks[ds.index];
       const block = {};
-      const firstUse = original && !used.has(index);
-      if (firstUse) used.add(index);
+      const firstUse = original && !used.has(original);
+      if (firstUse) used.add(original);
       if (style !== "node-body" || !original || original.hasStyle || editing.form === "blocks") block.style = style;
       const runs = b.runs.map((r) => {
         const run = { t: r.t };
@@ -2011,7 +2011,7 @@
     editing.bar.remove();
     if (keep && !commit(`edit text ${editing.id}`, (d) => {
       const found = findItem(editing.id, d);
-      if (!found) return false;
+      if (!found || JSON.stringify(text) === editing.untouched) return false;
       if (text === undefined) delete found.item.text;
       else found.item.text = text;
     })) {

@@ -58,12 +58,7 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
     def test_undo_while_editing_new_node_text_does_not_throw(self):
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
-        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.open_diagram("example")
         self.click('button[data-tool="text"]')
         self.click("#viewport", 0.45, 0.45)
         self.wait_for("!!document.querySelector('.text-editor')")
@@ -89,12 +84,7 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
               return origFetch(url, options);
             };
           })();"""}, self.session)
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
-        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.open_diagram("example")
         self.wait_for("window.__checkHeld === true")
         self.evaluate("DiagramEditor.startTextEdit('a', true)")
         self.wait_for("!!document.querySelector('.text-editor')")
@@ -111,12 +101,7 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
     def test_inspector_non_commit_button_while_editing_commits_text_first(self):
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
-        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.open_diagram("example")
         self.evaluate("DiagramEditor.startTextEdit('a', true)")
         self.wait_for("!!document.querySelector('.text-editor')")
         self.chrome.call("Input.insertText", {"text": "DRAFT"}, self.session)
@@ -206,6 +191,24 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
         self.mouse("mouseReleased", x + 30, y)
         self.assertEqual(self.evaluate("DiagramEditor.state.sel"), ["constructor"])
 
+    def test_the_text_editor_changes_only_what_the_author_types(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        texts = ["5\u00a0mm", [{"t": "A"}, {"t": ""}, {"t": "B"}]]
+        for node, text in zip(spec["nodes"], texts, strict=True):
+            node["text"] = text
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        for node_id in ("a", "b"):
+            self.evaluate(f"DiagramEditor.startTextEdit('{node_id}')")
+            self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.text)"), texts)
+        self.assertEqual(self.evaluate("DiagramEditor.state.undo.length"), 0)
+        self.evaluate("DiagramEditor.startTextEdit('a')")
+        self.chrome.call("Input.insertText", {"text": " wide"}, self.session)
+        self.evaluate("DiagramEditor.finishTextEdit(true)")
+        self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes[0].text"), "5\u00a0mm wide")
+
     def test_switching_diagrams_while_load_is_in_flight_does_not_leak_text_edit(self):
         second_path = diagram.diagram_path("example2")
         second_spec = json.loads(diagram.diagram_path("example").read_text(encoding="utf-8"))
@@ -229,12 +232,7 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
               return origFetch(url, options);
             };
           })();"""}, self.session)
-        self.chrome.call(
-            "Page.navigate",
-            {"url": self.url.replace("/manuscript.html", "/diagrams#example")},
-            self.session,
-        )
-        self.wait_for("document.readyState === 'complete' && !!document.querySelector('#paper svg')")
+        self.open_diagram("example")
         self.evaluate("location.hash = 'example2'")
         self.wait_for("window.__secondHeld === true")
 
