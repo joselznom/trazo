@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -15,7 +16,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import faults  # noqa: E402
 from analyze_profiles import summarize  # noqa: E402
-from common import REPO, hardware, metadata  # noqa: E402
+from common import MCP, REPO, hardware, metadata, request  # noqa: E402
 from equivalence import normalized  # noqa: E402
 from faults import USER_FILES, clone, files, housekeeping, launch, violations  # noqa: E402
 from fixture import create  # noqa: E402
@@ -129,6 +130,27 @@ class ProfileSummaryTests(unittest.TestCase):
                     "events": [{"start": start, "seconds": .5, "category": session, "label": ""} for start in starts]}))
             self.assertEqual([row["overlapping_span_seconds"] for row in summarize(folder)],
                              [{"cold-0": .5}, {"cold-1": .5}, {"warm-0": .5}, {"warm-0": .5}])
+
+
+    def test_a_profiled_preview_records_its_programs_and_every_scan_of_the_watch_loop(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="trazo-measure-test-") as directory:
+            paper, profile = Path(directory, "paper"), Path(directory, "profile")
+            create(paper, False)
+            client = MCP(paper, profile)
+            try:
+                client.start()
+                settled, deadline = time.time() + 2, time.monotonic() + 60
+                while request(client.port, "/__status")[1].get("synced", 0) < settled:
+                    self.assertLess(time.monotonic(), deadline, "the watch loop did not run")
+                    time.sleep(.1)
+            finally:
+                client.close()
+            processes = [json.loads(path.read_text(encoding="utf-8")) for path in profile.glob("*.json")]
+            events = [event for process in processes for event in process["events"]]
+            self.assertTrue([e for e in events if e["category"] == "subprocess" and "pandoc" in e["label"]])
+            scans = sum(row["calls"] for process in processes for row in process["functions"]
+                        if (Path(row["file"]).name, row["function"]) == ("preview_watch.py", "snapshot"))
+            self.assertEqual(len([e for e in events if e["category"] == "watcher_scan"]), scans)
 
 
 class MetadataTests(unittest.TestCase):

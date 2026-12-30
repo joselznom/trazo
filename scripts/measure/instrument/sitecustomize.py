@@ -50,7 +50,7 @@ def install() -> None:
         setattr(owner, name, observed)
 
     wrap(subprocess, "run", "subprocess")
-    wrap(subprocess.Popen, "communicate", "subprocess")
+    wrap(subprocess.Popen, "wait", "subprocess")
     for name in ("read_bytes", "read_text", "write_bytes", "write_text", "stat", "mkdir", "unlink"):
         wrap(Path, name, "filesystem_api")
     original_thread = threading.Thread.run
@@ -72,8 +72,8 @@ def install() -> None:
         if getattr(getattr(self, "_target", None), "__name__", "") != "build_and_watch":
             original_thread(self)
             return
-        from trazo import preview
-        preview.snapshot = span(preview.snapshot, "watcher_scan")
+        from trazo import preview, preview_watch
+        preview.snapshot = preview_watch.snapshot = span(preview_watch.snapshot, "watcher_scan")
         preview.build = span(preview.build, "python_render_span")
         profiler = cProfile.Profile()
         with lock:
