@@ -31,8 +31,8 @@
   // journal's copy); a copy for coauthors can keep them. Remembered with the
   // indexes; section exports never carry the title block.
   const AUTHORS_KIND = { key: "authors", pill: "Authors", name: "authors", title: "Authors and affiliations", min: 1 };
-  const offersAuthors = !!window.TRAZO_CONFIG?.separate_title_page
-    && !(window.TRAZO_CONFIG.submission_parts || []).includes(doc);
+  const offersAuthors = window.TRAZO_CONFIG.separate_title_page
+    && !window.TRAZO_CONFIG.submission_parts.includes(doc);
   const MENU_KINDS = offersAuthors ? [AUTHORS_KIND, ...INDEX_KINDS] : INDEX_KINDS;
   const storedIndexes = (App.readPrefs(prefs).exportIndexes || {})[doc] || {};
   const exportIndexes = Object.fromEntries(MENU_KINDS.map(({ key }) => [key, storedIndexes[key] === true]));
@@ -101,8 +101,7 @@
   // The full build of this document. A line under it says which indexes it
   // adds and unfolds their pills. Section exports choose
   // theirs in the picker (Current section never adds any).
-  const BUILDS = (window.TRAZO_CONFIG || {}).builds;
-  const docxPath = BUILDS ? BUILDS[doc] || "" : "output/manuscript.docx";
+  const docxPath = window.TRAZO_CONFIG.builds[doc];
   const fullLabel = `Full ${(DOCS[doc] || doc).toLowerCase()}`;
   $(".pv-mi-t", docxBtn).textContent = fullLabel;
   $(".pv-mi-s", docxBtn).textContent = docxPath ? `Builds ${docxPath}` : "No full build for this document";

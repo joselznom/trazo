@@ -107,13 +107,7 @@
     let path;
     try { path = decodeURIComponent(src).replace(/^(?:\.\/|\/)/, "").split(/[?#]/)[0]; }
     catch (e) { return null; }
-    const links = window.PREVIEW_DIAGRAMS || { names: [] };
-    if (links.sources?.[path]) return links.sources[path];
-    // Older generated pages supplied names only; keep their links working.
-    const output = window.TRAZO_CONFIG?.paths.diagram_output || "figures/output/diagrams";
-    if (!path.startsWith(output + "/")) return null;
-    const name = path.slice(output.length + 1).replace(/\.(?:png|svg|pdf)$/, "");
-    return links.names.includes(name) ? name : null;
+    return window.PREVIEW_DIAGRAMS.sources[path] || null;
   }
   function items(root, doc) {
     const out = [];

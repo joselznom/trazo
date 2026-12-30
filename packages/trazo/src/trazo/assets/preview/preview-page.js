@@ -19,7 +19,7 @@
     throw new Error("preview-model.js did not load");
   }
   const doc = window.PREVIEW_DOC;
-  const DOCS = window.PREVIEW_TITLES || { manuscript: "Manuscript", supplementary: "Supplementary" };
+  const DOCS = window.PREVIEW_TITLES;
   const docNames = Object.keys(DOCS);
   const params = new URLSearchParams(location.search);
   const squash = Model.squash;
@@ -153,7 +153,7 @@
   markParagraphs();
 
   // "Edit diagram" under figures exported from figures/diagrams/<name>.json.
-  const DIAGRAMS = window.PREVIEW_DIAGRAMS || { names: [] };
+  const DIAGRAMS = window.PREVIEW_DIAGRAMS;
   const diagramHref = (name, from) => App.editorLink("/diagrams", name, from);
   const diagramTitle = (name) => `Open ${window.TRAZO_CONFIG.paths.diagrams}/${name}.json in the diagram editor`;
   function diagramButtons() {
