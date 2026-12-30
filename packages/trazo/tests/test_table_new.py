@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from test_table import SPECS, Restore, run, spec
+from test_table import SPECS, Restore, run, spec, write_data
 
 from trazo import table
 from trazo.project import PROJECT
@@ -18,6 +18,28 @@ class NewTests(Restore):
         self.assertEqual(run(["new", "wide", "--data", "cohorts"])[0], 1)
         self.assertIn("undone: new wide", run(["undo"])[1])
         self.assertFalse((SPECS / "wide.json").exists())
+
+    def test_new_scaffolds_a_clean_spec_from_any_field_names(self):
+        for case, record, ids in (("letters of no id", {"β": 1, "γ": "x", "_n": 2}, ["column", "column_1", "n"]),
+                                  ("two that become one", {"a b": 1, "a_b": "x", "a-b": 2}, ["a_b", "a_b_1", "a-b"]),
+                                  ("an object of numbers first", {"score": {"mean": 1.5}, "n": 3}, ["score", "n"])):
+            with self.subTest(case=case):
+                write_data("named", [record])
+                code, out, err = run(["new", "named", "--data", "named"])
+                self.assertEqual(code, 0, err)
+                self.assertEqual([c["id"] for c in spec("named")["columns"]], ids)
+                self.assertEqual(run(["check", "named"])[0], 0)
+                run(["undo", "named"])
+
+    def test_new_refuses_data_that_no_table_can_show(self):
+        for records, message in (([], "has no records"), ([{"": 1}], "no table can be made"),
+                                 ([{"score": {"mean": 1.5}}], "rows.keys must be")):
+            with self.subTest(records=records):
+                write_data("unusable", records)
+                code, _, err = run(["new", "unusable", "--data", "unusable"])
+                self.assertEqual(code, 1)
+                self.assertIn(message, err)
+                self.assertFalse((SPECS / "unusable.json").exists())
 
     def test_undoing_a_new_table_deletes_the_file_that_render_wrote(self):
         output = table.output_path("typed")

@@ -116,12 +116,18 @@ def cmd_new(label: str, data_name: str | None) -> None:
     for record in data["records"]:
         for field, value in record.items():
             fields.setdefault(field, []).append(value)
+    if not fields:
+        raise TableError(f"{rel(data_path(data_name))} has no records: a column needs a field to show")
     keys = ([f for f, vs in fields.items() if any(isinstance(v, str) for v in vs)]
-            or list(fields)[:1])
+            or [f for f, vs in fields.items() if not any(isinstance(v, dict) for v in vs)][:1])
     columns, formats = [], {}
+    ids: set[str] = set()
     for field, values in fields.items():
-        col: dict[str, Any] = {"id": re.sub(r"[^A-Za-z0-9_-]", "_", field), "field": field,
-                               "header": field}
+        name = re.sub(r"[^A-Za-z0-9_-]", "_", field).lstrip("_-") or "column"
+        if name in ids:
+            name = table_hand.fresh_id(f"{name}_", ids)
+        ids.add(name)
+        col: dict[str, Any] = {"id": name, "field": field, "header": field}
         sample = next((v for v in values if v is not None), None)
         if isinstance(sample, dict):
             col["format"] = field
@@ -137,6 +143,9 @@ def cmd_new(label: str, data_name: str | None) -> None:
                             "columns": columns}
     if formats:
         spec["formats"] = formats
+    problems = Checker().spec(spec)
+    if problems:
+        raise TableError(f"no table can be made from {rel(data_path(data_name))}: {problems[0]['message']}")
     HISTORY.write_file(path, dump_spec(spec), f"new {label}")
     print(f"created {rel(path)} ({len(columns)} column(s), rows by {', '.join(keys)})")
     print(f"next: trazo table describe {label}")
