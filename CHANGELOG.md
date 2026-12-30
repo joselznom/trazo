@@ -101,9 +101,9 @@ A paper now carries much shorter agent instructions.
   motion, the **Accept** and **Reject** buttons follow the preview's style,
   **Go to** shows no empty tooltip, and the build status dot has its full size
   (#85).
-- A figure, table or equation added at the end of a chapter no longer turns
-  into a pending deletion at the next build. Rejecting that deletion wrote a
-  second copy of it into the chapter (#86).
+- A figure, table or equation added at the end of a chapter, after a short
+  paragraph, no longer shows as a pending deletion. Rejecting that deletion
+  wrote a second copy of it into the chapter (#86).
 - If the comments file cannot be written while you undo a comment change, you
   can undo it again. Before, the undo was lost (#86).
 - A Word build no longer deletes a folder of yours beside the Word file when
