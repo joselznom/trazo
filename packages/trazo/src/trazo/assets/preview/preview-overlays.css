@@ -25,7 +25,6 @@
   background: var(--pv-tip-bg); color: var(--pv-tip-ink); font: 12px/1.45 var(--pv-sans); box-shadow: var(--pv-shadow-pop); white-space: pre-line; overflow-wrap: anywhere;
 }
 .pv-tip code { font: 500 12px var(--pv-mono); }
-.pv-tip .sub { color: var(--pv-tip-sub); margin-top: 2px; }
 .pv-tip div + div { margin-top: 3px; }
 .pv-toast {
   position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 95; max-width: calc(100vw - 24px); padding: 8px 14px; border-radius: 8px;
