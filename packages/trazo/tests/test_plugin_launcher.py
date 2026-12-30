@@ -22,7 +22,6 @@ PLUGIN_FILES = ("plugin/mcp.sh", "plugin/mcp-standin.pl", "plugin/mcp.cmd", "plu
 WINDOWS = os.name == "nt"
 POWERSHELL = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32/WindowsPowerShell/v1.0/powershell.exe"
 NOT_SET_UP = "trazo is not set up; ask the agent to set it up\n"
-TOO_OLD = "trazo is too old to run the MCP server; ask the agent to update it\n"
 
 
 def copy_plugin(root):
@@ -39,7 +38,7 @@ def fake_trazo(path):
 
 
 def install(data, version, server=True, machine_file=True):
-    """A per-user install of `version`; `server`: it has trazo/mcp.py (0.6.0 on);
+    """A per-user install of `version`; `server`: it has trazo/mcp.py;
     `machine_file`: machine.json, which `trazo setup` writes last."""
     site = data / "venv" / ("Lib" if WINDOWS else "lib/python3.12") / "site-packages"
     (site / f"trazo-{version}.dist-info").mkdir(parents=True)
@@ -120,8 +119,8 @@ class LauncherTests(unittest.TestCase):
     def test_which_server(self):
         data = {"TRAZO_DATA_DIR": str(self.data)}
         self.assertEqual(self.started(), NOT_SET_UP)
-        old = install(self.data, "0.5.0", server=False)
-        self.assertEqual(self.started(data), TOO_OLD)
+        damaged = install(self.data, "0.5.0", server=False)
+        self.assertEqual(self.started(data), NOT_SET_UP)
 
         checkout = self.root / "packages" / "trazo" / ".venv" / "bin" / "trazo"
         fake_trazo(checkout)
@@ -133,9 +132,9 @@ class LauncherTests(unittest.TestCase):
         with patch.dict(os.environ, {"HOME": str(self.home), "TRAZO_DATA_DIR": "", "XDG_DATA_HOME": ""}):
             default = install(machine.data_dir(), "0.6.0")
         self.assertEqual(self.started(), f"{default} mcp\n")
-        (old.parents[1] / "lib" / "python3.12" / "site-packages" / "trazo").mkdir()
-        (old.parents[1] / "lib" / "python3.12" / "site-packages" / "trazo" / "mcp.py").write_text("")
-        self.assertEqual(self.started(data), f"{old} mcp\n")
+        (damaged.parents[1] / "lib" / "python3.12" / "site-packages" / "trazo").mkdir()
+        (damaged.parents[1] / "lib" / "python3.12" / "site-packages" / "trazo" / "mcp.py").write_text("")
+        self.assertEqual(self.started(data), f"{damaged} mcp\n")
 
     @unittest.skipIf(WINDOWS, "fakes trazo with a shell script; CI checks mcp.cmd --no-views")
     def test_no_views_turns_the_view_off(self):
@@ -229,7 +228,7 @@ class LauncherTests(unittest.TestCase):
 
         (data / "machine.json").write_text('{"written": "2026-10-22"}')
         status = server.setup_status()
-        self.assertEqual((status["install"]["version"], status["next"]), ("0.5.0", "update"))
+        self.assertEqual((status["install"]["version"], status["next"]), ("0.5.0", "setup"))
         self.assertIn("trazo:setup skill", status["message"])
 
         # Setup reinstalled trazo, then a download failed before machine.json.

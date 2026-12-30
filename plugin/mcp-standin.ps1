@@ -18,9 +18,9 @@ $Out.AutoFlush = $true
 
 $Tool = [ordered]@{
     name = "setup_status"
-    description = ("Why trazo's tools are missing: trazo is not set up on this computer, or the installed " +
-        "trazo is too old to serve them. Returns the install and ``next``: `"setup`" or `"update`" (run " +
-        "the trazo:setup skill), or `"restart`" (setup is done: a new chat loads the tools), and " +
+    description = ("Why trazo's tools are missing: trazo is not set up on this computer. " +
+        "Returns the install and ``next``: `"setup`" (run the trazo:setup skill) or " +
+        "`"restart`" (setup is done: a new chat loads the tools), and " +
         "``message``, what to tell the user, and ``pandoc``, a Pandoc setup would use instead of downloading " +
         "one. ``project`` is ignored.")
     inputSchema = [ordered]@{
@@ -98,12 +98,6 @@ function Setup-Status {
         $next = "restart"
         $message = ("trazo is now set up, but this chat started before setup and has only this stand-in " +
             "server. Tell the user to start a new chat to load all the trazo tools.")
-    } elseif (Set-Up $installed) {
-        $next = "update"
-        $message = ("trazo $installed is installed but cannot run the plugin's MCP server, so only this " +
-            "stand-in server runs. Run the trazo:setup skill: it reinstalls trazo from the plugin's " +
-            "files and downloads only what is missing. After setup, a new chat loads " +
-            "all the trazo tools.")
     } elseif ($installed -ne "" -and (Install-Serves)) {  # so machine.json is missing or empty
         $next = "setup"
         $message = ("trazo setup did not finish on this computer (trazo is installed but its machine file " +
@@ -193,7 +187,7 @@ function Handle($message) {
             protocolVersion = $version
             capabilities = [ordered]@{tools = @{}}
             serverInfo = [ordered]@{name = "trazo"; version = $plugin}
-            instructions = ("trazo is not set up on this computer, or the installed trazo is too old: only " +
+            instructions = ("trazo is not set up on this computer: only " +
                 "setup_status is available. Call it, then run the trazo:setup skill when the user asks " +
                 "for trazo or paper work.")}})
     } elseif ($method -ceq "ping") {
@@ -218,11 +212,7 @@ function Handle($message) {
     }
 }
 
-if ((Setup-Status).next -eq "update") {
-    [Console]::Error.WriteLine("trazo is too old to run the MCP server; ask the agent to update it")
-} else {
-    [Console]::Error.WriteLine("trazo is not set up; ask the agent to set it up")
-}
+[Console]::Error.WriteLine("trazo is not set up; ask the agent to set it up")
 while ($null -ne ($line = $In.ReadLine())) {
     if ($line -notmatch '\S') { continue }
     try {
