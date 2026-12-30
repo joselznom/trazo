@@ -144,11 +144,8 @@
   "Value of type \"Any | None\" is not indexable  [index]": 5
  },
  "table.py": {
-  "\"bytes\" has no attribute \"is_file\"  [attr-defined]": 1,
-  "Argument 1 to \"file_digest\" has incompatible type \"bytes\"; expected \"Path\"  [arg-type]": 1,
   "Argument 1 to \"pop\" of \"list\" has incompatible type \"dict[Any, Any] | None\"; expected \"SupportsIndex\"  [arg-type]": 2,
   "Argument 1 to \"setdefault\" of \"MutableMapping\" has incompatible type \"str\"; expected \"tuple[str, str]\"  [arg-type]": 1,
-  "Incompatible types in assignment (expression has type \"Path | Any\", variable has type \"bytes\")  [assignment]": 1,
   "Incompatible types in assignment (expression has type \"int\", variable has type \"dict[Any, Any] | None\")  [assignment]": 5,
   "Incompatible types in assignment (expression has type \"str | None\", variable has type \"str\")  [assignment]": 1,
   "Incompatible types in assignment (expression has type \"tuple[str, str]\", variable has type \"str\")  [assignment]": 1,
@@ -157,9 +154,7 @@
   "Value of type \"tuple[str, str] | None\" is not indexable  [index]": 1
  },
  "table_editor.py": {
-  "Argument 1 to \"get\" of \"dict\" has incompatible type \"Any | None\"; expected \"str\"  [arg-type]": 1,
-  "Incompatible types in assignment (expression has type \"Any | None\", variable has type \"str\")  [assignment]": 1,
-  "Invalid index type \"Any | None\" for \"dict[str, int]\"; expected type \"str\"  [index]": 1
+  "Incompatible types in assignment (expression has type \"Any | None\", variable has type \"str\")  [assignment]": 1
  },
  "table_model.py": {
   "Incompatible types in assignment (expression has type \"Any | int\", variable has type \"tuple[int, int, str] | None\")  [assignment]": 1,

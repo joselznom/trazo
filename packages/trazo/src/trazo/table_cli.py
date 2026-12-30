@@ -28,6 +28,7 @@ from .table import (
     SPEC_DIR,
     Checker,
     SpecInvalid,
+    Table,
     TableError,
     all_labels,
     build,
@@ -261,7 +262,6 @@ def cmd_patch(label: str | None, ops_file: str) -> int:
     print(f"patched {target}: {'; '.join(summary)}")
     print("rendered every table" if label is None else f"rendered {rel(output_path(label))}")
     return 0
-
 
 
 def cmd_list(as_json: bool) -> int:
