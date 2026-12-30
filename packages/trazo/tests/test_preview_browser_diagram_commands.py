@@ -35,8 +35,9 @@ class DiagramCommandsTests(DiagramEditorTestCase):
                                                     "windowsVirtualKeyCode": 90}, self.session)
 
     def type_position(self, value: str) -> None:
-        self.evaluate("document.querySelector('#inspector [data-field=x]').focus()")
-        self.chrome.call("Input.insertText", {"text": value}, self.session)
+        """Type in one step, so that a redraw after the page's own reload cannot come between the focus and the text."""
+        self.evaluate("document.querySelector('#inspector [data-field=x]').focus();"
+                      f" document.execCommand('insertText', false, {json.dumps(value)})")
 
     def test_a_shape_stays_where_the_author_draws_it(self):
         self.open_spec(canvas={"width_mm": 89, "height_mm": 30, "grid": 5},
@@ -70,6 +71,7 @@ class DiagramCommandsTests(DiagramEditorTestCase):
         for selected in ("a", "g"):
             with self.subTest(selected=selected):
                 self.select(selected)
+                self.wait_for(f"document.querySelector('#inspector .names b').textContent === '{selected}'")
                 x, y = self.point("#inspector .num .lab")
                 self.mouse("mousePressed", x, y)
                 for step in range(1, 11):
