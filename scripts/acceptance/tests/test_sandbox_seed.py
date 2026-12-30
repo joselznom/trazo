@@ -1,6 +1,7 @@
 """The sandbox's cleanup and the seed's clone."""
 
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -9,6 +10,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import _path  # noqa: F401
 from acceptance import guard, seed
@@ -67,6 +69,21 @@ class SandboxTests(unittest.TestCase):
         for pid in (child, left):
             with self.assertRaises(ProcessLookupError):
                 os.kill(pid, 0)
+
+    def test_cleanup_stops_what_a_run_left_when_ps_writes_dates_as_the_locale_does(self):
+        with tempfile.TemporaryDirectory() as tools:
+            ps = Path(tools, "ps")  # on macOS a locale such as es_ES puts the day before the month
+            real = shutil.which("ps")
+            ps.write_text(f'#!/bin/sh\n[ "$LC_ALL" = C ] && exec {real} "$@"\n'
+                          f'{real} "$@" | sed -E "s/ ([A-Z][a-z]+) ([ 0-9][0-9]) ([0-9:]+) / \\2 \\1 \\3 /"\n', encoding="utf-8")
+            ps.chmod(0o755)
+            with mock.patch.dict(os.environ, {"PATH": f"{tools}:{os.environ['PATH']}", "LC_ALL": "es_ES.UTF-8"}):
+                sandbox = Sandbox("unit-locale", Evidence())
+                left = int(sandbox.run(["/bin/sh", "-c", "sleep 300 >/dev/null 2>&1 & echo $!"], check=True).stdout)
+                self.addCleanup(subprocess.run, ["kill", "-9", str(left)], capture_output=True)
+                sandbox.cleanup()
+        with self.assertRaises(ProcessLookupError):
+            os.kill(left, 0)
 
     def test_keep_leaves_the_folder_and_says_where(self):
         evidence = Evidence()
