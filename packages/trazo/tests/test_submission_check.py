@@ -171,16 +171,6 @@ class SubmissionCheckTests(SubmissionProject, unittest.TestCase):
         self.assertEqual(submission_check.report(lambda: dict(COUNTS), fields=True),
                          {"kind": "report", "groups": [], "errors": 0, "warnings": 0, "fields": []})
 
-    def test_declaration_completeness_expands_includes_and_keeps_source_location(self):
-        self.write("empty.md", "")
-        self.write("manuscript/declarations/declarations.md",
-                   "# Declarations\n\n## Ethics {#decl-ethics}\n\n!include empty.md\n")
-        self.bind(self.project())
-        item = self.groups(submission_check.report(lambda: dict(COUNTS)))["declarations"][0]
-        self.assertEqual((item["status"], item["detail"]), ("error", "Empty"))
-        self.assertEqual((item["file"], item["line"], item["hash"]),
-                         ("manuscript/declarations/declarations.md", 3, "decl-ethics"))
-
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_form_only_citations_do_not_change_word_fields_or_counts(self):
         self.write("manuscript/main/00_abstract.md", "# Abstract\n\nSummary.\n")

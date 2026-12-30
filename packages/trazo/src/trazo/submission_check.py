@@ -36,7 +36,8 @@ import re
 from pathlib import Path
 
 from . import counts, frontmatter
-from .expand import Values, expand_file, fenced_lines, includes, substitute
+from .build_inputs import expand_includes
+from .expand import Values, expand_file, fenced_lines, include_lines, includes, resolve_include, substitute
 from .project import PROJECT
 
 # A marker and its text up to the closing bracket, across lines; the text
@@ -149,6 +150,17 @@ def sources():
     return found
 
 
+def included_files(path, section, text):
+    """The files whose text all goes into `section` of `path`, for sources
+    that expand. An include that brings a heading of the section's level or
+    higher ends the section."""
+    for _, target in include_lines(text[section["start"]:section["end"]]):
+        if target is None:
+            continue
+        child = resolve_include(target, path)
+        if any(inner["level"] <= section["level"] for inner in sections(expand_file(child))):
+            return
+        yield from expand_includes([child])
 
 
 def report(manuscript_counts=None, fields=False):
@@ -269,6 +281,7 @@ def report(manuscript_counts=None, fields=False):
         edit_meta() if keywords else f"Add keywords to {meta['file']}", **meta_keywords)
 
     declared = {}  # path -> the (start, end) of its decl- sections
+    included: set[Path] = set()  # resolved files whose text all goes into those sections
     items = group("declarations", "Declarations")
     for path, name, editable in files:
         text = texts[path]
@@ -284,6 +297,8 @@ def report(manuscript_counts=None, fields=False):
             resolved_sections, expansion_error = {}, f"Cannot expand: {exc}"
         for section in declarations:
             declared.setdefault(path, []).append((section["start"], section["end"]))
+            if not expansion_error:
+                included.update(child.resolve() for child in included_files(path, section, text))
             body = COMMENT.sub("", prose(resolved_sections.get(section["id"], "")))
             words = " ".join(body.split())
             form = settings["declarations"] == "form" or "form-only" in section["classes"]
@@ -303,6 +318,8 @@ def report(manuscript_counts=None, fields=False):
     items = group("placeholders", "Placeholders")
     metadata_path = PROJECT.path("metadata")
     for path, name, editable in [*files, (metadata_path, titled, False)]:
+        if path.resolve() in included:
+            continue
         if path not in texts:
             if not path.is_file():
                 continue
