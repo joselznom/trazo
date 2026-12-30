@@ -3,7 +3,6 @@
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import threading
@@ -12,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import _path  # noqa: F401
+from _path import git
 from acceptance import auto, guard, resultcache, versions
 
 REPO = versions.REPO
@@ -96,9 +95,7 @@ class CacheDirTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             main, other = Path(tmp).resolve() / "main", Path(tmp).resolve() / "other"
             main.mkdir()
-            for args in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"],
-                         ["worktree", "add", "-q", "--detach", str(other)]):
-                subprocess.run(["git", *args], cwd=main, check=True, capture_output=True)
+            git(tagged_repo(main), "worktree", "add", "-q", "--detach", str(other))
             self.assertEqual(versions.main_checkout(main), main)
             self.assertEqual(versions.main_checkout(other), main)
             self.assertEqual(versions.cache_dir({}, repo=other), main / ".build" / "acceptance" / "cache")
@@ -214,11 +211,10 @@ class PatchStoreTests(unittest.TestCase):
 
 
 def tagged_repo(repo: Path, *tags: str) -> Path:
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
-                    "commit", "-q", "--allow-empty", "-m", "x"], cwd=repo, check=True)
+    git(repo, "init", "-q")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "x")
     for tag in tags:
-        subprocess.run(["git", "-c", "tag.gpgsign=false", "tag", tag], cwd=repo, check=True)
+        git(repo, "tag", tag)
     return repo
 
 
