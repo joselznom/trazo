@@ -42,6 +42,8 @@ class Injector:
                     value = fcntl.fcntl(value, 50, b"\0" * 1024).split(b"\0", 1)[0].decode()
                 else:
                     value = os.readlink(f"/proc/self/fd/{value}")
+                    if not value.startswith("/"):  # a pipe or a socket, as in pipe:[123]
+                        return None
             path = Path(value).absolute()
             return path if path.is_relative_to(self.root) else None
         except (TypeError, OSError, ValueError):

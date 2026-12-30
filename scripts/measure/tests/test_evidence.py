@@ -20,6 +20,7 @@ import run  # noqa: E402
 from analyze_profiles import summarize  # noqa: E402
 from common import MCP, REPO, hardware, metadata, request  # noqa: E402
 from equivalence import normalized  # noqa: E402
+from fault_io import Injector  # noqa: E402
 from faults import USER_FILES, clone, files, housekeeping, launch, violations  # noqa: E402
 from fixture import create  # noqa: E402
 from idle import cpu_seconds  # noqa: E402
@@ -58,6 +59,17 @@ class CrashBoundaryTests(unittest.TestCase):
             with (paper / USER_FILES["source"]).open("a", encoding="utf-8") as handle:
                 handle.write("\n\n{{v:does_not_exist}}\n")
             self.assertEqual(launch(paper, "preview", Path(directory, "broken.json"))["result"].get("status"), 1)
+
+
+class FaultTargetTests(unittest.TestCase):
+    def test_only_a_file_of_the_paper_is_a_target(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.chdir(folder), open("page.md", "wb") as page:
+            root = Path.cwd()
+            injector = Injector(root, root / "journal", "none", "")
+            self.assertEqual(injector.path(page.fileno()), root / "page.md")
+            ends = os.pipe()
+            self.addCleanup(lambda: [os.close(end) for end in ends])
+            self.assertIsNone(injector.path(ends[1]))
 
 
 class AcceptedExceptionTests(unittest.TestCase):
