@@ -36,7 +36,9 @@
   App.mountTheme(document.querySelector(".bar-right"));
   document.querySelector("#back").href = App.returnUrl || "/";
   /* Overlay colours (the editor chrome, never the figure). */
-  const C = { guide: "#f0447a", spacing: "#f0447a" };
+  const C = { guide: "#f0447a", spacing: "#f0447a", sel: "var(--pv-accent)", selSoft: "var(--pv-accent-soft)",
+    hover: "var(--pv-focus)", flash: "var(--pv-accent)", frame: "var(--pv-line-strong)", frameSoft: "var(--pv-line)",
+    hint: "var(--pv-muted)", err: "var(--pv-err)", warn: "var(--pv-warn)" };
 
   const $ = (sel) => document.querySelector(sel);
   const viewport = $("#viewport");
@@ -118,17 +120,6 @@
     flashTimer: null,
     conflict: null,
   };
-
-  function overlayTheme() {
-    const css = getComputedStyle(document.documentElement);
-    const token = name => css.getPropertyValue("--pv-" + name).trim();
-    C.sel = token("accent"); C.selSoft = token("accent-soft"); C.hover = token("focus");
-    C.flash = token("accent"); C.frame = token("line-strong"); C.frameSoft = token("line");
-    C.hint = token("muted"); C.err = token("err"); C.warn = token("warn");
-    if (S.diagram) drawOverlay();
-  }
-  window.addEventListener("trazo-theme", overlayTheme);
-  overlayTheme();
 
   /* ---------- model helpers ---------- */
 

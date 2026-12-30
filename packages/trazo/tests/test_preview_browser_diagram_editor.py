@@ -40,6 +40,16 @@ class DiagramEditorBrowserTests(DiagramEditorTestCase):
         self.wait_for("!!document.querySelector('#paper svg')")
         self.assertEqual(self.evaluate("window.__trazoTestErrors"), [])
 
+    def test_the_selection_follows_the_system_colour_scheme_under_the_auto_theme(self):
+        self.open_diagram("example")
+        self.evaluate("DiagramEditor.select(['a'])")
+        outline = "getComputedStyle(document.querySelector('#overlay rect[stroke-width=\"1.5\"]')).stroke"
+        for scheme, accent in (("light", "rgb(209, 74, 34)"), ("dark", "rgb(255, 122, 82)")):
+            with self.subTest(scheme=scheme):
+                self.chrome.call("Emulation.setEmulatedMedia", {"features": [
+                    {"name": "prefers-color-scheme", "value": scheme}]}, self.session)
+                self.assertEqual(self.evaluate(outline), accent)
+
     def test_undo_while_editing_new_node_text_does_not_throw(self):
         self.open_diagram("example")
         self.click('button[data-tool="text"]')
