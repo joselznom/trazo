@@ -31,7 +31,7 @@
 .pv-card:hover { border-color: var(--pv-line-strong); }
 .pv-card.current { border-color: var(--pv-focus); box-shadow: 0 0 0 1px var(--pv-focus); }
 .pv-card-head { display: flex; align-items: center; gap: 7px; font-size: 11.5px; color: var(--pv-muted); margin-bottom: 5px; min-width: 0; }
-.pv-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--pv-hl-open-edge); }
+.pv-card .pv-dot { width: 7px; height: 7px; background: var(--pv-hl-open-edge); }
 .pv-card.review .pv-dot { background: var(--pv-accent); }
 .pv-card.done .pv-dot { background: var(--pv-ok-dot); }
 .pv-card.lost .pv-dot { background: var(--pv-warn-dot); }
