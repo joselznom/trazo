@@ -6,9 +6,10 @@ which may add skills or replace a trazo skill of the same name. Each
 copy goes to every [paths] skill_targets folder (.agents/skills and
 .claude/skills) with a marker file, and a marked copy of a skill neither
 has is removed, also from a template folder the project dropped from its
-skill_targets (the template wrote copies there); --check fails when a
-copy is missing, edited or stale. `trazo update` regenerates the
-copies the same way.
+skill_targets (the template wrote copies there). A folder with the name
+of a skill but no marker is the author's: nothing is copied until it is
+moved or renamed. --check fails when a copy is missing, edited or stale.
+`trazo update` regenerates the copies the same way.
 
     trazo agents [--check]
 """
@@ -61,7 +62,8 @@ def canonical_skills(project: Project) -> dict[str, Path]:
     Refuses folders that contain one another (the project's skills, its
     skill_targets, the template targets it dropped): a copy or the pruning
     in one would overwrite another. The same folder twice is refused only
-    as the skills folder and a target, whose copies would replace it."""
+    as the skills folder and a target, whose copies would replace it.
+    Refuses also a skill the author wrote where a copy goes."""
     own = project.path("skills")
     targets = project.paths("skill_targets")
     for target in targets:
@@ -80,6 +82,12 @@ def canonical_skills(project: Project) -> dict[str, Path]:
     skills = {**skills_in(SKILLS_DIR), **skills_in(own)}
     if not skills:
         raise SkillError("no skills found")
+    for target in targets:
+        for name in skills:
+            if is_authors(target / name):
+                raise SkillError(f"{shown(target / name, project.root)} has the name of a skill trazo copies there, but "
+                                 f"trazo did not write it; move it to {project.relative('skills')} to use it instead "
+                                 "of trazo's, or rename it")
     return dict(sorted(skills.items()))
 
 
@@ -89,6 +97,13 @@ def marker_path(skill_dir: Path) -> Path:
 
 def is_managed(skill_dir: Path) -> bool:
     return marker_path(skill_dir).is_file()
+
+
+def is_authors(path: Path) -> bool:
+    """Whether something other than a marked copy or an empty folder is at `path`."""
+    if not os.path.lexists(path) or is_managed(path):
+        return False
+    return not path.is_dir() or any(path.iterdir())
 
 
 def iter_files(path: Path) -> list[Path]:
@@ -142,11 +157,20 @@ def check_stale(target_dir: Path, expected_names: set[str], root: Path) -> list[
     return errors
 
 
+def remove_copy(path: Path) -> None:
+    if path.is_symlink():
+        path.unlink()
+    else:
+        shutil.rmtree(path)
+
+
 def copy_skill(source: Path, target: Path, marker: str) -> None:
-    if target.exists():
-        shutil.rmtree(target)
-    shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"))
+    """Marked before it is filled, so an interrupted copy stays trazo's to replace."""
+    if os.path.lexists(target):
+        remove_copy(target)
+    target.mkdir()
     marker_path(target).write_bytes(marker.encode("utf-8"))  # as check compares it, LF on Windows too  # allow raw-write: a generated copy, made again when it differs
+    shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__", ".DS_Store"), dirs_exist_ok=True)
 
 
 def check(skills: dict[str, Path], project: Project) -> list[str]:
@@ -184,7 +208,7 @@ def prune(target_dir: Path, names: set[str]) -> list[Path]:
     removed: list[Path] = []
     for path in sorted(target_dir.iterdir()) if target_dir.is_dir() else []:
         if path.is_dir() and path.name not in names and is_managed(path):
-            shutil.rmtree(path)
+            remove_copy(path)
             removed.append(path)
     return removed
 
@@ -210,7 +234,3 @@ def main(argv: list[str] | None = None) -> int:
     action = "checked" if args.check else "synced"
     print(f"Agent workflows {action}: {len(skills)} skills")
     return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

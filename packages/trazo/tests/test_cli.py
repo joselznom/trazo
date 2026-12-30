@@ -131,6 +131,36 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(agents.main(["--check"]), 1)
         self.assertIn("out of sync", err.getvalue())
 
+    def test_sync_refuses_to_replace_a_skill_the_author_wrote(self):
+        for skill in ("comments", "journal-submission"):  # a project skill's name, a trazo skill's
+            with self.subTest(skill=skill):
+                notes = self.targets[1] / skill / "notes.txt"
+                notes.parent.mkdir(parents=True)
+                notes.write_text("the author's\n")
+                with self.assertRaises(SystemExit) as raised:
+                    agents.main([])
+                self.assertIn(f".claude/skills/{skill} ", str(raised.exception))
+                self.assertIn("move it to skills", str(raised.exception))
+                self.assertEqual(notes.read_text(), "the author's\n")
+                self.assertFalse(self.targets[0].exists())
+                shutil.rmtree(notes.parent)
+
+    def test_sync_replaces_a_linked_copy_and_leaves_a_link_of_the_author(self):
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(agents.main([]), 0)
+        linked = self.targets[0] / "comments"
+        shutil.rmtree(linked)
+        linked.symlink_to(self.targets[1] / "comments", target_is_directory=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(agents.main([]), 0)
+        self.assertFalse(linked.is_symlink())
+        self.assertEqual((linked / "SKILL.md").read_text(), "project comments\n")
+        shutil.rmtree(linked)
+        linked.symlink_to(self.own / "comments", target_is_directory=True)
+        with self.assertRaises(SystemExit):
+            agents.main([])
+        self.assertTrue(linked.is_symlink())
+
     def test_sync_removes_a_dropped_skill(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(agents.main([]), 0)

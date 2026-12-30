@@ -172,7 +172,9 @@ class UpdateTest(unittest.TestCase):
                                           ("retired-skill", MARKER, "Generated.\n"),
                                           ("reviewer-response", "SKILL.md", "Generated before the paper had its own.\n"),
                                           ("reviewer-response", "extra.md", "A file the template dropped.\n"),
+                                          ("reviewer-response", MARKER, "Generated.\n"),
                                           ("comments", "SKILL.md", "Edited by hand.\n"),
+                                          ("comments", MARKER, "Generated.\n"),
                                           ("my-notes", "SKILL.md", "The author's, unmarked.\n")):
                     path = target / skill / file
                     path.parent.mkdir(parents=True, exist_ok=True)
@@ -218,6 +220,8 @@ class UpdateTest(unittest.TestCase):
                 ("config", "[unknown_table]\n", []),
                 ("skills", "", [(".trazo/skills/draft/notes.md", "No SKILL.md beside it.\n")]),
                 ("overlap", '[paths]\nskills = ".agents/skills"\n', [own]),
+                ("authors", '[paths]\nskill_targets = ["custom/skills"]\n',
+                 [("custom/skills/comments/SKILL.md", "The author's, unmarked.\n")]),
                 # The paper's skills inside a retired copy in a template target it dropped.
                 ("dropped", '[paths]\nskills = ".claude/skills/retired-skill/own"\nskill_targets = [".agents/skills"]\n',
                  [(".claude/skills/retired-skill/" + MARKER, "Generated.\n"),
