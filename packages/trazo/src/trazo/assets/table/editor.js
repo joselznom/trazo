@@ -762,7 +762,6 @@
       if (list.length) { location.replace(`#${list[0].label}`); return; }
       $("#te-page").replaceChildren(h("div", { class: "te-empty", text: "No tables yet. Press + New table to make one." }));
       setSave("No table selected");
-      renderTop();
       return;
     }
     await loadTable();
@@ -775,7 +774,7 @@
   window.addEventListener("hashchange", route);
   // A failed first load must not stop polling: poll() retries it.
   (async () => {
-    await Promise.all([loadNumbers(), loadList().catch(() => null)]);
+    await Promise.all([loadNumbers().catch(() => null), loadList().catch(() => null)]);
     renderList();
     await route().catch(() => null);
     App.watch(poll);

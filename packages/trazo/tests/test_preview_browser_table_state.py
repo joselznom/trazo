@@ -122,6 +122,13 @@ class TableStateTests(PreviewBrowserTestCase):
                 path.write_bytes(good)
                 self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")
 
+    def test_the_table_loads_once_the_server_answers(self):
+        self.fail_fetches("/__catalog", "/__table")
+        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/tables#results")}, self.session)
+        self.wait_for("window.failed >= 2")
+        self.evaluate("window.serverUp = true")
+        self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")
+
 
 if __name__ == "__main__":
     unittest.main()
