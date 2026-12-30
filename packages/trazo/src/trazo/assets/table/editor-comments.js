@@ -18,6 +18,26 @@
     let cdrafts = {};         // unsaved text by "<id>:<mode>" ("new" for the composer)
 
     function reset() { cedit = openDone = null; cdrafts = {}; }
+    async function load() {
+      const table = E.label;
+      if (!table || !E.st) return;
+      const r = await App.review.load("table", table)
+        .catch((error) => ({ ok: false, data: { error: error.message } }));
+      if (E.label !== table || !E.st) return;
+      if (!r.ok && E.comments.error) return;
+      E.comments = r.ok ? r.data : { ...E.comments, error: r.data.error };
+      E.renderTable();
+      E.renderTabs();
+      if (E.tab === "comments") E.renderPanel();
+    }
+    // A column or row that left the table takes no new comment: the selection does.
+    function dropDeadTarget() {
+      const target = E.composeFor, model = E.st.model;
+      if (!target || !model) return;
+      const drawn = model.header.flat().some((c) => c.id === target.column)
+        && (!target.row || model.body.some((b) => b.key && E.stable(b.key) === E.stable(target.row)));
+      if (!drawn) E.composeFor = E.targetOf(E.sel);
+    }
     // Open the composer on the selection; `text` starts a request to the agent.
     function startComment(text) {
       E.composeFor = E.targetOf(E.sel);
@@ -36,7 +56,7 @@
       const r = await App.review.change("table", { table, ...body });
       if (!r.ok) {
         E.flash(r.data.error || "Comment not saved");
-        if (E.label === table) E.loadComments();  // e.g. a refused undo removed its entry
+        if (E.label === table) void load();  // e.g. a refused undo removed its entry
         return false;
       }
       if (E.label !== table) return true;
@@ -87,12 +107,14 @@
       E.comments.undo ? h("button", { type: "button", class: "pv-btn sm ghost te-cundo", text: "↶ Undo",
         title: `Undo the last comment change: ${E.comments.undo}`, onclick: () => undoComment(E.comments.undo_id) }) : null)];
       const empty = (title, text) => out.push(h("div", { class: "te-cempty" }, h("b", { text: title }), text || null));
+      const failed = E.comments.error;
+      if (failed) empty("Comments not loaded. Trying again…", failed);
       if (cfilter === "active") {
         if (live.length) {
           out.push(h("p", { class: "te-csum", "aria-live": "polite" }, toCheck ? h("b", { text: `${toCheck} to check` }) : null,
             toCheck && waiting ? " · " : null, waiting ? `${waiting} waiting for the agent` : null));
         } else if (done.length) empty("Nothing to handle", "Every comment is resolved.");
-        else empty("No comments", "Select a header or cell and press C to add one.");
+        else if (!failed) empty("No comments", "Select a header or cell and press C to add one.");
         for (const c of live) out.push(commentCard(c));
         const send = async () => {
           const raw = ta.value;
@@ -105,7 +127,7 @@
         out.push(h("div", { class: "te-compose" }, h("div", { class: "te-to" }, "New comment on ", h("code", { text: E.targetText(E.composeFor) })),
           ta, h("div", { style: "margin-top:6px" }, h("button", { type: "button", class: "pv-btn sm primary", text: "Comment", onclick: send }))));
       } else {
-        if (!done.length) empty("No resolved comments");
+        if (!done.length && !failed) empty("No resolved comments");
         for (const c of done) out.push(commentCard(c));
       }
       return out;
@@ -188,6 +210,6 @@
       E.sel = E.leafIds().some((c) => c.id === t.column) ? { kind: "column", id: t.column } : { kind: "group", id: t.column, path: t.column.split(".")[0] };
       E.renderTable();
     }
-    return { commentsPanel, startComment, reset };
+    return { commentsPanel, startComment, reset, load, dropDeadTarget };
   };
 })();

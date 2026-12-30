@@ -172,22 +172,13 @@
     if (!quiet) setSave(`Saved · ${st.file}`);
     return true;
   }
-  async function loadComments() {
-    if (!label || !st) return;
-    const requested = label;
-    const r = await App.review.load("table", label);
-    if (label !== requested || !st) return;
-    if (r.ok) comments = r.data;
-    renderTable();
-    renderTabs();
-    if (tab === "comments") renderPanel();
-  }
   // Take a new server state and redraw (keeping a text field that has focus).
   function accept(data) {
     st = data;
     spec = data.spec;
     stateVersion += 1;
     if (!stillThere()) sel = { kind: "table" };
+    Cm.dropDeadTarget();
     renderAll();
   }
   function stillThere() {
@@ -199,7 +190,7 @@
       return !!item;
     }
     if (sel.kind === "group") return !!colAt(sel.path);
-    return !!colAt(leafPath(sel.id));
+    return sel.kind === "cell" ? !!selectedCell() : !!colAt(leafPath(sel.id));
   }
 
   // ---------------------------------------------------------------- saving
@@ -566,9 +557,9 @@
     const open = comments.comments.filter((c) => c.status === "open").length;
     const review = comments.comments.filter((c) => c.status === "review").length;
     const badge = $("#te-cbadge");
-    badge.hidden = !(open + review);
-    badge.textContent = String(open + review);
-    badge.title = `${open} open, ${review} to check`;
+    badge.hidden = !(open + review) && !comments.error;
+    badge.textContent = comments.error ? "!" : String(open + review);
+    badge.title = comments.error ? "Comments not loaded" : `${open} open, ${review} to check`;
   }
   $$(".te-tabs button").forEach((b) => b.addEventListener("click", () => { flush(); tab = b.dataset.tab; renderTabs(); renderPanel(); }));
   $("#te-check").addEventListener("click", () => { tab = "issues"; renderTabs(); renderPanel(); });
@@ -581,7 +572,7 @@
     I.renderBar();
     const focused = document.activeElement;
     if (focused && $("#te-panel").contains(focused) && /^(INPUT|TEXTAREA)$/.test(focused.tagName)
-        && focused.type !== "checkbox" && focused.type !== "range") return;  // keep the caret
+        && !["checkbox", "range"].includes(focused.type) && !focused.dataset.draft) return;  // keep the caret
     renderPanel();
   }
   function renderPanel() {
@@ -716,7 +707,8 @@
       }
       loadList();
     }
-    if (prev && now.comments !== prev.comments) { loadComments(); loadList(); }
+    if (prev && now.comments !== prev.comments) { Cm.load(); loadList(); }
+    else if (comments.error) Cm.load();
   }
 
   // ---------------------------------------------------------------- modules
@@ -729,7 +721,7 @@
     get composeFor() { return composeFor; }, set composeFor(v) { composeFor = v; },
     get advanced() { return advanced && !E.hand; }, get editing() { return editing; }, set editing(v) { editing = v; },
     get hand() { return !!spec && "body" in spec; },
-    save, setPending, flush, flash, banner, failed, select, renderTable, renderTabs, renderPanel, loadList, loadComments,
+    save, setPending, flush, flash, banner, failed, select, renderTable, renderTabs, renderPanel, loadList,
     leafPath, colAt, isLeaf, leafIds, formats, isLocal, uniqueId, targetOf, targetText, selectedCell,
     fieldNames, fieldType, defaultTemplate, tableName, labelOthers,
     startComment: (text) => Cm.startComment(text), ask: (kind) => I.ask(kind), rename: (...a) => I.rename(...a),
@@ -781,7 +773,7 @@
       return;
     }
     await loadTable();
-    await loadComments();
+    await Cm.load();
     // The first table arrives with the page itself; only a switch fades.
     if (routed) App.reveal($("#te-work"));
     routed = true;
