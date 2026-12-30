@@ -314,21 +314,17 @@
       node.append(actions, deletion.box(item.id) || "");
     }
     node.addEventListener("click", (e) => {
-      if (e.target.closest("a, textarea, button")) return;
+      if (!Trazo.plainClick(e)) return;
       focusId = focusId === item.id && item.status === "done" ? null : item.id;
       showTarget(item);
     });
     return node;
   }
 
-  /* Select the comment's target on the canvas (that redraws the panel). */
   function showTarget(item) {
-    if (item.target && S.diagram && S.boxes[item.target]) {
-      ed.select([item.target]);
-    } else {
-      draw();
-      redrawPins();
-    }
+    draw();
+    if (item.target && S.boxes[item.target]) ed.select([item.target]);
+    else redrawPins();
   }
 
   async function sendReply(item) {
