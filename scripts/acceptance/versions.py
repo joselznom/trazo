@@ -6,7 +6,7 @@ cache_dir() and are read-only for scenarios: Sandbox.plugin() hands each
 scenario its own copy.
 
 The checkout is stamped 99.0.N so that it is a *later* release than any real
-one, in every place a release bump touches (README "Release"):
+one, in every place a release bump touches (CONTRIBUTING.md "Release"):
 
 - both plugin manifests, packages/trazo/pyproject.toml and its uv.lock entry,
   trazo/__init__.py, and copier.yml's trazo_version;
@@ -138,18 +138,7 @@ def latest_tag(repo: Path = REPO, below: str | None = None) -> str:
     return found[-1][1]
 
 
-def _publish(build: Path, final: Path) -> None:
-    """Move a finished folder into the cache; a concurrent build that won is kept."""
-    try:
-        build.rename(final)
-    except OSError:
-        shutil.rmtree(build, ignore_errors=True)
-        if not final.is_dir():
-            raise
-
-
 def _scratch(cache: Path, name: str) -> Path:
-    cache.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(prefix=f".{name}-", dir=cache))
 
 
@@ -169,7 +158,7 @@ def tag_plugin(cache: Path, repo: Path = REPO) -> PluginFolder:
             archive.stdout.close()
             if archive.wait():
                 raise VersionError(f"git archive {commit} failed")
-            _publish(build, final)
+            build.rename(final)
     return PluginFolder(final, manifest_version(final), commit)
 
 
@@ -214,7 +203,7 @@ def checkout_plugin(cache: Path, n: int = 1, repo: Path = REPO) -> PluginFolder:
                 else:
                     shutil.copy2(source, target)
             stamp(build, version)
-            _publish(build, final)
+            build.rename(final)
         os.utime(final)
     prune(cache, final)
     return PluginFolder(final, version, key)
@@ -267,8 +256,7 @@ def patch_store(store: Path, old: str, new: str) -> None:
         raise VersionError(f"the store is at {index['template']}, expected {old}")
     # The bare number too: a file naming "trazo-0.8.1" would go stale as well.
     carriers = {blob.name for blob in (store / "blobs").iterdir() if old.removeprefix("v").encode() in blob.read_bytes()}
-    versioned = {digest for variant in index["variants"].values() for path, digest in variant["files"].items()
-                 if path == "trazo.toml"}
+    versioned = {variant["files"]["trazo.toml"] for variant in index["variants"].values()}
     if carriers - versioned:
         raise VersionError(f"stored files other than trazo.toml carry {old} "
                            f"({sorted(carriers - versioned)[0][:12]}...): re-render the store with "
@@ -283,8 +271,7 @@ def patch_store(store: Path, old: str, new: str) -> None:
         moved[digest] = hashlib.sha256(patched).hexdigest()
         (store / "blobs" / moved[digest]).write_bytes(patched)
     for variant in index["variants"].values():
-        if variant["files"]["trazo.toml"] in moved:
-            variant["files"]["trazo.toml"] = moved[variant["files"]["trazo.toml"]]
+        variant["files"]["trazo.toml"] = moved[variant["files"]["trazo.toml"]]
     still = {d for variant in index["variants"].values() for d in variant["files"].values()}
     for digest in set(moved) - still:
         (store / "blobs" / digest).unlink()
