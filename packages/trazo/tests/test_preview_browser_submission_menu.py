@@ -7,14 +7,13 @@ from unittest.mock import patch
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 from _submission_view import SubmissionReportCase
 
-from trazo import preview
+from trazo import counts, preview, server
+from trazo.project import DEFAULTS, Project, merge
 
 
 class SubmissionMenuTests(SubmissionReportCase):
     def submission_parts(self):
         """Serve an article with a declarations, title page and cover letter page."""
-        from trazo import counts, server
-        from trazo.project import DEFAULTS, Project, merge
         root = preview.OUT_DIR
         for name in ("declarations", "cover-letter"):
             folder = root / "manuscript" / name
@@ -29,13 +28,8 @@ class SubmissionMenuTests(SubmissionReportCase):
                 'window.PREVIEW_DOC = "manuscript";', f'window.PREVIEW_DOC = "{name}";').replace(
                 json.dumps(preview.PROJECT.titles), json.dumps(project.titles)))
         for module in (counts, preview, server):
-            patcher = patch.object(module, "PROJECT", project)
-            patcher.start()
-            self.addCleanup(patcher.stop)
-        patcher = patch.object(preview, "DOCS", project.documents)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        return project
+            self.enterContext(patch.object(module, "PROJECT", project))
+        self.enterContext(patch.object(preview, "DOCS", project.documents))
 
     def test_submission_menu_and_error_badge_only_for_articles(self):
         asked = self.serve_report(self.REPORT)
@@ -52,8 +46,6 @@ class SubmissionMenuTests(SubmissionReportCase):
         self.open()
         self.evaluate("new Promise(resolve => setTimeout(resolve, 300))")
         self.assertTrue(self.evaluate("document.querySelector('.pv-subm-toggle .pv-badge').hidden"))
-        from trazo import server
-        from trazo.project import DEFAULTS, Project, merge
         report = Project(preview.PROJECT.root, merge(DEFAULTS, {"kind": "report"}), True)
         with patch.object(server, "PROJECT", report):
             self.open("?view=submission")

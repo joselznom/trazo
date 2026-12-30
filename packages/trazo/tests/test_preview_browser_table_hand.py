@@ -6,7 +6,7 @@ import unittest
 import _support
 from _preview_browser import PreviewBrowserTestCase
 
-from trazo import preview
+from trazo import preview, table
 
 SPEC = {"schema_version": 1, "title": "Included studies.",
         "columns": [{"id": "study", "header": "Study"}, {"id": "patients", "header": "Patients"}],
@@ -17,7 +17,6 @@ SPEC = {"schema_version": 1, "title": "Included studies.",
 
 class HandTableTests(PreviewBrowserTestCase):
     def open_hand(self):
-        from trazo import table
         path = table.spec_path("studies")
         self.keep_files(path, table.HISTORY_PATH, table.output_path("studies"))
         path.write_text(json.dumps(SPEC), encoding="utf-8")
@@ -55,10 +54,7 @@ class HandTableTests(PreviewBrowserTestCase):
 
     def test_an_empty_cell_can_be_typed(self):
         path = self.open_hand()
-        self.evaluate("""(() => {
-          const td = document.querySelector('td[data-id="patients"][data-row="1"]');
-          td.click();
-        })()""")
+        self.evaluate("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').click()")
         self.evaluate("document.querySelector('[aria-label=\"Cell text\"]').value = '86'")
         self.evaluate("document.querySelector('[aria-label=\"Cell text\"]').dispatchEvent(new Event('change', {bubbles: true}))")
         self.wait_for("document.querySelector('td[data-id=\"patients\"][data-row=\"1\"]').textContent === '86'")
@@ -151,7 +147,6 @@ class HandTableTests(PreviewBrowserTestCase):
         self.assertEqual(self.saved(path)["body"][1]["cells"]["study"], "*Smith 2020*")
 
     def test_a_cell_with_other_formatting_is_left_as_it_is(self):
-        from trazo import table
         path = self.open_hand()
         for text in ("**some *word* here**", "*italic* bold"):
             with self.subTest(text=text):
@@ -168,7 +163,6 @@ class HandTableTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('.te-dialog select[aria-label=Section]')")
 
     def test_a_double_click_on_create_makes_one_table_in_the_section(self):
-        from trazo import table
         doc = _support.ROOT / "manuscript/main/01_introduction.md"
         made, second = table.spec_path("my-new-table"), table.spec_path("my-new-table-2")
         self.keep_files(doc, made, table.output_path("my-new-table"), second, table.output_path("my-new-table-2"))
@@ -196,7 +190,6 @@ class HandTableTests(PreviewBrowserTestCase):
                 "Table: Outcomes. {#tbl:outcomes}\n")
 
     def open_paper(self, text):
-        from trazo import table
         doc = _support.ROOT / "manuscript/main/01_introduction.md"
         made = table.spec_path("outcomes")
         self.keep_files(doc, made, table.output_path("outcomes"), table.HISTORY_PATH)

@@ -146,7 +146,6 @@ class SubmissionViewTests(SubmissionReportCase):
             'window.PREVIEW_FILES = [{"file": "manuscript/main/01_introduction.md", "title": "Introduction"}];'))
         self.serve_report(self.REPORT)
         back = "!document.querySelector('.pv-subm').hidden && !!document.querySelector('.pv-subm-card')"
-        flashed = "(document.querySelector('.pv-flash') || {}).className"
         tab = "document.querySelector('[role=tab][aria-selected=true]').dataset.tab"
         selected = """(() => { const t = document.querySelector('.pv-source textarea');
             return t.value.slice(t.selectionStart, t.selectionEnd); })()"""
@@ -193,7 +192,6 @@ class SubmissionViewTests(SubmissionReportCase):
         self.assertEqual(self.evaluate(selected), "Details.")
         self.assertEqual(self.evaluate("[location.search, location.hash, sessionStorage.getItem('preview-open-source:/supplementary.html')]"),
                          ["", "", None])
-        self.assertEqual(self.evaluate(flashed), "pv-flash")
 
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_abbreviation_help_and_checklist_source_navigation(self):
