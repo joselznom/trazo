@@ -133,6 +133,12 @@ class EditMarksTests(PreviewBrowserTestCase):
         self.assertEqual(self.evaluate("document.querySelector('.pv-scroller').scrollTop"), top)
         self.assertEqual(self.evaluate("document.querySelector('.pv-edit-bar [data-edit-op=go]').textContent"),
                          "Go to Smith 2020 ↗")
+        for op, tip_shown in (("go", False), ("accept", True)):
+            self.mouse("mouseMoved", *self.evaluate(f"""(() => {{
+              const r = document.querySelector('.pv-edit-bar [data-edit-op={op}]').getBoundingClientRect();
+              return [r.left + r.width / 2, r.top + r.height / 2]; }})()"""))
+            self.wait_for(f"document.querySelector('.pv-edit-bar [data-edit-op={op}]').matches(':hover')")
+            self.assertEqual(self.evaluate("!document.querySelector('.pv-tip').hidden"), tip_shown, op)
         self.evaluate("document.querySelector('.pv-edit-bar [data-edit-op=go]').click()")
         self.wait_for("document.querySelector('.pv-edit-bar').hidden")
         self.wait_for("document.getElementById('ref-x').getBoundingClientRect().top < innerHeight")

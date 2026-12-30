@@ -240,7 +240,12 @@
     else if (op === "reject" && e) applyEdits(op, [e], "Edit rejected");
   });
   for (const button of $$("button", editBar)) {
-    button.addEventListener("mouseenter", () => { tipFor = button; tip.textContent = button.dataset.tip || ""; placeTip(button); });
+    button.addEventListener("mouseenter", () => {
+      if (!button.dataset.tip) return;
+      tipFor = button;
+      tip.textContent = button.dataset.tip;
+      placeTip(button);
+    });
     button.addEventListener("mouseleave", hideTip);
   }
   function takeClickInMark(ev) {
