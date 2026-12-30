@@ -176,6 +176,21 @@ class DiagramEditorBrowserTests(PreviewBrowserTestCase):
             self.mouse_double_click(*centre)
             self.assertEqual(self.evaluate("DiagramEditor.state.editing?.id"), "a")
 
+    def test_ungrouping_a_group_and_the_group_inside_it_frees_every_node(self):
+        path = diagram.diagram_path("example")
+        spec = json.loads(path.read_text(encoding="utf-8"))
+        spec["nodes"] += [{**spec["nodes"][0], "id": "c", "y": 23, "h": 5},
+                          {"id": "inner", "kind": "group", "children": ["b", "c"]},
+                          {"id": "outer", "kind": "group", "children": ["a", "inner"]}]
+        path.write_text(json.dumps(spec), encoding="utf-8")
+        self.open_diagram("example")
+        for selection in (["outer", "inner"], ["inner", "outer"]):
+            with self.subTest(selection=selection):
+                self.evaluate(f"DiagramEditor.select({selection}); DiagramEditor.run('ungroup')")
+                self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.id)"), ["a", "b", "c"])
+                self.assertEqual(sorted(self.evaluate("DiagramEditor.state.sel")), ["a", "b", "c"])
+                self.evaluate("DiagramEditor.run('undo')")
+
     def test_switching_diagrams_while_load_is_in_flight_does_not_leak_text_edit(self):
         second_path = diagram.diagram_path("example2")
         second_spec = json.loads(diagram.diagram_path("example").read_text(encoding="utf-8"))

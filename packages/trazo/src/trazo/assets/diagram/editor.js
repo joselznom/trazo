@@ -2083,17 +2083,12 @@
   function ungroup() {
     const groups = selNodes().filter((id) => findItem(id).item.kind === "group");
     if (groups.some((id) => isLocked(id))) return toast("Locked", "lock");
-    let freed = [];
+    const freed = groups.flatMap((id) => findItem(id).item.children).filter((id) => !groups.includes(id));
     commit("ungroup", (d) => {
-      const parent = parentMap(d);
       for (const gid of groups) {
-        const g = findItem(gid, d).item;
-        freed = freed.concat(g.children);
-        if (parent[gid]) {
-          const p = findItem(parent[gid], d).item;
-          const at = p.children.indexOf(gid);
-          p.children.splice(at, 1, ...g.children);
-        }
+        const { children } = findItem(gid, d).item;
+        const parent = d.nodes.find((n) => n.children?.includes(gid));
+        if (parent) parent.children.splice(parent.children.indexOf(gid), 1, ...children);
         d.nodes = d.nodes.filter((n) => n.id !== gid);
       }
     });
