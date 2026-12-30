@@ -119,11 +119,10 @@ id = "n2-codex-hook-retrust"
 level = "n2"
 title = "In Codex, after an update the modified hook is skipped in a real session, and after trusting it again the 'not set up' note arrives (needs a Codex login)"
 
-# codex-host
 [[scenario]]
 id = "n2-codex-tools-by-state"
 level = "n2"
-title = "In Codex, with no install the trazo server lists one tool (setup_status); after the install it lists all eight"
+title = "In Codex, with no install the trazo server lists one tool (setup_status); after the install it lists all the tools"
 
 [[scenario]]
 id = "n2-codex-hook-note"

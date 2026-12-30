@@ -1,5 +1,5 @@
 """Drive the real `claude` CLI in a sandbox: install the plugin from a folder
-marketplace, and run headless sessions that return a Trace.
+marketplace, and run headless sessions that return a Session, which holds a Trace.
 
     claude = Claude(sb)                        # Skip when claude or its login is missing
     claude.marketplace_add(sb.plugin(folder))  # claude.install(), claude.plugins()
