@@ -153,7 +153,8 @@ def render(text, document=None, with_authors=False):
         for author in authors:
             if isinstance(author, dict) and author.get("orcid"):
                 identifier = ORCID_SITE.sub("", str(author["orcid"]).strip())
-                orcids.append(_styled("Correspondence", f"ORCID: {_name(author)} <https://orcid.org/{identifier}>"))
+                url = identifier if re.match("https?://", identifier, re.I) else f"https://orcid.org/{identifier}"
+                orcids.append(_styled("Correspondence", f"ORCID: {_name(author)} <{url}>"))
         return front.removesuffix("\n:::::\n\n") + "\n" + "\n".join(orcids) + "\n:::::\n\n" + text
     keywords = [str(term) for term in _list(metadata.get("keywords")) if term]
     if keywords and (document is None or document == next(iter(PROJECT.documents))):
