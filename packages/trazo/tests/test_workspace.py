@@ -17,7 +17,7 @@ from trazo.project import PACKAGE_DIR
 
 
 class CatalogTests(unittest.TestCase):
-    def test_multipanel_figures_keep_parent_caption_and_embedded_diagram_uses(self):
+    def test_multipanel_figures_keep_their_parent_caption(self):
         from trazo import preview, workspace
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
@@ -36,11 +36,7 @@ class CatalogTests(unittest.TestCase):
                 result = workspace.catalog()
             self.assertEqual([item["id"] for item in result["objects"]],
                              ["fig:combined", "tbl:results"])
-            figure = result["objects"][0]
-            self.assertEqual(figure["caption"], "Figure 1. Combined results.")
-            self.assertIsNone(figure["diagram"])
-            diagram = next(item for item in result["diagrams"] if item["name"] == "example")
-            self.assertEqual([item["id"] for item in diagram["uses"]], ["fig:combined"])
+            self.assertEqual(result["objects"][0]["caption"], "Figure 1. Combined results.")
 
 
 @unittest.skipUnless(CHROME and shutil.which("pandoc"), "needs Chrome and Pandoc")
@@ -75,7 +71,7 @@ with LocalServer(('127.0.0.1', 0), server.Handler) as app:
         font = urlopen(base + payload['font_url'] + 'OFL.txt').read()
         page = urlopen(base + '/diagrams').read().decode()
         print(json.dumps({'font_url': payload['font_url'],
-            'diagram': next(o['diagram'] for o in catalog['objects'] if o['id'] == 'fig:configured'),
+            'diagram': catalog['links']['sources']['art/published/example.svg'],
             'exported': b'<svg' in exported, 'font': b'Open Font License' in font,
             'configured_in_page': 'art/fonts' in page}))
     finally:
