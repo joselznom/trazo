@@ -173,6 +173,15 @@ class ProjectTests(unittest.TestCase):
         with patch.dict(os.environ, {"TRAZO_CHROME": "/opt/chrome"}):
             self.assertEqual(load().chrome(), "/opt/chrome")
 
+    @unittest.skipIf(os.name == "nt", "a program needs an extension there")
+    def test_chrome_given_as_a_command_name_is_its_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            command = Path(folder) / "my-chrome"
+            command.write_text("#!/bin/sh\n")
+            command.chmod(0o755)
+            with patch.dict(os.environ, {"PATH": folder, "TRAZO_CHROME": ""}):
+                self.assertEqual(load('[browser]\nchrome = "my-chrome"\n').chrome(), str(command))
+
 
 if __name__ == "__main__":
     unittest.main()

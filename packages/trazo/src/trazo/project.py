@@ -112,6 +112,7 @@ import copy
 import os
 import re
 import shlex
+import shutil
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -536,14 +537,12 @@ class Project:
         return self.config["paths"][key]
 
     def chrome(self) -> str:
-        """The Chrome (or Chromium) executable used for diagrams: the configured
-        one, an installed one, else the one `trazo setup` downloaded; "" if none."""
+        """The Chrome (or Chromium) executable: the configured one, an
+        installed one, else the one `trazo setup` downloaded; "" if none."""
         configured = (os.environ.get("TRAZO_CHROME") or self.config["browser"]["chrome"]
                       or self.config["diagrams"]["chrome"])
-        if configured:
-            return configured
         from . import machine  # imports this module, so only now
-        return machine.find_chrome()[0]
+        return shutil.which(configured) or configured or machine.find_chrome()[0]
 
 
 # Loaded once on import; the CLI reports LOAD_ERROR before running a command.
