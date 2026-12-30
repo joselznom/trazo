@@ -53,18 +53,10 @@
   // ready. The shell marker in app.css also guards browsers without native
   // render blocking. reveal() is only for switching views inside a shown page.
   const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const entrances = new WeakMap();
   let reloadPending = false;
   function reveal(element) {
-    if (!element) return;
-    entrances.get(element)?.cancel();
-    if (reducedMotion() || !element.animate) return;
-    const animation = element.animate([{ opacity: 0 }, { opacity: 1 }],
-      { duration: 180, easing: "ease-out" });
-    entrances.set(element, animation);
-    animation.finished.then(() => {
-      if (entrances.get(element) === animation) entrances.delete(element);
-    }).catch(() => {});
+    for (const animation of element.getAnimations()) animation.cancel();
+    if (!reducedMotion()) element.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
   }
   window.addEventListener("pageshow", () => { reloadPending = false; });
   function reload() {
