@@ -67,8 +67,8 @@
     }).catch(() => {});
   }
   window.addEventListener("pageshow", () => { reloadPending = false; });
-  function reload(canReload = () => true) {
-    if (reloadPending || !canReload()) return false;
+  function reload() {
+    if (reloadPending) return false;
     reloadPending = true;
     location.reload();
     return true;
@@ -208,8 +208,6 @@
     catch (e) { return null; }
   }
   const returnUrl = safeReturn(new URLSearchParams(location.search).get("return"));
-  // Moves to a fragment without a history entry.
-  const replaceHash = (hash) => location.replace(`#${hash}`);
   function editorLink(path, name, from = location.pathname + location.search + location.hash) {
     return `${path}?return=${encodeURIComponent(safeReturn(from) || "/")}#${encodeURIComponent(name)}`;
   }
@@ -328,5 +326,5 @@
     load: (scope, name) => api(`/__review?scope=${scope}${name == null ? "" : "&name=" + encodeURIComponent(name)}`),
     change: (scope, body) => api("/__review", { ...body, scope }),
   };
-  window.Trazo = { api, watch, el, commentDeletion, plainClick, readPrefs, savePrefs, theme, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes, replaceHash };
+  window.Trazo = { api, watch, el, commentDeletion, plainClick, readPrefs, savePrefs, theme, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
 })();

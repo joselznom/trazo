@@ -775,8 +775,7 @@
     clearTable("Loading…");
     setSave("Loading…");
     if (!label) {
-      const first = list[0];
-      if (first) { App.replaceHash(first.label); return; }
+      if (list.length) { location.replace(`#${list[0].label}`); return; }
       $("#te-page").replaceChildren(h("div", { class: "te-empty", text: "No tables yet. Press + New table to make one." }));
       setSave("No table selected");
       renderTop();

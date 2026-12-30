@@ -191,7 +191,7 @@
         const how = view === "doc" ? await updatePage(wrote) : "reload";
         if (how === "done" || how === "partial") { loaded[doc] = versions[doc]; blocksHeld = how === "partial"; }
         // Also with the caret in the text: it comes back (restoreCaret).
-        else if (how === "reload" && !wrote() && !hasUnsaved() && App.reload(() => !hasUnsaved())) { polling = false; return; }
+        else if (how === "reload" && !wrote() && !hasUnsaved() && App.reload()) { polling = false; return; }
       }
       hold.hidden = !(busy && (versions[doc] !== loaded[doc] || blocksHeld || (view !== "doc" && stale)));
       if (view === "doc") for (const n of docNames) if (n !== doc) loaded[n] = versions[n];  // not shown here
