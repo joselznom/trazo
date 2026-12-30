@@ -83,11 +83,11 @@ def _ensure_gitignore_entry(folder: Path, entry: str, comment: str) -> bool:
     gitignore = folder / ".gitignore"
     if not gitignore.is_file():
         return False
-    text = gitignore.read_text(encoding="utf-8")
-    if any(line.strip() == entry for line in text.splitlines()):
+    content = gitignore.read_bytes()
+    if any(line.strip() == entry.encode() for line in content.splitlines()):
         return False
-    sep = "" if text.endswith("\n") else "\n"
-    write_atomic(gitignore, f"{text}{sep}\n{comment}\n{entry}\n".encode(), durable=True)
+    sep = "" if content.endswith(b"\n") else "\n"
+    write_atomic(gitignore, content + f"{sep}\n{comment}\n{entry}\n".encode(), durable=True)
     return True
 
 
