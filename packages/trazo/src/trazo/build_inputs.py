@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     from .project import Project
 
 # Word builds of one document whose inputs changed before giving up: the
-# owner chose to fail and keep the earlier Word file rather than publish one
-# that no record describes.
+# build then fails and keeps the earlier Word file, since no record would
+# describe the new one.
 ATTEMPTS = 2
 
 Snapshot = dict[Path, tuple[str, int, int, int] | None]
