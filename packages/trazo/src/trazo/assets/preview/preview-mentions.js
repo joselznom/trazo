@@ -15,8 +15,14 @@
   pageRefreshes.push(() => { referencesAsked = null; });  // a new build may cite new references
   let newChips = 0;
 
+  async function askReferences() {
+    const { ok, payload } = await postJson("/__references").catch(() => ({ ok: false }));
+    if (!ok) referencesAsked = null;
+    return ok ? payload.references : [];
+  }
+
   async function mentionItems() {
-    referencesAsked = referencesAsked || postJson("/__references").then(({ ok, payload }) => (ok ? payload.references : [])).catch(() => []);
+    referencesAsked = referencesAsked || askReferences();
     const [references, values] = await Promise.all([referencesAsked, loadValues()]);
     return [
       ...references.map(({ key, text }) => ({ kind: "reference", key, label: key, text })),
@@ -54,8 +60,9 @@
 
   async function updateMentions() {
     const found = writing && mentionAtCaret();
-    if (!found || (mentionsLeft === found.node && found.query === "")) { closeMentions(); return; }
-    mentionsLeft = null;
+    const left = found && mentionsLeft === found.node && found.query === "";
+    if (!left) mentionsLeft = null;
+    if (!found || left) { closeMentions(); return; }
     const all = await mentionItems();
     const now = writing && mentionAtCaret();  // the author may have typed on
     if (!now || now.query !== found.query) return;

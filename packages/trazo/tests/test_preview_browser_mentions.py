@@ -69,6 +69,25 @@ class MentionTests(WritingCase):
         self.evaluate(show_tip)
         self.wait_for("document.querySelector('.pv-tip').textContent.includes('Value: 120')")
 
+    def test_references_that_could_not_be_read_are_asked_for_again(self):
+        self.fail_fetches("/__references")
+        self.at_the_end_of("Plain words.\n")
+        self.type(" @smi")
+        self.wait_for("window.failed === 1")
+        self.evaluate("window.serverUp = true")
+        self.type("t")
+        self.assertEqual(self.menu(), ["smith2020"])
+
+    def test_the_menu_opens_on_the_next_at_sign_after_esc(self):
+        self.at_the_end_of("Plain words.\n")
+        self.type(" @")
+        self.menu()
+        self.key("Escape", 27)
+        self.wait_for("document.querySelector('.pv-at-menu').hidden")
+        self.type(" ")
+        self.type("@")
+        self.assertGreaterEqual(len(self.menu()), 3)
+
     def test_esc_leaves_a_plain_at_sign(self):
         self.at_the_end_of("Plain words.\n")
         self.type(" @smi")
