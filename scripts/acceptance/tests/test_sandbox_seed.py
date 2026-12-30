@@ -15,7 +15,13 @@ from unittest import mock
 import _path  # noqa: F401
 from acceptance import guard, seed
 from acceptance.evidence import Evidence
-from acceptance.sandbox import Sandbox, busy_port, free_port, minimal_env, port_free
+from acceptance.sandbox import Sandbox, busy_port, minimal_env, port_free
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 class SandboxTests(unittest.TestCase):
