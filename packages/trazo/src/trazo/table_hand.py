@@ -50,6 +50,7 @@ STRIKEOUT = re.compile(r"~{2,}")
 CITATION = re.compile(r"(\[[^\[\]\n]*?(?<![\w.])-?@[\w:.#$%&+?<>~/-]+[^\[\]\n]*\](?!\())")
 # The start of a list or a div in a table cell: (1) a. i) : :::
 BLOCK_START = re.compile(r"^(\(?\w+)([.)])(?=\s|$)")
+TABLE_LABEL = re.compile(r"#tbl:([\w-]+)")
 NUMBER = re.compile(r"^[-+−]?\d[\d.,]*%?$")
 
 
@@ -343,10 +344,13 @@ def new_spec(title: str, rows: list[list[str]] | None) -> dict[str, Any]:
 
 
 def free_label(title: str) -> str:
-    """A new table's label, from its title: also its cross-reference."""
+    """A new table's label, from its title: also its cross-reference, so no table of
+    the documents, or of a file they include, has it."""
+    from .submission_check import read, sources
     plain = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
     base = re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")[:40].rstrip("-") or "table"
-    labels, label, n = set(all_labels()), base, 2
+    labels = {*all_labels(), *(label for path, _, _ in sources() for label in TABLE_LABEL.findall(read(path)))}
+    label, n = base, 2
     while label in labels:
         label, n = f"{base}-{n}", n + 1
     return label

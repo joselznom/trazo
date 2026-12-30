@@ -100,6 +100,17 @@ class EditorTests(Restore):
         self.assertEqual({t["label"]: t["kind"] for t in self.call("/__tables")[1]}["included-studies"], "hand")
         self.assertIsNone(self.state("included-studies")["undo"])
 
+    def test_a_new_table_does_not_take_the_label_of_a_table_in_the_documents(self):
+        file = "manuscript/main/01_introduction.md"
+        path, included = _support.ROOT / file, _support.ROOT / "tables/included.md"
+        self.addCleanup(path.write_bytes, path.read_bytes())
+        self.addCleanup(included.unlink)
+        rows = "| a |\n|---|\n| 1 |\n\n"
+        path.write_text(f"# One\n\n{rows}: Studies. {{#tbl:included-studies}}\n\n!include tables/included.md\n", encoding="utf-8")
+        included.write_text(f"{rows}: More. {{#tbl:included-studies-2}}\n", encoding="utf-8")
+        status, data = self.call("/__table/new", {"title": "Included studies", "file": file, "line": 1})
+        self.assertEqual((status, data), (200, {"label": "included-studies-3"}))
+
     def test_a_new_table_needs_a_title_and_a_known_section(self):
         self.assertEqual(self.call("/__table/new", {"title": " ", "file": "x.md"})[0], 400)
         file = "manuscript/main/01_introduction.md"
