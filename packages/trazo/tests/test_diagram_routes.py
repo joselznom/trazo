@@ -23,7 +23,7 @@ class RouteTests(unittest.TestCase):
     def test_get_routes_exist_for_every_endpoint(self):
         for name in GET_PATHS:
             with self.subTest(name=name):
-                self.assertTrue(callable(diagram_editor.get_route(f"/__diagrams/{name}", {})))
+                self.assertIsNot(diagram_editor.get_route(f"/__diagrams/{name}", {}), diagram_editor.unknown)
 
     def test_other_paths_are_not_diagram_routes(self):
         for path in ("/__status", "/__comments", "/__values", "/__tables", "/__diagrams",
@@ -47,7 +47,7 @@ class RouteTests(unittest.TestCase):
         body = lambda: reads.append(1) or {}  # noqa: E731
         for name in POST_PATHS:
             with self.subTest(name=name):
-                self.assertTrue(callable(diagram_editor.post_route(f"/__diagrams/{name}", body)))
+                self.assertIsNot(diagram_editor.post_route(f"/__diagrams/{name}", body), diagram_editor.unknown)
         self.assertEqual(reads, [])
 
     def test_names_are_percent_decoded_and_validated(self):

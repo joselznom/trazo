@@ -28,7 +28,7 @@ class ValidationTests(unittest.TestCase):
         data, _ = diagram.read_diagram(diagram.diagram_path("example"))
         data["nodes"][0]["fill"] = "no-such-colour"
         codes = [i["code"] for i in diagram.validate(data, diagram.load_tokens())]
-        self.assertTrue(codes)
+        self.assertEqual(codes, ["unknown-token"])
 
     def test_a_line_break_at_the_end_of_a_name_or_reference_is_an_error(self):
         data, _ = diagram.read_diagram(diagram.diagram_path("example"))
