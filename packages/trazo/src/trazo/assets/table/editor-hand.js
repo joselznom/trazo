@@ -104,7 +104,6 @@
         if (!made || made.label !== E.label) return;
         sessionStorage.removeItem("trazo.converted");
       } catch (e) { return; }
-      const notice = $("#te-banner");
       const undo = async () => {
         const r = await E.api("/__table/convert", { op: "undo", ...made });
         if (!r.ok) { notes.failed(r.data, "Not undone"); return; }
@@ -112,12 +111,8 @@
         if (r.data.warning) alert(`Undone: the Markdown is back in the text. ${r.data.warning}`);
         location.href = E.App.returnUrl || `/${made.doc}.html`;
       };
-      notice.className = "te-banner";
-      notice.replaceChildren(h("div", { class: "te-grow",
-        text: `This table is now editable here. Its Markdown left the text.${made.warning ? ` ${made.warning}` : ""}` }),
-        h("button", { type: "button", class: "pv-btn sm", text: "Undo", onclick: undo }),
-        h("button", { type: "button", class: "te-icon", "aria-label": "Dismiss", text: "✕", onclick: () => { notice.hidden = true; } }));
-      notice.hidden = false;
+      notes.banner(`This table is now editable here. Its Markdown left the text.${made.warning ? ` ${made.warning}` : ""}`, null,
+        [h("button", { type: "button", class: "pv-btn sm", text: "Undo", onclick: undo })]);
     }
 
     // ------------------------------------------------------------ the format bar
