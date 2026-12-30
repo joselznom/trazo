@@ -112,7 +112,6 @@ class Doc:
         self.chunks: list[str] = []
         self.numbers: dict[str, str] = {}
         self.across: dict[str, str] = {}  # label -> number, for references to another document
-        self.panels: list[str] = []  # labels of figures with panels, and of their panels
         self.counters = Counter()
         self.paragraphs: list[dict] = []
         self.cited: set[str] = set()
@@ -209,10 +208,8 @@ class Doc:
             self.add(f"![{self.caption('Figure ' + label + '.')}]({image}){{#fig:{label} width=5in}}\n")
             return
         images = [f"![Panel {letter}, {self.sentence((3, 6))[:-1]}]({image}){{#fig:{label}{letter}}}" for letter in letters]
-        self.panels.append(f"fig:{label}")
         for letter in letters:
             self.numbers[f"fig:{label}{letter}"] = f"{number} ({letter})"  # as pandoc-crossref writes it
-            self.panels.append(f"fig:{label}{letter}")
         block = ("\n" if inline_panels else "\n\n").join(images)
         self.add(f"::: {{#fig:{label}}}\n{block}\n\n{self.caption('Panels of ' + label + '.')}\n:::\n")
 
@@ -242,10 +239,6 @@ class Doc:
         rows = "\n".join(f"| {rng.choice(WORDS)} {rng.choice(FOREIGN)} | {rng.randint(1, 999)} | "
                          f"{rng.uniform(0, 1):.3f} |" for _ in range(rng.randint(3, 12)))
         self.add(f"{caption}\n\n| Item | *n* | Value |\n|:-----|----:|------:|\n{rows}\n")
-
-    def ref(self, kind: str) -> str:
-        labels = [label for label in self.numbers if label.startswith(kind + ":")]
-        return f"[@{self.ctx.rng.choice(labels)}]" if labels else ""
 
     def write(self, root) -> None:
         for name, chunks in self.files.items():

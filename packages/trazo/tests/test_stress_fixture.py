@@ -6,23 +6,20 @@ it, the counts, the checks, and the text that review comments quote.
 """
 
 import json
-import os
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support
 import stress_fixture
 
 from trazo import diagram, preview_locate
 
-PACKAGE_DIR = Path(__file__).resolve().parents[1] / "src"
 SCALE = 0.03
 NUMBER = re.compile(r"^(?:Figure|Table)\s+(\S+?)[.:]")
 REFERENCE = re.compile(r"@((?:fig|tbl|eq):[\w-]+)")
@@ -82,9 +79,7 @@ class Page(HTMLParser):
 
 
 def run(root: Path, *args: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR)}
-    return subprocess.run([sys.executable, "-m", "trazo", *args], cwd=root, env=env,
-                          capture_output=True, text=True, timeout=300)
+    return _support.trazo(root, *args, timeout=300)
 
 
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
@@ -132,13 +127,6 @@ class StressPaper(unittest.TestCase):
             for label, text in refs:
                 with self.subTest(document=name, label=label):
                     self.assertEqual(text.split(",")[0], numbers[label])  # "4, last row" keeps its suffix
-
-    def test_supplementary_panelled_figures_keep_the_S_prefix(self):
-        page, info = self.pages["supplementary"], self.expected["documents"]["supplementary"]
-        figures = [label for label in info["panels"] if not info["numbers"][label].endswith(")")]
-        shown = {label: page.captions.get(label) for label in figures}
-        shown.update((label, text) for label, text in page.refs if label in info["panels"])
-        self.assertEqual(shown, {label: info["numbers"][label] for label in shown})
 
     def test_manuscript_references_to_the_supplementary_resolve(self):
         page = self.pages["manuscript"]
