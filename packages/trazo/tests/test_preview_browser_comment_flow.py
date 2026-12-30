@@ -47,12 +47,8 @@ class CommentFlowTests(PreviewBrowserTestCase):
     def test_comment_flow_resolves_reopens_and_deletes_resolved_after_a_warning(self):
         self.open()
         self.select_second_paragraph()
-        self.evaluate("""(() => {
-          document.querySelector('[data-select=comment]').click();
-          const area = document.querySelector('.pv-editor textarea');
-          area.value = 'Clarify';
-          area.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', metaKey: true, bubbles: true}));
-        })()""")
+        self.evaluate("document.querySelector('[data-select=comment]').click()")
+        self.submit_comment("Clarify")
         # The new comment is the current card; it offers Edit, Resolve and delete.
         self.wait_for("document.querySelector('.pv-card.open.current')")
         ops = "Array.from(document.querySelectorAll('.pv-card [data-op]'), b => b.dataset.op)"

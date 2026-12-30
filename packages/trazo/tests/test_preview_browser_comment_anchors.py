@@ -11,6 +11,10 @@ from trazo import preview
 
 
 class CommentAnchorTests(PreviewBrowserTestCase):
+    def clarify_second_paragraph(self):
+        return self.comment_on_text("Another paragraph.", "Clarify", anchor={
+            "text": "Another paragraph.", "before": "A word, H2O.", "after": "Figure 1. External image.", "sectionId": "intro"})
+
     def test_generated_metadata_is_not_labelled_or_commentable(self):
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace('<section class="level1"',
@@ -32,12 +36,7 @@ class CommentAnchorTests(PreviewBrowserTestCase):
                         break
                     except PermissionError:
                         time.sleep(0.1)
-                comment = preview.change_comments({"op": "add", "doc": "manuscript",
-                    "para": "Introduction ¶2", "section": "Introduction", "quote": "Another paragraph.",
-                    "anchor": {"text": "Another paragraph.", "before": "A word, H2O.",
-                               "after": "Figure 1. External image.", "sectionId": "intro"},
-                    "comment": "Clarify"})["comments"][0]
-                preview.change_comments({"op": "reply", "id": comment["id"], "by": "agent", "text": "Done"})
+                preview.change_comments({"op": "reply", "id": self.clarify_second_paragraph(), "by": "agent", "text": "Done"})
                 page = preview.OUT_DIR / "manuscript.html"
                 original = page.read_text()
                 if rewritten == "complete":
@@ -61,10 +60,7 @@ class CommentAnchorTests(PreviewBrowserTestCase):
         for variant in ("rewritten", "deleted", "ambiguous"):
             with self.subTest(variant=variant):
                 preview.COMMENTS_PATH.unlink(missing_ok=True)
-                preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
-                    "section": "Introduction", "quote": "Another paragraph.", "comment": "Clarify",
-                    "anchor": {"text": "Another paragraph.", "before": "A word, H2O.",
-                               "after": "Figure 1. External image.", "sectionId": "intro"}})
+                self.clarify_second_paragraph()
                 changed = {"rewritten": "<p>Another, clarified paragraph.</p>",
                            "deleted": "", "ambiguous": "<p>Unrelated text.</p>"}[variant]
                 text = original.replace("<p>Another paragraph.</p>", changed)
@@ -92,10 +88,7 @@ class CommentAnchorTests(PreviewBrowserTestCase):
         page = preview.OUT_DIR / "manuscript.html"
         page.write_text(page.read_text().replace("<p>Another paragraph.</p>",
             '<p>The <span id="first">finding</span> now has a more <span id="later">precise</span> interpretation.</p>'))
-        old = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
-            "section": "Introduction", "quote": "Another paragraph.", "comment": "Clarify",
-            "anchor": {"text": "Another paragraph.", "before": "A word, H2O.",
-                       "after": "Figure 1. External image.", "sectionId": "intro"}})["comments"][-1]["id"]
+        old = self.clarify_second_paragraph()
         new = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
             "section": "Introduction", "quote": "precise", "comment": "Which word"})["comments"][-1]["id"]
         self.open()
@@ -131,20 +124,7 @@ class CommentAnchorTests(PreviewBrowserTestCase):
             "anchor": {"text": "Alpha beta, then beta again.", "sectionId": "intro"}})["comments"][-1]["id"]
         self.open()
         self.wait_for("document.querySelectorAll('.pv-card').length === 1")
-        self.evaluate("""(() => {
-          const p = document.querySelector('[data-label="Introduction ¶2"]');
-          const range = document.createRange(); range.selectNodeContents(document.querySelector('#second'));
-          const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
-          p.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
-        })()""")
-        self.wait_for("document.querySelector('.pv-fab').hidden === false")
-        self.evaluate("""(() => {
-          document.querySelector('[data-select=comment]').click();
-          const area = document.querySelector('.pv-editor textarea');
-          area.value = 'New';
-          area.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', metaKey: true, bubbles: true}));
-        })()""")
-        self.wait_for("document.querySelectorAll('.pv-card').length === 2")
+        self.comment_on_selection("Introduction ¶2", "(p) => { const n = p.querySelector('#second'); return [n, 0, n, 1]; }", "New")
         added = preview.load_comments()[-1]
         self.assertEqual((added["anchor"]["prefix"], added["anchor"]["suffix"]), ("Alpha beta, then ", " again."))
         # How far into the paragraph the current comment's highlight starts.
@@ -173,12 +153,8 @@ class CommentAnchorTests(PreviewBrowserTestCase):
           p.dispatchEvent(new MouseEvent('mouseup', {{bubbles: true}}));
         }})()""")
         self.wait_for("document.querySelector('.pv-fab').hidden === false")
-        self.evaluate(f"""(() => {{
-          document.querySelector('[data-select=comment]').click();
-          const area = document.querySelector('.pv-editor textarea');
-          area.value = {json.dumps(text)};
-          area.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', metaKey: true, bubbles: true}}));
-        }})()""")
+        self.evaluate("document.querySelector('[data-select=comment]').click()")
+        self.submit_comment(text)
         self.wait_for(f"document.querySelector('.pv-card.current .pv-text')?.textContent === {json.dumps(text)}")
 
     def test_a_selection_ending_mid_text_or_inside_markup_keeps_its_own_occurrence(self):
@@ -223,10 +199,7 @@ class CommentAnchorTests(PreviewBrowserTestCase):
 
     def test_a_reload_never_shows_a_place_found_on_an_older_page_or_comment(self):
         # The viewer keeps where it found each comment across reloads of the tab.
-        cid = preview.change_comments({"op": "add", "doc": "manuscript", "para": "Introduction ¶2",
-            "section": "Introduction", "quote": "Another paragraph.", "comment": "Clarify",
-            "anchor": {"text": "Another paragraph.", "before": "A word, H2O.",
-                       "after": "Figure 1. External image.", "sectionId": "intro"}})["comments"][-1]["id"]
+        cid = self.clarify_second_paragraph()
         where = f"document.querySelector('.pv-card[data-id=\"{cid}\"] .pv-where')?.textContent"
         page = preview.OUT_DIR / "manuscript.html"
         for step, expected in (("first load", "Introduction ¶2"), ("nothing changed", "Introduction ¶2"),

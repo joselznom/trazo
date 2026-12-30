@@ -218,6 +218,19 @@ class PreviewBrowserTestCase(unittest.TestCase):
         })()''')
         self.wait_for("document.querySelector('.pv-fab').hidden === false")
 
+    def submit_comment(self, text):
+        """Type the comment in the open editor and send it with Cmd+Enter."""
+        self.evaluate(f"""(() => {{
+          const area = document.querySelector('.pv-editor textarea');
+          area.value = {json.dumps(text)};
+          area.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', metaKey: true, bubbles: true}}));
+        }})()""")
+
+    def comment_on_text(self, quote, comment, para="Introduction ¶2", doc="manuscript", **fields):
+        """Save a comment on `quote`, without the page; returns its id."""
+        return preview.change_comments({"op": "add", "doc": doc, "para": para, "section": "Introduction",
+                                        "quote": quote, "comment": comment, **fields})["comments"][-1]["id"]
+
     def mouse(self, kind, x, y):
         self.chrome.call("Input.dispatchMouseEvent", {"type": kind, "x": x, "y": y,
             "button": "left", "buttons": 0 if kind == "mouseReleased" else 1,

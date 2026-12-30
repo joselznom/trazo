@@ -202,11 +202,7 @@ class FormatTests(WritingCase):
         self.wait_for("document.querySelector('.pv-fab').hidden === false")
         self.click_text(".pv-fab [data-select=comment]")
         self.wait_for("document.querySelector('.pv-editor').hidden === false")
-        self.evaluate(f"""(() => {{
-          const area = document.querySelector('.pv-editor textarea');
-          area.value = {json.dumps(text)};
-          area.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', metaKey: true, bubbles: true}}));
-        }})()""")
+        self.submit_comment(text)
         self.wait_for("document.querySelectorAll('.pv-card').length === 1")
 
     def test_selecting_again_after_bold_in_writing_mode_uses_fresh_text_nodes(self):
