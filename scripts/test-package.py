@@ -100,8 +100,6 @@ def module_weight(name: str, tests: int) -> float:
 def shard_modules(expected: dict[str, int], part: int, parts: int) -> list[str]:
     """Longest-processing-time bin packing across `parts` shards; returns shard `part` heaviest-first."""
     ranked = sorted(expected, key=lambda name: (-module_weight(name, expected[name]), name))
-    if parts == 1:
-        return ranked
     buckets: list[list[str]] = [[] for _ in range(parts)]
     loads = [0.0] * parts
     for name in ranked:

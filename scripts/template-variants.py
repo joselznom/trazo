@@ -123,20 +123,15 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     store = Path(argv[3]).resolve() if other else variants.STORE
-    texts: dict[str, str] = {}
     with tempfile.TemporaryDirectory(prefix="trazo-variants-") as folder:
         if other:
             index, blobs = build(Path(folder), Path(argv[1]).resolve(), argv[2])
         else:
             index, blobs = build(Path(folder) / "head")
     text = index_text(index)
-    texts["index.json"] = text
     if check:
-        stale = []
-        for name, expected in sorted(texts.items()):
-            current = store / name
-            if not current.is_file() or current.read_text(encoding="utf-8") != expected:
-                stale.append(name)
+        current = store / "index.json"
+        stale = [] if current.is_file() and current.read_text(encoding="utf-8") == text else ["index.json"]
         stored = {p.name for p in (store / "blobs").glob("*")} if (store / "blobs").is_dir() else set()
         stale += sorted(f"blobs/{d}" for d in stored ^ set(blobs))
         stale += sorted(f"blobs/{d}" for d in set(blobs) & stored
@@ -151,10 +146,8 @@ def main(argv: list[str]) -> int:
     (store / "blobs").mkdir(parents=True)
     for digest, data in blobs.items():
         (store / "blobs" / digest).write_bytes(data)
-    for name, content in texts.items():
-        (store / name).parent.mkdir(parents=True, exist_ok=True)
-        (store / name).write_text(content, encoding="utf-8")
-    size = sum(map(len, blobs.values())) + sum(len(t.encode()) for t in texts.values())
+    (store / "index.json").write_text(text, encoding="utf-8")
+    size = sum(map(len, blobs.values())) + len(text.encode())
     print(f"Wrote {store}: {len(blobs)} blobs, {size / 1024:.0f} KiB")
     return 0
 
