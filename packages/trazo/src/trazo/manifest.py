@@ -34,7 +34,7 @@ import re
 from pathlib import Path
 
 from .project import DEFAULTS
-from .review_storage import write_atomic
+from .review_storage import write_json
 
 PATH = Path(".trazo") / "manifest.json"
 FORMAT = 1
@@ -114,5 +114,4 @@ def read(folder: Path) -> dict:
 
 
 def write(folder: Path, manifest: dict) -> None:
-    write_atomic(Path(folder) / PATH, (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode("utf-8"),
-                 durable=True)
+    write_json(Path(folder) / PATH, manifest, indent=1, durable=True)

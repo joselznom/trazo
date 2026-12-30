@@ -21,7 +21,7 @@ from typing import Any
 
 from . import __version__, crossref, pandoc_run
 from .project import Project
-from .review_storage import read_object, write_atomic
+from .review_storage import read_object, write_json
 
 CACHE = "labels.json"
 _ONCE = threading.local()  # .found: id(project) -> (project, index) inside once()
@@ -83,7 +83,7 @@ def _index(project: Project) -> dict[str, dict[str, Any]]:
             changed = True
         out[name] = {"labels": entry["labels"], "cites": entry["cites"]}
     if changed:
-        write_atomic(cache_path(project), (json.dumps(cached, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
+        write_json(cache_path(project), cached, indent=1)
     return out
 
 
