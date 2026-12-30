@@ -55,6 +55,13 @@ class AbbreviationTests(unittest.TestCase):
                 text = hidden + "\n\nThis prose must survive.\n\n# Results\n\nResults.\n"
                 self.assertEqual(abbreviations.render(text, DEFAULTS["abbreviations"]), text)
 
+    def test_a_heading_inside_a_list_leaves_the_next_section_whole(self):
+        text = "# Abbreviations\n## Abbreviations\n:   Nested\n:   Twice\n\n# Methods\n\nKeep me.\n"
+        for style in ("table", "list", "inline"):
+            with self.subTest(style=style):
+                self.assertTrue(abbreviations.render(text, {"style": style, "sort": True})
+                                .endswith("\n\n# Methods\n\nKeep me.\n"))
+
     def test_recognition_sort_and_style_configuration(self):
         for heading in ("# List of ABBREVIATIONS", "## 2.3 Abbreviations", "# Glossary {#abbreviations}"):
             text = heading + "\n\nZ-2\n:   Last\n\na-b\n:   First\n\nAB\n:   Second\n"

@@ -158,15 +158,11 @@ def render(text, settings):
         for index, entry in enumerate(ordered):
             replacements.append((entry["start"], entry["end"], body + "\n\n" if index == 0 else ""))
     replacements.sort()
-    if all(before[1] <= after[0] for before, after in zip(replacements, replacements[1:])):
-        pieces, last = [], 0  # one copy of a long document, not one per entry
-        for start, end, body in replacements:
-            pieces += [text[last:start], body]
-            last = end
-        return "".join(pieces) + text[last:]
-    for start, end, body in reversed(replacements):  # a list inside another one's entries
-        text = text[:start] + body + text[end:]
-    return text
+    pieces, last = [], 0  # one copy of a long document, not one per entry
+    for start, end, body in replacements:
+        pieces += [text[last:start], body]
+        last = end
+    return "".join(pieces) + text[last:]
 
 
 def clean(text, objects=False):
