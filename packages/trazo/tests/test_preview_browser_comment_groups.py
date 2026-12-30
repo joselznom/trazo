@@ -186,6 +186,17 @@ class CommentGroupTests(PreviewBrowserTestCase):
         self.wait_for(f"{text}.includes('Still here')")
         self.assertNotIn("malformed", self.evaluate(text))
 
+    def test_a_refused_deletion_closes_its_question_while_comments_cannot_be_read(self):
+        self.add("Methods words here.", "Still here")
+        self.open_comments()
+        preview.COMMENTS_PATH.write_text("[")
+        self.wait_for("document.querySelector('.pv-empty')?.textContent.includes('comments.json is malformed')")
+        self.evaluate("window.alert = text => { window.refusal = text; }")
+        self.evaluate("document.querySelector('.pv-card .pk-del').click()")
+        self.evaluate("[...document.querySelectorAll('.pk-confirm button')].find(b => b.textContent === 'Delete').click()")
+        self.wait_for("window.refusal?.includes('comments.json is malformed')")
+        self.wait_for("!document.querySelector('.pk-confirm')")
+
 
 if __name__ == "__main__":
     unittest.main()

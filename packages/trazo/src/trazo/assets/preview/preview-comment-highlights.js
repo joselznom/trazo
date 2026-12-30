@@ -177,6 +177,7 @@
       payload = res.data;
       if (!res.ok) {
         alert("Could not save the change: " + (payload.error || res.status));
+        redrawComments();
         loadComments();  // e.g. a refused undo removed its entry: refresh the Undo label
         return false;
       }
@@ -212,6 +213,12 @@
       }
     }, 0);
   });
+  function redrawComments() {
+    // Drafts survive a redraw, but do not move the caret while typing.
+    const active = document.activeElement;
+    if (active && active.tagName === "TEXTAREA" && panel.contains(active)) redrawPending = true;
+    else renderComments();
+  }
   async function loadComments() {
     const scope = commentScope(), seq = ++commentLoadSeq;
     try {
@@ -228,10 +235,7 @@
       if (seq !== commentLoadSeq || e.message === commentsError) return;
       commentsError = e.message;
     }
-    // Drafts survive a redraw, but do not move the caret while typing.
-    const active = document.activeElement;
-    if (active && active.tagName === "TEXTAREA" && panel.contains(active)) redrawPending = true;
-    else renderComments();
+    redrawComments();
   }
 
   // The text position under a point of the page.
