@@ -147,18 +147,19 @@ def _park(tmp: Path, expected: bytes, name: str) -> Publication:
     """The save is published; set the displaced file aside for sweep(), after
     sweeping the earlier ones, so files never opened in the Source tab expire too."""
     target = _under(DISPLACED_DIR, name) / f"{time.time_ns()}.{_sha(expected)}"
+    kept: list[Path] = []
     try:
-        _sweep_parked(name)
+        kept = _sweep_parked(name)
         target.parent.mkdir(parents=True, exist_ok=True)
         os.replace(tmp, target)
     except OSError as exc:
         if exc.errno == errno.EXDEV:  # another disk: no parking, as a plain rename would do
             tmp.unlink()
-            return Publication(True, True)
-        return Publication(True, True, warning=(
+            return Publication(True, True, kept)
+        return Publication(True, True, kept, warning=(
             f"Saved, but trazo could not set the replaced version aside ({exc.strerror or exc}). "
             f"It stays at {shown(tmp)} for {DISPLACED_GRACE // 60} minutes; Undo save restores it."))
-    return Publication(True, True)
+    return Publication(True, True, kept)
 
 
 def _replace_checked(path: Path, tmp: Path, data: bytes, expected: bytes, name: str) -> Publication:

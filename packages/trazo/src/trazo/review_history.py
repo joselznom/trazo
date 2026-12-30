@@ -181,7 +181,10 @@ class History:
     def _replace(self, path: Path, data: bytes, expected: bytes) -> source_publish.Publication:
         name = rel(path)  # publish() sweeps the parked files itself
         self._report(path, source_publish.sweep_orphans(path, name, self._known(path, expected)))
-        return source_publish.publish(path, data, expected, name)
+        result = source_publish.publish(path, data, expected, name)
+        if result.published:
+            self._report(path, result.kept)
+        return result
 
     def _collided(self, path: Path, result: source_publish.Publication, during: str) -> Exception:
         try:
