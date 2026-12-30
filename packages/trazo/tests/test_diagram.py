@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import json
 import unittest
 from pathlib import Path
 
@@ -47,6 +48,61 @@ class ChromeTests(unittest.TestCase):
         finally:
             font.write_bytes(original)
         self.assertEqual(diagram.export_state(diagram.diagram_path("example")), "current")
+
+
+@unittest.skipUnless(diagram.CHROME and Path(diagram.CHROME).exists(), "needs Chrome")
+class RendererTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.chrome = diagram.Chrome()
+        cls.addClassCleanup(cls.chrome.close)
+
+    def render(self, **content) -> diagram.Rendered:
+        path = _support.ROOT / "drawn.json"
+        self.addCleanup(path.unlink, missing_ok=True)
+        path.write_text(json.dumps({"schema_version": 1, "canvas": {"width_mm": 50, "height_mm": 30}, **content}))
+        return diagram.process(path, self.chrome)
+
+    def colour(self, svg: str, x: float, y: float) -> list[int]:
+        """The colour of a 50 x 30 mm picture at (x, y) mm."""
+        with self.chrome.target() as session:
+            answer = self.chrome.call("Runtime.evaluate", {"awaitPromise": True, "returnByValue": True, "expression": f"""(async () => {{
+              const picture = new Image();
+              picture.src = "data:image/svg+xml," + encodeURIComponent({json.dumps(svg)});
+              await picture.decode();
+              const canvas = Object.assign(document.createElement("canvas"), {{width: 500, height: 300}});
+              const ctx = canvas.getContext("2d");
+              ctx.drawImage(picture, 0, 0, 500, 300);
+              return [...ctx.getImageData({x * 10}, {y * 10}, 1, 1).data].slice(0, 3);
+            }})()"""}, session)
+        return answer["result"]["value"]
+
+    def test_an_embedded_plot_keeps_its_picture(self):
+        embed = _support.ROOT / diagram.EMBED_DIR / "plot.svg"
+        embed.parent.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(embed.unlink)
+        box, shape = 'viewBox="0 0 50 30"', '<rect id="r" class="r" width="50" height="30"/>'
+        gradient = '<linearGradient id="g"><stop stop-color="#0f0"/></linearGradient>'
+        for name, attributes, body in (
+            ("a reference in quotes", box, gradient + """<rect width="50" height="30" style="fill: url('#g')"/>"""),
+            ("a rule after @import", box, '<style>@import url("a.css?b=1;2"); .r { fill: #0f0 }</style>' + shape),
+            ("a rule that names the root", f'{box} class="plot"', "<style>.plot .r { fill: #0f0 }</style>" + shape),
+            ("a rule that names an id", box, "<style>#r { fill: #0f0 }</style>" + shape),
+            ("a size in mm without a viewBox", "", '<rect width="100%" height="100%" fill="#0f0"/>'
+             '<rect width="25mm" height="15mm" fill="#f00"/>'),
+        ):
+            with self.subTest(name):
+                embed.write_text(f'<svg xmlns="http://www.w3.org/2000/svg" width="50mm" height="30mm" {attributes}>{body}</svg>')
+                drawn = self.render(panels=[{"id": "1p", "x": 0, "y": 0, "w": 50, "h": 30, "embed": diagram.rel(embed)}])
+                self.assertEqual(drawn.errors, [])
+                self.assertEqual(self.colour(drawn.output["svgText"], 37.5, 22.5), [0, 255, 0])
+
+    def test_a_labelled_arrow_joins_boxes_that_touch(self):
+        size = {"kind": "box", "y": 5, "w": 20, "h": 15}
+        drawn = self.render(nodes=[{"id": "a", "x": 5, **size}, {"id": "b", "x": 25, **size}],
+                            edges=[{"id": "ab", "from": "a.right", "to": "b.left", "label": "yes"}])
+        self.assertEqual(drawn.errors, [])
+        self.assertIn(">yes</text>", drawn.output["svgText"])
 
 
 if __name__ == "__main__":
