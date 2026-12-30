@@ -30,7 +30,7 @@ RULES = {
     "patched-process": "patches the whole process, so a thread of another test sees it: inject it instead",
     "git-environment": "inside a git hook GIT_DIR points at another repository: pass env=",
 }
-WAITS = {"wait", "communicate", "join", "acquire"}
+TIMEOUT_POSITION = {"wait": 0, "join": 0, "communicate": 1, "acquire": 1}
 RUNNERS = {"run", "call", "check_call", "check_output"}
 DEADLINE = re.compile(r"deadline|timeout|monotonic|until|expires|limit|stop|closed|attempt|range|tries", re.I)
 SHIPPED = (SOURCE, ".agents/")
@@ -61,12 +61,18 @@ def _in_subprocess(node: ast.expr) -> bool:
     return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "subprocess"
 
 
+def _is(node: ast.expr | None, value: object) -> bool:
+    return isinstance(node, ast.Constant) and node.value is value
+
+
 def _unbounded(call: ast.Call) -> bool:
-    name, given = _name(call.func), {k.arg for k in call.keywords}
-    if given & {"timeout", None}:
+    name, given = _name(call.func), {k.arg: k.value for k in call.keywords}
+    if given.keys() & {"timeout", None}:
         return False
-    if name in WAITS:
-        return isinstance(call.func, ast.Attribute) and not call.args and not given - {"input"}
+    if name in TIMEOUT_POSITION:
+        polls = name == "acquire" and any(_is(blocking, False) for blocking in (*call.args[:1], given.get("blocking")))
+        timeout = call.args[TIMEOUT_POSITION[name]:]
+        return isinstance(call.func, ast.Attribute) and not polls and (not timeout or _is(timeout[0], None))
     return name == "urlopen" or (name in RUNNERS and _in_subprocess(call.func))
 
 
