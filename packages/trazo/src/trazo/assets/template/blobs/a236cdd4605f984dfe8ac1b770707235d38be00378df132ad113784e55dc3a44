@@ -3,24 +3,14 @@ title: "PKTITLEqz7Wx3Vb"
 short-title: "PKTITLEqz7Wx3Vb"
 
 author:
-  - name: "First Author"
-    email: "first.author@example.org"
-    orcid: "0000-0002-1825-0097"
-    corresponding: true
-    affiliations: [{ref: organisation}]
-  - name: "Second Author"
+  - name: "Your Name"
     affiliations: [{ref: organisation}]
 
 affiliations:
   - id: organisation
-    department: "Department of Example"
-    name: "Example University"
-    city: "City"
-    country: "Country"
+    name: "Your Organisation"
 
-keywords:
-  - "academic writing"
-  - "reproducible manuscripts"
+# date: YYYY-MM-DD
 
 lang: en-US
 link-citations: true
@@ -33,5 +23,4 @@ tblPrefix: "Table"
 secPrefix: "Section"
 figureTemplate: "**$$figureTitle$$ $$i$$.** $$t$$"
 tableTemplate: "**$$tableTitle$$ $$i$$.** $$t$$"
-numbersections: false
 ---
