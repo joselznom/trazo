@@ -10,6 +10,7 @@ from pathlib import Path
 from . import processes
 from .project import PROJECT
 
+ORCID_SITE = re.compile(r"^(https?://)?(www\.)?orcid\.org/", re.I)
 TIMEOUT = 60  # seconds for Pandoc to read the metadata file: it takes well under one
 # Reads that ran out of time: (until when, the error). Within one build several
 # readers ask; for TIMEOUT seconds they get the error at once instead of waiting.
@@ -151,9 +152,8 @@ def render(text, document=None, with_authors=False):
         orcids = []
         for author in authors:
             if isinstance(author, dict) and author.get("orcid"):
-                identifier = str(author["orcid"])
-                url = identifier if identifier.startswith("https://") else f"https://orcid.org/{identifier}"
-                orcids.append(_styled("Correspondence", f"ORCID: {_name(author)} <{url}>"))
+                identifier = ORCID_SITE.sub("", str(author["orcid"]).strip())
+                orcids.append(_styled("Correspondence", f"ORCID: {_name(author)} <https://orcid.org/{identifier}>"))
         return front.removesuffix("\n:::::\n\n") + "\n" + "\n".join(orcids) + "\n:::::\n\n" + text
     keywords = [str(term) for term in _list(metadata.get("keywords")) if term]
     if keywords and (document is None or document == next(iter(PROJECT.documents))):
