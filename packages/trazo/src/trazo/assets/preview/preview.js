@@ -140,8 +140,6 @@
   // ---------------------------------------------------------------- live reload
   let loaded = null;
   async function poll(all, offline) {
-    if (polling) return;  // one request at a time
-    polling = true;
     try {
       if (offline) throw offline;
       const status = all.documents[doc];
@@ -178,7 +176,7 @@
         const how = view === "doc" ? await updatePage(wrote) : "reload";
         if (how === "done" || how === "partial") { loaded[doc] = versions[doc]; blocksHeld = how === "partial"; }
         // Also with the caret in the text: it comes back (restoreCaret).
-        else if (how === "reload" && !wrote() && !hasUnsaved() && App.reload()) { polling = false; return; }
+        else if (how === "reload" && !wrote() && !hasUnsaved() && App.reload()) return;
       }
       hold.hidden = !(busy && (versions[doc] !== loaded[doc] || blocksHeld || (view !== "doc" && stale)));
       if (view === "doc") for (const n of docNames) if (n !== doc) loaded[n] = versions[n];  // not shown here
@@ -213,9 +211,6 @@
       showBuild("off", "Offline", "The preview server does not answer.");
       resolveStatus();
     }
-    polling = false;
-    // A hidden tab polls slowly; it catches up as soon as it is shown again.
-
   }
-  let polling = false, commentStamp = null, docxFinished = null, blocksHeld = false;
+  let commentStamp = null, docxFinished = null, blocksHeld = false;
   App.watch(poll, { preview: true });
