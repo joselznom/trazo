@@ -1,13 +1,18 @@
 """Viewer regressions in Chrome: the list of diagrams, moving between diagrams, and reloads from disk."""
 
 import unittest
+from unittest import mock
 
 from _diagram_editor import DiagramEditorTestCase
 
-from trazo import diagram
+from trazo import diagram, diagram_editor
 
 
 class DiagramPagesTests(DiagramEditorTestCase):
+    def open_list(self) -> None:
+        self.chrome.call("Page.navigate", {"url": self.url.replace("/manuscript.html", "/diagrams")}, self.session)
+        self.wait_for("!!document.querySelector('#landing h1')")
+
     def let_go(self, release: str) -> None:
         """Let a held request go and give the page time to use its answer."""
         self.evaluate(f"{release}().then(() => new Promise((resolve) => setTimeout(resolve, 300)))")
@@ -69,6 +74,11 @@ class DiagramPagesTests(DiagramEditorTestCase):
         self.let_go("releaseFile")
         self.assertEqual(self.evaluate("DiagramEditor.state.diagram.nodes.map((n) => n.id)"), ["only_second"])
         self.assertEqual(self.evaluate("DiagramEditor.state.undo.length"), 0)
+
+    def test_a_list_the_server_cannot_read_shows_the_error(self):
+        with mock.patch.object(diagram_editor, "list_diagrams", side_effect=PermissionError(13, "Permission denied")):
+            self.open_list()
+        self.assertIn("Permission denied", self.evaluate("document.querySelector('#landing .msg')?.textContent"))
 
 
 if __name__ == "__main__":

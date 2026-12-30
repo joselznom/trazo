@@ -22,7 +22,8 @@
     }
 
     function renderLanding(r, message) {
-      const list = r.ok && Array.isArray(r.data) ? r.data : [];
+      const list = r.ok ? r.data : [];
+      const notice = message || r.data.error;
       const nameInput = h("input", { type: "text", class: "input mono", placeholder: "fig3_new_diagram", pattern: "[a-z0-9][a-z0-9_\\-]*",
         required: true, title: "Lower-case letters, digits, - and _" });
       const width = segmented(Object.entries(S.tokens.widths_mm || { single: 89, double: 183 }).map(([n, w]) => (
@@ -56,7 +57,7 @@
       landing.replaceChildren(h("div", { class: "wrap" },
         h("div", { class: "lhead" }, h("div", {}, h("h1", {}, "Diagrams"),
           h("p", {}, `${list.length} in ${paths.diagrams} · exported to ${paths.diagram_output}`))),
-        message ? h("div", { class: "msg" }, message) : null,
+        notice ? h("div", { class: "msg" }, notice) : null,
         h("div", { class: "cards" }, ...list.map(card), h("div", { class: "dcard new" }, form))));
       landing.hidden = false;
       revealSwitch(landing);
