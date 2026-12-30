@@ -28,7 +28,6 @@
         if (!result.ok) return;
         catalogState = result.data;
         Object.assign(DIAGRAMS, result.data.links);
-        window.PREVIEW_DIAGRAMS = DIAGRAMS;
         for (const a of Object.values(analyses)) for (const item of a.items) item.diagram = item.composite ? null : Model.diagramOf(item.src);
         diagramButtons();
       }).catch(() => null),
@@ -63,9 +62,7 @@
 
   function setFilter(spec) {
     const [group, value] = spec.split(":");
-    if (group === "kind") filter.kind = value;
-    else if (group === "doc") filter.doc = value;
-    else filter.uncited = !filter.uncited;
+    filter[group] = group === "uncited" ? !filter.uncited : value;
     renderFigs();
   }
 
@@ -81,12 +78,10 @@
     return copy;
   }
   // The label already says Figure or Table; add a word only when it tells more.
-  const isDiagram = (it) => !!it.diagram;
-  const kindOf = (it) => (isDiagram(it) ? "Diagram" : "");
+  const kindOf = (it) => (it.diagram ? "Diagram" : "");
 
-  function renderFilters(all) {
-    const nF = all.filter((i) => i.kind === "figure").length, nT = all.length - nF;
-    const uncited = all.filter((i) => !i.cites.length).length;
+  function renderFilters(all, nF, uncited) {
+    const nT = all.length - nF;
     leftTitle.textContent = "Filters";
     leftSub.textContent = `${plural(nF, "figure")} · ${plural(nT, "table")}`;
     const group = (title, rows) => {
@@ -118,20 +113,20 @@
       renderWords();
     }
     const all = figItems();
-    renderFilters(all);
     const nF = all.filter((i) => i.kind === "figure").length;
-    const uncited = all.filter((i) => !i.cites.length);
+    const uncited = all.filter((i) => !i.cites.length).length;
+    renderFilters(all, nF, uncited);
     const keepOpen = new Set($$(".pv-fcard", figsView).filter((c) => !$(".pv-cited", c).hidden).map((c) => c.dataset.key));
     const list = all.filter((it) => (filter.kind === "all" || it.kind === filter.kind)
       && (filter.doc === "all" || it.doc === filter.doc) && (!filter.uncited || !it.cites.length));
     figsShown = [];
     const sum = h("div", { class: "sum", text: `${plural(nF, "figure")} · ${plural(all.length - nF, "table")} · ` });
-    sum.append(uncited.length ? h("b", { text: `${uncited.length} not cited` }) : "0 not cited");
+    sum.append(uncited ? h("b", { text: `${uncited} not cited` }) : "0 not cited");
     const seg = (name, key, opts) => {
       const d = h("div", { class: "pv-seg", role: "group", "aria-label": name });
       for (const [value, text] of opts) {
         d.append(h("button", { type: "button", "data-f": `${key}:${value}`, text,
-          "aria-pressed": String(key === "kind" ? filter.kind === value : filter.doc === value) }));
+          "aria-pressed": String(filter[key] === value) }));
       }
       return d;
     };
@@ -225,7 +220,7 @@
       art, h("span", { class: "pv-zoom", "aria-hidden": "true", text: "Preview" }));
     const row = h("div", { class: "pv-frow" }, kindOf(it) ? h("span", { class: "pv-fkind", text: kindOf(it) }) : null);
     if (!it.cites.length) row.append(h("span", { class: "pv-chip warn", title: `This ${it.kind} is never referenced in the text`, text: "⚠ Not cited" }));
-    if (isDiagram(it)) {
+    if (it.diagram) {
       const diagram = catalogState.diagrams.find(item => item.name === it.diagram);
       if (diagram) row.append(h("span", { class: "pv-chip" + (diagram.export_state === "current" ? "" : " warn"),
         text: diagram.export_state === "current" ? "Export current" : diagram.export_state === "draft" ? "Draft" : "Export pending" }));
@@ -253,7 +248,7 @@
       button.addEventListener("click", () => editFigureCaption(it)); acts.append(button);
     }
     acts.append(exportButtons(it.doc, it.kind, it.id, it.src, it.el.querySelectorAll("img").length === 1));
-    if (isDiagram(it)) acts.append(h("a", { class: "pv-btn sm", href: diagramHref(it.diagram, location.pathname + location.search + "#" + it.id), title: diagramTitle(it.diagram), text: "Edit diagram" }));
+    if (it.diagram) acts.append(h("a", { class: "pv-btn sm", href: diagramHref(it.diagram, location.pathname + location.search + "#" + it.id), title: diagramTitle(it.diagram), text: "Edit diagram" }));
     acts.append(h("button", { type: "button", class: "pv-btn sm ghost", "data-a": "cited", "aria-expanded": String(open), "aria-controls": listId,
       disabled: !it.cites.length, text: `Cited in (${it.cites.length}) ${open ? "▴" : "▾"}` }));
     const ul = h("ul", { class: "pv-cited", id: listId, hidden: !open });
