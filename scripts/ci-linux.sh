@@ -1,6 +1,6 @@
 #!/bin/sh
-# The steps of .github/workflows/ci.yml in a Debian container, to test the
-# suite on Linux without GitHub Actions: `make test-linux` (needs Docker).
+# `make test-package` and `make test-template` in a Debian container, to run
+# them on Linux without GitHub Actions: `make test-linux` (needs Docker).
 # Runs as root, so it also covers Chrome's --no-sandbox path. Uses the
 # working tree (uncommitted changes included) mounted read-only at /src.
 set -eu

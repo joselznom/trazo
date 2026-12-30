@@ -3,10 +3,11 @@ name: intel-mac
 # trazo on an Intel Mac, set up the way a user's Mac is: plugin/scripts/setup.sh
 # from an empty data folder downloads uv, Python, Pandoc and, with no Chrome
 # installed, the x64 headless Chrome. Then the example paper's verify (build and
-# diagram export) and a preview request run on those tools on every PR; the full
-# package test suite runs on release tags and manual dispatches (ci.yml already
-# runs it on ARM macOS and Linux, and windows.yml on Windows). The desktop apps
-# and Gatekeeper are not covered: a runner never quarantines downloads.
+# diagram export) and a preview request run on those tools on pull requests that
+# touch the paths below; the full package test suite runs on release tags and
+# manual dispatches (ci.yml already runs it on ARM macOS and Linux, and
+# windows.yml on Windows). The desktop apps and Gatekeeper are not covered: a
+# runner never quarantines downloads.
 on:
   pull_request:
     paths:

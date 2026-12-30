@@ -155,11 +155,11 @@ AUTO ?= push
 acceptance-auto:
 	$(ACCEPTANCE) --auto $(AUTO) $(ACCEPTANCE_ARGS)
 
-# The CI steps in a Debian container (Docker), on the working tree.
+# The package and template tests in a Debian container (Docker), on the working tree.
 test-linux:
 	docker run --rm -v "$(CURDIR):/src:ro" debian:trixie sh /src/scripts/ci-linux.sh
 
-# Test each pushed commit locally (.githooks/pre-push), in place of CI.
+# Test each pushed commit locally (.githooks/pre-push) before CI does.
 # The push hook runs for minutes while git holds its SSH connection, and GitHub closes it as idle.
 hooks:
 	git config core.hooksPath .githooks
@@ -200,7 +200,7 @@ help:
 	@echo "make fuzz            run Bombadil UI fuzz suites (FUZZ_TIME=45s, FUZZ_TARGET=preview|diagram|table)"
 	@echo "make acceptance      acceptance n1 + n2 (CHANGED_FROM=<ref> limits it; ACCEPTANCE_ARGS=--online makes the seed)"
 	@echo "make acceptance-auto  automatic acceptance: AUTO=push|tag (pre-push runs it); cached"
-	@echo "make test-linux      the CI steps in a Debian container (needs Docker)"
+	@echo "make test-linux      test-package and test-template in a Debian container (needs Docker)"
 	@echo "make template-agents refresh template/.agents and template/.claude skills"
 	@echo "make template-diagrams  re-export template/figures/diagrams"
 	@echo "make template-reference rewrite template/.trazo/templates/reference_universal.docx"
