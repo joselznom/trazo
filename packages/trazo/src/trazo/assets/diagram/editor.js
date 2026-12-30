@@ -300,6 +300,10 @@
     finishTextEdit(false);
     to.push(entry);
     S.sel = entry[selKey];
+    if ((S.blocked === "invalid" || S.blocked === "error") && S.gone !== S.name) {
+      S.blocked = null;
+      $("#banner").hidden = true;
+    }
     setDiagram(JSON.parse(entry[stateKey]));
     scheduleAutosave();
     toast(`${name}: ${entry.label}`);
@@ -3195,7 +3199,15 @@
 
   const API = "/__diagrams/";
 
-  const api = (method, url, body) => App.api(API + url, body, method);
+  async function api(method, url, body) {
+    try {
+      return await App.api(API + url, body, method);
+    } catch (err) {
+      return { ok: false, status: 0, data: { error: String(err) } };
+    }
+  }
+  const reason = (res) => res.data?.error || `HTTP ${res.status}`;
+  const issueLines = (res) => (res.data.issues || []).map((i) => `${i.id ? `[${i.id}] ` : ""}${i.message}`);
   const fileUrl = (name = S.name) => `file/${encodeURIComponent(name)}`;
 
   const { exportDiagram, exportAfterSave } = DiagramExport({ S, $, api, save, updateStatus, toast, showBanner, isDraft,
@@ -3239,13 +3251,8 @@
     }
     S.saving = true;
     updateStatus();
-    let res;
-    try {
-      res = await api("POST", fileUrl(), {
-        diagram: JSON.parse(json), base_sha256: S.disk.sha, autosave: auto, client: S.clientId });
-    } catch (err) {
-      res = { status: 0, data: { error: String(err) } };
-    }
+    const res = await api("POST", fileUrl(), {
+      diagram: JSON.parse(json), base_sha256: S.disk.sha, autosave: auto, client: S.clientId });
     S.saving = false;
     if (res.status === 200) {
       S.disk = { sha: res.data.sha256, json };
@@ -3260,11 +3267,10 @@
       showConflict();
     } else if (res.status === 422) {
       S.blocked = "invalid";
-      showBanner("Not saved: the server says the diagram is invalid. Undo the last change or fix it; nothing was written.",
-        (res.data.issues || []).map((i) => `${i.id ? `[${i.id}] ` : ""}${i.message}`));
+      showBanner("Not saved: the server says the diagram is invalid. Undo the last change or fix it; nothing was written.", issueLines(res));
     } else {
       S.blocked = "error";
-      showBanner(`Not saved: ${(res.data && res.data.error) || `HTTP ${res.status}`}. The next edit retries.`, []);
+      showBanner(`Not saved: ${reason(res)}. The next edit retries.`, []);
     }
     updateStatus();
     if (S.savePending) {
@@ -3298,10 +3304,9 @@
       S.conflict = res.data;
       showConflict();
     } else if (res.status === 422) {
-      showBanner("Keep mine was refused: the diagram is invalid. Nothing was written.",
-        (res.data.issues || []).map((i) => `${i.id ? `[${i.id}] ` : ""}${i.message}`));
+      showBanner("Keep mine was refused: the diagram is invalid. Nothing was written.", issueLines(res));
     } else {
-      showBanner(`Keep mine failed: ${(res.data && res.data.error) || `HTTP ${res.status}`}`, []);
+      showBanner(`Keep mine failed: ${reason(res)}`, []);
     }
   }
 
@@ -3312,13 +3317,8 @@
       await applyDiskVersion(res.data.diagram, res.data.sha256, { resetHistory: false });
       toast("Loaded the version on disk");
     } else {
-      showBanner(`Could not load the file: ${(res.data && res.data.error) || res.status}`, []);
+      showBanner(`Could not load the file: ${reason(res)}`, []);
     }
-  }
-
-  async function reloadFromDisk() {
-    const r = await api("GET", fileUrl());
-    if (r.ok && r.data.diagram) applyDiskVersion(r.data.diagram, r.data.sha256, { resetHistory: false });
   }
 
   /* Adopt a version from disk (initial load, reload; live reload hooks in here). */
@@ -3419,7 +3419,7 @@
     $("#banner").hidden = true;
     const r = await api("GET", fileUrl(name));
     if (!r.ok) {
-      showLanding(`Cannot open ${name}: ${(r.data && r.data.error) || r.status}`);
+      showLanding(`Cannot open ${name}: ${reason(r)}`);
       return;
     }
     if (!r.data.diagram || typeof r.data.diagram !== "object") {

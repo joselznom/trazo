@@ -40,14 +40,6 @@
       }
     }
 
-    async function request(method, url) {
-      try {
-        return await api(method, url, method === "POST" ? {} : undefined);
-      } catch (err) {
-        return { ok: false, status: 0, data: { error: String(err) } };
-      }
-    }
-
     function failed(quiet, name, message, lines) {
       if (!quiet) showBanner(message, lines);
       else {
@@ -67,7 +59,7 @@
       S.exportFailures.delete(name);
       updateStatus();
       const sha = name === S.name ? S.disk.sha : null;
-      const res = await request("POST", `export/${encodeURIComponent(name)}`);
+      const res = await api("POST", `export/${encodeURIComponent(name)}`, {});
       if (res.status === 409) {
         if (!quiet) toast("An export is already running", "info");
         else if (conflicted.has(name)) conflicted.delete(name);
@@ -90,7 +82,7 @@
     }
 
     async function pollExport(job) {
-      const res = await request("GET", "export");
+      const res = await api("GET", "export");
       const st = (res.ok && res.data) || { state: "error", messages: [`No export status: ${(res.data && res.data.error) || `HTTP ${res.status}`}`] };
       const el = $("#export-state");
       if (el) {

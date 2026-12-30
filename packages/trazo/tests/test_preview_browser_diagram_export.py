@@ -40,6 +40,31 @@ class DiagramExportTests(PreviewBrowserTestCase):
         self.assertIn("Exported after the save", (diagram.EXTERNAL_DIR / "example.svg").read_text())
         self.assertFalse(self.evaluate("toasts.some(t => t.includes('Exported'))"))
 
+    def test_undoing_a_refused_change_saves_and_exports_again(self):
+        self.open_diagram()
+        self.evaluate("DiagramEditor.commit('good', d => { d.nodes[0].text = 'Kept'; })")
+        self.evaluate("DiagramEditor.commit('bad', d => { d.nodes[0].fill = 'no-such-colour'; })")
+        self.wait_for("DiagramEditor.state.blocked === 'invalid' && !document.querySelector('#banner').hidden")
+        self.evaluate("DiagramEditor.run('undo')")
+        self.assertTrue(self.evaluate("document.querySelector('#banner').hidden"))
+        self.wait_for("document.querySelector('#status').textContent === 'Saved'")
+        self.assertIn("Kept", self.path.read_text())
+        self.wait_for("document.querySelector('#export-state').textContent === 'Export current'")
+
+    def test_the_choices_of_a_conflict_say_when_the_server_does_not_answer(self):
+        self.open_diagram()
+        self.evaluate("DiagramEditor.commit('mine', d => { d.nodes[0].text = 'Mine'; })")
+        self.path.write_text(self.path.read_text().replace("Input", "Theirs"))
+        self.evaluate("DiagramEditor.save(false)")
+        self.wait_for("DiagramEditor.state.blocked === 'conflict'")
+        self.evaluate("window.fetch = () => Promise.reject(new TypeError('Failed to fetch'))")
+        for choice, message in (("Load theirs", "Could not load the file"), ("Keep mine", "Keep mine failed")):
+            with self.subTest(choice=choice):
+                self.evaluate("document.querySelector('#status').click()")
+                self.evaluate(f"""[...document.querySelectorAll('#banner button')]
+                  .find(b => b.textContent === {json.dumps(choice)}).click()""")
+                self.wait_for(f"document.querySelector('#banner .msg').textContent.startsWith({json.dumps(message)})")
+
     def test_an_export_already_running_is_retried_once(self):
         from trazo import diagram_editor
         from trazo.local_server import Conflict
