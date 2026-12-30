@@ -56,7 +56,7 @@ class AbbreviationTests(unittest.TestCase):
                 self.assertEqual(abbreviations.render(text, DEFAULTS["abbreviations"]), text)
 
     def test_code_that_names_a_comment_mark_hides_nothing(self):
-        for code in ("A page opens a comment with `<!--`.", "```html\n<!--\n```", "~~~\n\n<!--\n\n~~~"):
+        for code in ("A page opens a comment with `<!--`.", "```<!--``` opens a comment.", "```html\n<!--\n```", "~~~\n\n<!--\n\n~~~"):
             with self.subTest(code=code):
                 self.assertEqual([entry["term"] for entry in abbreviations.entries(code + "\n\n" + LIST)], ["AUC", "CI"])
         for comment in ("<!-- one ` mark -->", "<!--\n```\n-->"):

@@ -29,7 +29,7 @@ VALUES_HINT = PROJECT.command_hint("values")
 KEY_PATTERN = r"\{\{v:([A-Za-z0-9_.\-]+)(?:\|([A-Za-z0-9_.\-]+))?\}\}"
 PLACEHOLDER = re.compile(KEY_PATTERN)
 INLINE_CODE = re.compile(r"(?P<ticks>`+)(?:(?!(?P=ticks)).)+?(?P=ticks)")
-FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
 
 
 class ValuesError(RuntimeError):

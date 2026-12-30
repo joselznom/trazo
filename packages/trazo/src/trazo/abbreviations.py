@@ -19,7 +19,7 @@ from .project import PROJECT
 from .submission_check import COMMENT, prose, relative, section_place, sections
 
 TOKEN = r"[A-Za-z][A-Za-z0-9]*(?:-\d+)*"
-FENCE = (r"(?m:^)[^\S\n]*(?P<run>(?P<mark>[`~])(?P=mark){2,}).*"
+FENCE = (r"(?m:^)[^\S\n]*(?P<run>(?P<mark>[`~])(?P=mark){2,})(?:(?<=~)|(?![^\n]*`)).*"
          r"(?:\n(?:.*\n)*?[^\S\n]*(?P=run)(?P=mark)*[^\S\n]*(?=\n|\Z)|[\s\S]*)")
 CODE_OR_COMMENT = re.compile(rf"(?P<fence>{FENCE})|{INLINE_CODE.pattern}|(?P<comment>{COMMENT.pattern})")
 

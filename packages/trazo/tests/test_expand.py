@@ -44,6 +44,8 @@ class SubstitutionTests(unittest.TestCase):
         text = "`{{v:a.n}}` {{v:a.n}}\n```\n{{v:nope}}\n```\n{{v:b.rate}}"
         self.assertEqual(expand.substitute(text, self.values),
                          "`{{v:a.n}}` 1,000\n```\n{{v:nope}}\n```\n0.77%")
+        self.assertEqual(expand.substitute("```x``` is {{v:a.n}}.\n\n{{v:b.rate}}", self.values),
+                         "```x``` is 1,000.\n\n0.77%")
 
     def test_marked_values_get_spans_outside_tables(self):
         text = "n = {{v:a.n}}\n\n| x |\n|---|\n| {{v:a.n}} |"
