@@ -44,15 +44,10 @@ def static_file(url: str) -> Path | None:
     from . import preview
     path = unquote(urlparse(url).path).lstrip("/")
     parts = path.split("/")
-    if any(p in ("", ".", "..") or p.startswith(".") for p in parts) or "\\" in path or "\0" in path:
-        return None
     if path in {f"{name}.html" for name in preview.DOCS}:
         return local_file(preview.OUT_DIR, path)
     elif len(parts) == 3 and parts[0] == "__assets" and parts[1] in ("app", "preview", "diagram", "table"):
-        if parts[1] == "preview" and parts[2].startswith("table-editor."):
-            return local_file(ASSETS_DIR, "table/" + parts[2].replace("table-editor.", "editor.", 1))
-        else:
-            return local_file(ASSETS_DIR, parts[1] + "/" + parts[2])
+        return local_file(ASSETS_DIR, parts[1] + "/" + parts[2])
     elif len(parts) == 2 and f"/{parts[0]}/" == FONT_URL:
         return local_file(PROJECT.path("figure_fonts"), parts[1])
     elif any(path.startswith(PROJECT.relative(key).strip("/") + "/") for key in (
@@ -144,7 +139,7 @@ def decorate_page(page, counts=None, stamp=False, version=None):
     builds = {name: PROJECT.config["documents"][name]["docx"] if PROJECT.document_build(name) is not None else ""
               for name in PROJECT.documents}
     # submission_parts: documents the preview shows under its Submission menu.
-    config = json.dumps({"kind": PROJECT.config["kind"], "titles": PROJECT.titles, "number_prefixes": PROJECT.number_prefixes, "builds": builds,
+    config = json.dumps({"kind": PROJECT.config["kind"], "titles": PROJECT.titles, "builds": builds,
                          "submission_parts": PROJECT.submission_parts,
                          "separate_title_page": separate_title_page(PROJECT),
                          "paths": {key: PROJECT.relative(key) for key in (
@@ -154,7 +149,6 @@ def decorate_page(page, counts=None, stamp=False, version=None):
     # the fonts early so text does not reflow when they arrive.
     shared = (f'<script>window.TRAZO_CONFIG = {config};'
               'window.PREVIEW_TITLES = window.TRAZO_CONFIG.titles;'
-              'window.PREVIEW_NUMBER_PREFIXES = window.TRAZO_CONFIG.number_prefixes;'
               + (f'window.PREVIEW_COUNTS = {json.dumps(counts).replace("</", "<" + chr(92) + "/")};'
                  if counts is not None else "") + '</script>'
               '<link rel="expect" href="#pk-shell-ready" blocking="render">'

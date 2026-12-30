@@ -52,8 +52,7 @@ class EditorTests(Restore):
         status, page = self.call("/tables")
         self.assertEqual(status, 200)
         self.assertIn("/__assets/table/editor.js", page)
-        self.assertEqual(self.call("/__assets/preview/table-editor.js"),
-                         self.call("/__assets/table/editor.js"))
+        self.assertEqual(self.call("/__assets/table/editor.js")[0], 200)
         self.assertIn("window.PREVIEW_TITLES", page)
         table.render_all()  # status "stale" until the Markdown is rendered
         status, tables = self.call("/__tables")
