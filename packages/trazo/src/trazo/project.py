@@ -86,7 +86,7 @@ overrides the defaults below; unknown keys are errors so typos show up.
                                   # references, keywords (maximum number)
 
     [browser]
-    chrome = ""                   # empty: $TRAZO_CHROME, legacy [diagrams], common paths
+    chrome = ""                   # empty: [diagrams], common paths; $TRAZO_CHROME wins
 
     [crossref]
     engine = "trazo"           # trazo numbers figures, tables and sections
@@ -241,13 +241,18 @@ class ConfigError(Exception):
 
 def find_root(start: Path | None = None) -> Path | None:
     """The project root: $TRAZO_ROOT or the nearest folder with trazo.toml."""
-    here = Path(os.environ.get("TRAZO_ROOT") or start or os.getcwd()).resolve()
-    for folder in (here, *here.parents):
-        if (folder / CONFIG_NAME).is_file():
-            return folder
-        if os.environ.get("TRAZO_ROOT"):
-            return here
-    return None
+    if configured := os.environ.get("TRAZO_ROOT"):
+        return Path(configured).resolve()
+    here = Path(start or os.getcwd()).resolve()
+    return next((folder for folder in (here, *here.parents) if (folder / CONFIG_NAME).is_file()), None)
+
+
+CHOICES = {
+    "kind": ("article", "report"),
+    "abbreviations.style": ("table", "list", "inline"),
+    "submission.title_page": ("manuscript", "separate"),
+    "submission.declarations": ("end", "separate", "form"),
+}
 
 
 def merge(base: dict[str, Any], extra: dict[str, Any], where: str = "") -> dict[str, Any]:
@@ -291,30 +296,20 @@ def merge(base: dict[str, Any], extra: dict[str, Any], where: str = "") -> dict[
             if not isinstance(value, bool):
                 raise ConfigError(f"{CONFIG_NAME}: {name} must be a boolean")
             merged[key] = value
-        elif name == "abbreviations.style":
-            if value not in ("table", "list", "inline"):
-                raise ConfigError(f"{CONFIG_NAME}: {name} must be table, list or inline")
-            merged[key] = value
-        elif name == "kind":
-            if not isinstance(value, str) or value not in ("article", "report"):
-                raise ConfigError(f'{CONFIG_NAME}: kind must be "article" or "report"')
+        elif name in CHOICES:
+            if value not in CHOICES[name]:
+                raise ConfigError(f"{CONFIG_NAME}: {name} must be one of {', '.join(CHOICES[name])}")
             merged[key] = value
         elif name == "crossref.engine":
             if value != "trazo":
                 raise ConfigError(f'{CONFIG_NAME}: {name} must be "trazo" (pandoc-crossref is not supported)')
-            merged[key] = value
-        elif name in ("submission.title_page", "submission.declarations"):
-            choices = ("manuscript", "separate") if key == "title_page" else ("end", "separate", "form")
-            if value not in choices:
-                raise ConfigError(f"{CONFIG_NAME}: {name} must be one of {', '.join(choices)}")
             merged[key] = value
         elif name == "submission.output":
             if not isinstance(value, str) or not value.strip():
                 raise ConfigError(f"{CONFIG_NAME}: {name} must be a nonempty path string")
             merged[key] = value
         elif name == "build.env":
-            if not isinstance(value, dict) or not all(
-                    isinstance(item, str) and env_name for env_name, item in value.items()):
+            if not all(isinstance(item, str) and env_name for env_name, item in value.items()):
                 raise ConfigError(f"{CONFIG_NAME}: {name} must be a table of strings")
             merged[key] = dict(value)
         elif name == "build.steps":
@@ -379,8 +374,8 @@ def build_steps(value: Any) -> list[dict[str, Any]]:
         if name in names:
             raise ConfigError(f"{CONFIG_NAME}: {where}: the name is used twice")
         names.add(name)
-        step = {"name": name, "run": [], "inputs": [], "outputs": [], "before": "expand",
-                "after": "", "documents": [], "when": "build", "check": []}
+        step = {"name": name, "run": [], "before": raw.get("before", "expand"), "after": "",
+                "when": raw.get("when", "build"), "check": []}
         for key in ("run", "check"):
             if key in raw:
                 step[key] = command_list(raw[key], f"{where}.{key}")
@@ -397,15 +392,12 @@ def build_steps(value: Any) -> list[dict[str, Any]]:
             if "before" in raw or raw["after"] != "docx":
                 raise ConfigError(f'{CONFIG_NAME}: {where}.after must be "docx" (and no before)')
             step["after"], step["before"] = "docx", ""
-        elif "before" in raw and raw["before"] not in STEP_SLOTS:
+        elif step["before"] not in STEP_SLOTS:
             raise ConfigError(f"{CONFIG_NAME}: {where}.before must be one of {', '.join(STEP_SLOTS)}")
-        else:
-            step["before"] = raw.get("before", "expand")
         if step["documents"] and not step["after"]:
             raise ConfigError(f'{CONFIG_NAME}: {where}.documents needs after = "docx"')
-        if raw.get("when", "build") not in ("build", "submission", "manual"):
+        if step["when"] not in ("build", "submission", "manual"):
             raise ConfigError(f"{CONFIG_NAME}: {where}.when must be build, submission or manual")
-        step["when"] = raw.get("when", "build")
         if name in ("values", "tables") and (step["after"] or step["when"] != "build"):
             raise ConfigError(f"{CONFIG_NAME}: {where} replaces a stage: it cannot set after or when")
         steps.append(step)
@@ -446,8 +438,7 @@ class Project:
 
     def document_files(self, name: str) -> list[Path]:
         """Ordered Markdown sources, including declarations appended to the manuscript."""
-        return list(dict.fromkeys(path for folder in self.document_roots(name)
-                                  for path in sorted(folder.glob("*.md"))))
+        return [path for folder in self.document_roots(name) for path in sorted(folder.glob("*.md"))]
 
     def source_document(self, paths) -> str | None:
         resolved = [Path(path).resolve() for path in paths]
@@ -535,15 +526,13 @@ class Project:
     def relative(self, key: str) -> str:
         return self.config["paths"][key]
 
-    def chrome(self) -> str:
-        """The Chrome (or Chromium) executable used for diagrams: the configured
-        one, an installed one, else the one `trazo setup` downloaded; "" if none."""
-        configured = (os.environ.get("TRAZO_CHROME") or self.config["browser"]["chrome"]
-                      or self.config["diagrams"]["chrome"])
-        if configured:
-            return configured
-        from . import machine  # imports this module, so only now
-        return machine.find_chrome()[0]
+    def chrome(self) -> tuple[str, str]:
+        """The path of Chrome (or Chromium) and where it was found ("" if none)."""
+        from . import machine  # it imports this module
+        env = os.environ.get("TRAZO_CHROME")
+        if configured := env or self.config["browser"]["chrome"] or self.config["diagrams"]["chrome"]:
+            return machine.command_path(configured, self.root), "TRAZO_CHROME" if env else "project setting"
+        return machine.find_chrome()
 
 
 # Loaded once on import; the CLI reports LOAD_ERROR before running a command.

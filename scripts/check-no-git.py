@@ -40,7 +40,7 @@ def main() -> int:
     assert os.environ.get("TRAZO_DEV"), "set TRAZO_DEV to this checkout's packages/trazo"
     with tempfile.TemporaryDirectory(prefix="trazo-no-git-") as folder:
         project = Path(folder) / "paper"
-        new.paper_create(project, kind="article", example=True, title="A paper without git")
+        new.create(project, kind="article", example=True, title="A paper without git")
         probe = subprocess.run(["git", "-C", str(project), "rev-parse"], capture_output=True)
         assert probe.returncode != 0, f"{project} is inside a git repository"
 

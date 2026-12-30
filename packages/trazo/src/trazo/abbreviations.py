@@ -14,7 +14,10 @@ from bisect import bisect_right
 from html import escape
 from html.parser import HTMLParser
 
+from .expand import include_lines, resolve_include, table_lines
+from .markdown_code import blank
 from .project import PROJECT
+from .submission_check import prose, relative, section_place, sections
 
 TOKEN = r"[A-Za-z][A-Za-z0-9]*(?:-\d+)*"
 
@@ -43,24 +46,15 @@ def is_section(section):
 
 
 def lists(text):
-    from .submission_check import sections
     return [section for section in sections(mask(text)) if is_section(section)]
 
 
 def mask(text):
-    from .expand import fenced_lines
-    text = re.sub(r"<!--[\s\S]*?(?:-->|$)", lambda match: re.sub(r"[^\n]", " ", match[0]), text)
-    return "".join(re.sub(r"[^\n]", " ", line) if literal else line
-                   for line, literal in fenced_lines(text.splitlines(keepends=True)))
-
-
-def parse(text):
-    found, unreadable, _ = parsed_lists(text)
-    return found, unreadable
+    return blank(text, "fence", "comment")
 
 
 def parsed_lists(text):
-    """parse(text), and lists(text) too."""
+    """The entries of the lists in `text`, the sections that could not be read, and lists(text)."""
     masked = mask(text)
     found, unreadable, listed = [], [], lists(text)
     uncommented = None
@@ -94,15 +88,11 @@ def parsed_lists(text):
                         paragraphs.append(line[4:].strip() if line.startswith("    ") else line[1:].strip())
                         index += 1
                     elif not line.strip():
-                        following = index + 1
-                        while following < len(lines) and not lines[following].strip():
-                            following += 1
-                        if following < len(lines) and re.match(r"^(?: {4}|\t)", lines[following]):
-                            paragraphs.append("")
-                            index = following
-                        else:
-                            index = following
+                        while index < len(lines) and not lines[index].strip():
+                            index += 1
+                        if index == len(lines) or not re.match(r"^(?: {4}|\t)", lines[index]):
                             break
+                        paragraphs.append("")
                     else:
                         break
                 definitions.append("\n".join(paragraphs).strip())
@@ -116,7 +106,7 @@ def parsed_lists(text):
             unreadable.append(section)
         else:
             if uncommented is None:
-                uncommented = re.sub(r"<!--[\s\S]*?(?:-->|$)", lambda match: re.sub(r"[^\n]", " ", match[0]), text)
+                uncommented = blank(text, "comment")
             # This list's text without its entries: copying the whole
             # document once per entry made a long list slow.
             base = section["body"]
@@ -130,7 +120,7 @@ def parsed_lists(text):
 
 
 def entries(text, sort=True):
-    found, _ = parse(text)
+    found, _, _ = parsed_lists(text)
     return sorted(found, key=lambda entry: "".join(letter for letter in entry["term"].casefold()
                                                   if letter.isalpha())) if sort else found
 
@@ -167,19 +157,14 @@ def render(text, settings):
         for index, entry in enumerate(ordered):
             replacements.append((entry["start"], entry["end"], body + "\n\n" if index == 0 else ""))
     replacements.sort()
-    if all(before[1] <= after[0] for before, after in zip(replacements, replacements[1:])):
-        pieces, last = [], 0  # one copy of a long document, not one per entry
-        for start, end, body in replacements:
-            pieces += [text[last:start], body]
-            last = end
-        return "".join(pieces) + text[last:]
-    for start, end, body in reversed(replacements):  # a list inside another one's entries
-        text = text[:start] + body + text[end:]
-    return text
+    pieces, last = [], 0  # one copy of a long document, not one per entry
+    for start, end, body in replacements:
+        pieces += [text[last:start], body]
+        last = end
+    return "".join(pieces) + text[last:]
 
 
 def clean(text, objects=False):
-    from .submission_check import prose
     text = prose(text)
     patterns = [r"<!--[\s\S]*?-->", r"\[(?:PLACEHOLDER|TODO|TBD)\b[^\]]*\]",
                 r"\$\$[\s\S]*?\$\$|\$[^$\n]+\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]",
@@ -191,7 +176,6 @@ def clean(text, objects=False):
         patterns = [r"!\[(?:[^\[\]]|\[[^\]]*\])*\]\([^)]*\)(?:\{[^}]*\})?",
                     r"(?ms)^:{3,}\s*\{[^}]*\.table-note[^}]*\}.*?^:{3,}\s*$",
                     r"(?m)^\s*\|.*$", r"(?m)^\s*(?:Table:?|Figure:?|:)\s+.*$", *patterns]
-        from .expand import table_lines
         lines = text.splitlines(keepends=True)
         covered = table_lines(lines)
         text = "".join(re.sub(r"[^\n]", " ", line) if index in covered else line for index, line in enumerate(lines))
@@ -233,19 +217,20 @@ def canonical(token, known):
 
 
 def document_sources(project, name):
-    from .expand import resolve_include
     result = []
 
     def visit(path, stack=()):
         if path.resolve() in stack:
             raise ValueError(f"circular include: {path}")
         text = path.read_text(encoding="utf-8")
-        start = 0
-        from .submission_check import prose
-        for match in re.finditer(r"(?m)^!include (.+)$", prose(text)):
-            result.append((path, text[start:match.start()], text.count("\n", 0, start)))
-            visit(resolve_include(text[match.start(1):match.end(1)], path), (*stack, path.resolve()))
-            start = match.end()
+        start = line_start = 0
+        for line, target in include_lines(text):
+            line_end = line_start + len(line)
+            if target is not None:
+                result.append((path, text[start:line_start], text.count("\n", 0, start)))
+                visit(resolve_include(target, path), (*stack, path.resolve()))
+                start = line_end
+            line_start = line_end + 1
         result.append((path, text[start:], text.count("\n", 0, start)))
 
     for path in project.document_files(name):
@@ -259,10 +244,6 @@ def document_text(project, name):
 
 def check(project, name):
     from . import counts, frontmatter
-    from .submission_check import section_place, sections
-    def relative(path):
-        path = path.resolve()
-        return path.relative_to(project.root).as_posix() if path.is_relative_to(project.root) else str(path)
     sources = document_sources(project, name)
     text = "\n\n".join(chunk for _, chunk, _ in sources)
     spans, start = [], 0
@@ -278,7 +259,7 @@ def check(project, name):
                 "doc": name, "edit": project.source_document([path]) is not None, **section_place(section)}
 
     settings = project.config["abbreviations"]
-    listed, unreadable = parse(text)
+    listed, unreadable, list_sections = parsed_lists(text)
     if settings["sort"]:
         listed.sort(key=lambda entry: "".join(letter for letter in entry["term"].casefold() if letter.isalpha()))
     findings = [{"status": "warn", "label": "Abbreviations list could not be read", "value": section["heading"],
@@ -298,7 +279,7 @@ def check(project, name):
             active.pop()
         active.append(section)
         ancestry.append(tuple(active))
-    for section in lists(text):
+    for section in list_sections:
         masked = masked[:section["start"]] + re.sub(r"[^\n]", " ", masked[section["start"]:section["end"]]) + masked[section["end"]:]
     matches = list(tokens(masked, known))
     used = {canonical(match[0], known) for match in matches}
@@ -324,11 +305,7 @@ def check(project, name):
             region = "main"
         regions[region].append((match[0], first_use, match.start(), place))
     if name == next(iter(project.documents)) and not regions["abstract"]:
-        try:
-            metadata = frontmatter.read_metadata()
-        except frontmatter.MetadataError:
-            metadata = {}
-        abstract = clean(str(metadata.get("abstract", "")))
+        abstract = clean(str(frontmatter.read_metadata().get("abstract", "")))
         metadata_path = project.path("metadata")
         raw_metadata = metadata_path.read_text(encoding="utf-8") if metadata_path.is_file() else ""
         abstract_key = re.search(r"(?m)^abstract\s*:", raw_metadata)

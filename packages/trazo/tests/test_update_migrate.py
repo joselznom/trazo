@@ -61,6 +61,16 @@ class LegacyUpdateTest(LegacyPaperTest):
                 self.assertEqual(manifest.read(self.paper)["template"], "v0.1.0")
                 self.assertTrue((self.paper / ".build/steps.json").is_file())
 
+    def test_a_gitignore_that_is_not_utf_8_is_extended_and_keeps_its_bytes(self):
+        original = "# Años\r\nnotes/\n".encode("latin-1")
+        (self.paper / ".gitignore").write_bytes(original)
+        update.update(self.paper)
+        extended = (self.paper / ".gitignore").read_bytes()
+        self.assertTrue(extended.startswith(original), extended)
+        for entry in (b".trazo/locks/", b".trazo/build/", b".trazo/review/"):
+            self.assertEqual(extended.splitlines().count(entry), 1, entry)
+        self.assertEqual(self.read(".trazo/review/comments.json"), "[]")
+
     def test_review_state_already_in_dot_trazo_keeps_the_old_one_whole(self):
         self.write(".trazo/review/comments.json", "[1]")
         self.write("notes/review/history.json", "{}")

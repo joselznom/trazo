@@ -1,9 +1,9 @@
 """MCP server for the desktop apps (Claude, ChatGPT): `trazo mcp`.
 
 JSON-RPC 2.0 over stdio, one message per line (the MCP stdio transport).
-It answers initialize at once and builds nothing at start. Every tool takes
-`project`, the absolute path of the paper folder, because the app decides
-the process's working folder.
+It answers initialize at once and builds nothing at start. The tools that
+work on an existing paper take `project`, the absolute path of its folder,
+because the app decides the process's working folder.
 
 trazo reads its project once, on import (trazo.project.PROJECT), so
 SUBPROCESS_TOOLS run `python -P -m trazo` in the project folder
@@ -26,7 +26,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import __version__, machine, tool_setup, updates
+from . import __version__, machine, paper_template, updates
 from .mcp_calls import Calls, ToolError, load
 from .mcp_preview import Previews, serve_child
 from .mcp_tools import INSTRUCTIONS, TOOLS
@@ -39,9 +39,9 @@ SUBPROCESS_TOOLS = ("build", "check", "doctor", "paper_create", "paper_update", 
 
 
 def setup_status(args):
-    """The setup report. Stricter than plugin/session-start.sh, which checks
-    only the install and its version: `next` is "setup" also without uv or
-    Pandoc (unless the project sets commands.pandoc) or machine.json. When
+    """The setup report. Stricter than plugin/session-start.sh: `next` is
+    "setup" also without uv or Pandoc (unless the project sets
+    commands.pandoc) or when machine.json cannot be read. When
     the install or the latest release (trazo.updates, asked every time) is
     newer than the plugin, `next` is "plugin": setup would install the older
     trazo. Once the rest is current, "paper" when the project's template is
@@ -53,17 +53,12 @@ def setup_status(args):
     uv, uv_where = machine.resolve_tool("uv")
     pandoc_command, pandoc_where = machine.resolve_pandoc(project.config["commands"]["pandoc"])
     pandoc = shutil.which(pandoc_command[0]) or ""
-    if os.environ.get("TRAZO_CHROME"):
-        chrome, chrome_where = project.chrome(), "TRAZO_CHROME"
-    elif project.config["browser"]["chrome"] or project.config["diagrams"]["chrome"]:
-        chrome, chrome_where = project.chrome(), "project setting"
-    else:
-        chrome, chrome_where = machine.find_chrome()
+    chrome, chrome_where = project.chrome()
     data = machine.read()
     have, ship = machine.release_key(installed), machine.release_key(plugin)
     latest = updates.latest_release(root) if ship else ""  # unordered against an unknown version
     out = machine.release_key(latest)
-    paper = tool_setup.paper_status(project.root) if project.found else None
+    paper = paper_template.paper_status(project.root) if project.found else None
     # Both apps share the install: a newer one came from the other app's plugin.
     if ship and ((have and have > ship) or (out and out > ship)):
         next_step = "plugin"
@@ -83,7 +78,7 @@ def setup_status(args):
         "uv": {"found": bool(uv), "path": uv or None, "where": uv_where or None},
         "pandoc": {"found": bool(pandoc), "path": pandoc or None, "command": pandoc_command,
                    "where": (pandoc_where or "PATH") if pandoc else None},
-        "chrome": {"found": bool(chrome), "path": chrome or None, "where": chrome_where if chrome else None},
+        "chrome": {"found": bool(shutil.which(chrome)), "path": chrome or None, "where": chrome_where if chrome else None},
         "machine": {"written": data.get("written"), "trazo": data.get("trazo")} if data else None,
         "paper": paper,
         "next": next_step,
@@ -119,10 +114,7 @@ def build(args, run):
 
 def check(args, run):
     project = load(args)
-    result = run(project, "submission", "check", "--json")
-    if result.returncode:
-        raise ToolError(result.stderr.strip() or f"trazo submission check exited with {result.returncode}")
-    return json.loads(result.stdout)
+    return json_result(run(project, "submission", "check", "--json"), "submission check")
 
 
 def json_result(result: subprocess.CompletedProcess, command: str):

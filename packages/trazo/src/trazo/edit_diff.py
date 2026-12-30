@@ -29,6 +29,7 @@ from difflib import SequenceMatcher
 from itertools import accumulate
 
 from .expand import INCLUDE_PREFIX, INLINE_CODE, PLACEHOLDER, UNMARKABLE, markable_lines
+from .markdown_code import fenced_lines
 from .preview_edits import markdown_context
 from .preview_locate import HEADING
 from .raw_markdown import CITATION, MARKER, NO_BLOCK_MARK, RULE, SETEXT, beside_figure, raw_spans
@@ -180,6 +181,7 @@ class Lines:
         # line before Pandoc does (sections, the abstract's keywords, the
         # abbreviation list): a span there would change what it reads.
         context = markdown_context(text)
+        self.fenced = [literal for _, literal in fenced_lines(self.lines)]
         self.prose = markable_lines(self.lines)
         for start, end in raw_spans(context):
             first, last = self.line_of(start), self.line_of(end - 1)

@@ -10,7 +10,6 @@ import copy
 import json
 import mimetypes
 import re
-import subprocess
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -35,7 +34,7 @@ def pandoc(data, *flags):
     try:
         result = pandoc_run.run(list(flags), input=data, timeout=120,
                                 command=PROJECT.command("pandoc"), cwd=PROJECT.root)
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except OSError as exc:
         raise RequestError(f"could not export with Pandoc: {exc}") from exc
     if result.returncode:
         raise RequestError(result.stderr.decode("utf-8", errors="replace").strip() or "Pandoc export failed")

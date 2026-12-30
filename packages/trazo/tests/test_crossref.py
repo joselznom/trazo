@@ -1,6 +1,5 @@
 """trazo's cross-reference pass reproduces pandoc-crossref (trazo.crossref)."""
 
-import json
 import os
 import re
 import shutil
@@ -208,15 +207,13 @@ class References(unittest.TestCase):
         self.assertEqual([c["citationId"] for c in inlines[-1]["c"][0]], ["smith2020"])
 
     def test_link_references(self):
-        for options, keys in (({"link_references": True}, {}), ({}, {"linkReferences": meta(True)})):
-            with self.subTest(options=options):
-                blocks = [figure(f"fig:{name}", name) for name in "abc"]
-                out = crossref.apply(doc(*blocks, para(cite("fig:a", "fig:b", "fig:c")), **keys), **options)
-                inlines = out["blocks"][-1]["c"]
-                self.assertEqual(inlines[0], {"t": "Str", "c": f"Figure{NBSP}"})
-                self.assertEqual(inlines[1], {"t": "Link", "c": [["", [], []], text("1"), ["#fig:a", ""]]})
-                self.assertEqual(inlines[2], {"t": "Str", "c": "-"})
-                self.assertEqual(inlines[3]["c"][2], ["#fig:c", ""])
+        blocks = [figure(f"fig:{name}", name) for name in "abc"]
+        out = crossref.apply(doc(*blocks, para(cite("fig:a", "fig:b", "fig:c")), linkReferences=meta(True)))
+        inlines = out["blocks"][-1]["c"]
+        self.assertEqual(inlines[0], {"t": "Str", "c": f"Figure{NBSP}"})
+        self.assertEqual(inlines[1], {"t": "Link", "c": [["", [], []], text("1"), ["#fig:a", ""]]})
+        self.assertEqual(inlines[2], {"t": "Str", "c": "-"})
+        self.assertEqual(inlines[3]["c"][2], ["#fig:c", ""])
 
     def test_references_inside_captions_and_notes(self):
         caption = figure("fig:a", "A")
@@ -318,19 +315,11 @@ class References(unittest.TestCase):
         self.assertEqual([w.split(" option ")[1].split(";")[0] for w in warnings],
                          ["chapters", "numberSections", "autoSectionLabels", "eqnBlockTemplate"])
         self.assertTrue(warnings[0].endswith("option chapters"))
-        self.assertTrue(set(crossref.UNSUPPORTED_OPTIONS).isdisjoint(crossref.SUPPORTED_OPTIONS))
+        self.assertTrue(set(crossref.UNSUPPORTED_OPTIONS).isdisjoint({*crossref.DEFAULTS, "linkReferences"}))
 
     def test_unsupported_pandoc_version_is_refused(self):
         with self.assertRaisesRegex(crossref.CrossrefError, "pandoc-api-version 1.23"):
             crossref.apply({"pandoc-api-version": [1, 22, 2], "meta": {}, "blocks": []})
-
-    def test_input_is_not_changed(self):
-        source = doc(figure("fig:a", "A"), para(cite("fig:a")))
-        before = json.dumps(source)
-        self.assertIsNot(crossref.apply(source), source)
-        self.assertEqual(json.dumps(source), before)
-        self.assertIs(crossref.apply(source, in_place=True), source)
-        self.assertNotEqual(json.dumps(source), before)
 
 
 class Runner(unittest.TestCase):
@@ -389,9 +378,6 @@ args = sys.argv[1:]
 stage = 1 if "--to=json" in args else 2
 behaviour = os.environ.get(f"FAKE_STAGE{stage}", "ok")
 time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
-log = next((a.split("=", 1)[1] for a in args if a.startswith("--log=")), None)
-if log:
-    open(log, "w").write(json.dumps([{"stage": stage}]))
 print(f"stage {stage} ran", file=sys.stderr)
 if behaviour == "fail":
     sys.exit(5)
@@ -455,11 +441,6 @@ class RunnerStages(unittest.TestCase):
         result = self.run_fake(STAGE2="fail")
         self.assertEqual(result.returncode, 5)
         self.assertEqual(result.stderr, "stage 1 ran\nUndefined cross-reference: fig:none\nstage 2 ran\n")
-
-    def test_log_covers_both_stages(self):
-        result = self.run_fake("--log=pandoc-log.json")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(json.loads((self.folder / "pandoc-log.json").read_text()), [{"stage": 1}, {"stage": 2}])
 
     def test_timeout_is_for_the_whole_run(self):
         with self.assertRaises(subprocess.TimeoutExpired):

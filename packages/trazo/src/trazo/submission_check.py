@@ -36,17 +36,14 @@ import re
 from pathlib import Path
 
 from . import counts, frontmatter
-from .expand import Values, expand_file, fenced_lines, include_lines, resolve_include, substitute
+from .expand import Values, expand_file, include_lines, includes, resolve_include, substitute
+from .markdown_code import CODE_SPAN, COMMENT, blank, fenced_lines
 from .project import PROJECT
 
 # A marker and its text up to the closing bracket, across lines; the text
 # may hold bracketed spans such as citations.
 PLACEHOLDER = re.compile(r"\[(?:PLACEHOLDER|TODO|TBD)\b(?:[^\[\]]|\[[^\[\]]*\])*\]")
 HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$", re.MULTILINE)
-# An inline code span: a run of backticks up to the same run, within a paragraph.
-INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\1(?!`)")
-COMMENT = re.compile(r"<!--[\s\S]*?(?:-->|$)")
-IMAGE = re.compile(r"!\[(?:[^\[\]]|\[[^\[\]]*\])*\]\(\s*<?([^)\s>]+)")
 TITLE_PAGE = {"manuscript": "In the manuscript", "separate": "Separate file"}
 DECLARATIONS = {"end": "At the end of the manuscript", "separate": "Separate file",
                 "form": "In the journal's form only"}
@@ -57,10 +54,10 @@ LIMIT_SETTING = "Limit set in trazo.toml [limits]"
 
 def prose(text):
     """`text` with fenced and inline code blanked, offsets and lines kept."""
-    blank = lambda value: re.sub(r"[^\n]", " ", value)  # noqa: E731
-    text = "".join(blank(line) if literal else line
+    hide = lambda value: re.sub(r"[^\n]", " ", value)  # noqa: E731
+    text = "".join(hide(line) if literal else line
                    for line, literal in fenced_lines(text.splitlines(keepends=True)))
-    return INLINE_CODE.sub(lambda match: blank(match[0]), text)
+    return CODE_SPAN.sub(lambda match: hide(match[0]), text)
 
 
 def sections(text):
@@ -126,16 +123,6 @@ def read(path):
     return Path(path).read_text(encoding="utf-8", errors="replace")
 
 
-def includes(path):
-    """The files a source includes, as `trazo expand` resolves them."""
-    for _, target in include_lines(read(path)):
-        if target is not None:
-            try:
-                yield resolve_include(target, path)
-            except FileNotFoundError:
-                continue  # the build reports it
-
-
 def sources():
     """[(path, document, editable)]: every document's Markdown files (with
     their includes, depth first) and the declarations, in document order.
@@ -160,6 +147,23 @@ def sources():
     return found
 
 
+def shown_includes(path, text, start=0, end=None):
+    """The files that part of the `text` of `path` includes outside comments."""
+    shown = blank(text, "comment")[start:end]
+    return [resolve_include(target, path) for _, target in include_lines(shown) if target is not None]
+
+
+def included_files(path, section, text):
+    """The files whose text all goes into `section` of `path`, for sources
+    that expand. An include that brings a heading of the section's level or
+    higher ends the section."""
+    for child in shown_includes(path, text, section["start"], section["end"]):
+        if any(inner["level"] <= section["level"] for inner in sections(expand_file(child))):
+            return
+        pending = [child]
+        while pending:
+            yield (shown := pending.pop())
+            pending += shown_includes(shown, read(shown))
 
 
 def report(manuscript_counts=None, fields=False):
@@ -280,6 +284,7 @@ def report(manuscript_counts=None, fields=False):
         edit_meta() if keywords else f"Add keywords to {meta['file']}", **meta_keywords)
 
     declared = {}  # path -> the (start, end) of its decl- sections
+    reported_with_declaration: set[Path] = set()
     items = group("declarations", "Declarations")
     for path, name, editable in files:
         text = texts[path]
@@ -300,6 +305,8 @@ def report(manuscript_counts=None, fields=False):
             form = settings["declarations"] == "form" or "form-only" in section["classes"]
             na = re.fullmatch(r"not applicable\.?", words, re.IGNORECASE)
             mark = PLACEHOLDER.search(body)
+            if mark:
+                reported_with_declaration.update(child.resolve() for child in included_files(path, section, text))
             status, detail = (("error", expansion_error) if expansion_error else ("error", "Empty") if not words
                               else ("error", "Contains a placeholder") if mark
                               else ("info", FORM) if form else ("ok", "Not applicable" if na else "Filled"))
@@ -314,6 +321,8 @@ def report(manuscript_counts=None, fields=False):
     items = group("placeholders", "Placeholders")
     metadata_path = PROJECT.path("metadata")
     for path, name, editable in [*files, (metadata_path, titled, False)]:
+        if path.resolve() in reported_with_declaration:
+            continue
         if path not in texts:
             if not path.is_file():
                 continue

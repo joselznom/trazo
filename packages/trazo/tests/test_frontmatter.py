@@ -81,6 +81,18 @@ class FrontmatterTests(unittest.TestCase):
         self.assertIn("\nHospital\n", text)
         self.assertNotIn("^", text)
 
+    def test_an_orcid_links_to_its_record_however_it_was_pasted(self):
+        settings = {"paths": {"metadata": "metadata.yaml"}, "submission": {"title_page": "separate"}}
+        with patch.object(frontmatter, "PROJECT", Project(self.root, merge(DEFAULTS, settings), True)):
+            record = "https://orcid.org/0000-0002-1825-0097"
+            sandbox = "https://sandbox.orcid.org/0000-0002-1825-0097"
+            for pasted, link in (("0000-0002-1825-0097", record), ("orcid.org/0000-0002-1825-0097", record),
+                                 ("http://orcid.org/0000-0002-1825-0097", record), (record, record),
+                                 ("https://www.orcid.org/0000-0002-1825-0097", record), (sandbox, sandbox)):
+                with self.subTest(pasted=pasted):
+                    text = self.expanded({"author": [{"name": "Ana", "orcid": pasted}]}, document="title_page")
+                    self.assertIn(f"ORCID: Ana <{link}>", text)
+
     def test_plain_authors_and_absent_metadata_are_unchanged(self):
         original = self.source.read_text()
         self.assertEqual(expand.expand_files([self.source]), original)

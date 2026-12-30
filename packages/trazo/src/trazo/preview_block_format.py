@@ -14,7 +14,6 @@ underlined text; bold and italic are `**` and `*`.
 from __future__ import annotations
 
 import re
-import subprocess
 from html.parser import HTMLParser
 from typing import Any
 
@@ -246,7 +245,7 @@ def _toggled(request: dict[str, Any], text: str, source: str, spans: list[tuple[
                   for n, (ch, styles) in enumerate(chars)]
         if patched is None or _styled(patched, definitions, heading) != wanted:
             return None, on, "select all of the formatted text, or none of it"
-    except (OSError, subprocess.SubprocessError) as exc:
+    except OSError as exc:
         return None, False, f"could not check the result: {exc}"
     if [m[0] for m in atoms(patched)] != [m[0] for m in atoms(source)]:
         return None, on, "a locked element would change"

@@ -11,7 +11,7 @@ from unittest.mock import patch
 import _support  # noqa: F401  (sets TRAZO_ROOT first)
 from test_tool_setup import PANDOC_SCRIPT, run
 
-from trazo import machine, manifest, new, tool_setup, variants
+from trazo import machine, manifest, new, paper_template, tool_setup, variants
 
 SHIPPED = variants.Store().template
 
@@ -30,24 +30,24 @@ class PaperNoticeTests(unittest.TestCase):
 
     def test_an_older_paper_gets_the_notice(self):
         with_template(self.paper, "v0.0.1")
-        self.assertEqual(tool_setup.paper_notice(str(self.paper)),
+        self.assertEqual(paper_template.paper_notice(str(self.paper)),
                          f"paper: older template (v0.0.1; this trazo has {SHIPPED})")
 
     def test_a_current_or_newer_paper_gets_none(self):
-        self.assertIsNone(tool_setup.paper_notice(str(self.paper)))
+        self.assertIsNone(paper_template.paper_notice(str(self.paper)))
         with_template(self.paper, "v999.0.0")
-        self.assertIsNone(tool_setup.paper_notice(str(self.paper)))
+        self.assertIsNone(paper_template.paper_notice(str(self.paper)))
 
     def test_a_folder_whose_version_is_unknown_gets_none(self):
         # Not a paper; a paper without a manifest (made with Copier); a damaged manifest.
-        self.assertIsNone(tool_setup.paper_notice(str(self.folder)))
+        self.assertIsNone(paper_template.paper_notice(str(self.folder)))
         (self.paper / manifest.PATH).unlink()
-        self.assertIsNone(tool_setup.paper_notice(str(self.paper)))
+        self.assertIsNone(paper_template.paper_notice(str(self.paper)))
         (self.paper / manifest.PATH).write_text("{")
-        self.assertIsNone(tool_setup.paper_notice(str(self.paper)))
+        self.assertIsNone(paper_template.paper_notice(str(self.paper)))
         unreadable = '{"format": 1, "template": "latest", "answers": {}, "files": {}, "project": []}'
         (self.paper / manifest.PATH).write_text(unreadable)
-        self.assertIsNone(tool_setup.paper_notice(str(self.paper)))
+        self.assertIsNone(paper_template.paper_notice(str(self.paper)))
 
 
 @unittest.skipIf(os.name == "nt", "the fake Pandoc is a shell script")

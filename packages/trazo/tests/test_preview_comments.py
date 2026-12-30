@@ -178,6 +178,12 @@ class CommentTests(unittest.TestCase):
         with self.assertRaises(preview.CommentError):
             preview.change_comments({"op": "add", "doc": "nope", "comment": "x"})
 
+    def test_a_paragraph_after_a_line_that_starts_with_triple_backtick_code_is_located(self):
+        file = preview.PROJECT.document_files("manuscript")[0].relative_to(preview.ROOT).as_posix()
+        found = preview.locate_source({"file": file, "text": "Later words.",
+                                       "source": "```x``` is a flag.\n\nLater words.\n"})
+        self.assertEqual(found, {"file": file, "start_line": 3, "end_line": 3, "score": 1.0})
+
     def test_source_edits_stay_inside_document_folders(self):
         state = preview.get_source("manuscript/main/01_introduction.md")
         self.assertIn("{{v:cohort.n}}", state["text"])

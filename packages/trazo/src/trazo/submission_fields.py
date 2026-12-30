@@ -8,13 +8,13 @@ highlights some journals ask for: Pandoc renders the expanded Markdown
 
 import json
 import re
-import subprocess
 import tempfile
 from functools import lru_cache
 from pathlib import Path
 
 from . import counts, frontmatter, numbering, pandoc_run
-from .expand import Values, expand_file, fenced_lines, substitute
+from .expand import Values, expand_file, substitute
+from .markdown_code import code_lines
 from .project import PROJECT
 from .submission_check import HEADING, read, sections
 
@@ -34,12 +34,9 @@ def _plain(text, command, flags, numbers, stamps):
             path = Path(folder) / "numbering.json"
             path.write_text(numbers, encoding="utf-8")
             flags = (*flags, f"--metadata-file={path}")
-        try:
-            result = pandoc_run.run(["-f", "markdown", "-t", "plain", "--wrap=none", *flags],
-                                    input=text, text=True, command=list(command), cwd=PROJECT.root,
-                                    timeout=FIELD_TIMEOUT)
-        except subprocess.TimeoutExpired as exc:
-            raise ValueError(str(exc)) from None
+        result = pandoc_run.run(["-f", "markdown", "-t", "plain", "--wrap=none", *flags],
+                                input=text, text=True, command=list(command), cwd=PROJECT.root,
+                                timeout=FIELD_TIMEOUT)
     if result.returncode:
         raise ValueError(result.stderr.strip() or f"Pandoc exited with {result.returncode}")
     return result.stdout
@@ -114,7 +111,7 @@ def plain_sections(name, text, spans):
 def run_in(text):
     """Sub-headings as the start of their first paragraph ("Objectives: …")."""
     lines, lead = [], None
-    for line, literal in fenced_lines(text.split("\n")):
+    for line, literal in code_lines(text.split("\n")):
         heading = None if literal else HEADING.fullmatch(line)
         if heading:
             title = re.sub(r"\s*\{[^{}]*\}$", "", heading[2]).strip()
@@ -195,6 +192,7 @@ def form_fields(metadata=None):
         found = sections(text)
         abstract, keys = None, []
         if name == first:
+            first_text, first_error = text, error
             abstract = next((section for section in found
                              if counts.excluded_heading(section["heading"], ["abstract"])), None)
             keys = [section for section in found if counts.excluded_heading(section["heading"], KEY_POINTS)]
@@ -237,20 +235,18 @@ def form_fields(metadata=None):
             fields[[entry["label"] for entry in fields].index("Abstract")] = field(
                 "Abstract", "\n\n".join(value for value in summary if value), error)
     from .abbreviations import entries, inline
-    try:
-        abbreviation_text = expanded(first)
-    except (OSError, ValueError, RuntimeError):
-        abbreviation_text = source_text(first)
-    found = entries(abbreviation_text, PROJECT.config["abbreviations"]["sort"])
+    found = entries(first_text, PROJECT.config["abbreviations"]["sort"])
     if found:
         from .abbreviations import lists
         spans = [(section["body"], section["end"],
                   lambda body, section=section: inline([entry for entry in found if entry["section"] == section]))
-                 for section in lists(abbreviation_text)]
-        try:
-            rendered = plain_sections(first, abbreviation_text, spans)
-            fields.append(field("Abbreviations", "\n\n".join(rendered)))
-        except (OSError, ValueError) as exc:
-            fields.append(field("Abbreviations", "", str(exc)))
+                 for section in lists(first_text)]
+        rendered, error = [], first_error
+        if not error:
+            try:
+                rendered = plain_sections(first, first_text, spans)
+            except (OSError, ValueError) as exc:
+                error = str(exc)
+        fields.append(field("Abbreviations", "\n\n".join(rendered), error))
     after = [entry["label"] for entry in fields].index("Abstract") + 1
     return fields[:after] + points + fields[after:] + declarations

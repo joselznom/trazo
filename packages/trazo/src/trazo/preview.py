@@ -112,7 +112,6 @@ read that state from here when they run.
 import argparse
 import json
 import os
-import sys
 import threading
 import time
 from typing import cast
@@ -196,7 +195,6 @@ VIEWER_SCRIPTS = (
     "preview-figures.js", "preview-lightbox.js", "preview-submission.js", "preview-writing.js", "preview-paragraphs.js",
     "preview-format.js", "preview-mentions.js", "preview-history.js", "preview-update.js", "preview.js",
 )
-WATCHED = tuple(PROJECT.config["preview"]["watch"])
 PANDOC_FLAGS = [
     f"--metadata-file={PROJECT.relative('metadata')}",
     "--standalone",
@@ -370,7 +368,3 @@ def main(argv=None):
         results = [build(name) for name in DOCS]
         raise SystemExit(0 if all(results) else 1)
     serve_from_terminal(args.port, ".trazo/trazo preview serve")
-
-
-if __name__ == "__main__":
-    sys.exit(main())

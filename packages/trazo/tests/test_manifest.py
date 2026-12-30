@@ -37,7 +37,6 @@ class ManifestTest(unittest.TestCase):
 
     def test_version_key(self):
         self.assertLess(manifest.version_key("v0.9.9"), manifest.version_key("v0.10.0"))
-        self.assertLess(manifest.version_key("v0.5.0"), manifest.version_key("v0.5.0-3-gabc1234"))
         with self.assertRaisesRegex(ValueError, "expected vX.Y.Z"):
             manifest.version_key("main")
 

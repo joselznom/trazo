@@ -81,6 +81,20 @@ class SetupStatusTests(ToolFolderCase):
         shutil.rmtree(pandoc.parent)
         self.assertEqual(mcp.setup_status({})["next"], "setup")
 
+    def test_a_configured_chrome_that_is_missing_is_not_found(self):
+        missing = str(self.folder / "removed" / "chrome")
+        with patch.dict(os.environ, {"TRAZO_CHROME": missing}):
+            self.assertEqual(mcp.setup_status({})["chrome"],
+                             {"found": False, "path": missing, "where": "TRAZO_CHROME"})
+
+    def test_a_chrome_named_by_a_path_in_the_paper_is_found_from_another_folder(self):
+        (self.folder / "trazo.toml").write_text('[browser]\nchrome = "tools/chrome"\n', encoding="utf-8")
+        (self.folder / "tools").mkdir()
+        chrome = fake_tool(self.folder / "tools", "chrome", "Chromium 140")
+        with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
+            self.assertEqual(mcp.setup_status({"project": str(self.folder)})["chrome"],
+                             {"found": True, "path": str(chrome.resolve()), "where": "project setting"})
+
     def test_an_older_plugin_says_plugin(self):
         # Another app's newer plugin installed 0.10.0; setup from this 0.5.0 plugin would downgrade it.
         self.install("0.10.0")

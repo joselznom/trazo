@@ -8,29 +8,13 @@ import json
 import re
 
 from . import pandoc_run, preview_edit_review, processes, table, workspace
-from .expand import FENCE, ValuesError, expand_files
+from .expand import ValuesError, expand_files
 from .frontmatter import MetadataUnavailable
+from .markdown_code import blank
 from .numbering import metadata_file
 from .pandoc_options import mathml_flag
 from .portable import replace
 from .review_storage import write_atomic
-
-
-def strip_html_comments(line, inside):
-    """Remove <!-- ... --> text from a line; returns (line, still inside)."""
-    out = ""
-    while line:
-        if inside:
-            end = line.find("-->")
-            if end < 0:
-                return out, True
-            line, inside = line[end + 3:], False
-        else:
-            start = line.find("<!--")
-            if start < 0:
-                return out + line, False
-            out, line, inside = out + line[:start], line[start + 4:], True
-    return out, inside
 
 
 def doc_files(name):
@@ -41,19 +25,9 @@ def doc_files(name):
     from . import preview
     files = []
     for path in preview.PROJECT.document_files(name):
-        titles, fence, comment = [], None, False
-        for line in path.read_text(encoding="utf-8").split("\n"):
-            if fence is None:
-                line, comment = strip_html_comments(line, comment)
-            marker = FENCE.match(line)
-            if fence is None and marker:
-                fence = marker.group(1)
-            elif fence is not None:
-                if (marker and marker.group(1)[0] == fence[0]
-                        and len(marker.group(1)) >= len(fence) and not marker.group(2).strip()):
-                    fence = None
-            elif re.match(r"#\s+\S", line):
-                titles.append(re.sub(r"\s*\{[^}]*\}\s*$", "", line[1:]).strip())
+        text = blank(path.read_text(encoding="utf-8"), "fence", "comment")
+        titles = [re.sub(r"\s*\{[^}]*\}\s*$", "", line[1:]).strip()
+                  for line in text.split("\n") if re.match(r"#\s+\S", line)]
         rel = path.relative_to(preview.ROOT).as_posix()
         if len(titles) > 1:
             raise ValueError(f"{rel} has {len(titles)} level-1 headings "

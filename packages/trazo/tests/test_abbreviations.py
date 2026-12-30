@@ -55,6 +55,31 @@ class AbbreviationTests(unittest.TestCase):
                 text = hidden + "\n\nThis prose must survive.\n\n# Results\n\nResults.\n"
                 self.assertEqual(abbreviations.render(text, DEFAULTS["abbreviations"]), text)
 
+    def test_code_that_names_a_comment_mark_hides_nothing(self):
+        for code in ("A page opens a comment with `<!--`.", "```<!--``` opens a comment.", "```html\n<!--\n```", "~~~\n\n<!--\n\n~~~"):
+            with self.subTest(code=code):
+                self.assertEqual([entry["term"] for entry in abbreviations.entries(code + "\n\n" + LIST)], ["AUC", "CI"])
+        for comment in ("<!-- one ` mark -->", "<!--\n```\n-->"):
+            with self.subTest(comment=comment):
+                self.assertEqual([entry["term"] for entry in abbreviations.entries(
+                    comment + "\n\n" + LIST + "\nThe ` mark.\n")], ["AUC", "CI"])
+
+    def test_backticks_that_open_no_code_block_leave_the_rest_of_the_paper(self):
+        rest = "\n# Methods\n\nMethods text.\n"
+        for line, after in (("```open\nclose``` and after.", ""), ("    ```", ""), ("```", ""),
+                            ("```open <!--\nclose``` and after.", ""),
+                            ("```open span\nclose``` and after.", "\n```python\ncode\n```\n")):
+            with self.subTest(line=line):
+                rendered = abbreviations.render(f"{LIST}\n{line}\n{rest}{after}", DEFAULTS["abbreviations"])
+                self.assertTrue(rendered.endswith(rest + after), rendered)
+
+    def test_a_heading_inside_a_list_leaves_the_next_section_whole(self):
+        text = "# Abbreviations\n## Abbreviations\n:   Nested\n:   Twice\n\n# Methods\n\nKeep me.\n"
+        for style in ("table", "list", "inline"):
+            with self.subTest(style=style):
+                self.assertTrue(abbreviations.render(text, {"style": style, "sort": True})
+                                .endswith("\n\n# Methods\n\nKeep me.\n"))
+
     def test_recognition_sort_and_style_configuration(self):
         for heading in ("# List of ABBREVIATIONS", "## 2.3 Abbreviations", "# Glossary {#abbreviations}"):
             text = heading + "\n\nZ-2\n:   Last\n\na-b\n:   First\n\nAB\n:   Second\n"
@@ -242,13 +267,18 @@ class AbbreviationCheckTests(unittest.TestCase):
         self.assertEqual((warning["value"], warning["file"], warning["line"], warning["block"]),
                          ("AUC", "manuscript/metadata.yaml", 3, "front"))
 
+    def test_unreadable_metadata_is_an_error_and_not_an_unused_abbreviation(self):
+        self.project.path("metadata").write_text("title: [Paper\nabstract: AUC rose and CI too.\n")
+        with self.assertRaises(frontmatter.MetadataError):
+            self.findings("# Methods\n\nPlain prose.\n\n" + LIST)
+
     def test_included_text_keeps_parent_sections_and_exact_source_lines(self):
         (self.source.parent / "parts").mkdir()
         (self.source.parent / "parts/abstract.md").write_text("AUC rose.\n")
         (self.source.parent / "parts/terms.md").write_text("CI\n:   Confidence interval\n\nAUC\n:   Area under the curve\n")
         found = self.findings("# Abstract {#abstract}\n\n!include parts/abstract.md\n\n"
                               "# Methods\n\nArea under the curve (AUC).\n\n"
-                              "# Abbreviations\n\n!include parts/terms.md\n")
+                              "# Abbreviations\n\n!include  parts/terms.md\n")
         self.assertEqual([(item["label"], item["value"], item["file"], item["line"]) for item in found],
                          [("Listed but unused", "CI", "manuscript/main/parts/terms.md", 1),
                           ("Define at first use", "AUC", "manuscript/main/parts/abstract.md", 1)])

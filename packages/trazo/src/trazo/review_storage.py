@@ -170,6 +170,15 @@ def write_json(path: Path, data: Any, *, durable: bool = False, **dump: Any) -> 
     write_atomic(path, (json.dumps(data, ensure_ascii=False, **dump) + "\n").encode("utf-8"), durable=durable)
 
 
+def read_object(path: Path) -> dict[str, Any]:
+    """The JSON object in `path`; {} when it is missing, unreadable or no object."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def read_list(path: Path) -> list[Any]:
     """A JSON list store; [] when missing, StoreError when malformed."""
     if not path.exists():

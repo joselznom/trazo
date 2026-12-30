@@ -32,7 +32,6 @@ comment change of that scope; 409 when the comment changed since, or when
 from __future__ import annotations
 
 import copy
-import json
 import time
 import uuid
 from collections.abc import Callable
@@ -41,7 +40,7 @@ from typing import Any
 
 from .local_server import Conflict, NotFound, RequestError
 from .review_history import History, now
-from .review_storage import read_list, review_lock, write_atomic
+from .review_storage import read_list, review_lock, write_json
 
 STATUSES = ("open", "review", "done")
 AUTHORS = ("author", "agent")
@@ -137,8 +136,7 @@ class CommentStore:
         return [c for c in read_list(self.path) if isinstance(c, dict) and "id" in c]
 
     def save(self, comments: list[Comment]) -> None:
-        write_atomic(self.path, (json.dumps(comments, ensure_ascii=False, indent=2) + "\n")
-                     .encode("utf-8"), durable=True)
+        write_json(self.path, comments, indent=2, durable=True)
 
     def history_of(self, history: list[dict[str, Any]], name: str | None) -> list[int]:
         """Indexes of the comment entries of one scope (all with None); an

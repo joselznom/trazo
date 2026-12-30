@@ -97,7 +97,7 @@ class SubmissionTests(unittest.TestCase):
                          ["manuscript", "supplementary"])
 
     def test_appended_sources_are_editable_locatable_and_watched(self):
-        project = self.project()
+        project = self.project({"preview": {"watch": []}})
         self.bind(project)
         files = preview.doc_files("manuscript")
         self.assertEqual([Path(entry["file"]).name for entry in files], ["01.md", "02.md", "01.md", "02.md"])
@@ -106,7 +106,7 @@ class SubmissionTests(unittest.TestCase):
         self.assertEqual(located["file"], files[2]["file"])
         self.assertEqual(located["start_line"], 5)
         self.assertEqual(preview.changed_documents([self.declaration]), ["manuscript"])
-        self.assertIn(self.declaration, dependencies.snapshot(watch=[]))
+        self.assertIn(self.declaration, dependencies.snapshot())
         state = preview.get_source(files[2]["file"])
         updated = state["text"].replace("Unique ethics paragraph", "Author-confirmed ethics paragraph")
         preview.change_source({"file": state["file"], "text": updated, "base_sha256": state["sha256"]})

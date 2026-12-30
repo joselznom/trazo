@@ -60,7 +60,7 @@ from .build_inputs import (
 )
 from .build_lock import child_env, locked
 from .project import ASSETS_DIR, PROJECT, Project
-from .review_storage import scratch_folder, write_atomic, write_json
+from .review_storage import read_object, scratch_folder, write_atomic, write_json
 
 STATE_NAME = "steps.json"
 BUILD_ENV = "TRAZO_BUILD_ENV"
@@ -116,7 +116,7 @@ class Builder:
         self.env = {**project.config["build"]["env"], **self.overrides}
         self.steps = project.config["build"]["steps"]
         self.state_path = project.path("build") / STATE_NAME
-        self.state = self.read_state()
+        self.state = read_object(self.state_path)
         self.ran: list[str] = []  # what did work, in order
         self.log = log or (lambda text: print(text, flush=True))
         self.warned: set[str] = set()
@@ -182,17 +182,10 @@ class Builder:
         paths = {*outputs, *(self.root / name for name in record.get("outputs", []))}
         return all(path.is_file() and path.stat().st_size > 0 for path in paths)
 
-    def read_state(self) -> dict[str, Any]:
-        try:
-            state = json.loads(self.state_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return {}
-        return state if isinstance(state, dict) else {}
-
     def save(self, key: str, value: dict[str, Any] | None) -> None:
         """Update one record. The file is read again first, so records that
         another process (the preview, a DOCX job) wrote meanwhile are kept."""
-        state = self.read_state()
+        state = read_object(self.state_path)
         if value is None:
             state.pop(key, None)
         else:
@@ -205,7 +198,7 @@ class Builder:
 
     def forget(self, key: str) -> None:
         """Drop a record before its stage runs: if the run fails, it runs again."""
-        if key in self.read_state():
+        if key in read_object(self.state_path):
             self.save(key, None)
 
     def guarded(self, key: str, outputs, run: Callable[[], None]) -> None:
@@ -390,7 +383,7 @@ class Builder:
     def render_tables(self) -> None:
         from . import table
         specs = self.project.path("table_specs")
-        labels = sorted(p.stem for p in specs.glob("*.json") if p.name != "_shared.json")
+        labels = table.all_labels()
         if not labels:
             return
         outputs = [table.output_path(label) for label in labels]

@@ -47,7 +47,7 @@ from .process_pipes import Selector, Threads, decode
 LINGER = 5.0  # seconds a descendant may hold the pipes after the command exits
 STOP_WAIT = 3.0  # seconds to reap a killed command; one stuck in the kernel is not waited for
 STOP_ENV = "TRAZO_STOP_GRACE"  # the grace a run's command gets for its own runs: half the run's
-GRACE = 5.0  # stop()'s default, and the MCP calls' and the preview Word job's grace
+GRACE = 5.0  # seconds stop() (by default), stop_all() and the MCP calls give a command to end
 KILL = getattr(signal, "SIGKILL", signal.SIGTERM)  # Windows ends a group whatever the signal
 
 
@@ -183,7 +183,7 @@ def run(argv: Sequence[str | os.PathLike[str]], *, timeout: float | None, cwd: s
         options.update(stdin=subprocess.PIPE if data else subprocess.DEVNULL, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT if on_line is not None else subprocess.PIPE,
                        **portable.group_options())
-    else:  # as before: the console, its Ctrl+C included, stays the user's on Windows
+    else:  # the console, its Ctrl+C included, stays the user's on Windows
         options.update({} if os.name == "nt" else {"start_new_session": True})
     with _LOCK:  # so stop_all() never misses one that is starting
         if _CLOSED:

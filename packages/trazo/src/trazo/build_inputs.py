@@ -25,8 +25,8 @@ if TYPE_CHECKING:
     from .project import Project
 
 # Word builds of one document whose inputs changed before giving up: the
-# owner chose to fail and keep the earlier Word file rather than publish one
-# that no record describes.
+# build then fails and keeps the earlier Word file, since no record would
+# describe the new one.
 ATTEMPTS = 2
 
 Snapshot = dict[Path, tuple[str, int, int, int] | None]
@@ -75,7 +75,7 @@ def image_targets(markdown: str) -> list[str]:
 
 def expand_includes(paths: list[Path]) -> list[Path]:
     """The sources and every file they `!include`, recursively (missing ones too)."""
-    from .expand import include_lines, resolve_include
+    from .expand import includes
     found: list[Path] = []
     pending = list(paths)
     while pending:
@@ -84,15 +84,9 @@ def expand_includes(paths: list[Path]) -> list[Path]:
             continue
         found.append(path)
         try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, ValueError):
+            pending.extend(includes(path))
+        except OSError:
             continue
-        for _, target in include_lines(text):
-            if target is not None:
-                try:
-                    pending.append(resolve_include(target, path))
-                except FileNotFoundError:
-                    pass
     return found
 
 

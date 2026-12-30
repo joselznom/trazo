@@ -9,8 +9,8 @@
                          paper whose template is older than this trazo's
 
 The Pandoc archive (a zip, or a .tar.gz on Linux) is the official release
-asset for this platform, pinned below by version and sha256 (record 002);
-Chrome is Chrome for Testing's headless shell (record 009). Each is
+asset for this platform, pinned below by version and sha256;
+Chrome is Chrome for Testing's headless shell. Each is
 downloaded to a temporary file in the
 data folder, checked, unpacked into <data>/pandoc/<version>/ or
 <data>/chrome/<version>/ and deleted; temporary folders an interrupted run
@@ -39,9 +39,10 @@ import zipfile
 from collections.abc import Callable, Iterator
 from functools import partial
 from pathlib import Path
-from typing import IO, Any, NamedTuple, cast
+from typing import IO, NamedTuple, cast
 
-from . import machine, manifest, processes
+from . import machine, portable, processes
+from .paper_template import paper_notice
 
 
 class Asset(NamedTuple):
@@ -82,7 +83,7 @@ PANDOC_ASSETS = {
 }
 CHROME_VERSION = "156.0.8078.73"  # Chrome for Testing's stable channel on 2026-10-29
 CHROME_URL = "https://storage.googleapis.com/chrome-for-testing-public/{version}/{platform}/{name}"
-# The headless shell (record 009). Chrome for Testing publishes no digests:
+# The headless shell. Chrome for Testing publishes no digests:
 # sizes and sha256 are those of the zips as downloaded on 2026-10-29 (Linux
 # on 2026-10-31). There is no Linux arm64 build.
 CHROME_ASSETS = {
@@ -121,7 +122,7 @@ def platform_key(system: str | None = None, machine_name: str | None = None) -> 
 
 
 def pandoc_asset(system: str | None = None, machine_name: str | None = None) -> Asset | None:
-    """The Pandoc zip for this platform; None where trazo downloads none."""
+    """The Pandoc archive for this platform; None where trazo downloads none."""
     return PANDOC_ASSETS.get(platform_key(system, machine_name))
 
 
@@ -161,7 +162,7 @@ def log(text: str) -> None:
 
 
 def download(url: str, target: Path, asset: Asset) -> None:
-    """Fetch url into target and check its size and sha256; a wrong file is deleted."""
+    """Fetch url into target and check its size and sha256."""
     digest = hashlib.sha256()
     read = 0
     try:
@@ -173,16 +174,10 @@ def download(url: str, target: Path, asset: Asset) -> None:
                 digest.update(chunk)
                 out.write(chunk)
     except OSError as exc:
-        target.unlink(missing_ok=True)
         raise SetupError(f"cannot download {url}: {exc}") from exc
-    except SetupError:
-        target.unlink(missing_ok=True)
-        raise
     if read != asset.size:
-        target.unlink(missing_ok=True)
         raise SetupError(f"{url}: got {read} of {asset.size} bytes; check the connection and run again")
     if digest.hexdigest() != asset.sha256:
-        target.unlink(missing_ok=True)
         raise SetupError(f"{asset.name}: sha256 {digest.hexdigest()} is not the expected {asset.sha256}; "
                          "the download was deleted and nothing was installed")
 
@@ -261,8 +256,19 @@ def quarantine(path: Path) -> str | None:
 
 
 def install(asset: Asset, url: str, folder: Path, log=log) -> Path:
-    """Download, check and unpack a zip into folder; the binary's path."""
+    """Download, check and unpack an archive into folder; the binary's path.
+    A second setup waits for one still running and uses what it installed."""
     folder.parent.mkdir(parents=True, exist_ok=True)
+    with open(folder.parent / ".lock", "wb") as held:  # allow raw-write: an empty lock file
+        if not portable.try_lock(held):
+            log("Waiting for another trazo setup to finish")
+            portable.lock(held)
+        if not (folder / asset.binary).is_file():
+            replace_folder(asset, url, folder, log)
+    return folder / asset.binary
+
+
+def replace_folder(asset: Asset, url: str, folder: Path, log) -> None:
     for leftover in folder.parent.glob(".setup-*"):  # from a run that was killed
         shutil.rmtree(leftover, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix=".setup-", dir=folder.parent) as temporary:
@@ -282,7 +288,6 @@ def install(asset: Asset, url: str, folder: Path, log=log) -> Path:
         if old.is_dir() and old != folder and machine.release_key(old.name):
             shutil.rmtree(old, ignore_errors=True)
             log(f"Removed {old}")
-    return folder / asset.binary
 
 
 def install_pandoc(asset: Asset, log=log) -> Path:
@@ -345,33 +350,6 @@ def report(data: dict) -> list[str]:
         else:
             lines.append(f"  {tool}: not found")
     return lines
-
-
-def paper_status(folder: Path) -> dict[str, Any] | None:
-    """The paper's template against the one this trazo ships (its files on
-    disk, so a reinstall since this process started counts): `template`,
-    `current` and `behind`. None for a folder without a manifest (not a
-    paper, or one made with Copier) or whose version is unknown."""
-    # Imported here: variants imports dataclasses, and a stdlib module setup
-    # did not import before would write new .pyc files into the data
-    # folder's Python, which an offline setup must leave as it is.
-    from . import variants
-    try:
-        have, ship = manifest.read(folder)["template"], variants.Store().template
-        behind = manifest.version_key(have) < manifest.version_key(ship)
-    except (ValueError, RuntimeError):
-        return None
-    return {"template": have, "current": ship, "behind": behind}
-
-
-def paper_notice(folder: str) -> str | None:
-    """The line the setup skill turns into a note that the paper will be
-    updated, when FOLDER was made by `trazo new` with an older template
-    than this trazo's."""
-    status = paper_status(Path(folder))
-    if status and status["behind"]:
-        return f"paper: older template ({status['template']}; this trazo has {status['current']})"
-    return None
 
 
 def main(argv=None) -> int:

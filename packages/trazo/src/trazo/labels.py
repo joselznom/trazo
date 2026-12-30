@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -22,7 +21,7 @@ from typing import Any
 
 from . import __version__, crossref, pandoc_run
 from .project import Project
-from .review_storage import write_atomic
+from .review_storage import read_object, write_json
 
 CACHE = "labels.json"
 _ONCE = threading.local()  # .found: id(project) -> (project, index) inside once()
@@ -30,15 +29,6 @@ _ONCE = threading.local()  # .found: id(project) -> (project, index) inside once
 
 def cache_path(project: Project):
     return project.path("build") / CACHE
-
-
-def stored(project: Project) -> dict[str, Any]:
-    """The cached index as last written ({} when missing or unreadable)."""
-    try:
-        data = json.loads(cache_path(project).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
 
 
 @contextmanager
@@ -74,7 +64,7 @@ def index(project: Project) -> dict[str, dict[str, Any]]:
 def _index(project: Project) -> dict[str, dict[str, Any]]:
     from .expand import expand_files
     out: dict[str, dict[str, Any]] = {}
-    cached, changed = stored(project), False
+    cached, changed = read_object(cache_path(project)), False
     command = project.command("pandoc")
     for name in project.documents:
         try:
@@ -93,7 +83,7 @@ def _index(project: Project) -> dict[str, dict[str, Any]]:
             changed = True
         out[name] = {"labels": entry["labels"], "cites": entry["cites"]}
     if changed:
-        write_atomic(cache_path(project), (json.dumps(cached, ensure_ascii=False, indent=1) + "\n").encode("utf-8"))
+        write_json(cache_path(project), cached, indent=1)
     return out
 
 
@@ -108,7 +98,7 @@ def read(source: str, command: list[str], root: Path) -> dict[str, Any] | None:
             return None
         crossref.check_version(doc)
         numbered = crossref.number(doc, crossref.Options(doc.get("meta", {})))
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError:
         return None
     except (ValueError, KeyError, TypeError):
         return {"labels": {}, "cites": []}  # a duplicate label too: the document's build says so

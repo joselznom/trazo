@@ -35,7 +35,7 @@ from typing import Any
 
 from . import source_publish
 from .dependencies import digest as sha256_bytes
-from .review_storage import ROOT, StoreError, keep_newest, quarantine, read_list, review_lock, write_atomic
+from .review_storage import ROOT, StoreError, keep_newest, quarantine, read_list, review_lock, write_atomic, write_json
 
 HISTORY_LIMIT = 200
 HISTORY_BYTES = 5_000_000
@@ -100,7 +100,7 @@ class History:
     def save(self, history: list[Entry]) -> None:
         history = keep_newest(history, HISTORY_LIMIT, HISTORY_BYTES, lambda e: len(json.dumps(e, ensure_ascii=False)),
                               bool(history) and "pending" in history[-1])
-        write_atomic(self.path, (json.dumps(history, ensure_ascii=False) + "\n").encode("utf-8"), durable=True)
+        write_json(self.path, history, durable=True)
 
     @staticmethod
     def file_entry(path: Path, before: bytes | None, data: bytes, label: str) -> Entry:

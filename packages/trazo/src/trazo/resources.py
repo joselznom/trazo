@@ -4,9 +4,7 @@ from pathlib import Path
 
 
 def local_file(root: Path, relative: str) -> Path | None:
-    parts = relative.split("/")
-    if ("\\" in relative or "\0" in relative
-            or any(p in ("", ".", "..") or p.startswith(".") for p in parts)):
+    if "\\" in relative or "\0" in relative or any(not p or p.startswith(".") for p in relative.split("/")):
         return None
     path = root.resolve() / relative
     try:

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import _block_roundtrip as roundtrip
 from _preview_saving import CHAPTER, SaveCase
 
-from trazo import preview
+from trazo import preview, preview_blocks
 
 
 class StructureTests(SaveCase):
@@ -119,7 +119,8 @@ class StructureTests(SaveCase):
 
     def test_a_citation_and_a_colon_are_no_link_definition(self):
         key, rendered = self.block("[@smith2020] said words.\n\nNext words.\n", "said")
-        self.assertTrue(self.save(key, rendered, rendered.replace(" said", ": said"))["saved"])
+        answer = self.save(key, rendered, rendered.replace(" said", ": said"))
+        self.assertEqual((answer["saved"], len(answer["parts"])), (True, 1))
         key, rendered = self.block(self.chapter.read_text(encoding="utf-8"), "Next")
         self.assertTrue(self.save(key, rendered, rendered.replace("Next", "Last"))["saved"])
 
@@ -127,6 +128,11 @@ class StructureTests(SaveCase):
         key, rendered = self.block("Gone here.\n```python\nkeep()\n```\n\nNext.\n", "Gone")
         self.save(key, rendered, "")
         self.assertIn("keep()", self.chapter.read_text(encoding="utf-8"))
+
+    def test_a_paragraph_with_code_over_two_lines_is_one_block(self):
+        text = "Gone here\n```open\nclose``` and after.\n\nNext.\n"
+        self.assertEqual([text[block.at:block.end] for block in preview_blocks.blocks_of(text)],
+                         ["Gone here\n```open\nclose``` and after.", "Next."])
 
     def test_a_break_that_leaves_text_the_page_cannot_write_in_is_refused(self):
         text = "One to split[^1] here.\n\n[^1]: A note.\n"

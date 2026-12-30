@@ -41,12 +41,11 @@ from typing import Any
 
 from . import __version__, processes
 from .project import CHROME_COMMANDS, CHROME_PATHS
-from .review_storage import write_json
+from .review_storage import read_object, write_json
 
 NAME = "trazo"
 DATA_ENV = "TRAZO_DATA_DIR"
 MACHINE_FILE = "machine.json"
-TOOLS = ("uv", "python", "pandoc", "chrome")
 DEFAULT_PANDOC = ["pandoc"]
 # Where Homebrew puts Pandoc; a GUI-launched app's PATH lacks these folders.
 PANDOC_LOCATIONS = ("/opt/homebrew/bin/pandoc", "/usr/local/bin/pandoc")
@@ -135,6 +134,13 @@ def executable(name: str) -> str:
     return f"{name}.exe" if os.name == "nt" else name
 
 
+def command_path(command: str, root: Path) -> str:
+    """The executable `command` names: a name on PATH, or a path, from the paper's folder first
+    because the desktop apps start elsewhere. `command` itself when there is none."""
+    names = [str(root / command), command] if os.path.dirname(command) else [command]
+    return next(filter(None, map(shutil.which, names)), command)
+
+
 def find_chrome() -> tuple[str, str]:
     """(path, where) of Chrome, Edge or Chromium at a known location or on PATH,
     else of the headless Chrome `trazo setup` unpacked into the data folder."""
@@ -188,11 +194,7 @@ def installed_version() -> str:
 
 def plugin_manifest(root: str, folder: str = ".claude-plugin") -> dict[str, Any]:
     """The plugin.json in root's `folder` (.claude-plugin or .codex-plugin); {} when unreadable."""
-    try:
-        data = json.loads((Path(root) / folder / "plugin.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return read_object(Path(root) / folder / "plugin.json")
 
 
 def plugin_version() -> tuple[str, str]:
@@ -282,8 +284,7 @@ def resolve_pandoc(configured: list[str]) -> tuple[list[str], str]:
     the default ["pandoc"] runs from PATH ("PATH") and, when PATH has none,
     as the full path of the Pandoc `trazo setup` unpacked ("data folder")
     or that machine.json records ("machine file"). Where is "" when no
-    Pandoc is found; the command is then the default, so running it fails
-    as before."""
+    Pandoc is found; the command is then the default, whose run fails."""
     if list(configured) != DEFAULT_PANDOC:
         return list(configured), "project setting"
     path, where = resolve_tool("pandoc")

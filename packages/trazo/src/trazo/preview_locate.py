@@ -11,7 +11,8 @@ import html
 import re
 from collections import Counter
 
-from .expand import INCLUDE_PREFIX, fenced_lines
+from .expand import include_lines
+from .markdown_code import fenced_lines
 
 HEADING = re.compile(r"^\s{0,3}#{1,6}(\s|$)")
 LIST_ITEM = re.compile(r"^\s*([-*+]|\d+[.)])\s")
@@ -106,10 +107,10 @@ def locate(source, text, values, read_include=None):
         if score > best[0]:
             best = (score, start, end, None)
     if read_include:
-        for number, line, literal in numbered_lines(source):
-            path_text = line.removeprefix(INCLUDE_PREFIX).strip()
-            if literal or not path_text or not line.startswith(INCLUDE_PREFIX):
+        for number, (_, target) in enumerate(include_lines(source), 1):
+            if target is None:
                 continue
+            path_text = target.strip()
             included = read_include(path_text)
             if not included:
                 continue

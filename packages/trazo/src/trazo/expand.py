@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from .dependencies import file_digest
+from .markdown_code import INDENTED, TABLE_ROW, code_by_line, code_lines, fenced_lines
 from .project import PROJECT
 
 INCLUDE_PREFIX = "!include "
@@ -26,10 +27,8 @@ ROOT = PROJECT.root
 VALUES_PATH = PROJECT.path("values")
 VALUES_HINT = PROJECT.command_hint("values")
 # Groups: the key and the optional format name ("" without one).
-KEY_PATTERN = r"\{\{v:([A-Za-z0-9_.\-]+)(?:\|([A-Za-z0-9_.\-]+))?\}\}"
-PLACEHOLDER = re.compile(KEY_PATTERN)
-INLINE_CODE = re.compile(r"(`+)(?:(?!\1).)+?\1")
-FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+PLACEHOLDER = re.compile(r"\{\{v:([A-Za-z0-9_.\-]+)(?:\|([A-Za-z0-9_.\-]+))?\}\}")
+INLINE_CODE = re.compile(r"(?P<ticks>`+)(?:(?!(?P=ticks)).)+?(?P=ticks)")
 
 
 class ValuesError(RuntimeError):
@@ -46,7 +45,10 @@ def load_entries(path=VALUES_PATH, check_inputs=True):
     path = Path(path)
     if not path.exists():
         raise ValuesError(f"values file not found: {path}; run {VALUES_HINT}")
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise ValuesError(f"values file {path} is not valid JSON: {exc}; run {VALUES_HINT}") from exc
     if check_inputs:
         for name, digest in payload.get("inputs", {}).items():
             source = Path(name) if Path(name).is_absolute() else ROOT / name
@@ -60,15 +62,14 @@ def load_entries(path=VALUES_PATH, check_inputs=True):
 class Values(dict):
     """key -> text, plus "key|name" -> formatted value, computed when first used."""
 
-    def __init__(self, entries=None, *, path=VALUES_PATH, check_inputs=True):
+    def __init__(self, entries=None, *, path=VALUES_PATH):
         super().__init__({key: entry["text"] for key, entry in (entries or {}).items()})
         self.entries = entries
         self.path = path
-        self.check_inputs = check_inputs
 
     def __missing__(self, name):
         if self.entries is None:
-            self.entries = load_entries(self.path, self.check_inputs)
+            self.entries = load_entries(self.path)
             self.update({key: entry["text"] for key, entry in self.entries.items()})
             if name in self:
                 return self[name]
@@ -90,9 +91,10 @@ class Values(dict):
 # Spans where a Pandoc bracketed span would change the meaning: inline math,
 # link targets, inline HTML and attribute blocks (not the "{{v:key}}" itself).
 UNMARKABLE = re.compile(r"\$[^$\n]+\$|\]\([^)]*\)|<[^>]+>|(?<!\{)\{(?!\{)(?:[^{}]|\{\{v:[^{}]*\}\})*\}")
-TABLE_ROW = re.compile(r"^\s*(\||\+[-=:+])")
-LINK_DEFINITION = re.compile(r"^\s{0,3}\[[^\]]+\]:")
-INDENTED = re.compile(r"^( {4}|\t)")
+# As Pandoc reads it, a line that opens with a citation is text. With anything but words before its key it is
+# taken for a definition, where a mark would break the link.
+CITED = r"(?:[\w\s.,:()-]*(?<!\w))?@(?:[\w*]|\{[^\s{}]+\})[^];]*"
+LINK_DEFINITION = re.compile(rf"^\s{{0,3}}\[(?!{CITED}(?:;{CITED})*\]:)[^\]]+\]:")
 # Column rule of a simple or multiline table: dashes with a gap ("---- ----").
 TABLE_RULE = re.compile(r"^\s*-{3,}(\s+-+)+\s*$")
 
@@ -165,23 +167,6 @@ def _markable_line(line, state):
                 or LINK_DEFINITION.match(line) or INDENTED.match(line))
 
 
-def fenced_lines(lines):
-    """Yield lines with their code-block state, respecting the opening fence length."""
-    fence = None
-    for line in lines:
-        marker = FENCE.match(line)
-        if fence is not None:
-            yield line, True
-            if (marker and marker.group(1)[0] == fence[0]
-                    and len(marker.group(1)) >= len(fence) and not marker.group(2).strip()):
-                fence = None
-        elif marker:
-            fence = marker.group(1)
-            yield line, True
-        else:
-            yield line, False
-
-
 def markable_lines(lines):
     """For each line, whether a Pandoc span may be inserted in it: not in
     code blocks, front matter, display math, tables or the other lines
@@ -206,16 +191,19 @@ def substitute(text, values, mark=False):
     lines = []
     all_lines = text.split("\n")
     markable = markable_lines(all_lines) if mark else None
-    for number, (line, literal) in enumerate(fenced_lines(all_lines)):
-        if not literal:
+    fenced, over_lines = code_by_line(all_lines)
+    for number, line in enumerate(all_lines):
+        if number not in fenced:
             do_mark = markable is not None and markable[number]
             replace = _replace_marked if do_mark else _replace
             pieces, last = [], 0
-            for code in INLINE_CODE.finditer(line):
-                pieces.append(replace(line[last:code.start()], values))
-                pieces.append(code.group(0))
-                last = code.end()
-            pieces.append(replace(line[last:], values))
+            for start, end in [*over_lines.get(number, ()), (len(line), len(line))]:
+                for code in INLINE_CODE.finditer(line, last, start):
+                    pieces.append(replace(line[last:code.start()], values))
+                    pieces.append(code.group(0))
+                    last = code.end()
+                pieces += [replace(line[last:start], values), line[start:end]]
+                last = end
             line = "".join(pieces)
         lines.append(line)
     return "\n".join(lines)
@@ -236,10 +224,20 @@ def resolve_include(path_text, source_path):
 
 def include_lines(text):
     """Each line of `text` with the path its `!include` names, else None.
-    An `!include` in a fenced code block is text, as Pandoc shows it."""
-    for line, literal in fenced_lines(text.splitlines()):
+    An `!include` in code is text, as Pandoc shows it."""
+    for line, literal in code_lines(text.splitlines()):
         parts = line.split(None, 1)
         yield line, parts[1] if len(parts) == 2 and not literal and line.startswith(INCLUDE_PREFIX) else None
+
+
+def includes(path):
+    """The files a source includes, except the missing ones: the build reports those."""
+    for _, target in include_lines(path.read_text(encoding="utf-8", errors="replace")):
+        if target is not None:
+            try:
+                yield resolve_include(target, path)
+            except FileNotFoundError:
+                continue
 
 
 def expand_file(path, stack=None, read=None):
@@ -267,7 +265,7 @@ def expand_file(path, stack=None, read=None):
 def form_sections(text, mark=False):
     """Hide form-only ATX sections in deliverables, retain marked preview sections."""
     lines, level = [], None
-    for line, literal in fenced_lines(text.splitlines(keepends=True)):
+    for line, literal in code_lines(text.splitlines(keepends=True)):
         heading = None if literal else re.match(r"^ {0,3}(#{1,6})(?:[ \t]+(.*))?$", line.rstrip("\r\n"))
         if heading and level is not None and len(heading[1]) <= level:
             if mark:
@@ -287,8 +285,7 @@ def form_sections(text, mark=False):
     return "".join(lines)
 
 
-def expand_files(paths, values_path=VALUES_PATH, check_inputs=True, mark=False, document=None, with_authors=False,
-                 read=None):
+def expand_files(paths, values_path=VALUES_PATH, mark=False, document=None, with_authors=False, read=None):
     from .frontmatter import render
     paths = [Path(path) for path in paths]
     document = document or PROJECT.source_document(paths)
@@ -304,7 +301,7 @@ def expand_files(paths, values_path=VALUES_PATH, check_inputs=True, mark=False, 
     if document is not None:
         text = render(text, document, with_authors)
     if PLACEHOLDER.search(text):
-        text = substitute(text, Values(path=values_path, check_inputs=check_inputs), mark)
+        text = substitute(text, Values(path=values_path), mark)
     from .abbreviations import render as render_abbreviations
     text = render_abbreviations(text, PROJECT.config["abbreviations"])
     return text

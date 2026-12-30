@@ -11,10 +11,10 @@ pass belongs; the filter itself never runs. `run` runs two stages instead:
 Filters and --citeproc keep their side of the crossref filter: those
 before it run in stage 1, where Pandoc's output format is JSON (a filter
 there sees FORMAT=json, not the real format); those after it run in stage 2.
-A call without the crossref filter runs unchanged. `--log` covers both
-stages (stage 1's messages first), and `timeout` is for the whole run:
-TIMEOUT seconds unless the caller sets a shorter one (trazo.processes runs
-each stage and stops it, with what it started, when time runs out).
+A call without the crossref filter runs unchanged. `timeout` is for the
+whole run: TIMEOUT seconds unless the caller sets a shorter one
+(trazo.processes runs each stage and stops it, with what it started, when
+time runs out).
 `--defaults` cannot be split, so it fails with the crossref filter.
 """
 
@@ -130,6 +130,10 @@ def split(args: list[str]) -> tuple[list[str], list[str]] | None:
     return first + ["--to=json"], second
 
 
+def writes_html(args: list[str]) -> bool:
+    return any(item[0] in ("--to", "--write") and value(item).startswith("html") for item in options(args))
+
+
 def version(command: list[str], cwd) -> str:
     """The first line of `pandoc --version`; "" when Pandoc cannot start."""
     try:
@@ -187,40 +191,22 @@ def _run(args: list[str], input: bytes | str | None, text: bool, timeout: float,
         return left
 
     data = input.encode("utf-8") if isinstance(input, str) else input
-    log = next((value(item) for item in options(args) if item[0] == "--log"), None)
     with tempfile.TemporaryDirectory(prefix="trazo-pandoc-") as folder:
-        first_log = Path(folder) / "stage1-log.json"
-        if log is not None:
-            first = [*first, f"--log={first_log}"]
         result = processes.run([*command, *first], input=data, cwd=cwd, timeout=remaining())
         messages = result.stderr
         if result.returncode == 0:
             found: list[str] = []
             try:
-                doc = crossref.apply(json.loads(result.stdout), warn=found.append, in_place=True)
+                doc = crossref.apply(json.loads(result.stdout), warn=found.append, pages=writes_html(second))
             except (ValueError, KeyError, TypeError) as exc:
                 result = subprocess.CompletedProcess(first, 1, b"", f"trazo crossref: {exc}\n".encode())
             else:
                 messages += "".join(f"{line}\n" for line in found).encode("utf-8")
                 result = second_stage(command, second, doc, inputs(args), cwd, remaining(), folder)
             messages += result.stderr
-        if log is not None and first_log.exists():
-            merge_logs(first_log, Path(cwd) / log)
     if not text:
         return subprocess.CompletedProcess([*command, *args], result.returncode, result.stdout, messages)
     return subprocess.CompletedProcess([*command, *args], result.returncode, decode(result.stdout), decode(messages))
-
-
-
-
-def merge_logs(first: Path, final: Path) -> None:
-    """Stage 1's log entries, then stage 2's, in the log file asked for."""
-    try:
-        entries = json.loads(first.read_text(encoding="utf-8"))
-        later = json.loads(final.read_text(encoding="utf-8")) if final.exists() else []
-        final.write_text(json.dumps([*entries, *later], ensure_ascii=False), encoding="utf-8")  # allow raw-write: a log
-    except (OSError, ValueError):
-        pass  # a log stage 2 could not write stays as Pandoc left it
 
 
 def inputs(args: list[str]) -> list[str]:

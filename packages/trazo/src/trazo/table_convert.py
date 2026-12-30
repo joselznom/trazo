@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import re
-import subprocess
 from typing import Any
 
 from . import pandoc_run, table_hand
@@ -37,7 +36,7 @@ class CannotConvert(tb.TableError):
 def blocks_of(markdown: str) -> list[dict[str, Any]]:
     try:
         done = pandoc_run.run(["--from=markdown", "--to=json"], input=markdown, text=True, timeout=PANDOC_SECONDS)
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except OSError as exc:
         raise CannotConvert(f"Pandoc could not read it: {exc}") from exc
     if done.returncode:
         raise CannotConvert(f"Pandoc could not read it: {done.stderr.strip()}")

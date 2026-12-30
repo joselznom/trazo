@@ -93,7 +93,7 @@ def snapshot():
     replacements.
     """
     from . import preview
-    return dependencies.snapshot(preview.ROOT, preview.WATCHED)
+    return dependencies.snapshot(preview.ROOT)
 
 
 def changed_documents(changed):

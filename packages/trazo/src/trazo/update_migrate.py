@@ -54,8 +54,7 @@ def legacy_config_paths(folder: Path) -> dict[str, Any]:
         paths = tomllib.loads(text).get("paths", {})
     except (OSError, ValueError) as exc:
         raise ValueError(f"{toml_path} does not parse ({exc}): fix it, then run the update again") from exc
-    unset = {key: "-" for key in PIN_KEYS if not isinstance(paths, dict) or key not in paths}
-    if not isinstance(paths, dict) or _with_pins(text, unset) is None:
+    if not isinstance(paths, dict) or _with_pins(text, {key: "-" for key in PIN_KEYS if key not in paths}) is None:
         raise ValueError(f"{toml_path}: the update cannot add keys to its paths; write them as a "
                          "[paths] table, then run the update again")
     return paths
@@ -84,11 +83,11 @@ def _ensure_gitignore_entry(folder: Path, entry: str, comment: str) -> bool:
     gitignore = folder / ".gitignore"
     if not gitignore.is_file():
         return False
-    text = gitignore.read_text(encoding="utf-8")
-    if any(line.strip() == entry for line in text.splitlines()):
+    content = gitignore.read_bytes()
+    if any(line.strip() == entry.encode() for line in content.splitlines()):
         return False
-    sep = "" if text.endswith("\n") else "\n"
-    write_atomic(gitignore, f"{text}{sep}\n{comment}\n{entry}\n".encode(), durable=True)
+    sep = "" if content.endswith(b"\n") else "\n"
+    write_atomic(gitignore, content + f"{sep}\n{comment}\n{entry}\n".encode(), durable=True)
     return True
 
 

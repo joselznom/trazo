@@ -85,12 +85,7 @@ def check_pandoc() -> tuple[list[dict[str, str]], bool, str]:
 
 
 def check_chrome() -> list[dict[str, str]]:
-    if os.environ.get("TRAZO_CHROME"):
-        path, where = PROJECT.chrome(), "TRAZO_CHROME"
-    elif PROJECT.config["browser"]["chrome"] or PROJECT.config["diagrams"]["chrome"]:
-        path, where = PROJECT.chrome(), "project setting"
-    else:
-        path, where = machine.find_chrome()
+    path, where = PROJECT.chrome()
     if not path:
         return [item("chrome", "note", machine.CHROME_MISSING, chrome_fix())]
     if not Path(path).is_file() and not shutil.which(path):
@@ -125,9 +120,8 @@ def checks() -> dict:
             "machine": {"written": data.get("written", "?"), "trazo": data.get("trazo", "?")} if data else None}
 
 
-def report(result: dict | None = None) -> tuple[list[str], bool]:
+def report(result: dict) -> tuple[list[str], bool]:
     """The report's lines and whether every required tool was found."""
-    result = result or checks()
     lines = ["Tools", *(line(entry) for entry in result["tools"]), f"Data folder: {result['data_folder']}"]
     if data := result["machine"]:
         lines.append(f"  machine.json written {data['written']} by trazo {data['trazo']}")

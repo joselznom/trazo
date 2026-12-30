@@ -23,7 +23,6 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from . import edit_diff
-from .expand import FENCE
 from .raw_markdown import MARKER, RULE
 
 # Text the alignment must not treat as prose. `atom` is what a chip stands for.
@@ -132,7 +131,7 @@ def blocks_of(text: str, lines: edit_diff.Lines | None = None) -> list[Block]:
         listed = _listed(lines.lines[i], listed)
         # In a list a line like an item starts one. In a paragraph it goes on with the text.
         last = i
-        while (last + 1 < count and not blank(lines.lines[last + 1]) and not FENCE.match(lines.lines[last + 1])
+        while (last + 1 < count and not blank(lines.lines[last + 1]) and not lines.fenced[last + 1]
                and not edit_diff.FENCED_DIV.match(lines.lines[last + 1])
                and not (listed and _starts_item(lines.lines[last + 1]))):
             last += 1
@@ -168,7 +167,7 @@ def headings_of(text: str, lines: edit_diff.Lines | None = None) -> list[Block]:
     afresh = True
     for i, line in enumerate(lines.lines):
         m = HEADING_LINE.fullmatch(line) if afresh else None
-        afresh = blank(line) or bool(FENCE.match(line)) or (
+        afresh = blank(line) or lines.fenced[i] or (
             afresh and _ends_with_itself(line) and (m is not None or not edit_diff.HEADING.match(line)))
         if m and m[2] and lines.prose[i] and not lines.hidden[lines.starts[i]]:
             found.append((lines.starts[i] + m.start(2), lines.starts[i] + m.end(2)))

@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
+import _support
 
 from trazo.project import PACKAGE_DIR
 
@@ -122,3 +122,19 @@ class BuildIndexes(unittest.TestCase):
         self.assertIn(b"trazo-indexes", zipfile.ZipFile(io.BytesIO(with_lists)).read("word/document.xml"))
         cleared = docx_indexes.apply(with_lists, [])
         self.assertNotIn(b"trazo-indexes", zipfile.ZipFile(io.BytesIO(cleared)).read("word/document.xml"))
+
+
+class TableSpecs(unittest.TestCase):
+    def test_a_spec_whose_name_is_no_label_does_not_stop_the_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            shutil.copytree(_support.FIXTURE, root, dirs_exist_ok=True)
+            (root / "trazo.toml").write_text('version = "v0.0.0"\n')
+            specs = root / "tables/specs"
+            for name in ("_draft.json", "cohorts copy.json"):
+                shutil.copy(specs / "cohorts.json", specs / name)
+            env = {**os.environ, "TRAZO_ROOT": str(root), "PYTHONPATH": str(PACKAGE_DIR.parent)}
+            result = subprocess.run([sys.executable, "-m", "trazo", "build", "--prepare=inputs"], cwd=root,
+                                    env=env, capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertTrue((root / "tables/output/md/cohorts.md").is_file())
