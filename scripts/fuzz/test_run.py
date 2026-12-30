@@ -13,6 +13,8 @@ from unittest import mock
 
 import run as fuzz_run
 
+from trazo import table
+
 
 def _write_fake_bombadil(directory: Path, body: str) -> Path:
     script = directory / "bombadil"
@@ -42,9 +44,7 @@ class FuzzRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = fuzz_run.seed_hand_table(Path(tmp))
             data = json.loads(path.read_text(encoding="utf-8"))
-            self.assertEqual(data["schema_version"], 1)
-            self.assertIn("body", data)
-            self.assertTrue(len(data["columns"]) >= 2)
+            self.assertEqual(table.Checker().spec(data), [])
 
     def test_every_suite_points_to_an_existing_spec(self) -> None:
         for suite in fuzz_run.SUITES.values():

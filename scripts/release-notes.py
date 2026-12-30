@@ -40,10 +40,7 @@ def section(changelog: str, tag: str) -> str:
 
 def previous_tag(tag: str, tags: list[str]) -> str | None:
     """The highest vX.Y.Z tag below `tag` by number, or None for the first release."""
-    wanted = TAG.fullmatch(tag)
-    if not wanted:
-        raise SystemExit(f"{tag} is not a release tag (vX.Y.Z)")
-    number = tuple(map(int, wanted.groups()))
+    number = tuple(map(int, TAG.fullmatch(tag).groups()))
     below = [(n, t) for t in tags if (m := TAG.fullmatch(t)) and (n := tuple(map(int, m.groups()))) < number]
     return max(below)[1] if below else None
 

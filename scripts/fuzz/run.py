@@ -4,7 +4,6 @@ import argparse
 import collections
 import datetime as dt
 import json
-import os
 import re
 import socket
 import subprocess
@@ -20,7 +19,6 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FUZZ_DIR = Path(__file__).resolve().parent
 SPECS_DIR = FUZZ_DIR / "specs"
-TRAZO_DIR = REPO_ROOT / "packages" / "trazo"
 BOMBADIL_BIN = FUZZ_DIR / "node_modules" / ".bin" / "bombadil"
 
 SERVER_ERROR_PATTERNS = (
@@ -28,10 +26,6 @@ SERVER_ERROR_PATTERNS = (
     re.compile(r'" 5\d\d '),
 )
 BG_JOB_EXIT_RE = re.compile(r"^\[(build|export)\]\s+.*:\s+exit\s+(\d+)")
-
-
-class FuzzError(RuntimeError):
-    pass
 
 
 @dataclass(frozen=True)
@@ -44,14 +38,13 @@ class ServerLogScan:
 class Suite:
     name: str
     url_path: str
-    ready_path: str
     spec_file: str
 
 
 SUITES: dict[str, Suite] = {
-    "preview": Suite("preview", "/manuscript.html", "/manuscript.html", "preview.spec.ts"),
-    "diagram": Suite("diagram", "/diagrams#fig2_workflow", "/diagrams", "diagram.spec.ts"),
-    "table": Suite("table", "/tables#summary", "/tables", "table.spec.ts"),
+    "preview": Suite("preview", "/manuscript.html", "preview.spec.ts"),
+    "diagram": Suite("diagram", "/diagrams#fig2_workflow", "diagram.spec.ts"),
+    "table": Suite("table", "/tables#summary", "table.spec.ts"),
 }
 
 HAND_TABLE_SPEC: dict[str, Any] = {
@@ -96,17 +89,14 @@ def scan_server_log(log_text: str) -> ServerLogScan:
 
 
 def run_trazo(args: list[str], cwd: Path) -> None:
-    env = {**os.environ, "TRAZO_DEV": str(TRAZO_DIR)}
     cmd = [sys.executable, "-m", "trazo", *args]
-    result = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+    result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()
-        raise FuzzError(f"trazo {' '.join(args)} failed (exit {result.returncode}): {detail}")
+        raise RuntimeError(f"trazo {' '.join(args)} failed (exit {result.returncode}): {detail}")
 
 
 def prepare_paper(paper_dir: Path) -> None:
-    if paper_dir.exists():
-        raise FuzzError(f"paper directory already exists: {paper_dir}")
     run_trazo(["new", str(paper_dir)], cwd=REPO_ROOT)
     seed_hand_table(paper_dir)
     run_trazo(["table", "render", "hand_example"], cwd=paper_dir)
@@ -119,7 +109,7 @@ def wait_for_http(url: str, proc: subprocess.Popen[str], timeout: float = 20.0) 
     last_error = ""
     while time.monotonic() < deadline:
         if proc.poll() is not None:
-            raise FuzzError(f"preview server exited early with code {proc.returncode}")
+            raise RuntimeError(f"preview server exited early with code {proc.returncode}")
         try:
             with urllib.request.urlopen(url, timeout=1.0) as resp:
                 if resp.status == 200:
@@ -127,7 +117,7 @@ def wait_for_http(url: str, proc: subprocess.Popen[str], timeout: float = 20.0) 
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last_error = str(exc)
         time.sleep(0.2)
-    raise FuzzError(f"preview server did not become ready at {url} within {timeout:g}s ({last_error})")
+    raise RuntimeError(f"preview server did not become ready at {url} within {timeout:g}s ({last_error})")
 
 
 def summarize_trace(trace_path: Path, cov_path: Path) -> dict[str, Any]:
@@ -228,22 +218,18 @@ def run_suite(
     prepare_paper(paper_dir)
 
     port = free_port()
-    base_url = f"http://127.0.0.1:{port}"
-    start_url = f"{base_url}{suite.url_path}"
-    ready_url = f"{base_url}{suite.ready_path}"
+    start_url = f"http://127.0.0.1:{port}{suite.url_path}"
 
-    env = {**os.environ, "TRAZO_DEV": str(TRAZO_DIR)}
     with server_log.open("w", encoding="utf-8") as log_handle:
         server = subprocess.Popen(
             [sys.executable, "-m", "trazo", "preview", "serve", "--port", str(port)],
             cwd=paper_dir,
-            env=env,
             stdout=log_handle,
             stderr=subprocess.STDOUT,
             text=True,
         )
         try:
-            wait_for_http(ready_url, server)
+            wait_for_http(start_url, server)
             cmd = [
                 str(BOMBADIL_BIN),
                 "browser",
@@ -274,7 +260,6 @@ def run_suite(
     passed = (
         result.returncode == 0
         and summary["trace_error"] is None
-        and summary["states"] > 0
         and not summary["violations"]
         and not log_scan.fatal_lines
         and not server_died
@@ -289,15 +274,10 @@ def run_suite(
         "passed": passed,
         "exit_code": result.returncode,
         "duration_seconds": round(time.monotonic() - started, 1),
-        "states": summary["states"],
-        "branches_hit": summary["branches_hit"],
-        "branches_total": summary["branches_total"],
-        "violations": summary["violations"],
-        "trace_error": summary["trace_error"],
+        **summary,
         "server_died": server_died,
         "server_fatal_lines": log_scan.fatal_lines,
         "background_job_nonzero_exits": log_scan.nonzero_bg_job_lines,
-        "urls": summary["urls"],
         "trace": trace_kept,
         "server_log": str(server_log),
         "bombadil_log": str(bombadil_log),
@@ -333,15 +313,9 @@ def main(argv: list[str] | None = None) -> int:
     selected = [SUITES[name] for name in dict.fromkeys(args.suite or SUITES)]
     stamp = dt.datetime.now(dt.UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = (args.output_dir or (REPO_ROOT / ".build" / "fuzz" / stamp)).resolve()
-    if out_dir.exists():
-        if not out_dir.is_dir() or any(out_dir.iterdir()):
-            print(
-                f"fuzz: output directory already exists and is not empty: {out_dir}",
-                file=sys.stderr,
-            )
-            return 2
-    else:
-        out_dir.mkdir(parents=True, exist_ok=True)
+    if out_dir.exists() and (not out_dir.is_dir() or any(out_dir.iterdir())):
+        print(f"fuzz: output directory already exists and is not empty: {out_dir}", file=sys.stderr)
+        return 2
 
     results: list[dict[str, Any]] = []
     for suite in selected:

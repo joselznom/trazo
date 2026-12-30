@@ -69,7 +69,7 @@ sub-headings as "Objectives: …"), each Key points, Highlights or Key
 results section of the first document (a list keeps one item per line; one
 inside the Abstract is left out of the abstract), keywords, authors (name,
 affiliations, email, ORCID), numbered affiliations, the corresponding
-author and each declaration (form-only ones marked). Pandoc renders them
-from the expanded Markdown of their document, so values and citation
-numbers match the Word files (`GET /__submission`; `?fields=0` leaves the
-fields out).
+author, the abbreviations when the text has any, and each declaration
+(form-only ones marked). Pandoc renders them from the expanded Markdown of
+their document, so values and citation numbers match the Word files
+(`GET /__submission`; `?fields=0` leaves the fields out).

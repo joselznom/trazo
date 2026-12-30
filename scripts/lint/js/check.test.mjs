@@ -29,8 +29,14 @@ test("a finding in another file is new, and only an update may move it", () => {
 });
 
 test("a page with no scripts is an error, not a clean result", () => {
-  assert.throws(() => execFileSync("node", [CHECK, "--json"],
-    { env: { ...process.env, TRAZO_ASSETS: path.join(tmpdir(), "no-such-folder") }, stdio: "pipe", timeout: 60000 }));
+  const assets = mkdtempSync(path.join(tmpdir(), "trazo-lint-"));
+  try {
+    for (const folder of PAGES.flat().filter((entry) => !entry.endsWith(".js"))) mkdirSync(path.join(assets, folder), { recursive: true });
+    assert.throws(() => execFileSync("node", [CHECK, "--json"],
+      { env: { ...process.env, TRAZO_ASSETS: assets }, stdio: "pipe", timeout: 60000 }), /no scripts in/);
+  } finally {
+    rmSync(assets, { recursive: true });
+  }
 });
 
 test("a fixed finding is counted", () => {

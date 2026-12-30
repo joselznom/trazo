@@ -34,7 +34,6 @@ def launch(root: Path, operation: str, output: Path, fault: str = "none", site: 
            timeout: float = 20) -> dict:
     argv = [sys.executable, str(SCRIPTS / "fault_worker.py"), str(root), operation, str(output),
             "--fault", fault, "--site", site]
-    output.parent.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
     with subprocess.Popen(argv, env=environment(root), cwd=root, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True, start_new_session=True) as proc:
@@ -55,7 +54,7 @@ def launch(root: Path, operation: str, output: Path, fault: str = "none", site: 
 
 def files(root: Path) -> dict[str, bytes]:
     return {str(path.relative_to(root)): path.read_bytes()
-            for folder in ("manuscript", "tables", "figures/diagrams", "notes", "output", ".build")
+            for folder in ("manuscript", "tables", "figures/diagrams", "notes", "output", ".trazo/build")
             for path in (root / folder).rglob("*")
             if path.is_file() and not path.name.endswith((".tmp", ".lock")) and "__pycache__" not in str(path)}
 
@@ -172,12 +171,15 @@ def main() -> int:
                 result = launch(root, operation, out / (name + ".json"), fault, site["site"])
                 problems = violations(root, operation, before, after)
                 response = result["result"] or {}
-                # A kill is proved by -SIGKILL; handled failures prove the trigger with its hit counter.
-                triggered = result["injection_hit"] and (result["returncode"] == -signal.SIGKILL if fault == "kill" else True)
+                triggered = result["injection_hit"] and (fault != "kill" or result["returncode"] == -signal.SIGKILL)
                 if not triggered:
                     problems.append("injection did not reach its target")
                 if result["supervisor_timeout"]:
                     problems.append("operation exceeded supervisor deadline")
+                if fault != "kill" and result["result"] is None:
+                    problems.append("the operation ended without a result")
+                elif operation in USER_FILES and fault != "kill" and not response.get("alive"):
+                    problems.append("the server stopped answering after the fault")
                 exception = ""
                 if fault != "kill" and response.get("status") in (0, 200) and operation != "preview":
                     exception = housekeeping(root, operation, response, before, after)
@@ -198,6 +200,8 @@ def main() -> int:
                 if not problems:
                     shutil.rmtree(root)
         shutil.rmtree(normal)
+    if not cases:
+        raise SystemExit("No case ran: no reached site matches --site and --fault")
     lines = ["# Write fault results", "", f"{len(cases)} injections, {sum(bool(c['violations']) for c in cases)} invariant failures.", "",
              "Only dynamically reached Python write/publication boundaries are covered. External executables and unvisited sites are not covered.", "",
              "| Case | Site | Triggered | Recovered | Violations |", "| --- | --- | --- | --- | --- |"]

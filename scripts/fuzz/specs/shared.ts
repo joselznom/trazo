@@ -1,7 +1,4 @@
-import { always } from "@antithesishq/bombadil";
-import * as defaultProperties from "@antithesishq/bombadil/browser/defaults/properties";
 import {
-  extract,
   getFingerprint,
   type ActionTemplate,
   type Fingerprint,
@@ -43,41 +40,3 @@ export function clickAndDoubleClick(target: Target): ActionTemplate[] {
     { DoubleClick: { fingerprint: target.fingerprint, point } },
   ];
 }
-
-export const {
-  noHttpErrorCodes,
-  noUncaughtExceptions,
-  noConsoleErrors,
-} = defaultProperties;
-
-const unhandledRejections = extract((state) =>
-  state.errors.uncaughtExceptions
-    .map((exc) => {
-      const desc = exc.remote_object?.description ?? "";
-      return desc && !exc.text.includes(desc) ? `${exc.text}: ${desc}` : exc.text;
-    })
-    .filter(
-      (msg) =>
-        msg.startsWith("Uncaught (in promise)") &&
-        !msg.includes("Transition was skipped"),
-    ),
-);
-
-export const noUnhandledPromiseRejections = always(
-  () => unhandledRejections.current.length === 0,
-);
-
-const coreState = extract((state) => {
-  const ready = state.document.readyState === "complete";
-  const textLen = (state.document.body?.innerText ?? "").trim().length;
-  const hasShellOrEditor = !!state.document.querySelector(".pv-build, #docname, #te-save");
-  return { ready, textLen, hasShellOrEditor };
-});
-
-export const pageNeverBlank = always(
-  () => !coreState.current.ready || coreState.current.textLen > 0,
-);
-
-export const shellOrEditorPresent = always(
-  () => !coreState.current.ready || coreState.current.hasShellOrEditor,
-);

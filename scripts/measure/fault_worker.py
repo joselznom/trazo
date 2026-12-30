@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import threading
 from pathlib import Path
 
@@ -13,28 +11,22 @@ from fault_io import Injector
 
 
 def run(root: Path, operation: str, output: Path, fault: str, site: str) -> None:
-    from trazo import builds, diagram, diagram_editor, preview, table_editor
+    from trazo import builds, diagram, diagram_editor, preview, preview_watch, table_editor
     from trazo.local_server import LocalServer
     from trazo.server import Handler
 
     injector = Injector(root, output.with_suffix(".sites.jsonl"), fault, site)
-    if operation == "build":
+    if operation in ("build", "export", "preview"):
         injector.install()
-        code = builds.main(["--force"])
-        injector.enabled = False
-        dump(output, {"status": code, "hits": injector.hits})
-        return
-    if operation == "export":
-        injector.install()
-        code = diagram.main(["export", "--all"])
-        injector.enabled = False
-        dump(output, {"status": code, "hits": injector.hits})
-        return
-    if operation == "preview":
-        injector.install()
-        preview.build("manuscript")
-        injector.enabled = False
-        dump(output, {"state": preview.STATE["manuscript"], "hits": injector.hits})
+        if operation == "build":
+            result = {"status": builds.main(["--force"])}
+        elif operation == "export":
+            result = {"status": diagram.main(["export", "--all"])}
+        else:
+            preview_watch.build_all(["manuscript"])
+            state = preview.STATE["manuscript"]
+            result = {"status": 0 if state["ok"] else 1, "state": state}
+        dump(output, result)
         return
     source = "manuscript/main/10-introduction.md"
     if operation == "source":
@@ -61,8 +53,7 @@ def run(root: Path, operation: str, output: Path, fault: str, site: str) -> None
             status, body = request(server.server_port, endpoint, payload)
             injector.enabled = False
             alive = request(server.server_port, "/__status")[0] == 200
-            dump(output, {"status": status, "body": body, "alive": alive, "hits": injector.hits,
-                          "payload_sha256": hashlib.sha256(json.dumps(payload).encode()).hexdigest()})
+            dump(output, {"status": status, "body": body, "alive": alive})
         finally:
             server.shutdown()
             worker.join(timeout=3)

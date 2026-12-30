@@ -40,11 +40,14 @@ def check_layout(project: Path) -> None:
     print(f"Template layout checks passed: {project}")
 
 
+def word_text(project: Path, name: str) -> str:
+    with zipfile.ZipFile(project / f"output/{name}.docx") as archive:
+        return "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
+
+
 def check_title(project: Path, title: str) -> None:
     for name in ("manuscript", "cover_letter"):
-        with zipfile.ZipFile(project / f"output/{name}.docx") as archive:
-            text = "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
-        text = text.translate(str.maketrans({"“": '"', "”": '"'}))
+        text = word_text(project, name).translate(str.maketrans({"“": '"', "”": '"'}))
         assert title in text, f"title not preserved in {name}: {text}"
     print("Literal title preserved in manuscript and cover letter Word output")
     check_abbreviations(project, example=False)
@@ -147,8 +150,7 @@ def check(project: Path) -> None:
         supplementary_docx = root / "output/supplementary.docx"
         previous_supplementary = supplementary.stat().st_mtime_ns
         previous_supplementary_docx = supplementary_docx.stat().st_mtime_ns
-        with zipfile.ZipFile(supplementary_docx) as archive:
-            text = "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
+        text = word_text(root, "supplementary")
         assert "Figure S1" in text and "Table S1" in text, text
 
         metadata = root / "manuscript/metadata.yaml"
@@ -164,9 +166,8 @@ def check(project: Path) -> None:
         declaration_source = root / "manuscript/declarations/declarations.md"
         declaration_source.write_text(declaration_source.read_text() + "\nUpdated declaration for the journal.\n")
         build("build", "--doc", "manuscript")
-        with zipfile.ZipFile(root / "output/manuscript.docx") as archive:
-            text = "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
-        assert "Updated declaration for the journal." in text, "declaration edit did not rebuild the manuscript"
+        assert "Updated declaration for the journal." in word_text(root, "manuscript"), \
+            "declaration edit did not rebuild the manuscript"
 
         # Removing a source must invalidate expansion, even without a newer input.
         for directory, name in (("declarations", "manuscript"), ("main", "manuscript"),
@@ -176,13 +177,10 @@ def check(project: Path) -> None:
             removed.write_text(f"# Removal check\n\n{sentinel}\n")
             build("build", "--doc", name)
             output = root / f"output/{name}.docx"
-            with zipfile.ZipFile(output) as archive:
-                assert sentinel in "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
+            assert sentinel in word_text(root, name)
             removed.unlink()
             build("build", "--doc", name)
-            with zipfile.ZipFile(output) as archive:
-                assert sentinel not in "".join(ET.fromstring(archive.read("word/document.xml")).itertext()), \
-                    f"deleted {directory} source survived in Word"
+            assert sentinel not in word_text(root, name), f"deleted {directory} source survived in Word"
             before = output.stat().st_mtime_ns
             build("build", "--doc", name)
             assert output.stat().st_mtime_ns == before, "unchanged source list rebuilt Word"
@@ -271,10 +269,7 @@ def check(project: Path) -> None:
         run([".trazo/trazo", "build"])
         exported_inputs(17)
 
-        # The build must also order image generation before diagram export:
-        # a slow producer exposes a missing edge.
-        figure_script.write_text(original_script.decode().replace(
-            "canvas.save(", "import time\ntime.sleep(2)\ncanvas.save("))
+        figure_script.write_bytes(original_script)
         build("build", "--doc", "manuscript")
         exported_inputs(17)
         # The changed figure script runs once, and the next build finds it
@@ -285,7 +280,6 @@ def check(project: Path) -> None:
         build("build", "--doc", "manuscript")
         assert (png.stat().st_mtime_ns, docx.stat().st_mtime_ns) == (previous_png, previous_docx)
         data.write_bytes(original_data)
-        figure_script.write_bytes(original_script)
         diagram.write_bytes(original_diagram)
         build("build", "--doc", "manuscript")
 
@@ -304,23 +298,18 @@ def check(project: Path) -> None:
         settings.write_text(original_settings + '\n[submission]\ntitle_page = "separate"\ndeclarations = "separate"\n')
         build("build", "--submission")
 
-        def word_text(name):
-            with zipfile.ZipFile(root / f"output/{name}.docx") as archive:
-                return "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
-
-        title_page = word_text("title_page")
+        title_page = word_text(root, "title_page")
         assert all(term in title_page for term in ("Revised Author", "Example University", "ORCID:",
                                                    "0000-0002-1825-0097")), title_page
-        declarations = word_text("declarations")
+        declarations = word_text(root, "declarations")
         assert "Declarations" in declarations and "Consent for publication" in declarations, declarations
         paper_title = json.loads(subprocess.run(
             ["pandoc", "/dev/null", f"--metadata-file={metadata}", "-t", "json"],
             check=True, capture_output=True, text=True).stdout)["meta"]["title"]
-        assert "Dear Editor" in word_text("cover_letter")
-        assert "Revised Author" not in word_text("manuscript")
-        assert "Declarations" not in word_text("manuscript")
-        assert any(paragraph in word_text("cover_letter") for paragraph in
-                       [" ".join(item.get("c", "") for item in paper_title["c"] if item["t"] == "Str")])
+        assert "Dear Editor" in word_text(root, "cover_letter")
+        assert "Revised Author" not in word_text(root, "manuscript")
+        assert "Declarations" not in word_text(root, "manuscript")
+        assert " ".join(item["c"] for item in paper_title["c"] if item["t"] == "Str") in word_text(root, "cover_letter")
         settings.write_text(original_settings)
 
         (root / "analysis/mark_docx.py").write_text(

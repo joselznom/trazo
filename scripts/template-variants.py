@@ -34,8 +34,6 @@ from template_snapshot import COPIER, snapshot  # noqa: E402
 from trazo import variants  # noqa: E402
 
 MAX_BLOB = 256 * 1024  # the repository's limit for a tracked file
-# Where the template comes from, the URL copier.yml's header copies from.
-SRC_PATH = "https://github.com/joselznom/trazo"
 
 
 def render(source: Path, ref: str, kind: str, example: bool, target: Path) -> None:
@@ -76,8 +74,7 @@ def build(work: Path, source: Path | None = None, ref: str = "HEAD") -> tuple[di
     if source is None:
         source = snapshot(work / "template")
     refuse_tasks(source)
-    index = {"format": variants.FORMAT, "template": "", "src_path": SRC_PATH,
-             "copier": COPIER.split("==")[1], "placeholders": variants.PLACEHOLDERS,
+    index = {"format": variants.FORMAT, "template": "", "copier": COPIER.split("==")[1],
              "skip_if_exists": skip_if_exists(source), "variants": {}}
     blobs: dict[str, bytes] = {}
     for kind in variants.KINDS:
@@ -111,8 +108,7 @@ def build(work: Path, source: Path | None = None, ref: str = "HEAD") -> tuple[di
                         sys.exit(f"{name}: {rel} uses {', '.join(unknown)}; add its escaping "
                                  "to trazo.variants.FILLS")
                     filled[rel] = names
-            index["variants"][name] = {"kind": kind, "example": example, "files": files,
-                                       "executable": executable, "dirs": dirs, "filled": filled}
+            index["variants"][name] = {"files": files, "executable": executable, "dirs": dirs, "filled": filled}
     return index, blobs
 
 
@@ -127,20 +123,15 @@ def main(argv: list[str]) -> int:
         print(__doc__, file=sys.stderr)
         return 2
     store = Path(argv[3]).resolve() if other else variants.STORE
-    texts: dict[str, str] = {}
     with tempfile.TemporaryDirectory(prefix="trazo-variants-") as folder:
         if other:
             index, blobs = build(Path(folder), Path(argv[1]).resolve(), argv[2])
         else:
             index, blobs = build(Path(folder) / "head")
     text = index_text(index)
-    texts["index.json"] = text
     if check:
-        stale = []
-        for name, expected in sorted(texts.items()):
-            current = store / name
-            if not current.is_file() or current.read_text(encoding="utf-8") != expected:
-                stale.append(name)
+        current = store / "index.json"
+        stale = [] if current.is_file() and current.read_text(encoding="utf-8") == text else ["index.json"]
         stored = {p.name for p in (store / "blobs").glob("*")} if (store / "blobs").is_dir() else set()
         stale += sorted(f"blobs/{d}" for d in stored ^ set(blobs))
         stale += sorted(f"blobs/{d}" for d in set(blobs) & stored
@@ -155,10 +146,8 @@ def main(argv: list[str]) -> int:
     (store / "blobs").mkdir(parents=True)
     for digest, data in blobs.items():
         (store / "blobs" / digest).write_bytes(data)
-    for name, content in texts.items():
-        (store / name).parent.mkdir(parents=True, exist_ok=True)
-        (store / name).write_text(content, encoding="utf-8")
-    size = sum(map(len, blobs.values())) + sum(len(t.encode()) for t in texts.values())
+    (store / "index.json").write_text(text, encoding="utf-8")
+    size = sum(map(len, blobs.values())) + len(text.encode())
     print(f"Wrote {store}: {len(blobs)} blobs, {size / 1024:.0f} KiB")
     return 0
 

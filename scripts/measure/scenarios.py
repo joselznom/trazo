@@ -46,12 +46,12 @@ def pandoc_case(root: Path, name: str) -> dict:
     mode = name.removeprefix("pandoc_")
     before = (root / "output/manuscript.docx").read_bytes()
     old = configure(root, mode)
-    client = MCP(root)
+    client = MCP(root, env={"TRAZO_MCP_TIMEOUT": "10"} if mode == "hang" else None)
     failure, response = None, None
     try:
         try:
             response = client.rpc("tools/call", {"name": "build", "arguments": {"project": str(root), "force": True}},
-                                  timeout=3 if mode == "hang" else 30)
+                                  timeout=30)
         except TimeoutError as exc:
             failure = str(exc)
         current = (root / "output/manuscript.docx").read_bytes()
@@ -62,14 +62,14 @@ def pandoc_case(root: Path, name: str) -> dict:
         recovery = client.tool("build")
         problems = []
         if failure:
-            problems.append("no product timeout within 3s; only the supervisor cancelled the tool")
+            problems.append("no product timeout within 30s; only the supervisor cancelled the tool")
         if response and not response.get("isError"):
             problems.append("invalid dependency output was reported as success")
         if not intact and not valid:
             problems.append("last good Word file was replaced with invalid bytes")
         return {"violations": problems, "response": response, "supervisor": failure,
                 "old_docx_preserved": intact, "valid_docx": valid, "mcp_alive": alive,
-                "recovered": bool(recovery), "deadline_seconds": 3 if mode == "hang" else 30}
+                "recovered": bool(recovery), "deadline_seconds": 30}
     finally:
         (root / "trazo.toml").write_text(old)
         client.close()

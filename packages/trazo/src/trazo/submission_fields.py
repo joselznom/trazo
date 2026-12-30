@@ -141,7 +141,8 @@ def form_fields(metadata=None):
     results section of the first document (labelled with its heading; one
     inside the Abstract is left out of the abstract), keywords, authors
     (name, affiliations, email, ORCID), numbered affiliations, the
-    corresponding author, then every `decl-` section in document order.
+    corresponding author, the abbreviations if there are any, then every
+    `decl-` section in document order.
     `metadata` defaults to the project's ({} when it cannot be read: the
     report's Metadata group says why)."""
     if metadata is None:

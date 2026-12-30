@@ -2,7 +2,7 @@
 # Test the tip of each pushed branch or tag before it leaves this machine:
 # make test-package, test-acceptance, test-template and test-update run in a clean checkout of
 # it, so uncommitted changes do not count. Only this hook runs the acceptance
-# scenarios below and test-acceptance; GitHub Actions repeats the others.
+# scenarios below; GitHub Actions repeats the others.
 # A commit that passed is remembered, so pushing it again (a tag, another
 # branch) is instant. `make hooks` turns this on, and keeps the connection to
 # GitHub alive while it runs.

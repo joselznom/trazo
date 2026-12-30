@@ -29,6 +29,9 @@ from trazo.browser import BrowserError, Chrome
 MODIFIERS = {"alt": 1, "ctrl": 2, "meta": 4, "shift": 8}
 KEYS = {"Enter": 13, "Escape": 27, "Tab": 9, "Backspace": 8, "Delete": 46, "ArrowDown": 40, "ArrowUp": 38,
         "ArrowLeft": 37, "ArrowRight": 39}
+PUNCTUATION = {" ": ("Space", 32), "=": ("Equal", 187), "+": ("Equal", 187), "-": ("Minus", 189), "[": ("BracketLeft", 219),
+               "]": ("BracketRight", 221), "'": ("Quote", 222), ";": ("Semicolon", 186), ",": ("Comma", 188),
+               ".": ("Period", 190)}
 
 
 class CheckFailed(AssertionError):
@@ -38,6 +41,17 @@ class CheckFailed(AssertionError):
 def check(condition: object, message: str) -> None:
     if not condition:
         raise CheckFailed(message)
+
+
+def physical_key(key: str) -> tuple[str, int]:
+    """The `code` and the `keyCode` of the key's event on a US keyboard."""
+    if key in PUNCTUATION:
+        return PUNCTUATION[key]
+    if key.isdigit():
+        return f"Digit{key}", ord(key)
+    if len(key) == 1:
+        return f"Key{key.upper()}", ord(key.upper())
+    return key, KEYS.get(key, 0)
 
 
 class Run:
@@ -232,10 +246,9 @@ class Page:
 
     def key(self, key: str, *modifiers: str) -> None:
         mask = sum(MODIFIERS[m] for m in modifiers)
-        code = KEYS.get(key, ord(key.upper()) if len(key) == 1 else 0)
+        code, key_code = physical_key(key)
         self.run.note(f"key {'+'.join([*modifiers, key])}")
-        base = {"key": key, "windowsVirtualKeyCode": code, "modifiers": mask,
-                "code": f"Key{key.upper()}" if len(key) == 1 else key}
+        base = {"key": key, "code": code, "windowsVirtualKeyCode": key_code, "modifiers": mask}
         self.call("Input.dispatchKeyEvent", {"type": "keyDown", **base})
         self.call("Input.dispatchKeyEvent", {"type": "keyUp", **base})
         self.frame()

@@ -23,7 +23,6 @@ class Injector:
         self.root, self.journal, self.fault, self.target = root, journal, fault, target
         self.open = builtins.open
         self.seen: set[str] = set()
-        self.hits = 0
         self.enabled = True
 
     def location(self) -> str:
@@ -43,6 +42,8 @@ class Injector:
                     value = fcntl.fcntl(value, 50, b"\0" * 1024).split(b"\0", 1)[0].decode()
                 else:
                     value = os.readlink(f"/proc/self/fd/{value}")
+                    if not value.startswith("/"):  # a pipe or a socket, as in pipe:[123]
+                        return None
             path = Path(value).absolute()
             return path if path.is_relative_to(self.root) else None
         except (TypeError, OSError, ValueError):
@@ -59,10 +60,8 @@ class Injector:
             self.seen.add(key)
             with self.open(self.journal, "a", encoding="utf-8") as handle:
                 handle.write(json.dumps({"site": key, "path": str(path.relative_to(self.root))}) + "\n")
-                handle.flush()
         active = key == self.target
         if active:
-            self.hits += 1
             with self.open(self.journal.with_suffix(".hit"), "w", encoding="utf-8") as handle:
                 handle.write(key)
         return active

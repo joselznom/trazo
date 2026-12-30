@@ -3,14 +3,7 @@ import * as defaultActions from "@antithesishq/bombadil/browser/defaults/actions
 import { actions, extract, getFingerprint, weighted } from "@antithesishq/bombadil/browser";
 import { clickTarget } from "./shared.ts";
 
-export {
-  noHttpErrorCodes,
-  noUncaughtExceptions,
-  noUnhandledPromiseRejections,
-  noConsoleErrors,
-  pageNeverBlank,
-  shellOrEditorPresent,
-} from "./shared.ts";
+export * from "./properties.ts";
 
 const previewState = extract((state) => {
   const ready = state.document.readyState === "complete";

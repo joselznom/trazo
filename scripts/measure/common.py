@@ -8,6 +8,7 @@ import json
 import os
 import platform
 import queue
+import re
 import signal
 import subprocess
 import sys
@@ -72,12 +73,12 @@ def request(port: int, path: str, body: dict | None = None) -> tuple[int, Any]:
 class MCP:
     """A real initialized stdio client, including cancellation-safe teardown."""
 
-    def __init__(self, root: Path, profile: Path | None = None) -> None:
+    def __init__(self, root: Path, profile: Path | None = None, env: dict[str, str] | None = None) -> None:
         self.root, self.sequence, self.port = root, 0, None
         self.log: list[str] = []
         self.answers: queue.Queue = queue.Queue()
         self.proc = subprocess.Popen([sys.executable, "-P", "-m", "trazo", "mcp"],
-                                     env=environment(root, profile), cwd=root, text=True,
+                                     env={**environment(root, profile), **(env or {})}, cwd=root, text=True,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, start_new_session=True)
         self.reader = threading.Thread(target=self._read, daemon=True)
@@ -153,13 +154,21 @@ class MCP:
             self.proc.stderr.close()
 
 
+def output(argv: list[str]) -> str:
+    return subprocess.run(argv, capture_output=True, text=True, timeout=15, check=True).stdout.strip()
+
+
+def hardware() -> dict[str, str]:
+    if sys.platform == "darwin":
+        return {"cpu": output(["sysctl", "-n", "machdep.cpu.brand_string"]), "memory_bytes": output(["sysctl", "-n", "hw.memsize"])}
+    model = re.search(r"^model name\s*:\s*(.+)$", Path("/proc/cpuinfo").read_text(encoding="utf-8"), re.M)
+    return {"cpu": model[1] if model else platform.processor(),
+            "memory_bytes": str(round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30) * 2**30)}
+
+
 def metadata() -> dict:
-    def output(argv: list[str]) -> str:
-        return subprocess.run(argv, capture_output=True, text=True, timeout=15).stdout.strip()
-    return {"platform": platform.platform(), "machine": platform.machine(),
-            "cpu": output(["sysctl", "-n", "machdep.cpu.brand_string"]) if sys.platform == "darwin" else platform.processor(),
-            "memory_bytes": output(["sysctl", "-n", "hw.memsize"]) if sys.platform == "darwin" else "see platform",
+    return {"platform": platform.platform(), "machine": platform.machine(), **hardware(),
             "python": sys.version, "pandoc": output(["pandoc", "--version"]).splitlines()[0],
-            "uv": output(["uv", "--version"]), "commit": output(["git", "rev-parse", "HEAD"]),
+            "uv": output(["uv", "--version"]), "commit": output(["git", "-C", str(SOURCE), "rev-parse", "HEAD"]),
             "renderer_sha256": hashlib.sha256((SOURCE / "trazo/assets/diagram/renderer.js").read_bytes()).hexdigest(),
             "clock": str(time.get_clock_info("perf_counter")), "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
