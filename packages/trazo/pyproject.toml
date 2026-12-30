@@ -102,8 +102,6 @@ module = [
     "trazo.__main__",
     "trazo.agents",
     "trazo.build_lock",
-    "trazo.mcp_app",
-    "trazo.page_bundle",
     "trazo.pandoc_options",
     "trazo.preview_inputs",
     "trazo.process_pipes",

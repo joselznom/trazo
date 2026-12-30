@@ -214,7 +214,7 @@ class PluginTests(unittest.TestCase):
         servers = json.loads((REPO / codex["mcpServers"]).read_text())["mcpServers"]
         self.assertEqual(list(servers), list(claude["mcpServers"]))
         for server in servers.values():
-            # As in Claude, the preview opens in the browser only (trazo.mcp_app.VIEWS_ENV).
+            # As in Claude, the preview opens in the browser only (plugin/mcp.sh).
             self.assertEqual((server["command"], server["args"], server["cwd"]), ("./plugin/mcp", ["--no-views"], "."))
         # Codex shows these in its plugin list and composer; paths are from the plugin root.
         for key in ("composerIcon", "logo", "logoDark"):

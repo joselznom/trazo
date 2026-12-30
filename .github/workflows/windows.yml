@@ -191,26 +191,6 @@ jobs:
           server.stdin.close()
           assert server.wait(timeout=60) == 0
           EOF
-      - name: mcp.cmd --no-views turns the MCP Apps view off (Claude's manifest)
-        run: |
-          python -u - <<'EOF'
-          import json, subprocess
-          from pathlib import Path
-          def capabilities(*args):
-              server = subprocess.Popen([str(Path("plugin/mcp.cmd").resolve()), *args], stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, encoding="utf-8")
-              view = {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}
-              server.stdin.write(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-                  "protocolVersion": "2025-06-18", "capabilities": {"extensions": view},
-                  "clientInfo": {"name": "ci", "version": "0"}}}) + "\n")
-              server.stdin.flush()
-              reply = json.loads(server.stdout.readline())["result"]["capabilities"]
-              server.stdin.close()
-              assert server.wait(timeout=60) == 0
-              return reply
-          assert "resources" in capabilities(), "the view is off without --no-views"
-          assert "resources" not in capabilities("--no-views"), "--no-views left the view on"
-          EOF
       - name: .trazo\trazo.cmd builds, verifies and exports the diagram
         shell: cmd
         run: |

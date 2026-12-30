@@ -120,7 +120,7 @@ LOAD_GUARD = """<script>(() => {
       document.body.prepend(p);
     };
     if (document.body) note(); else addEventListener("DOMContentLoaded", note);
-    if (reload) { stop(); location.reload(); }  // never in an MCP view: its page inlines every script and stylesheet
+    if (reload) { stop(); location.reload(); }
   }, true);
   addEventListener("load", () => {
     if (!failed) try { sessionStorage.removeItem(key); } catch (e) { /* no storage */ }
@@ -193,7 +193,7 @@ def first_page() -> str:
 
 def served_page(path: str) -> bytes | None:
     """The HTML served at `path`: an editor page, a document page, or its stub
-    while it builds; None when `path` is no page (trazo.page_bundle inlines it)."""
+    while it builds; None when `path` is no page."""
     from . import diagram_editor, preview, table_editor
     pages = {"/tables": table_editor.EDITOR_PAGE, "/diagrams": diagram_editor.EDITOR_PAGE}
     if path.rstrip("/") in pages:
@@ -226,14 +226,14 @@ def stub_page(name: str) -> bytes:
         f'<div class="pv-banner error" style="display:block;margin:2em">{html.escape(error)}</div>'
         "<script>(async function poll(){try{"
         "const s=await(await fetch('/__status',{cache:'no-store'})).json();"
-        f"if(s[{json.dumps(name)}].ok){{(window.TRAZO_VIEW||location).reload();return;}}"
+        f"if(s[{json.dumps(name)}].ok){{location.reload();return;}}"
         "}catch(e){}setTimeout(poll,1000)})()</script>"
     ).encode()
 
 
 def features():
-    from . import diagram_editor, page_bundle, preview, review, table_editor, workspace
-    return preview, table_editor, diagram_editor, workspace, review, page_bundle
+    from . import diagram_editor, preview, review, table_editor, workspace
+    return preview, table_editor, diagram_editor, workspace, review
 
 
 class Handler(GuardedHandler):

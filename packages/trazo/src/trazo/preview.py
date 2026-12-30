@@ -296,11 +296,8 @@ def export_request(query):
     kind = first("kind")
     identifier = query.get("id", []) if kind == "section" else first("id")
     indexes = export_indexes({key: first(key, "0") == "1" for key in ("toc", "lof", "lot")})
-    download = Download(*preview_export.export(first("doc"), kind, identifier, first("format"),
-                                               query.get("exclude", []), first("refs", "1") != "0", indexes))
-    if first("save") != "1":
-        return download
-    return {"path": preview_export.save(download.data, download.filename, first("doc"))}  # an MCP App view
+    return Download(*preview_export.export(first("doc"), kind, identifier, first("format"),
+                                           query.get("exclude", []), first("refs", "1") != "0", indexes))
 
 
 def submission_report(fields=True, fresh=None):
