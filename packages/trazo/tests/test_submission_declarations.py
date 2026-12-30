@@ -39,6 +39,17 @@ class IncludedDeclarationTests(SubmissionProject, unittest.TestCase):
         found = self.included_placeholders("Grant [TODO: number].\n\n## Notes\n\n[TODO: other section]\n")
         self.assertLessEqual({"parts/grant.md:5", "parts/funder.md:1"}, set(found))
 
+    def test_a_placeholder_the_declaration_only_includes_in_a_comment_is_reported(self):
+        self.write("parts/data.md", "Data at [TODO: url].\n")
+        self.write("manuscript/main/01_intro.md", "# Introduction\n\n!include parts/data.md\n")
+        self.write("manuscript/declarations/declarations.md", "# Declarations\n\n## Data {#decl-data}\n\n"
+                   "Available.\n\n<!--\n!include parts/data.md\n-->\n")
+        self.bind(self.project())
+        groups = self.groups(submission_check.report(lambda: dict(COUNTS)))
+        self.assertEqual([item["detail"] for item in groups["declarations"]], ["Filled"])
+        self.assertIn(("parts/data.md:1", "[TODO: url]"),
+                      [(item["label"], item["value"]) for item in groups["placeholders"]])
+
 
 if __name__ == "__main__":
     unittest.main()
