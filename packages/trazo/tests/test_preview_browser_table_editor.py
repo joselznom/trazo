@@ -13,9 +13,7 @@ class TableEditorTests(PreviewBrowserTestCase):
         from trazo import table
         spec = table.spec_path("results")
         before = spec.read_bytes()
-        self.addCleanup(table.HISTORY_PATH.unlink, missing_ok=True)
-        self.addCleanup(table.output_path("results").unlink, missing_ok=True)
-        self.addCleanup(spec.write_bytes, before)
+        self.keep(spec)
         self.open_table()
         self.edit_header("Method")
         self.wait_for("document.querySelector('#te-undo').disabled === false")
@@ -43,21 +41,10 @@ class TableEditorTests(PreviewBrowserTestCase):
         self.evaluate("new Promise(resolve => setTimeout(resolve, 300))")
         self.assertEqual(self.evaluate("window.fades"), 0)
 
-    def edit_header(self, text):
-        self.evaluate(f"""(() => {{
-          document.querySelector('thead th[data-id="method"]').click();
-          const field = document.querySelector('input[aria-label="Header"]');
-          field.value = {json.dumps(text)};
-          field.dispatchEvent(new Event('input', {{bubbles: true}}));
-          field.blur();
-        }})()""")
-
     def test_table_editor_structural_edits_keep_emphasis_valid(self):
         from trazo import table
         path = table.spec_path("cohorts")
-        self.addCleanup(path.write_bytes, path.read_bytes())
-        self.addCleanup(table.HISTORY_PATH.unlink, missing_ok=True)
-        self.addCleanup(table.output_path("cohorts").unlink, missing_ok=True)
+        self.keep(path, table.output_path("cohorts"))
         data = json.loads(path.read_text())
         data["highlight"] = [{"column": "patients", "best": "max"}]
         data["emphasis"] = [{"column": "patients", "row": {"cohort": "test"}}]
@@ -118,9 +105,7 @@ class TableEditorTests(PreviewBrowserTestCase):
     def test_table_editor_can_save_after_a_network_failure(self):
         from trazo import table
         path = table.spec_path("results")
-        self.addCleanup(path.write_bytes, path.read_bytes())
-        self.addCleanup(table.HISTORY_PATH.unlink, missing_ok=True)
-        self.addCleanup(table.output_path("results").unlink, missing_ok=True)
+        self.keep(path)
         self.open_table()
         self.evaluate("""(() => {
           const fetch = window.fetch;
@@ -141,10 +126,7 @@ class TableEditorTests(PreviewBrowserTestCase):
     def test_external_table_refresh_cannot_replace_a_later_caption_edit(self):
         from trazo import table
         path, data_path = table.spec_path("results"), table.data_path("results")
-        self.addCleanup(path.write_bytes, path.read_bytes())
-        self.addCleanup(data_path.write_bytes, data_path.read_bytes())
-        self.addCleanup(table.HISTORY_PATH.unlink, missing_ok=True)
-        self.addCleanup(table.output_path("results").unlink, missing_ok=True)
+        self.keep(path, data_path)
         self.open_table()
         self.evaluate("document.querySelector('.te-cap').click()")
         self.evaluate('''(() => {
@@ -189,11 +171,7 @@ class TableEditorTests(PreviewBrowserTestCase):
     def rename(self, old, new, selector="#te-page td"):
         self.double_click(selector, old)
         self.wait_for("document.querySelector('.te-cellin')")
-        self.evaluate(f"""(() => {{
-          const input = document.querySelector('.te-cellin');
-          input.value = {json.dumps(new)};
-          input.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}));
-        }})()""")
+        self.type_enter(new)
 
     def test_a_label_renamed_on_the_table_is_saved_in_the_spec(self):
         from trazo import table

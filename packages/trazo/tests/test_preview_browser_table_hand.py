@@ -30,13 +30,6 @@ class HandTableTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelector('#te-save').textContent.startsWith('Saved')")
         return json.loads(path.read_text(encoding="utf-8"))
 
-    def type_enter(self, text):
-        self.evaluate(f"""(() => {{
-          const input = document.querySelector('.te-cellin');
-          input.value = {json.dumps(text)};
-          input.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}));
-        }})()""")
-
     def press(self, label):
         self.evaluate(f"Array.from(document.querySelectorAll('#te-bar button')).find(b => b.textContent === {json.dumps(label)} || b.title === {json.dumps(label)}).click()")
 

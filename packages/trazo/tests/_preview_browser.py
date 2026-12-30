@@ -316,6 +316,24 @@ class PreviewBrowserTestCase(unittest.TestCase):
         self.wait_for("document.querySelector('thead th[data-id=\"method\"]')")
         self.table_settled()
 
+    def edit_header(self, text):
+        """Type the header of the open table's Method column in its panel."""
+        self.evaluate(f"""(() => {{
+          document.querySelector('thead th[data-id="method"]').click();
+          const field = document.querySelector('input[aria-label="Header"]');
+          field.value = {json.dumps(text)};
+          field.dispatchEvent(new Event('input', {{bubbles: true}}));
+          field.blur();
+        }})()""")
+
+    def type_enter(self, text):
+        """Type in the field open on a cell of the table, and press Enter."""
+        self.evaluate(f"""(() => {{
+          const input = document.querySelector('.te-cellin');
+          input.value = {json.dumps(text)};
+          input.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}));
+        }})()""")
+
     def key(self, key, code, **event):
         for kind in ("keyDown", "keyUp"):
             self.chrome.call("Input.dispatchKeyEvent", {"type": kind, "key": key, "code": key,
