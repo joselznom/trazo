@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -32,6 +34,20 @@ def trazo(root, *args, timeout=180, **extra):
     """Run a trazo command in the project at `root`; `extra` goes to its environment."""
     return subprocess.run([sys.executable, "-m", "trazo", *args], cwd=root, env=env(root, **extra),
                           capture_output=True, text=True, timeout=timeout)
+
+
+def docx_text(file):
+    """The text of a Word file's body; `file` is its path or an open file."""
+    with zipfile.ZipFile(file) as archive:
+        return "".join(ET.fromstring(archive.read("word/document.xml")).itertext())
+
+
+def introduction(case):
+    """(path, text) of the fixture's introduction, which is put back after the test `case`."""
+    source = ROOT / "manuscript/main/01_introduction.md"
+    text = source.read_text(encoding="utf-8")
+    case.addCleanup(source.write_text, text, encoding="utf-8")
+    return source, text
 
 
 def watch(passes, *edits):

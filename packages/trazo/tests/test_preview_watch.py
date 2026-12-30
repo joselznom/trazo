@@ -33,9 +33,7 @@ class WatcherWakeTests(unittest.TestCase):
         return state, watcher
 
     def test_a_write_from_the_preview_is_built_and_synced_long_before_the_interval(self):
-        source = _support.ROOT / "manuscript/main/01_introduction.md"
-        text = source.read_text(encoding="utf-8")
-        self.addCleanup(source.write_text, text, encoding="utf-8")
+        source, text = _support.introduction(self)
         deadline = time.monotonic() + 10
         state, watcher = self.watching(30, deadline)
         before = state["manuscript"]["version"]
@@ -52,9 +50,7 @@ class WatcherWakeTests(unittest.TestCase):
     def test_a_save_built_before_it_is_accepted_is_built_again(self):
         # A pass that reads the file after the save published it and before it was
         # accepted (absorb) builds the save as another program's pending edit.
-        source = _support.ROOT / "manuscript/main/01_introduction.md"
-        text = source.read_text(encoding="utf-8")
-        self.addCleanup(source.write_text, text, encoding="utf-8")
+        source, text = _support.introduction(self)
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(patch.object(preview, "FILE_HISTORY_PATH", folder / "file_history.json"))
         self.enterContext(patch.object(preview, "EDITS_PATH", folder / "edits.json"))

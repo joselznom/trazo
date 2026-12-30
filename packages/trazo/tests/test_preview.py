@@ -13,6 +13,10 @@ import _support
 from trazo import pandoc_run, preview
 
 
+def placeholders(report):
+    return [item["value"] for group in report["groups"] if group["id"] == "placeholders" for item in group["items"]]
+
+
 @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
 class BuildTests(unittest.TestCase):
     def test_source_manifest_recognizes_headings_after_longer_closing_fences(self):
@@ -50,9 +54,7 @@ class BuildTests(unittest.TestCase):
 
     def test_submission_report_is_reused_until_a_file_it_reads_or_a_build_changes(self):
         from trazo import submission_check
-        source = _support.ROOT / "manuscript/main/01_introduction.md"
-        text = source.read_text(encoding="utf-8")
-        self.addCleanup(source.write_text, text, encoding="utf-8")
+        source, text = _support.introduction(self)
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         outside, other, link = folder / "shared.md", folder / "other.md", folder / "link.md"
         inside = _support.ROOT / "notes/inside.md"
@@ -62,10 +64,6 @@ class BuildTests(unittest.TestCase):
         inside.write_text("Inside text.\n", encoding="utf-8")
         link.symlink_to(outside)
         source.write_text(text + f"\n!include {link}\n", encoding="utf-8")
-
-        def placeholders(report):
-            return [item["value"] for group in report["groups"] if group["id"] == "placeholders"
-                    for item in group["items"]]
         with patch.object(submission_check, "report", wraps=submission_check.report) as report:
             preview.submission_report(False)
             preview.submission_report(False)
@@ -83,7 +81,6 @@ class BuildTests(unittest.TestCase):
             with patch.dict(preview.STATE["manuscript"], {"version": version + 1}):
                 preview.submission_report(False)
             self.assertEqual(report.call_count, 6)
-
 
     def test_submission_fields_reuse_the_checks_and_one_label_index(self):
         from trazo import expand, preview_submission, submission_check
@@ -117,9 +114,7 @@ class BuildTests(unittest.TestCase):
 
     def test_an_input_changed_during_a_submission_check_is_checked_again(self):
         from trazo import preview_submission, submission_check
-        source = _support.ROOT / "manuscript/main/01_introduction.md"
-        text = source.read_text(encoding="utf-8")
-        self.addCleanup(source.write_text, text, encoding="utf-8")
+        source, text = _support.introduction(self)
         outside = Path(self.enterContext(tempfile.TemporaryDirectory())) / "shared.md"
         outside.write_text("Shared [TODO: old].\n", encoding="utf-8")
         source.write_text(text + f"\n!include {outside}\n", encoding="utf-8")
@@ -132,15 +127,11 @@ class BuildTests(unittest.TestCase):
         self.enterContext(patch.object(preview_submission, "_REPORT", None))
         with patch.object(submission_check, "report", side_effect=edited_meanwhile):
             preview.submission_report(False)
-        placeholders = [item["value"] for group in preview.submission_report(False)["groups"]
-                        if group["id"] == "placeholders" for item in group["items"]]
-        self.assertNotIn("[TODO: old]", placeholders)
+        self.assertNotIn("[TODO: old]", placeholders(preview.submission_report(False)))
 
     def test_labels_read_before_the_stamps_are_not_reused_by_the_check(self):
         from trazo import preview_submission
-        source = _support.ROOT / "manuscript/main/01_introduction.md"
-        text = source.read_text(encoding="utf-8")
-        self.addCleanup(source.write_text, text, encoding="utf-8")
+        source, text = _support.introduction(self)
         outside = Path(self.enterContext(tempfile.TemporaryDirectory())) / "shared.md"
         outside.write_text("Shared.\n", encoding="utf-8")
         source.write_text(text + f"\n!include {outside}\n", encoding="utf-8")
@@ -158,15 +149,9 @@ class BuildTests(unittest.TestCase):
 
     def test_a_fresh_submission_report_catches_what_the_cache_missed(self):
         from trazo import submission_check
-        source = _support.ROOT / "manuscript/main/01_introduction.md"
-        text = source.read_text(encoding="utf-8")
-        self.addCleanup(source.write_text, text, encoding="utf-8")
+        source, text = _support.introduction(self)
         later = Path(self.enterContext(tempfile.TemporaryDirectory())) / "later.md"
         source.write_text(text + f"\n!include {later}\n", encoding="utf-8")  # missing for now
-
-        def placeholders(report):
-            return [item["value"] for group in report["groups"] if group["id"] == "placeholders"
-                    for item in group["items"]]
         with patch.object(submission_check, "report", wraps=submission_check.report) as report:
             first = preview.submission_report(False)
             later.write_text("Later text [TODO: created later].\n", encoding="utf-8")
@@ -199,9 +184,6 @@ class BuildTests(unittest.TestCase):
             second.join(10)
             self.assertEqual(report.call_count, 1)
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class DocxBuildTests(unittest.TestCase):
     def test_full_build_runs_the_requested_document_with_its_indexes(self):
@@ -218,3 +200,7 @@ class DocxBuildTests(unittest.TestCase):
                                  ({"doc": "manuscript", "authors": 1}, "booleans")):
             with self.subTest(request=request), self.assertRaisesRegex(preview.CommentError, message):
                 preview.start_docx_build(request)
+
+
+if __name__ == "__main__":
+    unittest.main()

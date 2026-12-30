@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-import xml.etree.ElementTree as ET
 import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -175,9 +174,7 @@ class SubmissionTests(SubmissionProject, unittest.TestCase):
         _support.docx(project)
         documents = {}
         for name in ("title_page", "declarations", "cover_letter"):
-            with zipfile.ZipFile(project.document_docx(name)) as archive:
-                xml = ET.fromstring(archive.read("word/document.xml"))
-            documents[name] = " ".join(xml.itertext())
+            documents[name] = _support.docx_text(project.document_docx(name))
         title = documents["title_page"]
         for expected in ("Unique paper title", "Ana Pérez", "University", "ana@example.org",
                          "contributed equally", "ORCID:", "0000-0002-1825-0097", "Additional title-page note",
@@ -214,8 +211,7 @@ class SubmissionTests(SubmissionProject, unittest.TestCase):
 
         def manuscript(authors):
             build_graph.Builder(project, authors=authors).pandoc_docx("manuscript")
-            with zipfile.ZipFile(output) as archive:
-                return " ".join(ET.fromstring(archive.read("word/document.xml")).itertext())
+            return _support.docx_text(output)
 
         for authors in (True, False, True):
             with self.subTest(authors=authors):
@@ -224,8 +220,7 @@ class SubmissionTests(SubmissionProject, unittest.TestCase):
                 self.assertEqual("Ana Pérez" in text, authors)
                 self.assertEqual("University" in text, authors)
         build_graph.Builder(project, submission=True, authors=True).pandoc_docx("title_page")
-        with zipfile.ZipFile(project.document_docx("title_page")) as archive:
-            self.assertIn("Ana Pérez", " ".join(ET.fromstring(archive.read("word/document.xml")).itertext()))
+        self.assertIn("Ana Pérez", _support.docx_text(project.document_docx("title_page")))
 
     @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
     def test_submission_removes_only_inactive_known_outputs(self):
