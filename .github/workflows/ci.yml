@@ -113,7 +113,6 @@ jobs:
             chmod 755 "$tools/pandoc-crossref"
           fi
           echo "$tools" >> "$GITHUB_PATH"
-          echo "TRAZO_CHROME=$(command -v google-chrome || command -v chromium)" >> "$GITHUB_ENV"
       - name: Install Pandoc and pandoc-crossref (macOS)
         if: runner.os == 'macOS'
         run: |
