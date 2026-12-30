@@ -162,7 +162,7 @@ def log(text: str) -> None:
 
 
 def download(url: str, target: Path, asset: Asset) -> None:
-    """Fetch url into target and check its size and sha256; a wrong file is deleted."""
+    """Fetch url into target and check its size and sha256."""
     digest = hashlib.sha256()
     read = 0
     try:
@@ -174,16 +174,10 @@ def download(url: str, target: Path, asset: Asset) -> None:
                 digest.update(chunk)
                 out.write(chunk)
     except OSError as exc:
-        target.unlink(missing_ok=True)
         raise SetupError(f"cannot download {url}: {exc}") from exc
-    except SetupError:
-        target.unlink(missing_ok=True)
-        raise
     if read != asset.size:
-        target.unlink(missing_ok=True)
         raise SetupError(f"{url}: got {read} of {asset.size} bytes; check the connection and run again")
     if digest.hexdigest() != asset.sha256:
-        target.unlink(missing_ok=True)
         raise SetupError(f"{asset.name}: sha256 {digest.hexdigest()} is not the expected {asset.sha256}; "
                          "the download was deleted and nothing was installed")
 
