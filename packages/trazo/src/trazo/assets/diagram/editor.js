@@ -315,11 +315,7 @@
     ids = ids.filter((id) => !isLocked(id, d));
     if (!ids.length) return false;
     const panels = new Set(ids.filter((id) => kindOf(id, d) === "panel"));
-    const leaves = new Set();
-    for (const id of ids) {
-      const k = kindOf(id, d);
-      if (k === "node") leafIds(id, d).forEach((l) => leaves.add(l));
-    }
+    const leaves = new Set(ids.flatMap((id) => leafIds(id, d)));
     for (const p of d.panels || []) {
       if (panels.has(p.id)) {
         p.x = round2(p.x + dx);
@@ -327,7 +323,7 @@
       }
     }
     for (const n of d.nodes || []) {
-      if (leaves.has(n.id) && !(n.panel && panels.has(n.panel))) {
+      if (leaves.has(n.id) && !panels.has(n.panel)) {
         n.x = round2((n.x || 0) + dx);
         n.y = round2((n.y || 0) + dy);
       }
@@ -2793,13 +2789,12 @@
   /* ---------- align and distribute ---------- */
 
   function alignable() {
-    const isSelected = (id) => S.sel.includes(id);
-    const movesWithContainer = (id) => chainOf(id).slice(0, -1).some(isSelected)
-      || leafIds(id).some((leaf) => isSelected(findItem(leaf).item.panel));
-    return S.sel.filter((id) => {
-      const f = findItem(id);
-      return f && f.coll !== "edges" && f.coll !== "raw" && !isLocked(id) && boxOf(id) && !movesWithContainer(id);
-    });
+    return S.sel.filter((id) => ["node", "panel"].includes(kindOf(id)) && !isLocked(id) && boxOf(id)
+      && !chainOf(id).slice(0, -1).some((parent) => S.sel.includes(parent)));
+  }
+
+  function distributable() {
+    return alignable().filter((id) => !leafIds(id).some((leaf) => S.sel.includes(findItem(leaf).item.panel)));
   }
 
   function moveAlong(d, id, i, by) {
@@ -2813,16 +2808,20 @@
     const all = unionBox(ids.map(boxOf));
     const i = ["left", "center", "right"].includes(mode) ? 0 : 1;
     const along = { left: 0, top: 0, center: 0.5, middle: 0.5, right: 1, bottom: 1 }[mode];
+    const isPanel = (id) => kindOf(id) === "panel";
     commit(`align ${mode}`, (d) => {
-      for (const id of ids) {
+      const align = (id) => {
         const b = boxOf(id);
         moveAlong(d, id, i, all[i] + all[i + 2] * along - (b[i] + b[i + 2] * along));
-      }
+      };
+      ids.filter(isPanel).forEach(align);
+      render(d);
+      ids.filter((id) => !isPanel(id)).forEach(align);
     });
   }
 
   function distributeSelection(axis) {
-    const ids = alignable();
+    const ids = distributable();
     if (ids.length < 3) return;
     const i = axis === "x" ? 0 : 1;
     const items = ids.map((id) => ({ id, b: boxOf(id) })).sort((a, b) => a.b[i] - b.b[i]);
@@ -2840,13 +2839,14 @@
 
   function alignTools(count) {
     const b = (icon, title, fn, off) => h("button", { type: "button", class: "icon-btn", title, disabled: off, onclick: fn }, ic(icon));
+    const align = (icon, title, mode) => b(icon, title, () => alignSelection(mode));
     return section("Align", null, h("div", { class: "align-row" },
-      b("alignL", "Align left", () => alignSelection("left")),
-      b("alignC", "Align centres horizontally", () => alignSelection("center")),
-      b("alignR", "Align right", () => alignSelection("right")),
-      b("alignT", "Align top", () => alignSelection("top")),
-      b("alignM", "Align middles", () => alignSelection("middle")),
-      b("alignB", "Align bottom", () => alignSelection("bottom")),
+      align("alignL", "Align left", "left"),
+      align("alignC", "Align centres horizontally", "center"),
+      align("alignR", "Align right", "right"),
+      align("alignT", "Align top", "top"),
+      align("alignM", "Align middles", "middle"),
+      align("alignB", "Align bottom", "bottom"),
       b("distH", "Distribute horizontally (3 or more)", () => distributeSelection("x"), count < 3),
       b("distV", "Distribute vertically (3 or more)", () => distributeSelection("y"), count < 3)));
   }
@@ -3009,7 +3009,7 @@
     box.append(section(null, null, h("div", { class: "title-row" }, h("span", { class: "kind-ic" }, ic("duplicate", 18)),
       h("div", { class: "names" }, h("b", {}, `${items.length} selected`),
         h("span", {}, items.slice(0, 3).map((x) => x.item.id).join(", ") + (items.length > 3 ? "…" : ""))))));
-    box.append(alignTools(alignable().length));
+    box.append(alignTools(distributable().length));
     if (nodes.length) {
       const shared = (key) => (nodes.every((n) => n[key] === nodes[0][key]) ? nodes[0][key] : null);
       const setAll = (key) => (v) => {

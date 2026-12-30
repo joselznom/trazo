@@ -105,12 +105,13 @@ class DiagramCommandsTests(DiagramEditorTestCase):
         self.evaluate(f"{chosen}.value = ''; {chosen}.dispatchEvent(new Event('change'))")
         self.assertFalse(any("stroke" in node for node in self.items("nodes").values()))
 
-    def test_align_moves_a_shape_once_when_its_container_is_selected_too(self):
+    def test_align_brings_a_panel_and_what_is_inside_it_to_the_same_line(self):
         a, b = self.example_nodes()
         self.open_spec(panels=[{"id": "p", "x": 10, "y": 0, "w": 40, "h": 30}],
                        nodes=[{**a, "x": 10, "w": 20, "panel": "p"}, {**b, "x": 2, "w": 5},
                               {"id": "g", "kind": "group", "children": ["a"]}], edges=[])
-        for selection, panel_x, a_x in ((["p", "a", "b"], 2, 10), (["g", "a", "b"], 10, -8), (["p", "g", "b"], 2, 10)):
+        for selection, panel_x, a_x in ((["p", "a"], 10, 0), (["p", "a", "b"], 2, 0),
+                                       (["g", "a", "b"], 10, -8), (["p", "g", "b"], 2, 0)):
             with self.subTest(selection=selection):
                 self.select(*selection)
                 self.press("#inspector button[title='Align left']")
