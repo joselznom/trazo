@@ -193,10 +193,8 @@ class CommentStore:
                     status="open", replies=[], created=time.strftime("%Y-%m-%d %H:%M"))
         return item
 
-    def change(self, request: Any) -> dict[str, Any]:
+    def change(self, request: dict[str, Any]) -> dict[str, Any]:
         """Apply one comment change (see the module docstring) and record it."""
-        if not isinstance(request, dict):
-            raise RequestError("request body must be a JSON object")
         op = request.get("op")
         if op not in OPS:
             raise RequestError(f"unknown op: {op!r}")

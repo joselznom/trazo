@@ -202,14 +202,7 @@ def get_table(query: dict[str, list[str]]) -> dict[str, Any]:
     return errors_to_http(lambda: table_state(label, query.get("hidden", ["0"])[0] == "1"))
 
 
-def body(request: Any) -> dict[str, Any]:
-    if not isinstance(request, dict):
-        raise RequestError("request body must be a JSON object")
-    return request
-
-
-def preview_spec(request: Any) -> dict[str, Any]:
-    request = body(request)
+def preview_spec(request: dict[str, Any]) -> dict[str, Any]:
     label = spec_file(request.get("label"))
     spec = request.get("spec")
     if not isinstance(spec, dict):
@@ -218,8 +211,7 @@ def preview_spec(request: Any) -> dict[str, Any]:
     return {"model": tb.render_model(table, bool(request.get("hidden"))), "issues": table.issues}
 
 
-def save_table(request: Any) -> dict[str, Any]:
-    request = body(request)
+def save_table(request: dict[str, Any]) -> dict[str, Any]:
     label = spec_file(request.get("label"))
     if not isinstance(request.get("base_sha256"), str):
         raise RequestError("base_sha256 is required")
@@ -227,8 +219,7 @@ def save_table(request: Any) -> dict[str, Any]:
     return {**table_state(label, bool(request.get("hidden"))), **warned()}
 
 
-def save_shared(request: Any) -> dict[str, Any]:
-    request = body(request)
+def save_shared(request: dict[str, Any]) -> dict[str, Any]:
     label = request.get("label")
     if label is not None:
         spec_file(label)
@@ -247,8 +238,7 @@ def warned() -> dict[str, str]:
     return {"warning": warning} if warning else {}
 
 
-def undo_table(request: Any) -> dict[str, Any]:
-    request = body(request)
+def undo_table(request: dict[str, Any]) -> dict[str, Any]:
     label = spec_file(request.get("label"))
     tb.HISTORY.take_warning()  # undo() sets it only when it reverts a file
     message = errors_to_http(lambda: tb.undo(label))
@@ -307,9 +297,8 @@ def publish(label: str, spec: dict[str, Any], source: dict[str, Any], text: str)
     return {"warning": saved["warning"]} if saved.get("warning") else {}
 
 
-def new_table(request: Any) -> dict[str, Any]:
+def new_table(request: dict[str, Any]) -> dict[str, Any]:
     from .preview_sources import get_source
-    request = body(request)
     title, rows = request.get("title"), request.get("rows")
     if not isinstance(title, str) or not title.strip():
         raise RequestError("a new table needs a title")
@@ -325,10 +314,9 @@ def new_table(request: Any) -> dict[str, Any]:
     return {"label": label, **publish(label, spec, source, text)}
 
 
-def convert_table(request: Any) -> dict[str, Any]:
+def convert_table(request: dict[str, Any]) -> dict[str, Any]:
     from . import table_convert
     from .preview_sources import change_source, get_source
-    request = body(request)
     op, doc = request.get("op"), request.get("doc")
     if op in ("check", "convert"):
         found = table_convert.plan(doc, request.get("id"))

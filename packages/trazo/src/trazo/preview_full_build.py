@@ -19,8 +19,6 @@ def start_docx_build(request):
     """Run a document's full build in the background; one build at a time.
     The request names the document and its indexes."""
     from . import preview
-    if not isinstance(request, dict):
-        raise CommentError("request body must be a JSON object")
     name = request.get("doc")
     if not isinstance(name, str) or name not in preview.DOCS:
         raise CommentError(f"unknown document: {name}")
@@ -42,8 +40,6 @@ def start_docx_build(request):
 
 def cancel_docx_build(request):
     from . import preview
-    if not isinstance(request, dict):
-        raise CommentError("request body must be a JSON object")
     if not preview.DOCX_JOB.stop("cancelled"):
         raise Conflict("no DOCX build is running")
     return docx_status()

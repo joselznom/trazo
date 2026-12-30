@@ -253,10 +253,8 @@ def _toggled(request: dict[str, Any], text: str, source: str, spans: list[tuple[
     return patched, on, ""
 
 
-def change_format(request: Any) -> dict[str, Any]:
+def change_format(request: dict[str, Any]) -> dict[str, Any]:
     """Toggle a style on part of a block; see the module's docstring."""
-    if not isinstance(request, dict):
-        raise RequestError("request body must be a JSON object")
     _, file = source_path(request.get("file"))
     state = get_source(file)
     text = state["text"]

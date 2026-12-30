@@ -166,8 +166,6 @@ def change_source(request):
     Every write sets WATCHER["written"] (trazo.preview), so a page holds its
     reload until the watcher has built it.
     """
-    if not isinstance(request, dict):
-        raise CommentError("request body must be a JSON object")
     op = request.get("op", "save")
     if op not in ("save", "undo"):
         raise CommentError(f"unknown op: {op!r}")
@@ -284,8 +282,6 @@ def read_include_from(path_text, source_file):
 def locate_source(request):
     """Best source lines for a rendered paragraph: {file, text[, source]}."""
     from . import preview
-    if not isinstance(request, dict):
-        raise CommentError("request body must be a JSON object")
     text = request.get("text")
     source = request.get("source")
     if not isinstance(text, str) or not (source is None or isinstance(source, str)):
