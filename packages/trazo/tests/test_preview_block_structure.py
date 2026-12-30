@@ -117,7 +117,9 @@ class StructureTests(SaveCase):
         key, rendered = self.block("[@smith2020] said words.\n\nNext words.\n", "said")
         answer = self.save(key, rendered, rendered.replace(" said", ": said"))
         self.assertEqual((answer["saved"], len(answer["parts"])), (True, 1))
-        key, rendered = self.block(self.chapter.read_text(encoding="utf-8"), "Next")
+        saved = self.chapter.read_text(encoding="utf-8")
+        self.assertEqual(saved, "[@smith2020]: said words.\n\nNext words.\n")
+        key, rendered = self.block(saved, "Next")
         self.assertTrue(self.save(key, rendered, rendered.replace("Next", "Last"))["saved"])
 
     def test_a_paragraph_before_a_fence_leaves_the_code(self):
