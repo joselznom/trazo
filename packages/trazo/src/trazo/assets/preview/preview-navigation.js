@@ -258,8 +258,6 @@
     else if (a === checklistItem) { e.preventDefault(); setView("submission", true); }
     else if (a.dataset.doc === doc && view !== "doc") { e.preventDefault(); setView("doc", true); }
   });
-  // The Submission menu works like the Export and theme menus: arrows move
-  // between its items, Escape closes it and gives the focus back.
   const submissionItems = () => (submissionMenu ? $$("[role=menuitem]", submissionMenu) : []);
   function placeSubmissionMenu() {
     const rect = submissionTab.getBoundingClientRect();
@@ -282,14 +280,8 @@
   if (submissionTab) {
     submissionTab.addEventListener("click", () => (submissionMenu.hidden ? openSubmissionMenu() : closeSubmissionMenu()));
     submissionTab.addEventListener("keydown", (e) => { if (e.key === "ArrowDown") { e.preventDefault(); openSubmissionMenu(); } });
-    submissionMenu.addEventListener("keydown", (e) => {
-      const items = submissionItems(), i = items.indexOf(document.activeElement);
-      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (step) { e.preventDefault(); items[(i + step + items.length) % items.length].focus(); }
-      else if (e.key === "Home" || e.key === "End") { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
-      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeSubmissionMenu(true); }
-      else if (e.key === "Tab") closeSubmissionMenu();
-    });
+    App.menuKeys(submissionMenu, submissionItems, () => closeSubmissionMenu(true));
+    submissionMenu.addEventListener("keydown", (e) => { if (e.key === "Tab") closeSubmissionMenu(); });
     submissionMenu.addEventListener("focusout", (e) => {
       if (e.relatedTarget && !submissionMenu.contains(e.relatedTarget) && e.relatedTarget !== submissionTab) closeSubmissionMenu();
     });

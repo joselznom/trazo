@@ -158,6 +158,16 @@
     return node;
   }
 
+  // The keys of an open menu: arrows, Home and End move the focus between `items()`;
+  // Escape calls `leave`, which closes the menu and gives the focus back.
+  function menuKeys(menu, items, leave) {
+    menu.addEventListener("keydown", e => {
+      const list = items(), index = list.indexOf(document.activeElement), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) { e.preventDefault(); list[(index + step + list.length) % list.length].focus(); }
+      else if (e.key === "Home" || e.key === "End") { e.preventDefault(); list.at(e.key === "Home" ? 0 : -1).focus(); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); leave(); }
+    });
+  }
   function themeMenu(button, existing) {
     const menu = existing || el("div", { class: "pv-theme-menu", role: "menu", "aria-label": "Theme", hidden: true });
     if (!existing) document.body.append(menu);
@@ -190,12 +200,7 @@
       const item = e.target.closest(".pv-tm-item");
       if (item) savePrefs(item.dataset.theme ? { theme: item.dataset.theme } : { palette: item.dataset.palette });
     });
-    menu.addEventListener("keydown", e => {
-      const index = items.indexOf(document.activeElement), step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-      if (step) { e.preventDefault(); items[(index + step + items.length) % items.length].focus(); }
-      else if (["Home", "End"].includes(e.key)) { e.preventDefault(); items[e.key === "Home" ? 0 : items.length - 1].focus(); }
-      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(true); }
-    });
+    menuKeys(menu, () => items, () => close(true));
     document.addEventListener("click", e => { if (!menu.contains(e.target) && !button.contains(e.target)) close(); });
     window.addEventListener("trazo-theme", update);
     update();
@@ -220,5 +225,5 @@
     load: (scope, name) => api(`/__review?scope=${scope}${name == null ? "" : "&name=" + encodeURIComponent(name)}`),
     change: (scope, body) => api("/__review", { ...body, scope }),
   };
-  window.Trazo = { api, watch, el, readPrefs, savePrefs, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
+  window.Trazo = { api, watch, el, readPrefs, savePrefs, menuKeys, mountTheme, editorLink, returnUrl, review, reveal, reload, reloading: () => reloadPending, writes: () => writes };
 })();
