@@ -95,9 +95,9 @@ class NewTest(unittest.TestCase):
                   "output/manuscript.docx", "analysis/__pycache__/a.pyc", "analysis/.ipynb_checkpoints/a.ipynb",
                   ".trazo/build/a.json"]
         subprocess.run(["git", "init", "-q"], cwd=self.root / "paper", check=True)
-        done = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--stdin"], cwd=self.root / "paper",
-                              input="\n".join([*research, *hidden]), capture_output=True, text=True)
-        self.assertEqual(done.stdout.splitlines(), hidden, done.stderr)
+        done = subprocess.run(["git", "-c", "core.excludesFile=", "check-ignore", "--stdin", "-z"], cwd=self.root / "paper",
+                              input="\0".join([*research, *hidden]), capture_output=True, text=True)
+        self.assertEqual(done.stdout.split("\0")[:-1], hidden, done.stderr)
 
     def test_a_blank_paper_shows_the_values_of_its_data_as_written(self):
         paper = self.root / "paper"
