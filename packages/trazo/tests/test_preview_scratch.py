@@ -1,7 +1,6 @@
 """A failed preview render must not truncate its last complete intermediate files."""
 
 import errno
-import json
 import os
 import shutil
 import subprocess
@@ -29,24 +28,22 @@ class PreviewScratchTests(unittest.TestCase):
             for limit in (1, len(before[source])):
                 with self.subTest(limit=limit):
                     result = subprocess.run([sys.executable, "-c", """
-import errno, json, resource, signal, sys
+import resource, signal, sys
 from pathlib import Path
 from trazo.preview_render import render
 assert render("manuscript", Path(sys.argv[1]), for_counts=True)[0] == ""
-old = resource.getrlimit(resource.RLIMIT_FSIZE)
+hard = resource.getrlimit(resource.RLIMIT_FSIZE)[1]
 signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-resource.setrlimit(resource.RLIMIT_FSIZE, (int(sys.argv[2]), old[1]))
+resource.setrlimit(resource.RLIMIT_FSIZE, (int(sys.argv[2]), hard))
 try:
     render("manuscript", Path(sys.argv[1]), for_counts=True)
 except OSError as error:
-    print(json.dumps({"errno": error.errno}))
+    print(error.errno)
 else:
     raise AssertionError("the filesystem did not interrupt the render")
-finally:
-    resource.setrlimit(resource.RLIMIT_FSIZE, old)
 """, str(output), str(limit)], capture_output=True, text=True, timeout=20)
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    self.assertEqual(json.loads(result.stdout)["errno"], errno.EFBIG)
+                    self.assertEqual(int(result.stdout), errno.EFBIG)
                     for path, data in before.items():
                         self.assertEqual(path.read_bytes(), data, path.name)
                     self.assertEqual(render("manuscript", output, for_counts=True)[0], "")

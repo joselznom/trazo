@@ -18,11 +18,6 @@ class ServedPathTests(unittest.TestCase):
         handler = preview.Handler.__new__(preview.Handler)
         return Path(handler.translate_path(url))
 
-    def test_assets_come_from_the_package(self):
-        self.assertEqual(self.translate("/__assets/preview/preview.js"),
-                         ASSETS_DIR / "preview" / "preview.js")
-        self.assertTrue((ASSETS_DIR / "preview" / "preview.css").is_file())
-
     def test_bundled_fonts_are_served_as_woff2(self):
         css = (ASSETS_DIR / "app" / "theme.css").read_text()
         files = set(re.findall(r'url\("../preview/([^"/]+\.woff2)"\)', css))

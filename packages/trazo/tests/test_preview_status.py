@@ -34,15 +34,11 @@ class HeldStatus(unittest.TestCase):
             # Pandoc is not what this tests: a build that renders nothing still lands.
             "render": lambda name, out: ("", []),
         }.items():
-            patcher = patch.object(preview, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(preview, name, value))
         # Long enough that an answer at the end of the hold, or at a recheck,
         # cannot pass for one at a change.
         for name in ("HOLD", "RECHECK"):
-            patcher = patch.object(preview_status, name, 30.0)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(preview_status, name, 30.0))
         self.server = LocalServer(("127.0.0.1", 0), preview.Handler)
         self.server.daemon_threads = False  # closing waits for the requests in flight
         self.addCleanup(self.server.server_close)

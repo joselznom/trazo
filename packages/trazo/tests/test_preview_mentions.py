@@ -51,7 +51,6 @@ class SavedMentionTests(SaveCase):
             self.assertEqual(self.source(), f"Plain words {written}.\n")
 
     def test_a_parenthesis_after_a_new_chip_stays_text(self):
-        self.chapter.write_text("Plain words.\n", encoding="utf-8")
         self.assertEqual(preview_mentions.sources({"mentions": {CHIP: {"kind": "reference", "key": "smith2020"}}}), {CHIP: "[@smith2020]"})
         answer = self.insert({"kind": "object", "key": "tbl:example"}, "Plain words(a).\n")
         self.assertTrue(answer.get("saved"), answer)

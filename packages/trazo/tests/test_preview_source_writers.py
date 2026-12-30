@@ -38,9 +38,7 @@ class IndependentWriters(PaperServer):
         folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, folder)
         for name, value in (("FILE_HISTORY_PATH", folder / "file_history.json"), ("EDITS_PATH", folder / "edits.json")):
-            patcher = patch.object(preview, name, value)
-            patcher.start()
-            self.addCleanup(patcher.stop)
+            self.enterContext(patch.object(preview, name, value))
         for kept in ("conflicts", "displaced"):
             self.addCleanup(shutil.rmtree, preview.REVIEW_DIR / kept, True)
         self.addCleanup(lambda: [p.unlink() for p in self.path.parent.glob(self.path.name + ".*.swap")])

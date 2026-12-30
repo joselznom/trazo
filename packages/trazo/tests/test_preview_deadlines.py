@@ -123,10 +123,7 @@ class InProcessDeadlineTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         spec = table.spec_path("results")
         before = spec.read_bytes()
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-        connection.request("GET", "/__table?label=results")
-        sha = json.loads(connection.getresponse().read())["sha256"]
-        connection.close()
+        sha = json.loads(call(port, "/__table?label=results"))["sha256"]
         reply: dict = {}
 
         def save() -> None:

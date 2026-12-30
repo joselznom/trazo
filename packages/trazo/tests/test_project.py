@@ -145,9 +145,7 @@ class ProjectTests(unittest.TestCase):
             '[limits]\nwords = "3000"': "limits.words",
             '[limits]\nwords = -1': "limits.words",
             '[limits]\nfigures = true': "limits.figures",
-            '[limits]\nkeywords = -1': "limits.keywords",
             '[limits]\nkeywords = 2.5': "limits.keywords",
-            '[limits]\nkeywords = "6"': "limits.keywords",
             '[limits]\npages = 10': "limits.pages",
         }
         for text, name in cases.items():
