@@ -82,15 +82,17 @@ class FullBuild(unittest.TestCase):
                 'version = "v0.0.0"\n[build.env]\nMODE = "canonical"\n'
                 '[[build.steps]]\nname = "mark"\nrun = ["scripts/mark.py", "{docx}", "marked"]\n'
                 'after = "docx"\ndocuments = ["manuscript"]\n')
-            self.run_in(root, "build", "--lot")
-            with zipfile.ZipFile(root / "output/manuscript.docx") as archive:
-                self.assertEqual(archive.read("customXml/mark.txt"), b"marked")
-                self.assertIn(b"trazo-indexes", archive.read("word/document.xml"))
-            with zipfile.ZipFile(root / "output/supplementary.docx") as archive:
-                self.assertNotIn("customXml/mark.txt", archive.namelist())
-            self.assertIn("[build] up to date", self.run_in(root, "build", "--lot"))
-            log = self.run_in(root, "build", "--lot", "--env", "MODE=draft")
-            self.assertIn("[build] docx: manuscript", log)
+            for flags in ([], ["--lot"]):
+                build = ("build", *flags)
+                self.run_in(root, *build)
+                with zipfile.ZipFile(root / "output/manuscript.docx") as archive:
+                    self.assertEqual(archive.read("customXml/mark.txt"), b"marked")
+                    self.assertEqual(b"trazo-indexes" in archive.read("word/document.xml"), bool(flags))
+                with zipfile.ZipFile(root / "output/supplementary.docx") as archive:
+                    self.assertNotIn("customXml/mark.txt", archive.namelist())
+                self.assertIn("[build] up to date", self.run_in(root, *build))
+                log = self.run_in(root, *build, "--env", "MODE=draft")
+                self.assertIn("[build] docx: manuscript", log)
 
     @unittest.skipIf(os.name == "nt", "PATH folders with a linked pandoc")
     def test_the_word_hash_does_not_depend_on_where_pandoc_is_found(self):
