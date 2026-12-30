@@ -76,6 +76,17 @@ class HandTableTests(PreviewBrowserTestCase):
         self.wait_for("document.querySelectorAll('thead th').length === 3")
         self.assertEqual(len(self.saved(path)["columns"]), 3)
 
+    def test_two_quick_clicks_add_two_rows_blocks_or_columns(self):
+        path = self.open_hand()
+        for button, items, added in (("+ Row", "body", ["r3", "r4"]), ("+ Block", "body", ["b2", "b3"]),
+                                     ("+ Column", "columns", ["c1", "c2"])):
+            with self.subTest(button=button):
+                before = [item["id"] for item in json.loads(path.read_text(encoding="utf-8"))[items]]
+                self.double_click("#te-bar button", button)
+                drawn = "tbody tr" if items == "body" else "thead th"
+                self.wait_for(f"document.querySelectorAll('{drawn}').length === {len(before) + 2}")
+                self.assertEqual([item["id"] for item in self.saved(path)[items]], before + added)
+
     PASTE = """(() => {
       const data = new DataTransfer();
       data.setData('text/plain', '86\\tRCT\\r\\n40\\tCohort\\r\\n');
@@ -162,6 +173,21 @@ class HandTableTests(PreviewBrowserTestCase):
         self.evaluate("document.querySelector('#te-new').click()")
         self.wait_for("document.querySelector('.te-dialog select[aria-label=Section]')")
 
+    def test_a_double_click_on_create_makes_one_table_in_the_section(self):
+        from trazo import table
+        doc = _support.ROOT / "manuscript/main/01_introduction.md"
+        made, second = table.spec_path("my-new-table"), table.spec_path("my-new-table-2")
+        self.keep_files(doc, made, table.output_path("my-new-table"), second, table.output_path("my-new-table-2"))
+        self.open_new_table()
+        self.double_click(".te-dialog button", "Create table")
+        self.wait_for("document.querySelector('.te-flash')?.textContent.includes('title')")
+        self.evaluate("document.querySelector('[aria-label=\"Table title\"]').value = 'My new table'")
+        self.double_click(".te-dialog button", "Create table")
+        self.wait_for("location.hash === '#my-new-table' && document.querySelector('td[data-row]')")
+        self.assertTrue(made.is_file())
+        self.assertFalse(second.exists())
+        self.assertEqual(doc.read_text(encoding="utf-8").count("!include tables/output/md/my-new-table"), 1)
+
     def test_a_refused_new_table_leaves_the_next_notice_its_whole_time(self):
         self.open_new_table()
         self.double_click(".te-dialog button", "Create table")
@@ -174,23 +200,6 @@ class HandTableTests(PreviewBrowserTestCase):
         }})()""")
         self.assertEqual(self.evaluate("document.querySelector('.te-flash')?.textContent"),
                          "Select the cell where the range starts")
-
-    def test_new_table_is_made_and_placed_in_a_section(self):
-        from trazo import table
-        doc = _support.ROOT / "manuscript/main/01_introduction.md"
-        made = table.spec_path("my-new-table")
-        self.keep_files(doc, made, table.output_path("my-new-table"))
-        self.open_hand()
-        self.evaluate("document.querySelector('#te-new').click()")
-        self.wait_for("document.querySelector('.te-dialog select[aria-label=Section]')")
-        self.evaluate("""(() => {
-          const title = document.querySelector('[aria-label="Table title"]');
-          title.value = 'My new table';
-          Array.from(document.querySelectorAll('.te-dialog button')).find(b => b.textContent === 'Create table').click();
-        })()""")
-        self.wait_for("location.hash === '#my-new-table' && document.querySelector('td[data-row]')")
-        self.assertTrue(made.is_file())
-        self.assertIn("!include tables/output/md/my-new-table.md", doc.read_text(encoding="utf-8"))
 
     MARKDOWN = ("# One\n\n| Outcome | n |\n|---|---:|\n| Response | 12 |\n\n"
                 "Table: Outcomes. {#tbl:outcomes}\n")

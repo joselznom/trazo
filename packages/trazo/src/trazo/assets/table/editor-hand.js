@@ -60,22 +60,29 @@
 
     // ------------------------------------------------------------ rows and columns
     async function addRow(block) {
-      const ids = body().map((item) => item.id), at = selectedRow();
-      const id = freshId(block ? "b" : "r", ids);
-      const before = at ? ids[ids.indexOf(at) + 1] || null : null;
-      await E.save([{ op: "row-add", id, before, ...(block ? { block: "Block" } : {}) }]);
+      let id;
+      const saved = await E.save(() => {
+        const ids = body().map((item) => item.id), at = selectedRow();
+        id = freshId(block ? "b" : "r", ids);
+        const before = at ? ids[ids.indexOf(at) + 1] || null : null;
+        return [{ op: "row-add", id, before, ...(block ? { block: "Block" } : {}) }];
+      });
+      if (!saved) return;
       if (block) { E.select({ kind: "block", id }); return; }
       const item = E.st.model && E.st.model.body.find((b) => b.key && b.key.row === id);
       if (item && item.cells.length) E.select({ kind: "cell", id: item.cells[0].id, row: item.row });
     }
-    function addColumn() {
-      const taken = E.spec.columns.flatMap((c) => (c.columns || [c]).map((x) => x.id));
-      const id = freshId("c", taken);
-      const top = E.sel.id && E.leafPath(E.sel.id).split(".")[0];
-      const i = E.spec.columns.findIndex((c) => c.id === top);
-      const before = i >= 0 && E.spec.columns[i + 1] ? E.spec.columns[i + 1].id : null;
-      E.save([{ op: "add", into: "columns", item: { id, header: `Column ${taken.length + 1}` }, before }]);
-      E.sel = { kind: "column", id };
+    async function addColumn() {
+      let id;
+      const saved = await E.save(() => {
+        const taken = E.spec.columns.flatMap((c) => (c.columns || [c]).map((x) => x.id));
+        id = freshId("c", taken);
+        const top = E.sel.id && E.leafPath(E.sel.id).split(".")[0];
+        const i = E.spec.columns.findIndex((c) => c.id === top);
+        const before = i >= 0 && E.spec.columns[i + 1] ? E.spec.columns[i + 1].id : null;
+        return [{ op: "add", into: "columns", item: { id, header: `Column ${taken.length + 1}` }, before }];
+      });
+      if (saved) E.select({ kind: "column", id });
     }
     function removeRow() {
       const id = selectedRow();
@@ -206,10 +213,14 @@
       const choice = (value, text) => h("label", { class: "te-opt" }, h("input", { type: "radio", name: "te-new-mode", value,
         checked: value === mode ? "" : null, onchange: () => { mode = value; area.hidden = value !== "paste"; } }), h("span", { text }));
       const close = () => overlay.remove();
+      let creating = false;
       const create = async () => {
+        if (creating) return;
         const found = docs.find((d) => d.doc === doc.value).sections[Number(section.value)];
         const rows = mode === "paste" && area.value.trim() ? range(area.value) : null;
-        const made = await E.api("/__table/new", { title: title.value, file: found.file, line: found.line, ...(rows ? { rows } : {}) });
+        creating = true;
+        const made = await E.api("/__table/new", { title: title.value, file: found.file, line: found.line, ...(rows ? { rows } : {}) })
+          .finally(() => { creating = false; });
         if (!made.ok) { E.failed(made.data, "The table was not created"); return; }
         close();
         await E.loadList();
