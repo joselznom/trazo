@@ -54,13 +54,8 @@ def mask(text):
                    for line, literal in fenced_lines(text.splitlines(keepends=True)))
 
 
-def parse(text):
-    found, unreadable, _ = parsed_lists(text)
-    return found, unreadable
-
-
 def parsed_lists(text):
-    """parse(text), and lists(text) too."""
+    """The entries of the lists in `text`, the sections that could not be read, and lists(text)."""
     masked = mask(text)
     found, unreadable, listed = [], [], lists(text)
     uncommented = None
@@ -94,15 +89,11 @@ def parsed_lists(text):
                         paragraphs.append(line[4:].strip() if line.startswith("    ") else line[1:].strip())
                         index += 1
                     elif not line.strip():
-                        following = index + 1
-                        while following < len(lines) and not lines[following].strip():
-                            following += 1
-                        if following < len(lines) and re.match(r"^(?: {4}|\t)", lines[following]):
-                            paragraphs.append("")
-                            index = following
-                        else:
-                            index = following
+                        while index < len(lines) and not lines[index].strip():
+                            index += 1
+                        if index == len(lines) or not re.match(r"^(?: {4}|\t)", lines[index]):
                             break
+                        paragraphs.append("")
                     else:
                         break
                 definitions.append("\n".join(paragraphs).strip())
@@ -130,7 +121,7 @@ def parsed_lists(text):
 
 
 def entries(text, sort=True):
-    found, _ = parse(text)
+    found, _, _ = parsed_lists(text)
     return sorted(found, key=lambda entry: "".join(letter for letter in entry["term"].casefold()
                                                   if letter.isalpha())) if sort else found
 
@@ -259,10 +250,7 @@ def document_text(project, name):
 
 def check(project, name):
     from . import counts, frontmatter
-    from .submission_check import section_place, sections
-    def relative(path):
-        path = path.resolve()
-        return path.relative_to(project.root).as_posix() if path.is_relative_to(project.root) else str(path)
+    from .submission_check import relative, section_place, sections
     sources = document_sources(project, name)
     text = "\n\n".join(chunk for _, chunk, _ in sources)
     spans, start = [], 0
@@ -278,7 +266,7 @@ def check(project, name):
                 "doc": name, "edit": project.source_document([path]) is not None, **section_place(section)}
 
     settings = project.config["abbreviations"]
-    listed, unreadable = parse(text)
+    listed, unreadable, list_sections = parsed_lists(text)
     if settings["sort"]:
         listed.sort(key=lambda entry: "".join(letter for letter in entry["term"].casefold() if letter.isalpha()))
     findings = [{"status": "warn", "label": "Abbreviations list could not be read", "value": section["heading"],
@@ -298,7 +286,7 @@ def check(project, name):
             active.pop()
         active.append(section)
         ancestry.append(tuple(active))
-    for section in lists(text):
+    for section in list_sections:
         masked = masked[:section["start"]] + re.sub(r"[^\n]", " ", masked[section["start"]:section["end"]]) + masked[section["end"]:]
     matches = list(tokens(masked, known))
     used = {canonical(match[0], known) for match in matches}
