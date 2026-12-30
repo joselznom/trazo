@@ -235,7 +235,7 @@ class SourceEditTests(PreviewBrowserTestCase):
                 self.assertEqual(self.evaluate("[document.querySelector('.pv-src-text').selectionStart, document.querySelector('.pv-src-text').selectionEnd]"), [80, 85])
                 self.assertAlmostEqual(self.evaluate("document.querySelector('.pv-src-text').scrollTop"), before["sourceScroll"], delta=2)
 
-    def test_a_conflict_shows_what_differs_from_the_file_on_disk(self):
+    def test_a_conflict_shows_what_differs_and_overwrite_writes_even_the_loaded_text(self):
         source = _support.ROOT / "manuscript/main/99_conflict.md"
         self.addCleanup(source.unlink, missing_ok=True)
         self.keep_files(preview.FILE_HISTORY_PATH)
@@ -262,7 +262,6 @@ class SourceEditTests(PreviewBrowserTestCase):
                                                "  ", "  Last.", "+ Added.", "  "])
         self.assertEqual(self.evaluate("Array.from(document.querySelectorAll('.pv-src-diff mark'), mark => mark.textContent)"),
                          ["their", "my"])
-        # With the loaded text put back, Overwrite still replaces the other program's.
         self.evaluate(f"{type_text}({json.dumps(original)}); window.confirm = () => true; "
                       "document.querySelector('.pv-src-conflict [data-op=overwrite]').click()")
         self.wait_for("document.querySelector('.pv-src-conflict').hidden")

@@ -141,7 +141,8 @@ class ExportTests(PreviewBrowserTestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.open()
-        self.wait_for("loaded !== null")  # the first status draws the build's state
+        first_status_drawn = "loaded !== null"
+        self.wait_for(first_status_drawn)
         self.assertTrue(self.evaluate("document.querySelector('.pv-docx').disabled"))
         self.assertEqual(self.evaluate("document.querySelector('.pv-docx .pv-mi-s').textContent"), "No full build for this document")
 

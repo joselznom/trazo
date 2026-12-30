@@ -240,7 +240,7 @@
     showBuffer(fresh);
   }
 
-  // The Source tab loads when it is shown and follows the section in view while it has no unsaved edits
+  // The Source tab follows the section in view while it has no unsaved edits
   // (an explicit pick in the file list stays until the reader moves to
   // another file's section).
   function syncSource() {

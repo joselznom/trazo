@@ -157,7 +157,6 @@
     return out;
   }
 
-  // A link's fragment as an id, or as it is when its escapes are malformed.
   function decoded(text) {
     try { return decodeURIComponent(text); } catch (e) { return text; }
   }

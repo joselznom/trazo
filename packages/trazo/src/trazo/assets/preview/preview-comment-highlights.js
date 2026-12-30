@@ -201,7 +201,7 @@
     }
     return payload;
   }
-  let commentsError = "";  // why the last load failed; each poll tries again (preview.js)
+  let commentsError = "";
   let redrawPending = false;
   panel.addEventListener("focusout", () => {
     // Run a redraw that was skipped while a textarea had focus.
