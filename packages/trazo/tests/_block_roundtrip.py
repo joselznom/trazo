@@ -231,8 +231,8 @@ def run(doc: str, rounds: int, out_dir: Path, kinds: tuple[str, ...] = KINDS) ->
     originals = {name: preview_edit_review.exact_text(preview.ROOT / name) for name in names}
     results: Counter = Counter()
     wrong: list[tuple[str, str, str]] = []
-    try:
-        for number in range(rounds):
+    for number in range(rounds):
+        try:
             rng = random.Random(1000 + number)
             blocks = page_blocks(build(out_dir / "before"))
             saved = []
@@ -272,23 +272,17 @@ def run(doc: str, rounds: int, out_dir: Path, kinds: tuple[str, ...] = KINDS) ->
                 node = page.get((file, key))  # blocks that ended up equal have other keys
                 got = squash(flat(node)) if node is not None else "(not on the page)"
                 if isinstance(after, list):
-                    good = node is not None and shown_styles(node) == after
+                    good = node is not None and shown(styled_text(node)) == after
                     after = "".join(ch for ch, _, _ in after)
                 else:
                     good = comparable(got) == comparable(after) or (node is None and comparable(after) in on_page)
                 results[kind, "right" if good else "WRONG"] += 1
                 if not good:
                     wrong.append((kind, after, got))
+        finally:
             for name, text in originals.items():
                 (preview.ROOT / name).write_bytes(text.encode("utf-8"))
-    finally:
-        for name, text in originals.items():
-            (preview.ROOT / name).write_bytes(text.encode("utf-8"))
     return results, wrong
-
-
-def shown_styles(node: Node) -> list[tuple[str, bool, bool]]:
-    return shown(styled_text(node))
 
 
 def _hide(text: str) -> str:

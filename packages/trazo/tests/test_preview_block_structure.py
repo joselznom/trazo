@@ -64,8 +64,7 @@ class StructureTests(SaveCase):
             key, rendered = self.block(text, "Same")
             self.chapter.write_text(changed, encoding="utf-8")
             with self.assertRaises(preview.Conflict):
-                preview.post_route("/__block", lambda: {"file": CHAPTER, "h": key, "before": rendered,
-                                                        "after": "Mine words here.", "keep": True})()
+                self.save(key, rendered, "Mine words here.", keep=True)
             self.assertEqual(self.chapter.read_text(encoding="utf-8"), changed)
 
     def test_keeping_a_deletion_is_refused_if_the_file_changed_the_paragraph(self):
@@ -73,7 +72,7 @@ class StructureTests(SaveCase):
         key, rendered = self.block(text, "Gone")
         changed = "Gone words here for all, and more.\n\nNext.\n"
         self.chapter.write_text(changed, encoding="utf-8")
-        answer = preview.post_route("/__block", lambda: {"file": CHAPTER, "h": key, "before": rendered, "after": "", "keep": True})()
+        answer = self.save(key, rendered, "", keep=True)
         self.assertIn("refused", answer)
         self.assertEqual(self.chapter.read_text(encoding="utf-8"), changed)
 
@@ -82,9 +81,7 @@ class StructureTests(SaveCase):
         key, rendered = self.block(text, "sentence")
         changed = "**One sentence. Two words here.**\n"
         self.chapter.write_text(changed, encoding="utf-8")
-        answer = preview.post_route("/__block", lambda: {
-            "file": CHAPTER, "h": key, "before": rendered,
-            "after": "One sentence." + roundtrip.BREAK + "Two words here.", "keep": True})()
+        answer = self.save(key, rendered, "One sentence." + roundtrip.BREAK + "Two words here.", keep=True)
         self.assertIn("refused", answer)
         self.assertEqual(self.chapter.read_text(encoding="utf-8"), changed)
 
@@ -93,8 +90,7 @@ class StructureTests(SaveCase):
         key, rendered = self.block(text, "brown")
         changed = "A **big brown** fox jumps over the lazy dog.\n"
         self.chapter.write_text(changed, encoding="utf-8")
-        answer = preview.post_route("/__block", lambda: {"file": CHAPTER, "h": key, "before": rendered,
-                                                         "after": "A fox jumps over the lazy dog.", "keep": True})()
+        answer = self.save(key, rendered, "A fox jumps over the lazy dog.", keep=True)
         self.assertIn("refused", answer)
         self.assertEqual(self.chapter.read_text(encoding="utf-8"), changed)
 
@@ -166,8 +162,7 @@ class StructureTests(SaveCase):
         key, rendered = self.block(text, "The quick brown fox")
         self.assertTrue(key.startswith("h"), key)
         self.chapter.write_text("# The quick brown wolf\n\nThe quick brown fox.\n", encoding="utf-8")
-        preview.post_route("/__block", lambda: {"file": CHAPTER, "h": key, "before": rendered,
-                                                "after": "The slow brown fox", "keep": True})()
+        self.save(key, rendered, "The slow brown fox", keep=True)
         self.assertEqual(self.chapter.read_text(encoding="utf-8"), "# The slow brown wolf\n\nThe quick brown fox.\n")
 
     def test_cmd_z_takes_the_latest_of_a_save_and_a_comment_in_this_document(self):
@@ -224,8 +219,7 @@ class StructureTests(SaveCase):
         blocks = {roundtrip.squash(roundtrip.flat(node)): key for (file, key), node in roundtrip.page_blocks(self.page(text)).items()
                   if file == CHAPTER}
         left, right = words
-        return preview.post_route("/__block", lambda: {"file": CHAPTER, "h": blocks[right], "before": right, "after": right,
-                                                       "previous": left, "into": blocks[left], **extra})()
+        return self.save(blocks[right], right, right, previous=left, into=blocks[left], **extra)
 
     def test_a_paragraph_joins_the_one_before_it(self):
         answer = self.join("One *word*.\n\nTwo words.\n\nThree.\n", ("One word.", "Two words."))
