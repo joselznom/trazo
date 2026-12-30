@@ -80,8 +80,6 @@ UNSUPPORTED_OPTIONS = {
     "eqLabels": "arabic", "secLabels": "arabic",
 }
 PREFIX_KEYS = {"fig": "figPrefix", "tbl": "tblPrefix", "sec": "secPrefix", "eq": "eqnPrefix"}
-TEMPLATE_KEYS = {"fig": "figPrefixTemplate", "tbl": "tblPrefixTemplate", "sec": "secPrefixTemplate",
-                 "eq": "eqnPrefixTemplate"}
 
 # Inline nodes whose content is a list of inlines, and where it is in "c".
 CHILDREN = {"Emph": None, "Underline": None, "Strong": None, "Strikeout": None,
@@ -447,11 +445,12 @@ def number(doc: dict, options: Options) -> dict[str, Label]:
     return labels
 
 
-def apply(doc: dict, *, warn: Callable[[str], None] | None = None) -> dict:
+def apply(doc: dict, *, warn: Callable[[str], None] | None = None, pages: bool = False) -> dict:
     """Resolve the cross-references of `doc` in place and return it.
 
     `warn` receives each message (default: standard error, as pandoc-crossref
-    does). `linkReferences: true` in the metadata turns on links.
+    does). `linkReferences: true` in the metadata turns on links; `pages`: the
+    output is a preview page, so a reference to another document links to its page.
     Raises CrossrefError for an unsupported AST or a duplicate label.
     """
     check_version(doc)
@@ -461,5 +460,5 @@ def apply(doc: dict, *, warn: Callable[[str], None] | None = None) -> dict:
         warn(f"trazo's cross-references ignore the pandoc-crossref option {key}")
     labels = number(doc, options)
     from .crossref_references import References  # it imports this module
-    References(labels, options, options.flag("linkReferences"), warn).walk(doc["blocks"])
+    References(labels, options, options.flag("linkReferences"), pages, warn).walk(doc["blocks"])
     return doc

@@ -130,6 +130,10 @@ def split(args: list[str]) -> tuple[list[str], list[str]] | None:
     return first + ["--to=json"], second
 
 
+def writes_html(args: list[str]) -> bool:
+    return any(item[0] in ("--to", "--write") and value(item).startswith("html") for item in options(args))
+
+
 def version(command: list[str], cwd) -> str:
     """The first line of `pandoc --version`; "" when Pandoc cannot start."""
     try:
@@ -197,7 +201,7 @@ def _run(args: list[str], input: bytes | str | None, text: bool, timeout: float,
         if result.returncode == 0:
             found: list[str] = []
             try:
-                doc = crossref.apply(json.loads(result.stdout), warn=found.append)
+                doc = crossref.apply(json.loads(result.stdout), warn=found.append, pages=writes_html(second))
             except (ValueError, KeyError, TypeError) as exc:
                 result = subprocess.CompletedProcess(first, 1, b"", f"trazo crossref: {exc}\n".encode())
             else:

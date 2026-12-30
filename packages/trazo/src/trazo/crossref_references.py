@@ -9,9 +9,11 @@ import copy
 import json
 from typing import Any
 
-from .crossref import TEMPLATE_KEYS, UNSUPPORTED, Options, concat, inlines, join, kind_of, label_of, meld, plain, text
+from .crossref import UNSUPPORTED, Options, concat, inlines, join, kind_of, label_of, meld, plain, text
 
 DOCUMENT, DOCUMENTS = "trazo-document", "trazo-documents"  # numbering.metadata's keys
+TEMPLATE_KEYS = {"fig": "figPrefixTemplate", "tbl": "tblPrefixTemplate", "sec": "secPrefixTemplate",
+                 "eq": "eqnPrefixTemplate"}
 WORDS = {"fig": "figures", "tbl": "tables", "sec": "sections"}
 
 
@@ -65,8 +67,8 @@ def parse(value: str) -> tuple[str, tuple[int, ...], str | None]:
 
 
 class References:
-    def __init__(self, labels, options: Options, link: bool, warn):
-        self.labels, self.options, self.link, self.warn = labels, options, link, warn
+    def __init__(self, labels, options: Options, link: bool, pages: bool, warn):
+        self.labels, self.options, self.link, self.pages, self.warn = labels, options, link, pages, warn
         self.documents = Documents(options)
         self.alike: set[tuple[str, str]] = set()
 
@@ -82,7 +84,7 @@ class References:
                                  {"i": text(str(idx[0])), "suf": suffix, "s": text(letter)})
         else:
             shown = options.fill(options.ref_index(kind), {"i": text(".".join(map(str, idx))), "suf": suffix})
-        if self.link:
+        if self.link and (self.pages or not document):
             return [{"t": "Link", "c": [["", [], []], shown, [f"{document}.html#{label}" if document
                                                               else "#" + label, ""]]}]
         return shown

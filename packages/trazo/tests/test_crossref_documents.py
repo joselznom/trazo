@@ -1,12 +1,15 @@
 """References between a project's documents: a label not in
 the citing document resolves in the others, through numbering metadata."""
 
+import json
+import re
+import shutil
 import unittest
 
 import _support  # noqa: F401  (sets TRAZO_ROOT before trazo loads)
 from test_crossref import NBSP, cite, doc, figure, header, meta, para, table
 
-from trazo import crossref, numbering
+from trazo import crossref, numbering, pandoc_run
 
 SUPPLEMENTARY = {"fig:qc": "fig 1", "fig:grid": "fig 2", "fig:panel": "fig 2 a", "fig:b2": "fig 2",
                  "fig:c3": "fig 3", "tbl:extra": "tbl 1", "sec:sens": "sec 2.1", "eq:model": "eq 1"}
@@ -82,11 +85,16 @@ class BetweenDocuments(unittest.TestCase):
         self.assertEqual(crossref.plain(out["blocks"][0]["c"][1][1][0]["c"]), "**Supplementary Figure S1.** A")
         self.assertEqual(crossref.plain(out["blocks"][1]["c"]), f"Supplementary Figure{NBSP}S1")
 
-    def test_links_open_the_other_documents_page(self):
-        _, _, out = shown(cite("fig:qc"), linkReferences=meta(True), **documents("manuscript"))
-        link = out["blocks"][-1]["c"][1]
-        self.assertEqual(link["t"], "Link")
-        self.assertEqual(link["c"][2], ["supplementary.html#fig:qc", ""])
+    @unittest.skipUnless(shutil.which("pandoc"), "needs Pandoc")
+    def test_only_a_page_links_to_the_other_documents_page(self):
+        source = json.dumps(doc(figure("fig:a", "A"), para(cite("fig:a", "fig:qc")), linkReferences=meta(True),
+                                **documents("manuscript", manuscript={})))
+        for target, expected in (("html5", ["#fig:a", "supplementary.html#fig:qc"]), ("docx", ["#fig:a"])):
+            with self.subTest(target=target):
+                flags = ["--from=json", "--filter=pandoc-crossref"]
+                written = pandoc_run.run([*flags, f"--to={target}", "--output=-"], input=source).stdout
+                ast = pandoc_run.run([f"--from={target.rstrip('5')}", "--to=json"], input=written).stdout.decode()
+                self.assertEqual(re.findall(r'"([^"]*#fig:[^"]*)"', ast), expected)
 
     def test_the_metadata_does_not_reach_the_output(self):
         _, _, out = shown(cite("fig:qc"), **documents("manuscript"))
