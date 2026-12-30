@@ -12,6 +12,7 @@
   const ed = window.DiagramEditor;
   const S = ed.state;
   const $ = (sel) => document.querySelector(sel);
+  const { el } = Trazo;
   const ic = (name, size = 14) => Icons.node(name, size);
 
   let comments = [];
@@ -45,21 +46,6 @@
     comments = [];
     undoLabel = undoId = null;
     load();
-  }
-
-  function el(tag, attrs, ...children) {
-    const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v === null || v === undefined || v === false) continue;
-      if (k === "class") node.className = v;
-      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-      else node.setAttribute(k, v === true ? "" : v);
-    }
-    for (const child of children.flat()) {
-      if (child === null || child === undefined || child === false) continue;
-      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-    }
-    return node;
   }
 
   function where(item) {

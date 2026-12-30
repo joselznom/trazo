@@ -12,22 +12,10 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const DOCS = window.PREVIEW_TITLES || { manuscript: "Manuscript", supplementary: "Supplementary" };
   const App = window.Trazo;
+  const h = App.el;
   const T = window.TableEditor;
-  const SAVE_DELAY = 600, PREVIEW_DELAY = 200, POLL = 2000;
+  const SAVE_DELAY = 600, PREVIEW_DELAY = 200;
 
-  function h(tag, attrs, ...children) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v === null || v === undefined || v === false) continue;
-      if (k === "text") el.textContent = v;
-      else if (k === "html") el.innerHTML = v;
-      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-      else if (k === "dataset") Object.assign(el.dataset, v);
-      else el.setAttribute(k, v === true ? "" : v);
-    }
-    for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c);
-    return el;
-  }
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const stable = (o) => JSON.stringify(Object.keys(o || {}).sort().map((k) => [k, o[k]]));
   const plain = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d.textContent; };

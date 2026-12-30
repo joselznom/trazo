@@ -18,6 +18,8 @@
     // Throw rather than return, so the viewer can be split into classic scripts.
     throw new Error("preview-model.js did not load");
   }
+  const App = window.Trazo;
+  const h = App.el;
   const doc = window.PREVIEW_DOC;
   const DOCS = window.PREVIEW_TITLES;
   const docNames = Object.keys(DOCS);
@@ -35,23 +37,11 @@
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const fmt = (n) => n.toLocaleString("en");
   const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  function h(tag, attrs, ...kids) {
-    const el = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs || {})) {
-      if (v === false || v == null) continue;
-      if (k === "class") el.className = v;
-      else if (k === "text") el.textContent = v;
-      else el.setAttribute(k, v === true ? "" : v);
-    }
-    for (const kid of kids) if (kid != null && kid !== false) el.append(kid);
-    return el;
-  }
   // Browser storage can be missing or refuse writes (private windows).
   const sget = (key) => { try { return sessionStorage.getItem(key); } catch (e) { return null; } };
   const sgetJson = (key) => { try { return JSON.parse(sget(key)); } catch (e) { return null; } };
   const sset = (key, value) => { try { sessionStorage.setItem(key, value); } catch (e) { /* ignore */ } };
   const sdel = (key) => { try { sessionStorage.removeItem(key); } catch (e) { /* ignore */ } };
-  const App = window.Trazo;
   let prefs = App.readPrefs();
   const savePrefs = extra => { prefs = App.savePrefs(extra); };
 

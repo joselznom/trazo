@@ -144,6 +144,7 @@
     for (const [key, value] of Object.entries(attrs || {})) {
       if (value == null || value === false) continue;
       if (key === "text") node.textContent = value;
+      else if (key === "dataset" || (key === "style" && typeof value === "object")) Object.assign(node[key], value);
       else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
       else node.setAttribute(key, value === true ? "" : value);
     }
