@@ -2273,7 +2273,8 @@
     }
     if (!$("#menu").hidden && !isTyping(e)) hideMenu();
     if (isTyping(e) || S.editing) return;
-    if (e.code === "Space" && !e.target.closest("button, a, [role='button']")) {
+    const button = e.target.closest("button, a, [role='button']");
+    if (e.code === "Space" && !button) {
       S.space = true;
       viewport.classList.add("space");
       e.preventDefault();
@@ -2302,7 +2303,7 @@
     else if (!mod && e.shiftKey && c === "Digit1") action = "zoomFit";
     else if (!mod && e.shiftKey && c === "Digit2") action = "zoomSelection";
     else if (!mod && e.key === "?") action = "help";
-    else if (!mod && e.key === "Enter") action = "editText";
+    else if (!mod && e.key === "Enter" && !button) action = "editText";
     else if (mod && c === "Quote") return e.preventDefault(), toggleGrid();
     else if (!mod && !e.altKey && !e.shiftKey && c === "KeyL") return e.preventDefault(), toggleLayers();
     else if (mod && c === "Semicolon") return e.preventDefault(), toggleGuides();
@@ -2357,8 +2358,8 @@
     drawOverlay();
   }
   const LAYERS_KEY = "diagram-editor-layers";
-  function toggleLayers(show) {
-    const on = show === undefined ? document.body.classList.contains("no-layers") : show;
+  function toggleLayers() {
+    const on = document.body.classList.contains("no-layers");
     document.body.classList.toggle("no-layers", !on);
     setToggle("#opt-layers", on);
     try { localStorage.setItem(LAYERS_KEY, on ? "1" : "0"); } catch (err) { /* storage blocked */ }
@@ -2370,7 +2371,7 @@
     document.body.classList.toggle("no-layers", !on);
     setToggle("#opt-layers", on);
   })();
-  $("#opt-layers").addEventListener("click", () => toggleLayers());
+  $("#opt-layers").addEventListener("click", toggleLayers);
   $("#opt-grid").addEventListener("click", toggleGrid);
   $("#opt-guides").addEventListener("click", toggleGuides);
 

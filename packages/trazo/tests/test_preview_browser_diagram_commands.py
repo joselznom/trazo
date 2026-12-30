@@ -52,6 +52,15 @@ class DiagramCommandsTests(DiagramEditorTestCase):
                 self.assertNotIn("panel", shape)
                 self.evaluate("DiagramEditor.finishTextEdit(false)")
 
+    def test_enter_presses_the_focused_button(self):
+        self.open_diagram("example")
+        self.evaluate("DiagramEditor.select(['a']); document.querySelector('[data-action=zoomIn]').focus()")
+        zoom = self.evaluate("DiagramEditor.state.view.zoom")
+        self.chrome.call("Input.dispatchKeyEvent", {"type": "keyDown", "key": "Enter", "code": "Enter", "text": "\r",
+                                                    "windowsVirtualKeyCode": 13}, self.session)
+        self.assertGreater(self.evaluate("DiagramEditor.state.view.zoom"), zoom)
+        self.assertIsNone(self.evaluate("DiagramEditor.state.editing"))
+
 
 if __name__ == "__main__":
     unittest.main()
