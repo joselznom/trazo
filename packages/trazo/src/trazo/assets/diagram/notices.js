@@ -22,10 +22,9 @@
     $("#toast").addEventListener("mouseenter", () => clearTimeout(toastTimer));
     $("#toast").addEventListener("mouseleave", () => { toastTimer = setTimeout(() => { $("#toast").hidden = true; }, 2000); });
 
-    function showBanner(kind, message, lines, buttons = []) {
+    function showBanner(message, lines, buttons = []) {
       const b = $("#banner");
-      b.className = kind === "info" ? "info" : "";
-      b.replaceChildren(Icons.node(kind === "info" ? "info" : "error", 18),
+      b.replaceChildren(Icons.node("error", 18),
         h("div", {}, h("div", { class: "msg" }, message),
           lines.length ? h("ul", {}, lines.map((l) => h("li", {}, l))) : null,
           h("div", { class: "buttons" }, ...buttons,
@@ -35,7 +34,7 @@
     }
     // After a save: `warning` is trouble after the file was written; true when shown.
     function warned(data) {
-      if (data.warning) showBanner("error", data.warning, []);
+      if (data.warning) showBanner(data.warning, []);
       return !!data.warning;
     }
 
@@ -43,7 +42,7 @@
     // keepMine, loadTheirs and downloadMine. A 409's `kept`: another program wrote
     // the file during the save, and a copy holds this page's version.
     function conflict(file, state, actions) {
-      showBanner("error",
+      showBanner(
         `${file} changed on disk while this page also has edits. `
         + "Nothing was overwritten.", [
           "Keep mine writes this page over the file, using the hash that is on disk now.",
@@ -60,7 +59,7 @@
     // version was kept.
     function staleInputs(issues, conflicted) {
       if (conflicted && !$("#banner").hidden) return;
-      showBanner("error", "Scientific inputs could not be refreshed; showing the last usable drawing.",
+      showBanner("Scientific inputs could not be refreshed; showing the last usable drawing.",
         (issues || []).map((item) => item.message));
     }
     return { toast, showBanner, warned, conflict, staleInputs };

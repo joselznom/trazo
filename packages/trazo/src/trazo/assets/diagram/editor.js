@@ -102,11 +102,9 @@
     styleClip: null,
     view: { zoom: 4, x: 40, y: 40, grid: true, guides: true },
     tool: "select",
-    tab: "inspect",
     geo: null,
     boxes: {},
     issues: [],
-    timing: { render: 0, total: 0 },
     drag: null,
     editing: null,
     space: false,
@@ -516,16 +514,14 @@
 
   function render(diagram = S.diagram) {
     if (!diagram || !S.tokens) return;
-    const t0 = performance.now();
     let result;
     try {
       result = DiagramRenderer.render(diagram, {
         tokens: S.tokens, values: S.values, embeds: S.embeds, images: S.images });
     } catch (err) {
-      showBanner("error", `The renderer failed: ${err.message}`, []);
+      showBanner(`The renderer failed: ${err.message}`, []);
       return;
     }
-    const t1 = performance.now();
     S.geo = result.geometry;
     S.issues = result.issues;
     S.boxes = {};
@@ -542,8 +538,6 @@
     layoutStage();
     drawOverlay();
     if (S.editing) hideEditedText();
-    S.timing = { render: t1 - t0, total: performance.now() - t0 };
-    $("#timing").textContent = `render ${S.timing.render.toFixed(1)} ms (with overlay ${S.timing.total.toFixed(1)} ms)`;
   }
 
   function layoutStage() {
@@ -947,7 +941,7 @@
       S.gone = S.name;
       S.blocked = "error";
       updateStatus();
-      showBanner("error", `${PATHS.diagrams}/${S.name}.json no longer exists on disk.`,
+      showBanner(`${PATHS.diagrams}/${S.name}.json no longer exists on disk.`,
         ["It was deleted or renamed outside this page. Download this version to keep it."], [
           h("button", { type: "button", onclick: downloadMine }, "Download my version"),
           h("button", { type: "button", onclick: () => { location.hash = ""; } }, "All diagrams"),
@@ -1005,7 +999,6 @@
     ["se", 1, 1], ["s", 0.5, 1], ["sw", 0, 1], ["w", 0, 0.5]];
   const ANCHOR_SIDES = ["left", "right", "top", "bottom", "center"];
 
-  /* Anchor dots on a node or panel box: left, right, top, bottom, center. */
   function anchorPoints(id) {
     const b = boxOf(id);
     if (!b || b[2] < 0 || b[3] < 0) return [];
@@ -2839,7 +2832,6 @@
   }
 
   function showTab(name) {
-    S.tab = name;
     const panes = { inspect: "inspector", lint: "lint", comments: "comments" };
     for (const [tab, id] of Object.entries(panes)) {
       const el = document.getElementById(id);
@@ -3350,11 +3342,11 @@
       showConflict();
     } else if (res.status === 422) {
       S.blocked = "invalid";
-      showBanner("error", "Not saved: the server says the diagram is invalid. Undo the last change or fix it; nothing was written.",
+      showBanner("Not saved: the server says the diagram is invalid. Undo the last change or fix it; nothing was written.",
         (res.data.issues || []).map((i) => `${i.id ? `[${i.id}] ` : ""}${i.message}`));
     } else {
       S.blocked = "error";
-      showBanner("error", `Not saved: ${(res.data && res.data.error) || `HTTP ${res.status}`}. The next edit retries.`, []);
+      showBanner(`Not saved: ${(res.data && res.data.error) || `HTTP ${res.status}`}. The next edit retries.`, []);
     }
     updateStatus();
     if (S.savePending) {
@@ -3388,10 +3380,10 @@
       S.conflict = res.data;
       showConflict();
     } else if (res.status === 422) {
-      showBanner("error", "Keep mine was refused: the diagram is invalid. Nothing was written.",
+      showBanner("Keep mine was refused: the diagram is invalid. Nothing was written.",
         (res.data.issues || []).map((i) => `${i.id ? `[${i.id}] ` : ""}${i.message}`));
     } else {
-      showBanner("error", `Keep mine failed: ${(res.data && res.data.error) || `HTTP ${res.status}`}`, []);
+      showBanner(`Keep mine failed: ${(res.data && res.data.error) || `HTTP ${res.status}`}`, []);
     }
   }
 
@@ -3402,7 +3394,7 @@
       await applyDiskVersion(res.data.diagram, res.data.sha256, { resetHistory: false });
       toast("Loaded the version on disk");
     } else {
-      showBanner("error", `Could not load the file: ${(res.data && res.data.error) || res.status}`, []);
+      showBanner(`Could not load the file: ${(res.data && res.data.error) || res.status}`, []);
     }
   }
 

@@ -22,7 +22,6 @@
     plus: '<path d="M10 4.5v11M4.5 10h11"/>',
     minus: '<path d="M4.5 10h11"/>',
     export: '<path d="M10 3v9.5M6.5 9L10 12.5 13.5 9"/><path d="M4 13.5v2.5h12v-2.5"/>',
-    help: '<circle cx="10" cy="10" r="7"/><path d="M8 8a2 2 0 1 1 2.8 1.8c-.6.3-.8.7-.8 1.3v.4"/><circle cx="10" cy="13.9" r=".6" fill="currentColor"/>',
     eye: '<path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z"/><circle cx="10" cy="10" r="2.2"/>',
     eyeOff: '<path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5z" opacity=".45"/><path d="M4 16L16 4"/>',
     lock: '<rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>',
@@ -42,7 +41,6 @@
     duplicate: '<rect x="3.5" y="3.5" width="9" height="9" rx="1.5"/><rect x="7.5" y="7.5" width="9" height="9" rx="1.5"/>',
     brush: '<path d="M12.5 3.5l4 4-6.5 6.5-4-4z"/><path d="M6 10.5c-2 0-2.5 2-2.5 3.5 0 1-.5 2-1 2.5 3 0 6-1 6-4"/>',
     layers: '<path d="M10 3l7 3.5-7 3.5-7-3.5z"/><path d="M3 10l7 3.5 7-3.5"/><path d="M3 13.5L10 17l7-3.5" opacity=".6"/>',
-    sliders: '<path d="M4 5.5h12M4 10h12M4 14.5h12"/><circle cx="7.5" cy="5.5" r="1.6" fill="var(--ic-fill, #fff)"/><circle cx="12.5" cy="10" r="1.6" fill="var(--ic-fill, #fff)"/><circle cx="8.5" cy="14.5" r="1.6" fill="var(--ic-fill, #fff)"/>',
     alignL: '<path d="M4 3v14"/><rect x="6" y="5.5" width="9" height="3" rx=".8"/><rect x="6" y="11.5" width="6" height="3" rx=".8"/>',
     alignC: '<path d="M10 3v14"/><rect x="4.5" y="5.5" width="11" height="3" rx=".8"/><rect x="6.5" y="11.5" width="7" height="3" rx=".8"/>',
     alignR: '<path d="M16 3v14"/><rect x="5" y="5.5" width="9" height="3" rx=".8"/><rect x="8" y="11.5" width="6" height="3" rx=".8"/>',
@@ -54,10 +52,8 @@
     orthogonal: '<path d="M3.5 15.5h6.5v-11h6.5"/>',
     straight: '<path d="M3.5 16.5l13-13"/>',
     file: '<path d="M5 2.5h6.5L15.5 6.5V17a.5.5 0 0 1-.5.5H5a.5.5 0 0 1-.5-.5V3a.5.5 0 0 1 .5-.5z"/><path d="M11.5 2.5v4h4"/>',
-    sparkle: '<path d="M10 2.5l1.6 4.4 4.4 1.6-4.4 1.6L10 14.5l-1.6-4.4L4 8.5l4.4-1.6z"/>',
     dot: '<circle cx="10" cy="10" r="3" fill="currentColor"/>',
     keyboard: '<rect x="2.5" y="5" width="15" height="10" rx="1.5"/><path d="M5.5 8h1M8.5 8h1M11.5 8h1M14 8h.5M6 12h8"/>',
-    reply: '<path d="M8 5L3.5 9.5 8 14"/><path d="M4 9.5h7a5 5 0 0 1 5 5v1"/>',
     refresh: '<path d="M15.5 8A6 6 0 0 0 4.6 6.5M4.5 12a6 6 0 0 0 10.9 1.5"/><path d="M4.5 3.5v3h3M15.5 16.5v-3h-3"/>',
     edit: '<path d="M13 3.5l3.5 3.5L7 16.5H3.5V13z"/>',
     logo: '<rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1.6" fill="currentColor"/><rect x="11" y="11" width="6.5" height="6.5" rx="1.6" fill="currentColor" fill-opacity=".35"/><path d="M5.75 9v4.25H11"/>',
@@ -75,14 +71,10 @@
     return t.content.firstChild;
   }
 
-  window.Icons = { html: icon, node: iconNode, names: Object.keys(P) };
+  window.Icons = { node: iconNode };
 
   /* Fill <i data-icon="name"> placeholders in the static page. */
-  function hydrate(root = document) {
-    for (const el of root.querySelectorAll("i[data-icon]")) {
-      el.replaceWith(iconNode(el.dataset.icon, Number(el.dataset.size) || 18));
-    }
+  for (const el of document.querySelectorAll("i[data-icon]")) {
+    el.replaceWith(iconNode(el.dataset.icon, Number(el.dataset.size) || 18));
   }
-  window.Icons.hydrate = hydrate;
-  hydrate();
 })();

@@ -49,7 +49,7 @@
     }
 
     function failed(quiet, name, message, lines) {
-      if (!quiet) showBanner("error", message, lines);
+      if (!quiet) showBanner(message, lines);
       else {
         S.exportFailures.set(name, [message, ...lines]);
         updateStatus();
