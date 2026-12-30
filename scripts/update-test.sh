@@ -6,20 +6,21 @@
 set -eu
 repo=$1
 py() { uv run --quiet --project "$repo/packages/trazo" python "$@"; }
+template_git() { git -C "$snapshot/template" -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
 
 snapshot=$(mktemp -d /tmp/trazo-update.XXXXXX)
 trap 'rm -rf "$snapshot"' EXIT HUP INT TERM
 # This checkout with its uncommitted changes, committed, as v99.0.2.
 python3 "$repo/scripts/template_snapshot.py" "$snapshot/template"
-git -C "$snapshot/template" tag v99.0.2
+template_git tag v99.0.2
 py "$repo/scripts/template-variants.py" --from "$snapshot/template" v99.0.2 "$snapshot/store-v99.0.2"
 
 # A later template version that changes AGENTS.md and adds a file.
 printf '\nAgent template change.\n' >> "$snapshot/template/template/AGENTS.md"
 printf 'New in v99.0.3.\n' > "$snapshot/template/template/NEW_IN_V99.md"
-git -C "$snapshot/template" add -A
-git -C "$snapshot/template" commit --quiet -m "test: change template instructions and add a file"
-git -C "$snapshot/template" tag v99.0.3
+template_git add -A
+template_git commit --quiet -m "test: change template instructions and add a file"
+template_git tag v99.0.3
 
 # `trazo update` (the manifest path, no git) from a store rendered at
 # v99.0.2 to one rendered at v99.0.3: an untouched project gets the new
