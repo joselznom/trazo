@@ -67,7 +67,6 @@ MODULE_WEIGHTS: dict[str, float] = {
     "test_preview_browser_table_hand.py": 14.0,
     "test_preview_browser_edits.py": 12.8,
     "test_mcp_preview_inputs.py": 12.1,
-    "test_build_graph.py": 11.1,
     "test_preview_edits.py": 11.0,
     "test_preview_browser_headings.py": 11.0,
     "test_preview_browser_comment_flow.py": 10.5,
@@ -85,6 +84,7 @@ MODULE_WEIGHTS: dict[str, float] = {
     "test_preview_browser_diagram_editor.py": 6.9,
     "test_preview_browser_export.py": 6.7,
     "test_preview_tables.py": 6.6,
+    "test_build_word.py": 6.5,
 }
 
 

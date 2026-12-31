@@ -10,15 +10,18 @@ import _support  # noqa: F401  (sets TRAZO_ROOT before trazo is imported)
 
 from trazo import project
 
-FOLDERS = tempfile.TemporaryDirectory()
+FOLDERS: Path
 
 
-def tearDownModule():
-    FOLDERS.cleanup()
+def setUpModule():
+    global FOLDERS
+    folder = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(folder.cleanup)
+    FOLDERS = Path(folder.name)
 
 
 def load(text=None):
-    folder = Path(tempfile.mkdtemp(dir=FOLDERS.name))
+    folder = Path(tempfile.mkdtemp(dir=FOLDERS))
     if text is not None:
         (folder / project.CONFIG_NAME).write_text(text)
     with patch.dict(os.environ, {"TRAZO_ROOT": ""}):
@@ -50,7 +53,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(found.config["crossref"], {"engine": "trazo"})
 
     def test_root_is_found_from_a_subfolder(self):
-        folder = Path(tempfile.mkdtemp(dir=FOLDERS.name))
+        folder = Path(tempfile.mkdtemp(dir=FOLDERS))
         (folder / project.CONFIG_NAME).write_text('version = "v1.2.3"\n')
         (folder / "a" / "b").mkdir(parents=True)
         with patch.dict(os.environ, {"TRAZO_ROOT": ""}):

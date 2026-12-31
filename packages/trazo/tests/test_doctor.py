@@ -38,6 +38,12 @@ class DoctorTests(ToolFolderCase):
             code = doctor.main([])
         return code, out.getvalue()
 
+    def test_chromium_on_the_path_is_reported_from_there_even_when_recorded(self):
+        chrome = fake_tool(self.bin, "chromium", "Chromium 140.0")
+        machine.write()
+        self.assertEqual(machine.read()["tools"]["chrome"]["path"], str(chrome))
+        self.assertIn(f"✓ Chromium 140.0: {chrome} (PATH)", self.run_doctor()[1])
+
     def test_downloaded_chrome(self):
         fake_tool(self.bin, "uv", "uv 0.13.5")
         fake_tool(self.bin, "pandoc", "pandoc 3.9.0.2")
@@ -63,7 +69,7 @@ class DoctorTests(ToolFolderCase):
         # Fixed expected output, so a change of wording or fields is noticed.
         uv = fake_tool(self.bin, "uv", "uv 0.13.5")
         pandoc = fake_tool(self.bin, "pandoc", "pandoc 3.9.0.2")
-        written = machine.write({})["written"]
+        written = machine.write()["written"]
         python = sys.version.split()[0]
         code, out = self.run_doctor()
         self.assertEqual(code, 0, out)

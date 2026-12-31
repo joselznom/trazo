@@ -342,11 +342,12 @@ class PreviewBrowserTestCase(unittest.TestCase):
           input.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}}));
         }})()""")
 
-    def paste(self, text, html="", target="document.activeElement"):
+    def paste(self, text, html=None, target="document.activeElement"):
+        set_html = "" if html is None else f"data.setData('text/html', {json.dumps(html)});"
         self.evaluate(f"""(() => {{
           const data = new DataTransfer();
           data.setData('text/plain', {json.dumps(text)});
-          data.setData('text/html', {json.dumps(html)});
+          {set_html}
           {target}.dispatchEvent(new ClipboardEvent('paste', {{clipboardData: data, bubbles: true, cancelable: true}}));
         }})()""")
 
